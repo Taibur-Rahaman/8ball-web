@@ -237,11 +237,28 @@ const CSS = `
  border:1px solid #283528;background:#0d120d;color:#eef1e8;
  display:grid;place-items:center;
  cursor:pointer;flex:none}
-.p3d-settings__titlerow{display:flex;align-items:center;gap:12px}
+/* Step421: title can never slide under the back button —
+   fixed-size button, 16px gap, title shrinks in its own
+   flex slot (portrait flag from second verification). */
+.p3d-settings__titlerow{display:flex;align-items:center;gap:16px}
+.px.p3d-settings .p3d-settings__titlerow .p3d-settings__backbtn{flex:0 0 auto;position:relative}
+.px.p3d-settings .p3d-settings__titlerow .p3d-settings__title{flex:1 1 auto;min-width:0}
 .px.p3d-settings .p3d-settings__backbtn{width:46px;height:46px;
  min-height:46px;flex:none}
 .px.p3d-settings .p3d-settings__title{font:800 30px/1.1
- "Barlow Condensed",sans-serif;font-style:italic;margin:0}
+ "Barlow Condensed",sans-serif;font-style:italic;margin:0;
+ text-transform:uppercase}
+.p3d-settings__new{font:800 9.5px "Barlow Condensed",sans-serif;
+ letter-spacing:.1em;color:#0b0f05;background:#c6ff5a;
+ border-radius:999px;padding:2px 8px;margin-left:8px;
+ vertical-align:2px}
+.p3d-settings__wallet-plus{display:grid;place-items:center;
+ width:30px;height:30px;border-radius:50%;flex:none;
+ border:1.5px solid #8a7428;color:#f7d250;font-size:18px;
+ line-height:1}
+.p3d-settings__bell{position:relative}
+.p3d-settings__bell-dot{position:absolute;top:7px;right:8px;
+ width:9px;height:9px;border-radius:50%;background:#f7d250}
 .px.p3d-settings .pbd{display:flex;flex-direction:column;gap:14px;
  padding:10px 16px 118px;scroll-padding-bottom:118px;
  width:min(560px,100%);margin:0 auto;box-sizing:border-box}
@@ -257,9 +274,6 @@ const CSS = `
 .px .p3d-settings__hint{font:400 11.5px/1.35 "Barlow",sans-serif;
  color:#a9b2a2;margin-top:2px}
 .p3d-settings__labelrow{display:flex;align-items:center;gap:8px}
-.p3d-settings__soon{font:800 9.5px "Barlow Condensed",sans-serif;
- letter-spacing:.1em;color:#0b0f05;background:#f7d250;
- border-radius:999px;padding:2px 7px}
 .px .p3d-settings__switch{width:52px;height:32px;min-height:44px;
  background:#2a352a;border:1px solid #283528;flex:none}
 .px .p3d-settings__switch::after{left:5px;width:22px;height:22px;
@@ -413,13 +427,33 @@ const TOGGLES = Object.freeze([
     Object.freeze({
         key: "haptics",
         label: "Vibration",
-        hint: "A buzz on the strike and when a ball drops."
+        hint: "Cue strike, cushions, pockets, last 5 seconds"
     }),
     Object.freeze({
         key: "leftHanded",
         label: "Left-handed controls",
-        hint: "Power, spin and fine aim move to your " +
-            "other thumb."
+        hint: "Mirrors the table controls, so the power bar " +
+            "swaps sides"
+    }),
+    Object.freeze({
+        key: "bigBallNumbers",
+        label: "Big ball numbers",
+        hint: "Readable in any light, without relying on colour"
+    }),
+    Object.freeze({
+        key: "clockTick",
+        label: "Clock tick in the last 5 seconds",
+        hint: ""
+    }),
+    Object.freeze({
+        key: "alertChallenges",
+        label: "Challenges and friend requests",
+        hint: ""
+    }),
+    Object.freeze({
+        key: "alertKnockout",
+        label: "Your knockout match is ready",
+        hint: ""
     }),
     Object.freeze({
         key: "allowWatch",
@@ -463,13 +497,19 @@ export default class SettingsView {
         // mirror shared/preferences so a first render before
         // wiring answers is still honest.
         this.preferences = {
-            orientation: "portrait",
+            orientation: "auto",
             quality: "auto",
             sound: true,
             haptics: true,
             allowWatch: true,
-            leftHanded: false
+            leftHanded: false,
+            bigBallNumbers: true,
+            shotCelebrations: "full",
+            clockTick: true,
+            alertChallenges: true,
+            alertKnockout: true
         };
+        this.unread = 0;
 
         this.status = "";
         this.element = null;
@@ -511,7 +551,8 @@ export default class SettingsView {
 
         if (preferences && typeof preferences === "object") {
 
-            if (preferences.orientation === "portrait" ||
+            if (preferences.orientation === "auto" ||
+                preferences.orientation === "portrait" ||
                 preferences.orientation === "landscape") {
                 this.preferences.orientation =
                     preferences.orientation;
@@ -527,6 +568,13 @@ export default class SettingsView {
                 if (typeof preferences[key] === "boolean") {
                     this.preferences[key] = preferences[key];
                 }
+            }
+
+            if (preferences.shotCelebrations === "full" ||
+                preferences.shotCelebrations === "small" ||
+                preferences.shotCelebrations === "off") {
+                this.preferences.shotCelebrations =
+                    preferences.shotCelebrations;
             }
 
         }
@@ -616,16 +664,12 @@ export default class SettingsView {
         if (pill.tagName === "BUTTON" || pill.type !== undefined) {
             pill.type = "button";
         }
-        const amt = (cls, val) => {
-            const a = this._el("span", cls);
-            a.appendChild(this._el("span", "go", "\u25cf "));
-            a.appendChild(this._el("span", null, val));
-            return a;
-        };
-        if (w && (w.usdt !== undefined)) {
-            if (w.usdt !== undefined) {
-                pill.appendChild(amt("am u", String(w.usdt)));
-            }
+        if (w && w.usdt !== undefined && w.usdt !== null) {
+            const text = String(w.usdt);
+            pill.appendChild(this._el("span", "am u",
+                /USDT/i.test(text) ? text : `${text} USDT`));
+            pill.appendChild(this._el("span",
+                "p3d-settings__wallet-plus", "+"));
         } else {
             pill.appendChild(this._el("span", "am", "Wallet"));
         }
@@ -636,79 +680,37 @@ export default class SettingsView {
         return pill;
     }
 
-    _card(title, rows, cls = "") {
+    /** Header wallet pill feed (refreshHud setBalances). */
+    setBalances(balances = {}) {
+        if (balances && balances.usdt !== undefined) {
+            this.wallet = { ...(this.wallet || {}),
+                usdt: balances.usdt };
+            this._render();
+        }
+    }
+
+    setNotificationUnread(count) {
+        this.unread = Number.isInteger(count) && count > 0
+            ? count : 0;
+        this._render();
+    }
+
+    _card(title, rows, cls = "", badge = null) {
         const section = this._el("div",
             `p3d-settings__section ${cls}`.trim());
         const sec = this._el("div",
             "sec p3d-settings__seclabel");
-        sec.appendChild(this._el("span", "h", title));
+        const secTitle = this._el("span", "h", title);
+        if (badge) {
+            secTitle.appendChild(this._el("span",
+                "p3d-settings__new", badge));
+        }
+        sec.appendChild(secTitle);
         section.appendChild(sec);
         const card = this._el("div", "cut pad c");
         for (const row of rows) card.appendChild(row);
         section.appendChild(card);
         return section;
-    }
-
-    /**
-     * Design control with no backing preference yet:
-     * shown disabled with a SOON tag, never fake-saved.
-     * (Big ball numbers / Shot celebrations / Clock tick /
-     * phone alerts / orientation Auto - backing prefs are
-     * escalated in the Step353 batch6 summary.)
-     */
-    _soonToggle(label, hint) {
-        const row = this._el("div",
-            "kv p3d-settings__row p3d-settings__row--soon");
-        const words = this._el("div",
-            "c f1 p3d-settings__words");
-        const labelRow = this._el("div",
-            "p3d-settings__labelrow");
-        labelRow.append(
-            this._el("span", "nm p3d-settings__label", label),
-            this._el("span", "p3d-settings__soon", "SOON"));
-        words.appendChild(labelRow);
-        if (hint) {
-            words.appendChild(this._el(
-                "div", "t sm m p3d-settings__hint", hint));
-        }
-        row.appendChild(words);
-        const button = this._el("button",
-            "sw p3d-settings__switch");
-        button.type = "button";
-        button.disabled = true;
-        button.setAttribute("role", "switch");
-        button.setAttribute("aria-label",
-            `${label} (soon)`);
-        button.setAttribute("aria-checked", "false");
-        row.appendChild(button);
-        return row;
-    }
-
-    _soonSegment(label, values) {
-        const row = this._el("div",
-            "kv p3d-settings__row p3d-settings__row--soon");
-        const words = this._el("div",
-            "c f1 p3d-settings__words");
-        const labelRow = this._el("div",
-            "p3d-settings__labelrow");
-        labelRow.append(
-            this._el("span", "nm p3d-settings__label", label),
-            this._el("span", "p3d-settings__soon", "SOON"));
-        words.appendChild(labelRow);
-        row.appendChild(words);
-        const segment = this._el("div",
-            "sg p3d-settings__segment");
-        segment.setAttribute("role", "group");
-        segment.setAttribute("aria-label", `${label} (soon)`);
-        for (const text of values) {
-            const b = this._el("button", null, text);
-            b.type = "button";
-            b.disabled = true;
-            b.setAttribute("aria-pressed", "false");
-            segment.appendChild(b);
-        }
-        row.appendChild(segment);
-        return row;
     }
 
     _toggleRow(toggle) {
@@ -770,8 +772,14 @@ export default class SettingsView {
                 '0 1 0-12 0c0 6.5-2.5 7.5-2.5 7.5h17S18 15 ' +
                 '18 8.5"/><path d="M10.3 20a2 2 0 0 0 3.4 0"/>' +
                 "</svg>";
+            if (this.unread > 0) {
+                bell.appendChild(this._el("span",
+                    "p3d-settings__bell-dot"));
+            }
             bell.type = "button";
-            bell.setAttribute("aria-label", "Notifications");
+            bell.setAttribute("aria-label", this.unread > 0
+                ? `Notifications, ${this.unread} new`
+                : "Notifications");
             bell.addEventListener("click",
                 () => this.onNotifications());
             top.appendChild(bell);
@@ -801,43 +809,44 @@ export default class SettingsView {
         const byKey = {};
         for (const toggle of TOGGLES) byKey[toggle.key] = toggle;
 
-        // AT THE TABLE (design order; missing backing
-        // controls are disabled SOON, never faked).
+        // AT THE TABLE (design order; Step420B every
+        // control is backed by a real preference).
         body.appendChild(this._card("At the table", [
             this._toggleRow(byKey.haptics),
             this._toggleRow(byKey.leftHanded),
-            this._soonToggle("Big ball numbers",
-                "Readable in any light, without relying " +
-                "on colour"),
+            this._toggleRow(byKey.bigBallNumbers),
             this._segmentRow({
                 key: "orientation",
                 label: "Table orientation",
-                hint: "How the table is shown, whichever way " +
-                    "you hold the phone. Auto is coming soon.",
+                hint: "Auto follows your phone. On iPhone, " +
+                    "Landscape asks you to turn it.",
                 stack: true,
                 values: [
-                    ["auto", "Auto", true],
+                    ["auto", "Auto"],
                     ["landscape", "Landscape"],
                     ["portrait", "Portrait"]
                 ]
             }),
-            this._soonSegment("Shot celebrations",
-                ["Full", "Small", "Off"])
-        ], "p3d-settings__sec-table"));
+            this._segmentRow({
+                key: "shotCelebrations",
+                label: "Shot celebrations",
+                hint: "",
+                values: [
+                    ["full", "Full"],
+                    ["small", "Small"],
+                    ["off", "Off"]
+                ]
+            })
+        ], "p3d-settings__sec-table", "NEW"));
 
         body.appendChild(this._card("Sound", [
             this._toggleRow(byKey.sound),
-            this._soonToggle("Clock tick in the last 5 seconds",
-                "")
+            this._toggleRow(byKey.clockTick)
         ], "p3d-settings__sec-sound"));
 
         body.appendChild(this._card("Phone alerts", [
-            this._soonToggle(
-                "Challenges and friend requests", ""),
-            this._soonToggle(
-                "Your knockout match is ready", ""),
-            this._el("p", "t sm m p3d-settings__alerts-note",
-                "Phone alerts are not available yet.")
+            this._toggleRow(byKey.alertChallenges),
+            this._toggleRow(byKey.alertKnockout)
         ], "p3d-settings__sec-alerts"));
 
         // Link sections render only when wired - never

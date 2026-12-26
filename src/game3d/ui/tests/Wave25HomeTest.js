@@ -33,8 +33,8 @@ console.log("\nWAVE 25 HOME\n");
         dash(0) === "0" && dash("Gold") === "Gold");
     check("A2 countdown needs a real end time",
         countdownLabel(null) === "—" &&
-        countdownLabel(Date.now() + 26 * 3600e3)
-            .includes("1d 2h"));
+        countdownLabel(1700000000000 + 26 * 3600e3,
+            1700000000000).includes("1d 2h"));
     const entries = Array.from({ length: 20 }, (_, i) => ({
         id: `u${i}`, username: `p${i}`,
         position: i + 1, points: 100 - i
@@ -84,10 +84,10 @@ console.log("\nWAVE 25 HOME\n");
         if (a) actions.push(a);
     });
 
-    check("B1 PLAY 1 ON 1 present, largest hook (--big)",
+    check("B1 PLAY 1v1 present, largest hook (--big)",
         lobby.modeOneVsOneButton.className.includes("--big") &&
         allText(lobby.modeOneVsOneButton)
-            .includes("PLAY 1 ON 1") &&
+            .includes("PLAY 1v1") &&
         lobby.modeOneVsOneButton
             .getAttribute("data-action") === "play.1v1");
     check("B2 PLAY SPECIAL + venue strip of 16 real tiers",

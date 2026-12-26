@@ -97,7 +97,8 @@ const CSS = `
     font: 800 clamp(22px, 3vw, 34px)/1.1 system-ui, sans-serif;
     letter-spacing: 0.08em;
 }
-.p3d-tres__verdict--win { color: #7ee0a0; }
+.p3d-tres__verdict--win { color: #f0d79a;
+    text-shadow: 0 2px 18px rgba(240,215,154,.35); }
 .p3d-tres__verdict--loss { color: #ff8a72; }
 .p3d-tres__verdict--champion { color: #f0d79a; }
 
@@ -319,6 +320,13 @@ const CSS = `
   to{opacity:1;transform:none}}
 @media (min-width:700px){
   .p3d-tres__card{width:min(620px,calc(100vw - 48px))}
+}
+@media (orientation:landscape) and (max-height:560px){
+ .p3d-tres__card{padding:12px 18px}
+ .p3d-tres__verdict{font-size:32px!important}
+ .p3d-tres__buttons{gap:8px;padding-top:6px}
+ .p3d-tres__btn{min-height:42px}
+ .p3d-tres__btn--primary{min-height:46px}
 }
 @media (prefers-reduced-motion:reduce){
   .p3d-tres__card{animation:none!important}
@@ -1197,15 +1205,8 @@ export default class TournamentResultView {
 
         };
 
-        if (Number.isFinite(mine.xpAwarded)) {
-            grid.appendChild(cell(
-                "XP EARNED", `+${mine.xpAwarded}`, "up"));
-        }
-
-        if (Number.isFinite(mine.level)) {
-            grid.appendChild(cell("LEVEL", String(mine.level)));
-        }
-
+        // Step421F1: no XP/LEVEL boxes on the knockout
+        // result (design rows carry rating/prize).
         if (Number.isFinite(mine.wins)) {
             grid.appendChild(cell("WINS", String(mine.wins)));
         }
@@ -1221,39 +1222,6 @@ export default class TournamentResultView {
 
         // Rating lives in the design rows card
         // (_renderKoRows); not repeated here.
-
-        // ---- XP bar ----
-        if (mine.progression) {
-
-            const bar = el("div", "p3d-tres__bar");
-
-            this.xpFillEl = el("div", "p3d-tres__bar-fill");
-
-            this.xpFillEl.style.width =
-                `${Math.round(
-                    (mine.progression.progress || 0) * 100)}%`;
-
-            bar.appendChild(this.xpFillEl);
-
-            this.bodyEl.appendChild(bar);
-
-            const line = el("div", "p3d-tres__xpline");
-
-            line.appendChild(el(
-                "span", null, `LEVEL ${mine.progression.level}`));
-
-            line.appendChild(el(
-                "span",
-                null,
-                mine.progression.levelSpan
-                    ? `${mine.progression.intoLevel} / ` +
-                      `${mine.progression.levelSpan} XP`
-                    : `${mine.progression.xp} XP`
-            ));
-
-            this.bodyEl.appendChild(line);
-
-        }
 
         return true;
 

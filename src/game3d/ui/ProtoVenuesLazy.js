@@ -136,10 +136,11 @@ const VENUE_CSS = `
 .px .p3d-vcard{height:152px;min-height:152px;margin-top:0;
  padding:12px 13px;gap:2px;border-radius:18px}
 .px .p3d-vcard .tn{top:8px;right:10px;left:auto;width:auto;font-size:11px}
-.px.p3d-venues-page .ptitle>.h{font-size:30px;text-transform:none}
+.px.p3d-venues-page .ptitle>.h{font-size:30px;text-transform:uppercase}
 .px .p3d-vcard .h{font-size:30px;line-height:.95}
 .px .p3d-vcard__room{font-size:12.5px;line-height:1.25}
 .px .p3d-vcard__crowd{font-size:11px}
+.px .p3d-vcard.on{outline:2px solid #C6FF5A;outline-offset:-2px}
 .px .p3d-vcard__crowd span{font-size:11px}
 .px .p3d-vcard__money{font-size:12px;line-height:1.2;
  margin-top:4px;align-items:center}
@@ -167,8 +168,15 @@ const VENUE_CSS = `
   grid-template-columns:repeat(4,minmax(0,1fr))}
  .px .p3d-vcard{height:106px;min-height:106px;
   padding:10px 12px}
- .px .p3d-vcard .tn,.px .p3d-vcard__crowd,
+ .px .p3d-vcard .tn,
  .p3d-vcard__wlab,.p3d-vcard__unit{display:none}
+ /* Step420A: counts stay visible in landscape too. */
+ .px .p3d-vcard__crowd{display:inline-flex;flex:none;
+  font-size:9.5px;white-space:nowrap}
+ .px .p3d-vcard__crowd span{font-size:9.5px}
+ .px .p3d-vcard__room{flex-wrap:nowrap}
+ .px .p3d-vcard__room>span:first-child{
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
  /* Step385B: locked state must read in L too (DEPOSIT
     SOON was hidden with PLAY). */
  .px .p3d-vcard .b.s.p3d-vcard__play{display:inline-flex;
@@ -214,6 +222,8 @@ export class ProtoVenues {
         const {
             onBack = null,
             onPlay = null,
+            onSelect = null,
+            activityClient = null,
             onShortfall = null,
             onNavigate = null,
             balanceUnits = null,
@@ -223,6 +233,9 @@ export class ProtoVenues {
                 (typeof document !== "undefined" ? document : null)
         } = options;
         this.onPlay = onPlay;
+        this.onSelect = onSelect;
+        this.activityClient = activityClient;
+        this._activityPending = null;
         this.onShortfall = onShortfall;
         this.doc = doc;
         this.balanceUnits = Number.isSafeInteger(balanceUnits)
@@ -273,6 +286,36 @@ export class ProtoVenues {
         this._render();
     }
 
+    /**
+     * Step420A (issue 1): ask the server again. A failure
+     * clears to dash - never a remembered crowd. One
+     * request at a time.
+     */
+    refreshActivity() {
+        const client = this.activityClient;
+        if (!client ||
+                typeof client.getActivity !== "function") {
+            return Promise.resolve(null);
+        }
+        if (this._activityPending) {
+            return this._activityPending;
+        }
+        this._activityPending = (async () => {
+            try {
+                const r = await client.getActivity();
+                if (r && r.ok && Array.isArray(r.tables)) {
+                    this.setActivity(r.tables);
+                    return r.tables;
+                }
+            } catch { /* fall through to dash */ }
+            this.setActivity(null);
+            return null;
+        })().finally(() => {
+            this._activityPending = null;
+        });
+        return this._activityPending;
+    }
+
     selectTier(tierId) {
         if (STAKE_TIERS.some((t) => t.id === tierId)) {
             this.selectedId = tierId;
@@ -288,13 +331,28 @@ export class ProtoVenues {
         }
     }
 
-    _playing(tier) {
+    /**
+     * Step420A: counts for one venue. The feed omits empty
+     * tables, so with an answer in hand a missing row is
+     * honest 0/0; no answer is null (dash).
+     */
+    _counts(tier) {
         if (!this.activity) return null;
         const row = this.activity.find((r) =>
             r && r.size === this.modeSize &&
             r.entryFeeUnits === tier.entryFeeUnits);
-        return row && Number.isInteger(row.playing)
-            ? row.playing : null;
+        if (!row) return { playing: 0, waiting: 0 };
+        return {
+            playing: Number.isInteger(row.playing)
+                ? row.playing : 0,
+            waiting: Number.isInteger(row.waiting)
+                ? row.waiting : 0
+        };
+    }
+
+    _playing(tier) {
+        const counts = this._counts(tier);
+        return counts ? counts.playing : null;
     }
 
     _need(tier) {
@@ -361,7 +419,14 @@ export class ProtoVenues {
                 `${formatUsdt(tier.entryFeeUnits, { group: true })}, ` +
                 `winner gets ${formatUsdt(
                     modePrizeUnits(tier.entryFeeUnits, this.modeSize),
-                    { group: true })}`);
+                    { group: true })}` +
+                (tier.id === this.selectedId
+                    ? ", selected" : "") +
+                (typeof this.onSelect === "function"
+                    ? ". Select and return to Choose a table"
+                    : ""));
+            card.setAttribute("aria-pressed",
+                String(tier.id === this.selectedId));
             const slot = `venue-${tier.environment || tier.id}-` +
                 venueCityRoom(tier)[1].toLowerCase()
                     .replace(/[^a-z]+/g, "-");
@@ -394,13 +459,15 @@ export class ProtoVenues {
             // line (right), and PLAY / DEPOSIT SOON sits
             // inline on the money row, as FinalVenues draws
             // it ("Entry 1 USDT Winner gets 1.80 [PLAY]").
-            const playing = this._playing(tier);
+            const counts = this._counts(tier);
             const crowd = el("span", "r t sm p3d-vcard__crowd");
             setVar(crowd, "--g", ".4em");
             crowd.append(el("span",
-                `dot${playing ? " on" : ""}`),
-                el("span", null, playing === null
-                    ? "— playing" : `${fmtNum(playing)} playing`));
+                `dot${counts && counts.playing ? " on" : ""}`),
+                el("span", null, counts === null
+                    ? "— playing · — waiting"
+                    : `${fmtNum(counts.playing)} playing · ` +
+                        `${fmtNum(counts.waiting)} waiting`));
             const roomRow = el("span",
                 "r sb wr t sm p3d-vcard__room");
             setVar(roomRow, "--g", ".5em");
@@ -425,15 +492,28 @@ export class ProtoVenues {
                 el("span", "m p3d-vcard__wlab",
                     "Winner gets"),
                 winAmt,
-                need > 0
-                    ? el("span", "b s y p3d-vcard__play",
-                        "DEPOSIT SOON")
-                    : el("span", "b s l p3d-vcard__play",
-                        "PLAY"));
+                tier.id === this.selectedId
+                    ? el("span", "b s l p3d-vcard__play",
+                        "SELECTED")
+                    : need > 0
+                        ? el("span", "b s y p3d-vcard__play",
+                            "DEPOSIT SOON")
+                        : el("span", "b s l p3d-vcard__play",
+                            "PLAY"));
             card.appendChild(moneyRow);
 
             card.addEventListener("click", () => {
                 this.selectedId = tier.id;
+                // Step420A (issue 2): with onSelect wired a
+                // tap only selects and returns to Choose
+                // refreshed - it never starts a match and
+                // never detours to the wallet; Choose shows
+                // the shortfall/deposit state itself.
+                if (typeof this.onSelect === "function") {
+                    this._render();
+                    this.onSelect(tier, this.modeSize, i);
+                    return;
+                }
                 if (need > 0 &&
                     typeof this.onShortfall === "function") {
                     this.onShortfall({

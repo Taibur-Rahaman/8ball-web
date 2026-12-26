@@ -714,9 +714,152 @@ button.ms-bal,button.ms-bell{cursor:pointer}
    ls1.4. Masking + BACK label kept. */
 .ms-screen-lounge .ms-title{font-weight:800;letter-spacing:normal}
 .ms-screen-lounge .ms-count{font:700 12px Barlow,sans-serif;color:#F7D250}
+/* Step421B1 (FinalBallInHandP/L): PLACE full-width at the
+   foot in portrait, bottom-left in landscape; tip above
+   it; SHOOT hidden while placing. */
+body.p3d-placing .p3d-shoot{display:none!important}
+.ms-bih__place{left:16px;right:16px;width:auto;transform:none;bottom:calc(14px + env(safe-area-inset-bottom));min-height:56px}
+.ms-bih__tip{bottom:calc(84px + env(safe-area-inset-bottom))}
+.ms-bih__got{width:auto;min-width:110px;float:right}
+@media (orientation:landscape) and (max-height:560px){
+ .ms-bih__place{left:76px;right:auto;width:min(300px,40vw);bottom:calc(14px + env(safe-area-inset-bottom))}
+ .ms-bih__tip{left:76px;transform:none;top:auto;bottom:calc(84px + env(safe-area-inset-bottom));width:min(340px,44vw);padding:12px 14px;font-size:13px}
+}
+/* Step421B1 (FinalLoungeP/L): hall art band behind hero;
+   head/back fully inside the frame in landscape (logo/
+   back were clipped top-left). */
+.ms-screen-lounge .ms-wrap{position:relative}
+.ms-lounge-hall{position:absolute;top:0;left:0;right:0;height:300px;overflow:hidden;pointer-events:none;z-index:0}
+.ms-lounge-hall img{width:100%;height:100%;object-fit:cover;object-position:center 32%;display:block;opacity:.6;mask-image:linear-gradient(180deg,#000 58%,transparent);-webkit-mask-image:linear-gradient(180deg,#000 58%,transparent)}
+.ms-screen-lounge .ms-wrap>*{position:relative;z-index:1}
+.ms-screen-lounge .ms-wrap>.ms-lounge-hall{position:absolute;z-index:0}
+.ms-lounge-cues{width:54px;height:54px;object-fit:contain;display:block}
+.ms-screen-lounge .ms-seat .av{border-radius:50%;overflow:hidden}
+@media (orientation:landscape) and (max-height:560px){
+ .ms-lounge-hall{height:190px;grid-column:1/-1}
+ .ms-screen-lounge .ms-wrap{padding-left:16px}
+ .ms-screen-lounge .ms-head{margin-top:26px}
+ .ms-screen-lounge .ms-head .ms-back{top:6px;left:104px}
+ .ms-lounge-cues{width:44px;height:44px}
+}
 .ms-screen-lounge .ms-lounge-chip{font:700 13px Barlow,sans-serif;border-radius:18px;background:#101810;border:1px solid #2F3F2F;padding:0 18px;transition:transform .16s cubic-bezier(.3,1.6,.5,1)}
 .ms-screen-lounge .ms-lounge-chip:active{transform:scale(.96);transition-duration:.06s}
 
+/* Step421D1 (Batch D AvatarBuy P1+P2): chrome + sheet
+   filling the page (was a card floating under a black
+   void); L sheet wide, actions above the foot. */
+.ms-screen-avatarbuy{justify-content:flex-start;background:radial-gradient(90% 70% at 50% 0%,#101A0C 0%,#070A07 60%)}
+.ms-screen-avatarbuy .ms-wrap{flex:1;min-height:0;width:100%;max-width:760px;margin:0 auto;background:transparent;border:0;border-radius:0;padding:0 14px 14px;display:flex;flex-direction:column;gap:10px;box-sizing:border-box}
+.ms-screen-avatarbuy .ms-wrap::before{display:none}
+.ms-screen-avatarbuy .ms-topbar{margin:0 -14px;padding:12px 14px 4px;min-height:60px}
+.ms-screen-avatarbuy .ms-head .ms-kicker{display:none}
+.ms-screen-avatarbuy .ms-title{font-size:26px;text-transform:uppercase}
+.ms-avatarbuy-sheet{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;background:linear-gradient(180deg,#161f16,#0d120d);border:1px solid #283528;border-radius:20px;padding:16px;box-shadow:0 24px 60px rgba(0,0,0,.5);overflow-y:auto}
+.ms-avatarbuy-sheet::before{content:"";width:44px;height:5px;border-radius:3px;background:#3a4a3a;margin:0 auto;flex:none}
+.ms-screen-avatarbuy .ms-actions{margin-top:auto}
+@media (orientation:landscape) and (max-height:560px){
+.ms-screen-avatarbuy{padding:0}
+.ms-screen-avatarbuy .ms-wrap{max-width:980px;padding:0 16px 10px;gap:6px}
+.ms-screen-avatarbuy .ms-topbar{min-height:48px;padding:6px 16px 0;margin:0 -16px}
+.ms-screen-avatarbuy .ms-title{font-size:21px}
+.ms-screen-avatarbuy .ms-back{min-height:36px}
+.ms-avatarbuy-sheet{padding:12px 16px;gap:8px}
+.ms-screen-avatarbuy .ms-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:12px;align-items:start}
+.ms-screen-avatarbuy .ms-row{min-height:30px}
+.ms-screen-avatarbuy .ms-head::before{content:none}
+.ms-screen-avatarbuy .ms-wrap{padding-bottom:10px}
+.ms-screen-avatarbuy .ms-actions{position:sticky;bottom:0;background:#0b100b;padding:8px 0 2px;z-index:3}
+.ms-screen-avatarbuy .ms-row{min-height:24px}
+.ms-screen-avatarbuy .ms-row+.ms-row{padding-top:5px}
+.ms-screen-avatarbuy .ms-actions .ms-btn{height:46px;min-height:46px}
+.ms-screen-avatarbuy .ms-card{padding:10px 12px;gap:5px}
+.ms-page.ms-screen-avatarbuy .ms-avatar-hero .avw{width:52px;height:52px}
+.ms-screen-avatarbuy .ms-wrap{gap:4px}
+.ms-screen-avatarbuy .ms-title{font-size:19px}
+.ms-screen-avatarbuy .ms-back{min-height:32px}
+.ms-screen-avatarbuy .ms-row{min-height:22px}
+.ms-screen-avatarbuy .ms-card{gap:3px;padding:8px 12px}
+.ms-screen-avatarbuy .ms-note{font-size:11.5px;line-height:1.3}
+}
+
+/* Step421A1 Goals: ticks/TODAY, shield card, icon goal
+   cards, landscape PRACTICE NOW above the dock. */
+.ms-screen-goals .ms-title{text-transform:uppercase}
+.ms-day-cell{display:flex;flex-direction:column;align-items:center;
+ gap:4px;flex:1}
+.ms-days{gap:6px}
+.ms-day{width:38px;height:38px;font-size:16px;color:#0A1205}
+.ms-day--played{background:#C6FF5A;border-color:#C6FF5A;
+ color:#0A1205;font-weight:900}
+.ms-day--today{outline:none;border:2px dashed #C6FF5A;
+ background:transparent;color:#C6FF5A}
+.ms-day--today.ms-day--played{background:#C6FF5A;color:#0A1205}
+.ms-day-lab{font:700 10px "Barlow",sans-serif;color:#A9B2A2;
+ letter-spacing:.06em}
+.ms-day-lab--today{color:#C6FF5A;font-weight:800}
+.ms-shield{display:flex;gap:12px;align-items:flex-start;
+ border:1px solid #283528;border-radius:14px;padding:11px 13px;
+ background:rgba(198,255,90,.05)}
+.ms-shield-ic{color:#7FB2E5;flex:none;display:grid;
+ place-items:center;width:38px;height:38px;border-radius:11px;
+ border:1px solid #283528;background:#0D120D}
+.ms-shield-words{display:flex;flex-direction:column;gap:3px;
+ min-width:0}
+.ms-shield-words b{font-size:14.5px;color:#EEF1E8}
+.ms-goal{flex-direction:row;align-items:center;gap:12px;
+ border:1px solid #222E22;border-radius:14px;padding:11px 13px;
+ background:#0F150F}
+.ms-goal+.ms-goal{border-top:1px solid #222E22}
+.ms-goal-ic{flex:none;width:44px;height:44px;border-radius:12px;
+ border:1px solid #283528;background:#141B11;color:#C6FF5A;
+ display:grid;place-items:center}
+.ms-goal-mid{flex:1;min-width:0;display:flex;
+ flex-direction:column;gap:7px}
+.ms-goal .ms-row{width:100%}
+@media (orientation:landscape) and (max-height:560px){
+ .ms-screen-goals .ms-wrap{grid-template-rows:50px auto auto auto;
+  padding:0 12px 12px;row-gap:6px}
+ .ms-screen-goals .ms-head{grid-column:1;grid-row:2}
+ .ms-screen-goals .ms-card:first-child{grid-column:1;grid-row:3}
+ .ms-screen-goals .ms-card:last-child{grid-column:2;
+  grid-row:2/span 3}
+ .ms-screen-goals .ms-actions{grid-column:1;grid-row:4}
+ .ms-screen-goals .ms-card{padding:9px 12px;gap:5px}
+ .ms-screen-goals .ms-big{font-size:30px}
+ .ms-day{width:29px;height:29px;font-size:13px}
+ .ms-day-lab{font-size:8.5px}
+ .ms-shield{padding:7px 10px}
+ .ms-shield-ic{width:30px;height:30px}
+ .ms-goal{padding:7px 11px}
+ .ms-goal-ic{width:36px;height:36px}
+ .ms-screen-goals .ms-actions .ms-btn{min-height:42px}
+}
+
+/* Step421A1 loop: Goals CTA above dock P+L. */
+@media (orientation:portrait){
+ .ms-screen-goals .ms-wrap{gap:8px}
+ .ms-screen-goals .ms-card{padding:10px 12px;gap:6px}
+ .ms-screen-goals .ms-big{font-size:42px}
+ .ms-day{width:34px;height:34px}
+ .ms-shield{padding:8px 11px}
+ .ms-goal{padding:8px 11px}
+ .ms-goal-ic{width:38px;height:38px}
+ .ms-screen-goals .ms-actions .ms-btn{min-height:52px}
+}
+@media (orientation:landscape) and (max-height:560px){
+ .ms-screen-goals .ms-wrap{grid-template-rows:50px auto auto auto;
+  padding-bottom:64px;row-gap:5px}
+ .ms-screen-goals .ms-head{grid-column:1;grid-row:2}
+ .ms-screen-goals .ms-goals-streak{grid-column:1;grid-row:3}
+ .ms-screen-goals .ms-goals-list{grid-column:2;
+  grid-row:2/span 3}
+ .ms-screen-goals .ms-actions{grid-column:1;grid-row:4}
+ .ms-screen-goals .ms-card{padding:8px 11px;gap:4px}
+ .ms-screen-goals .ms-big{font-size:28px}
+ .ms-goal{padding:6px 10px}
+ .ms-goal-ic{width:32px;height:32px}
+ .ms-screen-goals .ms-actions .ms-btn{min-height:40px}
+}
 `;
 
 export function ensureStyle(doc) {
@@ -789,7 +932,7 @@ export class BaseView {
         const bal = this._el(
             typeof onWallet === "function"
                 ? "button" : "span", "ms-bal",
-            balanceText || "— USDT");
+            balanceText || "USDT · SOON");
         if (typeof onWallet === "function") {
             bal.type = "button";
             bal.setAttribute?.("aria-label", "Wallet");
@@ -839,8 +982,11 @@ export class BaseView {
         });
         this.backButton = back;
         const words = this._el("div");
-        words.append(
-            this._el("div", "ms-kicker", kicker),
+        if (kicker) {
+            words.appendChild(
+                this._el("div", "ms-kicker", kicker));
+        }
+        words.appendChild(
             this._el("h1", "ms-title", title));
         head.append(back, words);
         this.wrap.appendChild(head);

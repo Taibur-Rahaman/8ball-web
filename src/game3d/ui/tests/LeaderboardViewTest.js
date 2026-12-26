@@ -59,11 +59,18 @@ const PAGE = [
     entry(4, "u4", "PlayerFour", 1912)
 ];
 
-const make = (leaderboard, extra = {}) => new LeaderboardView({
-    profileClient: makeProfileClient({ leaderboard }),
-    document: makeDocument(),
-    ...extra
-});
+const make = (leaderboard, extra = {}) => {
+    const view = new LeaderboardView({
+        profileClient: makeProfileClient({ leaderboard }),
+        document: makeDocument(),
+        ...extra
+    });
+    // Step420D: default tab is This week; these sections
+    // exercise the All-time ladder explicitly.
+    view.mode = "rating";
+    view._markTabs();
+    return view;
+};
 
 console.log("\nLEADERBOARD VIEW\n");
 
@@ -342,12 +349,12 @@ section("C. the ORDER is the server's");
     // gross winnings DESC, ordered by the server. The WINS /
     // WIN RATE SOON placeholders retired; every tab is real.
     check("C5 only tabs with a server ordering are enabled: WEEKLY LEAGUE first, RATING and TOP WINNERS",
-        TABS.filter((t) => t.enabled).map((t) => t.id).join() === "week,rating,winnings");
+        TABS.filter((t) => t.enabled).map((t) => t.id).join() === "week,rating,friends");
 
     check("C6 no inert placeholder tab remains",
         TABS.every((t) => t.enabled) &&
         !view.tabEls.wins && !view.tabEls.winrate &&
-        view.tabEls.winnings.listenerCount("click") === 1);
+        view.tabEls.friends.listenerCount("click") === 1);
 
     check("C7 the rating tab is marked active",
         view.tabEls.rating.className.includes("--on"));
@@ -409,7 +416,7 @@ section("C-HONEST. every tab is a real server ordering");
         document: withAttributes()
     });
 
-    await view.refresh();
+    await view.setMode("rating");
 
     // ---- RATING: the current section ----
     check("C8 RATING is still the active tab",
@@ -432,10 +439,10 @@ section("C-HONEST. every tab is a real server ordering");
 
     // ---- TOP WINNERS: real, labelled, no SOON badge ----
     {
-        const tab = view.tabEls.winnings;
+        const tab = view.tabEls.friends;
 
-        check("C9 Total won tab is visible with its label",
-            Boolean(tab) && allText(tab).includes("Total won"),
+        check("C9 Friends tab is visible with its label",
+            Boolean(tab) && allText(tab).includes("Friends"),
             tab ? allText(tab) : "missing");
 
         check("C9b it carries no SOON badge - the endpoint orders it",
@@ -470,7 +477,7 @@ section("C-HONEST. every tab is a real server ordering");
         allText(view.element).slice(0, 80));
 
     check("C11 the enabled tabs are exactly the three the server orders",
-        TABS.filter((t) => t.enabled).map((t) => t.id).join() === "week,rating,winnings" &&
+        TABS.filter((t) => t.enabled).map((t) => t.id).join() === "week,rating,friends" &&
         TABS.filter((t) => !t.enabled).length === 0);
 
     // ---- C11b: THE HELPER MATCHES SUBSTRINGS ----
@@ -507,7 +514,7 @@ section("C-HONEST. every tab is a real server ordering");
         Object.keys(view.tabEls).length === 3 &&
         tabNodes.includes(view.tabEls.rating) &&
         tabNodes.includes(view.tabEls.week) &&
-        tabNodes.includes(view.tabEls.winnings),
+        tabNodes.includes(view.tabEls.friends),
         JSON.stringify(Object.keys(view.tabEls)));
 
     check("C11d the SOON badges are NOT tabs - the honesty markup "
@@ -682,7 +689,7 @@ section("E. pagination");
         document: makeDocument()
     });
 
-    await view.refresh();
+    await view.setMode("rating");
 
     check("E1 previous is disabled on page 1",
         view.prevButton.disabled === true);
@@ -757,7 +764,7 @@ section("F. empty, loading and error states");
         document: makeDocument()
     });
 
-    await retryView.refresh();
+    await retryView.setMode("rating");
 
     const before = flaky.leaderboardCalls;
 
@@ -775,7 +782,7 @@ section("F. empty, loading and error states");
         document: makeDocument()
     });
 
-    await throwing.refresh();
+    await throwing.setMode("rating");
 
     check("F7 a thrown error collapses to the error state",
         throwing.state === "error" &&
@@ -881,12 +888,12 @@ section("H. TOTAL WON column + TOP WINNERS tab (plan §1)");
         document: makeDocument()
     });
 
-    await view.refresh();
+    await view.setMode("rating");
 
     const text = allText(view.element);
 
-    check("H3 the tab is labelled Total won",
-        text.includes("Total won"));
+    check("H3 the Friends tab is labelled, Total won rows kept",
+        text.includes("Friends") && text.includes("50 USDT"));
 
     check("H4 list rows show whole-USDT totals",
         text.includes("12,345 USDT"), text.slice(0, 200));

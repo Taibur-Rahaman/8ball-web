@@ -305,6 +305,30 @@ const CSS = `
     .px.b328-shop .b353-av-col .gd2 {
         grid-template-columns:repeat(6, minmax(0,1fr)); }
 }
+/* Step421D1 (Batch D Avatars P1+P2): design-size tiles
+   in portrait; landscape compact hero/edition + slim
+   coming-soon strip so the grid is not cut behind the
+   dock (dock hidden on Shop; page uses full height). */
+.px.b328-shop .pbd{padding-bottom:18px}
+.px.b328-shop .b353-av-col .gd2 > .cut{height:118px}
+.px.b328-shop .b353-av-col .gd2 .avw{width:54px;height:54px}
+.px.b328-shop .b353-soon-strip{padding:8px 12px!important}
+.px.b328-shop .b353-soon-strip .h{font-size:14px}
+.px.b328-shop .b353-soon-strip .t{font-size:11.5px}
+@media (orientation:landscape) and (max-height:560px){
+.px.b328-shop .pbd{gap:6px;padding:8px 14px 12px}
+.px.b328-shop .b353-av-col{gap:7px}
+.px.b328-shop .b353-doom-hero{padding:9px 12px}
+.px.b328-shop .b353-doom-art{width:56px;height:56px}
+.px.b328-shop .b353-doom-name{font-size:18px}
+.px.b328-shop .b353-doom-buy{min-height:38px}
+.px.b328-shop .b353-looks{padding:7px 11px;font-size:11.5px}
+.px.b328-shop .b353-edition{padding:8px 11px}
+.px.b328-shop .b353-edition-tile{width:64px;padding:6px 3px}
+.px.b328-shop .b353-edition-tile img{width:38px;height:38px}
+.px.b328-shop .b353-av-col .gd2 > .cut{height:92px}
+.px.b328-shop .b353-av-col .gd2 .avw{width:42px;height:42px}
+}
 `;
 
 function ensureStyle(doc) {
@@ -575,14 +599,19 @@ export default class ShopView {
             } else if (design.owned) {
                 card.appendChild(protoTag(this.doc, "Owned", "m"));
             } else if (Number.isSafeInteger(design.priceUnits)) {
-                const am = el("span", "am u");
-                am.append(el("span", null,
-                    formatUsdt(design.priceUnits)));
-                card.appendChild(am);
                 const railsOpen = Boolean(this.moneyRails &&
                     this.moneyRails.depositsEnabled);
+                if (railsOpen) {
+                    const am = el("span", "am u");
+                    am.append(el("span", null,
+                        formatUsdt(design.priceUnits)));
+                    card.appendChild(am);
+                }
+                // Step420D issue13: catalogue price pill stays
+                // visible while money OFF; disabled + SOON.
                 const buy = el("button", "b s w",
-                    !railsOpen ? "BUY \u00b7 SOON"
+                    !railsOpen
+                        ? `${formatUsdt(design.priceUnits)} \u00b7 SOON`
                         : this._confirmBoard === design.id
                             ? "Confirm" : "Buy");
                 buy.type = "button";
@@ -797,10 +826,17 @@ export default class ShopView {
         const heroBuy = el("button", "b353-doom-buy",
             "BUY \u00b7 SOON");
         heroBuy.type = "button";
-        // Step385D: BUY\u00b7SOON is disabled, never a door.
-        // Locked avatar tiles still open the honest sheet.
-        heroBuy.disabled = true;
-        heroBuy.setAttribute("aria-disabled", "true");
+        // Step421D1: BUY\u00b7SOON opens the honest
+        // AvatarBuy sheet (confirm inside disabled SOON),
+        // like locked tiles - not a dead pill.
+        heroBuy.setAttribute("aria-label",
+            "Preview buying an avatar - buying soon");
+        heroBuy.addEventListener("click", () => {
+            if (firstLocked &&
+                    typeof this.onBuyAvatar === "function") {
+                this.onBuyAvatar(firstLocked);
+            }
+        });
         this.doomBuyButton = heroBuy;
         heroText.appendChild(heroBuy);
         hero.appendChild(heroText);
@@ -849,7 +885,7 @@ export default class ShopView {
         shopSec.appendChild(el("span", "h",
             "SHOP · PAID FROM YOUR BALANCE"));
         rightCol.appendChild(shopSec);
-        const soonCard = el("div", "cut pad r wr");
+        const soonCard = el("div", "cut pad r wr b353-soon-strip");
         setVar(soonCard, "--g", "1em");
         const soonText = el("div", "c f1");
         setVar(soonText, "--g", ".3em");
@@ -861,10 +897,14 @@ export default class ShopView {
                 "earned, never sold."));
         const soonBtn = el("button", "b s", "BUY · SOON");
         soonBtn.type = "button";
-        // Step385D: BUY\u00b7SOON is disabled, never a door.
-        // Locked avatar tiles still open the honest sheet.
-        soonBtn.disabled = true;
-        soonBtn.setAttribute("aria-disabled", "true");
+        soonBtn.setAttribute("aria-label",
+            "Preview buying an avatar - buying soon");
+        soonBtn.addEventListener("click", () => {
+            if (firstLocked &&
+                    typeof this.onBuyAvatar === "function") {
+                this.onBuyAvatar(firstLocked);
+            }
+        });
         this.buySoonButton = soonBtn;
         soonCard.append(soonText, soonBtn);
         rightCol.appendChild(soonCard);
@@ -976,6 +1016,18 @@ export default class ShopView {
     }
 
     setBalances({ usdtText = null, coins = null } = {}) {
+        // Step421D1: the CueBuy sheet balance/after rows
+        // read the same server figure the pill shows.
+        if (this.cueShop &&
+                typeof this.cueShop.setBalanceUnits ===
+                    "function") {
+            const m = typeof usdtText === "string"
+                ? usdtText.match(/([0-9]+(?:\.[0-9]{1,2})?)\s*USDT/)
+                : null;
+            this.cueShop.setBalanceUnits(m
+                ? Math.round(Number(m[1]) * 1_000_000)
+                : null);
+        }
         if (this._page) {
             this._page.setBalances({
                 usdt: typeof usdtText === "string" ? usdtText : null,

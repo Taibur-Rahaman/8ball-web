@@ -19,8 +19,8 @@ const profile = read("../ProfileView.js");
 const home = read("../HomeView.js");
 const venues = read("../ProtoVenuesLazy.js");
 
-check("practice/venues no tab bar (chrome.json task pages)",
-    main.includes("[VIEW.PRACTICE]: null") &&
+check("venues no tab bar; practice dock (Step421A1 design L)",
+    main.includes('[VIEW.PRACTICE]: "none"') &&
     main.includes("[VIEW.VENUES]: null"));
 check("spin/profile keep tab bar",
     main.includes('[VIEW.DAILY_SPIN]: "none"') &&
@@ -30,9 +30,10 @@ check("venues back not hidden with tab bar gone",
 check("choose a table title + Play CTA",
     popups.includes('"play-setup": "Choose a table"') &&
     screens.includes('size > 2 ? "Join knockout" : "Play"'));
-check("venue flow mode->players->venue kept",
-    screens.includes("1 · Players") &&
-    screens.includes("2 · Venue / table"));
+check("venue flow kept, step labels removed (420B)",
+    !screens.includes("1 · Players") &&
+    !screens.includes("2 · Venue / table") &&
+    screens.includes("Mode picked. Now swipe"));
 check("spin honest SOON, no fake free spin",
     lazy.includes("Spin coming soon") &&
     lazy.includes('"SPIN · SOON"') &&

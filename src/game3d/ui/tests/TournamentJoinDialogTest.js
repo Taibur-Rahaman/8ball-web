@@ -147,11 +147,12 @@ section("A. the confirmation shows the SERVER's figures");
     check("A6 it shows the player count",
         text.includes("12 of 16 taken"));
 
-    check("A7 it shows the wallet balance",
-        text.includes("Your balance") && text.includes("25"));
+    check("A7 design rows only, no balance row (Step421F1)",
+        !text.includes("Your balance") &&
+        text.includes("Entry, held now"));
 
-    check("A8 and what remains after entry",
-        text.includes("After entry") && text.includes("15.00 USDT"),
+    check("A8 no after-entry row (Step421F1)",
+        !text.includes("After entry"),
         text.slice(0, 400));
 
     check("A9 both actions are offered",
@@ -204,9 +205,7 @@ section("B. the balance is DISPLAYED, never spent");
         !/withdraw|transfer|lockFunds|releaseAmount|escrow/i
             .test(src));
 
-    check("B4 the after-entry figure is display arithmetic only",
-        /Math\.max\(0, this\.availableUnits - this\.feeUnits\)/
-            .test(src) &&
+    check("B4 balance never mutated by the dialog",
         !/this\.availableUnits\s*=\s*this\.availableUnits/.test(src));
 
     // Executed proof: the recorded balance never moves.
@@ -293,9 +292,9 @@ section("C. insufficient balance");
 
     await dialog.show(tournament());
 
-    check("C7 an unreadable balance shows a dash, not zero",
+    check("C7 unreadable balance: no invented figure shown",
         dialog.availableUnits === null &&
-        allText(dialog.element).includes("—"),
+        !allText(dialog.element).includes("Your balance"),
         allText(dialog.element).slice(0, 300));
 
     check("C8 and is NOT treated as insufficient",

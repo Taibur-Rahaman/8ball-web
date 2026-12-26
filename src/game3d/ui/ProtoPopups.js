@@ -56,13 +56,15 @@ import { ensureVenueSwipeCss } from "./venueSwipe.js";
 // synchronously in the constructor - no placeholder flash.
 let loadedScreensModule = null;
 
+// Step422: only screens with a live door are registered.
+// Superseded duplicates (profile/shop/league/venue/friends/
+// invite/promo/timed pops -> full pages) and coins-gated
+// (buy-coins/gift) removed from registry; bodies dormant.
 export const PROTO_POPUP_SCREENS = Object.freeze([
-    "profile-pop", "shop", "cue-detail", "deposit-soon",
-    "wallet-pop", "buy-coins", "mail-drawer", "settings-pop",
-    "menu", "league-pop", "play-setup", "venue", "special",
-    "practice", "season-pop", "event", "promo", "timed",
-    "friends-pop", "collect", "invite-pop", "player",
-    "challenge-join", "challenge-create", "gift"
+    "deposit-soon", "wallet-pop", "mail-drawer",
+    "settings-pop", "menu", "play-setup", "special",
+    "practice", "season-pop", "event", "collect",
+    "player", "challenge-join", "challenge-create"
 ]);
 
 const TITLES = Object.freeze({
@@ -258,6 +260,34 @@ function ensureBatchHCss(doc) {
 .px-popups .p3d-nc-entry button{min-height:48px;height:48px;padding:2px}
 .px-popups .p3d-nc-entry .t{font-size:9.5px}
 .px-popups .px-layer[data-go="challenge-create"] .df .b.q{display:none}
+/* Step421B1 loop: NC landscape fits winner-gets + search
+   above SEND footer. */
+@media (orientation:landscape) and (max-height:560px){
+ .px-popups .p3d-nc{gap:6px 16px!important}
+ .px-popups .p3d-nc-friend{min-height:40px;padding:4px 12px}
+ .px-popups .p3d-nc-search{min-height:36px;height:36px}
+ .px-popups .p3d-nc-entry button{min-height:42px;height:42px}
+ .px-popups .p3d-nc-money{padding:8px 14px}
+ .px-popups .p3d-nc-money .kv{padding:3px 0;font-size:13px}
+ .px-popups .p3d-nc-note{font-size:12px;line-height:1.35}
+ .px-popups .p3d-nc-who{gap:6px}
+ .px-popups .p3d-nc-note{display:none}
+ .px-popups .p3d-nc-money{display:grid;grid-template-columns:1fr 1fr;column-gap:18px}
+ .px-popups .p3d-nc-type button{min-height:36px}
+ .px-popups .p3d-nc-friend .avw{width:34px;height:34px}
+ .px-popups .p3d-nc-top{min-height:44px;padding:2px 14px}
+ .px-popups .p3d-nc-back{width:38px;height:38px}
+ .px-popups .p3d-nc-title{font-size:22px}
+ .px-popups .p3d-nc-friend{min-height:36px}
+ .px-popups .p3d-nc-money .kv{font-size:11px;padding:2px 0;flex-direction:row;justify-content:space-between;align-items:center;gap:6px}
+ .px-popups .p3d-nc-money .kv>*{white-space:nowrap}
+ .px-popups .px-layer[data-go="challenge-create"] .df{padding:8px 16px 10px}
+ .px-popups .px-layer[data-go="challenge-create"] .df .b{min-height:48px}
+ .px-popups .p3d-nc-friend{min-height:32px;padding:2px 12px}
+ .px-popups .p3d-nc-search{min-height:32px;height:32px}
+ .px-popups .p3d-nc-who{gap:4px}
+ .px-popups .p3d-nc-searchlabel{display:none}
+}
 @media (orientation:landscape) and (max-height:560px){
  .px-popups .p3d-nc-top{margin:0 -16px;padding:4px 14px}
  .px-popups .p3d-nc-back{width:38px;height:38px}
@@ -295,6 +325,22 @@ function ensureBatchHCss(doc) {
    entry tiles r12, segment 15/700 Barlow ls normal.
    Server tiers 1/5/25/100 + TYPE + search kept. */
 .px-popups .p3d-nc-stake{font:700 15px Barlow,sans-serif;letter-spacing:normal}
+/* Step421B1 (FinalNewChallengeL): explicit two-column
+   placement - who left, entry/type/money/note right -
+   so Winner gets is never clipped under the SEND footer;
+   friend list scrolls inside its column. */
+@media (orientation:landscape) and (max-height:560px){
+ .px-popups .p3d-nc{grid-template-rows:auto auto auto auto auto auto;align-content:start}
+ .px-popups .p3d-nc-who{grid-column:1;grid-row:3/7;min-height:0;overflow-y:auto;padding-right:2px}
+ .px-popups .p3d-nc-entrywrap{grid-column:2;grid-row:3}
+ .px-popups .p3d-nc-type{grid-column:2;grid-row:4}
+ .px-popups .p3d-nc-money{grid-column:2;grid-row:5}
+ .px-popups .p3d-nc-note{grid-column:2;grid-row:6;margin:0}
+ .px-popups .p3d-nc-money .kv{padding:2px 0}
+ .px-popups .px-layer[data-go="challenge-create"] .db{padding-bottom:10px}
+}
+.px-popups .p3d-nc-entry button{min-height:48px}
+.px-popups .p3d-nc-stake{font-size:17px}
 .px-popups .p3d-nc-entry button{border-radius:12px}
 .px-popups .p3d-nc .sg button{font:700 15px Barlow,sans-serif;letter-spacing:normal;border-radius:12px}
 
@@ -459,7 +505,7 @@ export default class ProtoPopups {
             this.toast(uid ? "UID copied" : "UID is still loading");
             return null;
         }
-        if (!PROTO_POPUP_SCREENS.includes(id)) return null;
+        if (!PROTO_POPUP_SCREENS.includes(id)) { console.warn("[popup] unknown screen", id); return null; }
         if (replace && this.stack.length) this.back();
         // Step 230 M3: remember the opener so back() can
         // restore focus (aria-modal promises it). Captured
@@ -475,6 +521,12 @@ export default class ProtoPopups {
         if (entry.closeButton &&
             typeof entry.closeButton.focus === "function") {
             try { entry.closeButton.focus(); } catch { /* noop */ }
+        }
+        // Step420A (issue 1): opening Choose asks the server
+        // for fresh playing/waiting counts at once; the poll
+        // then keeps the open screen refreshed.
+        if (id === "play-setup") {
+            this.ctx.refreshActivity?.();
         }
         if (this._screensLoaded) {
             entry._dataLoadStarted = true;
@@ -605,9 +657,56 @@ export default class ProtoPopups {
     }
 
 
-    navigate(id) {
+    navigate(id, payload = null) {
         this.closeAll();
-        if (this.ctx.navigate) this.ctx.navigate(id);
+        if (this.ctx.navigate) this.ctx.navigate(id, payload);
+    }
+
+    /**
+     * Step420A (issues 2/3): All Venues is a detour from
+     * Choose, not an exit. The Choose layer stays on the
+     * stack (hidden with the lobby) so Back / a venue pick
+     * returns to it, refreshed from the shared selection.
+     */
+    openAllVenues(entry) {
+        if (entry && entry.local) {
+            if (Number.isInteger(entry.local.venue)) {
+                this.ctx.setVenue?.(entry.local.venue);
+            }
+            if (Number.isInteger(entry.local.size)) {
+                this.ctx.setFormat?.(entry.local.size);
+            }
+        }
+        if (this.ctx.navigate) {
+            this.ctx.navigate("venues-from-choose");
+        }
+    }
+
+    /** Re-render Choose in place when it is the top layer. */
+    refreshPlaySetup() {
+        const entry = this.top();
+        if (!entry || entry.id !== "play-setup" ||
+                entry.local?.animating) {
+            return false;
+        }
+        this.refresh();
+        return true;
+    }
+
+    /**
+     * Step420A: adopt the shared venue/mode (picked in All
+     * Venues) into the preserved Choose layer and repaint
+     * immediately. False when Choose is not open.
+     */
+    syncPlaySetup(venueIndex, size) {
+        const entry = this.stack.find(
+            (e) => e.id === "play-setup");
+        if (!entry) return false;
+        entry.local = { ...(entry.local || {}),
+            venue: venueIndex, size,
+            animating: false };
+        if (this.top() === entry) this.refresh();
+        return true;
     }
 
     _title(entry) {
@@ -668,7 +767,7 @@ export default class ProtoPopups {
                 this.el("button", "p3d-table-all", "ALL VENUES", {
                     type: "button",
                     on: { click: () =>
-                        this.navigate("venues") }
+                        this.openAllVenues(entry) }
                 })
             ])
             : this.el("header", "dh", [

@@ -93,11 +93,27 @@ const TYPE_LABEL = new Map([
     [TransactionType.DEPOSIT, "Deposit"],
     [TransactionType.DEMO_TOPUP, "Demo topup"],
     [TransactionType.WITHDRAW, "Withdrawal"],
-    [TransactionType.MATCH_ENTRY, "Table entry"],
-    [TransactionType.MATCH_WIN, "Match winnings"],
-    [TransactionType.MATCH_REFUND, "Match refund"],
-    [TransactionType.PURCHASE, "Purchase"],
-    [TransactionType.BONUS, "Bonus"]
+    // Step421D1 (Batch D Wallet labels): design words,
+    // and every ledger type the server actually writes -
+    // CHALLENGE_REFUND/SHOP rows were silently dropped
+    // from Activity because they had no label here.
+    [TransactionType.MATCH_ENTRY, "Match entry"],
+    [TransactionType.MATCH_WIN, "Match won"],
+    [TransactionType.MATCH_REFUND, "Match entry returned"],
+    [TransactionType.PURCHASE, "Shop purchase"],
+    [TransactionType.BONUS, "Bonus"],
+    ["CHALLENGE_ENTRY", "Challenge entry"],
+    ["CHALLENGE_WIN", "Challenge won"],
+    ["CHALLENGE_REFUND", "Challenge entry returned"],
+    ["CHALLENGE_STREAK", "Challenge streak"],
+    ["TOURNAMENT_ENTRY", "Tournament entry"],
+    ["MATCH_LOSS", "Match lost"],
+    ["MATCH_STAKE", "Match entry"],
+    ["SHOP_PURCHASE", "Shop purchase"],
+    ["SHOP_SPEND", "Shop purchase"],
+    ["GRANT", "Bonus granted"],
+    ["REVOKE", "Bonus removed"],
+    ["ADMIN_ADJUSTMENT", "Adjustment"]
 ]);
 
 /** Own, enumerable properties only. Never inherited. */
@@ -248,13 +264,20 @@ export function toDisplayTransaction(row) {
     // Field by field, from the allowlist. No spread - a column
     // added to wallet_transactions later must not arrive here on
     // its own.
+    const description = own(row, "description");
     return Object.freeze({
         id,
         type,
-        label: TYPE_LABEL.get(type),
+        label: (type === "SHOP_PURCHASE" ||
+                type === "SHOP_SPEND" ||
+                type === TransactionType.PURCHASE) &&
+            typeof description === "string" &&
+            description.trim()
+            ? description.trim()
+            : TYPE_LABEL.get(type),
         direction: amount < 0 ? DIRECTION.DEBIT : DIRECTION.CREDIT,
         amountUnits: amount,
-        amountText: formatUsdt(amount, { sign: true }),
+        amountText: formatUsdt(amount, { sign: true, fixed2: true }),
         occurredAt: typeof occurredAt === "string" ||
             occurredAt instanceof Date
             ? String(occurredAt)

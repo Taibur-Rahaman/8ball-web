@@ -374,7 +374,7 @@ export const VENUE_SWIPE_CSS = `
  min-height:46px;border-radius:14px;color:#EEF1E8;
  background:rgba(237,239,232,.05)}
 .px .p3d-table-head .h{font-size:28px;flex:1;min-width:0;
- text-transform:none;letter-spacing:0;white-space:nowrap}
+ text-transform:uppercase;letter-spacing:0;white-space:nowrap}
 .px .p3d-table-head .tg{display:none}
 .px .p3d-table-all{flex:none;height:38px;padding:0 10px;
  font:700 12.5px var(--fb);letter-spacing:.08em;
@@ -390,7 +390,7 @@ export const VENUE_SWIPE_CSS = `
  font-size:15px;border-radius:12px}
 .px .p3d-table-format{display:none}
 .px .p3d-table-mode{gap:9px!important;min-height:26px}
-.px .p3d-table-mode .tg{height:26px;font-size:15px;
+.px .p3d-table-mode .tg{height:26px;font-size:15px;text-transform:none;
  font-family:var(--fc);font-weight:800;padding:0 9px}
 .px .p3d-table-mode .lb{font-size:11px;white-space:nowrap}
 .px .p3d-table-mode-note{font-size:11.5px;line-height:1.3;
@@ -404,6 +404,9 @@ export const VENUE_SWIPE_CSS = `
  overflow:visible;background:none;border-radius:18px}
 .px .px-layer[data-go="play-setup"] .vs-card{border-radius:18px}
 .px .px-layer[data-go="play-setup"] .vs-img{height:100%}
+/* Step420A landscape: square crop centred on the dark
+   window; bias to the table/ball side. */
+.px .px-layer[data-go="play-setup"] .vs-card--current .vs-img{object-position:68% 50%}
 .px .px-layer[data-go="play-setup"] .vs-meta{display:none}
 .px .px-layer[data-go="play-setup"] .vs-card--peek .vs-info{
  display:none}
@@ -476,6 +479,14 @@ export const VENUE_SWIPE_CSS = `
   grid-row:1/5}
  .px .p3d-table-players{margin-top:56px}
  .px .p3d-table-players .lb{display:none}
+ /* Step420A (issue 16): the mode badge row is hidden in
+    landscape, so the players row itself carries 1v1. */
+ .px .p3d-table-players[data-format-size="2"]::before{
+  content:"1v1";flex:none;background:#C6FF5A;color:#0B0F05;
+  font:800 14px var(--fc);padding:3px 8px;border-radius:6px}
+ .px .p3d-table-players:not([data-format-size="2"])::before{
+  content:"KNOCKOUT";flex:none;background:#C6FF5A;color:#0B0F05;
+  font:800 12px var(--fc);padding:3px 8px;border-radius:6px}
  .px .p3d-table-players .sg button{min-height:36px;
   font-size:14px}
  .px .p3d-table-mode{display:none}

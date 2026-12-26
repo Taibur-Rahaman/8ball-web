@@ -59,7 +59,7 @@ const home = lobby._protoHome;
 const refs = home.refs;
 check("B1 mode tiles CHALLENGE/KNOCKOUTS/PRACTICE",
     ["CHALLENGE", "KNOCKOUTS", "PRACTICE",
-        "PLAY 1 ON 1", "PLAY NOW"]
+        "PLAY 1v1", "PLAY NOW"]
         .every((l) => allText(home.element).includes(l)) &&
     !allText(home.element).includes("Quick match"));
 check("B2 entry from cheapest tier, 16 tables, fee copy",

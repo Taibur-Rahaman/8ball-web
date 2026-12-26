@@ -67,7 +67,7 @@ console.log("A. the LIVE · WATCH button");
 
 console.log("B. the table, for a watcher");
 check("B1 the exit sheet talks about watching, and promises nothing is forfeited", EXIT_COPY.watch.title === "STOP WATCHING?" && EXIT_COPY.watch.go === "STOP WATCHING" && !/forfeit|pot|settled/i.test(EXIT_COPY.watch.body));
-check("B2 a real match's exit sheet still says what leaving costs", /forfeits the match/.test(EXIT_COPY.match.body) && EXIT_COPY.match.go === "EXIT & FORFEIT");
+check("B2 a real match's exit sheet still says what leaving costs", /forfeits the match/.test(EXIT_COPY.match.body) && EXIT_COPY.match.go === "LEAVE AND LOSE");
 check("B3 watch mode swaps the sheet's words and drops the danger colour", /const copy = this\._watching \? EXIT_COPY\.watch : EXIT_COPY\.match;/.test(hud) && /toggle\("p3d-btn--danger", !this\._watching\)/.test(hud));
 check("B4 a watcher is never shown a stake to lose", /if \(stakeText !== null && !this\._watching\)/.test(hud));
 check("B5 a friend's turn is SHOOTING, never YOUR SHOT: a watcher is in neither seat", (hud.match(/const mine = this\._watching\s*\? false/g) || []).length === 2);

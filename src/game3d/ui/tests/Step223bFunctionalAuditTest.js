@@ -118,20 +118,23 @@ const src = (f) => readFileSync(
         buttons(pop.element, "").every((b) =>
             b.disabled || (b.listeners.click || []).length > 0));
     pop.closeAll();
-    pop.open("buy-coins");
+    // Step422: buy-coins/gift left the popup registry
+    // (coins-gated, no live door while money is OFF) -
+    // opening either is refused outright, stronger than
+    // the old SOON sheet: no packs, prices or Send.
+    const buyLayer = pop.open("buy-coins");
     await tick();
     const buyText = allText(pop.element);
-    check("C4 buy-coins: SOON, no packs or prices",
-        buyText.includes("Not on sale") &&
+    check("C4 buy-coins: no door, no packs or prices",
+        buyLayer === null && !pop.isOpen("buy-coins") &&
         !buyText.includes("2,500") &&
-        !buyText.includes("Popular") &&
-        buttons(pop.element, "SOON")
-            .every((b) => b.disabled));
+        !buyText.includes("Popular"));
     pop.closeAll();
-    pop.open("gift", { id: "f1", username: "ana" });
+    const giftLayer = pop.open("gift",
+        { id: "f1", username: "ana" });
     await tick();
     check("C5 gift off, nothing sent",
-        allText(pop.element).includes("Gifts are off") &&
+        giftLayer === null && !pop.isOpen("gift") &&
         buttons(pop.element, "Send").length === 0);
     pop.closeAll();
     pop.open("player", { id: "a", username: "ana",

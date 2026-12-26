@@ -225,16 +225,18 @@ console.log("\nWAVE 26 PAGES B\n");
     });
     // RE-BASELINED 2026-12-20 (batch B): World tab is
     // labelled Global in FinalChat.
+    // Step421C1: full page is the chat surface by default;
+    // the footer door reads "Back to drawer" in sync.
     check("A20 drawer px + four tabs + full-chat footer",
         drawer.element.className.includes("px") &&
         ["Global", "Club", "Friends", "Challenges"].every(
             (t) => buttons(drawer.element, t).length > 0) &&
-        buttons(drawer.element, "Open full chat").length > 0);
+        buttons(drawer.element, "Back to drawer").length > 0);
     drawer.open("world");
-    buttons(drawer.element, "Open full chat")[0]?.click();
     check("B13 full mode expands to page",
         drawer.fullMode === true &&
-        drawer.element.className.includes("p3d-drawer--full"));
+        drawer.element.className.includes("p3d-drawer--full") &&
+        buttons(drawer.element, "Back to drawer").length > 0);
     drawer.setFullMode(false);
 
     const world = new GlobalChatView({

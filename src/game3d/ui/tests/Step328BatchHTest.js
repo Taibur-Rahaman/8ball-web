@@ -51,9 +51,12 @@ check("avatar hero art capped (148/96/168)",
     /width:148px;height:148px/.test(shared) &&
     /width:96px;height:96px/.test(shared) &&
     /width:168px;height:168px/.test(shared));
+// Waiting page seats now carry the real avatars
+// (myAvatar / opponentAvatar), initials fallback inside
+// protoAvatar; circles unchanged.
 check("lounge seat avatar circles",
     /ms-seat \.avw\{width:52px/.test(shared) &&
-    /protoAvatar\(\s*this\.doc, null, name/.test(lazy));
+    /protoAvatar\(\s*this\.doc,\s*isMe \? \(this\.options\.myAvatar \|\| null\)\s*: \(model\.opponentAvatar \|\| null\),\s*name/.test(lazy));
 check("far-venue deferred img gets transparent placeholder",
     /defer \|\| !url \? placeholder : url/.test(screens) &&
     /data:image\/gif;base64/.test(screens));

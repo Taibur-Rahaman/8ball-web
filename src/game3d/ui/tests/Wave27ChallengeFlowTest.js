@@ -395,7 +395,7 @@ section("F. matchmaking stages");
     text = allText(mm.element);
     check("F3 opponent found stage, entry held tag, cancel off",
         mm.stage === 1 &&
-        mm.titleEl.textContent.includes("1 ON 1") &&
+        mm.titleEl.textContent.includes("1v1") &&
         text.includes("Entry held") &&
         mm.cancelButton.disabled === true);
     mm.setFound(true);
@@ -548,8 +548,12 @@ function settled(winnerId, over = {}) {
     });
     view.show(settled(THEM));
     const text = allText(view.element);
+    // Step421E1 loss verdict names the masked winner
+    // ("WIN### WON THIS ONE"), never the raw username.
     check("G8 defeat is calm: final stage, honest loss, no coins",
-        view.sequenceStage === 2 && text.includes("LOSS") &&
+        view.sequenceStage === 2 &&
+        text.includes("WIN### WON THIS ONE") &&
+        !text.includes("Winner") &&
         text.includes("Your entry went to the winner") &&
         text.includes("-10.00 USDT") &&
         !text.includes("Prize credited") &&

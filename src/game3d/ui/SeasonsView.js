@@ -184,6 +184,18 @@ const CSS = `
  .px.p3d-seasons .trk2{
   grid-template-columns:repeat(4,minmax(0,1fr))!important}
 }
+/* Step421F1: tier names on the track bars; landscape
+   compact so tier cards clear the bottom nav. */
+.px.p3d-seasons .tier .no{font-size:12px;letter-spacing:.14em;
+ font-weight:900;text-align:center}
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-seasons .p3d-seasons__body{gap:8px;
+  padding-bottom:calc(var(--p3d-pagenav-clear,96px) + 10px)}
+ .px.p3d-seasons .rw{min-height:78px;padding:6px 8px}
+ .px.p3d-seasons .p3d-seasons__tier-frame{
+  width:2em!important;height:2em!important}
+ .px.p3d-seasons .tier .no{padding:5px 4px}
+}
 
 `;
 
@@ -592,7 +604,7 @@ export default class SeasonsView {
             const done = tierIndex > i;
             const cell = el("div",
                 `tier${mine ? " cur" : done ? " done" : ""}`);
-            cell.appendChild(el("span", "no", String(i + 1)));
+            cell.appendChild(el("span", "no", tier));
             const rw = el("div",
                 `rw cut c ce p3d-seasons__reward` +
                 (mine ? " cl p3d-seasons__reward--mine" : ""));
@@ -634,7 +646,6 @@ export default class SeasonsView {
             rw.appendChild(el("span",
                 "t sm m p3d-seasons__line p3d-seasons__dim",
                 rewardText(rewards[tier])));
-            if (done) rw.appendChild(protoTag(this.doc, "Passed", "m"));
             cell.appendChild(rw);
             track.appendChild(cell);
         });

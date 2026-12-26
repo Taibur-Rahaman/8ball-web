@@ -27,7 +27,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import PocketFlash, {
-    FLASH_MS, FLASH_COLOR, nearestHole
+    FLASH_MS, BURST_MS, BURST_COUNT, FLASH_COLOR, nearestHole
 } from "../PocketFlash.js";
 import ImpactListener from "../../audio/ImpactListener.js";
 import GameplayHUD, { freshlyPotted } from "../GameplayHUD.js";
@@ -144,8 +144,9 @@ const ballAt = (number, hole) => ({
     const made = flash.pocket(ballAt(5, corner));
     const ring = made && made.mesh;
 
-    check("A2 one ring, at the pocket the ball went into",
-        scene.objects.length === 1 && ring &&
+    check("A2 ring + small burst, at the pocket the ball went into",
+        scene.objects.length === 2 && ring && made.burst &&
+        made.burst.geometry.attributes.position.count === BURST_COUNT &&
         ring.position.x === corner.x && ring.position.z === corner.z &&
         nearestHole(holes, corner.x * 0.98, corner.z * 0.98) === corner);
 
@@ -165,11 +166,11 @@ const ballAt = (number, hole) => ({
 
     check("A4 halfway: wider and fainter",
         ring.scale.x > startScale && ring.material.opacity < startOpacity &&
-        scene.objects.length === 1,
+        scene.objects.length === 2,
         `${startScale.toFixed(3)} -> ${ring.scale.x.toFixed(3)}, ` +
         `${startOpacity} -> ${ring.material.opacity.toFixed(3)}`);
 
-    frames.step(FLASH_MS);
+    frames.step(BURST_MS);
 
     check("A5 done: out of the scene, its material freed, the loop stopped",
         scene.objects.length === 0 && disposed === 1 &&
@@ -484,10 +485,9 @@ section("G. main3d.js: off the table from boot, then with the view");
     // pot, so the impact listener is built with sound and haptics
     // only. Comments may still name the module; code may not.
     const code = main.replace(/\/\/.*$/gm, "");
-    check("G3 no ring on a pot: the game builds no PocketFlash and " +
-        "gives the impact listener no visual",
-        !/PocketFlash/.test(code) &&
-        /new ImpactListener\(\{\s*sound: gameSound,\s*haptics\s*\}\)/.test(code));
+    check("G3 Step420C: small pocket burst wired as impact effects",
+        /new PocketFlash\(\{ scene: pool\.scene \}\)/.test(code) &&
+        /effects: new PocketFlash/.test(code));
 }
 
 console.log(`\n  ${passed} passed, ${failed} failed\n`);

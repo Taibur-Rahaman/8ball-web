@@ -648,7 +648,7 @@ const withHistory = panelFor(
 check("F0 NON-VACUITY: the panel really rendered content",
     withHistory.text.includes("Deposit") &&
     withHistory.text.includes("Withdrawal") &&
-    withHistory.text.includes("Table entry") &&
+    withHistory.text.includes("Match entry") &&
     withHistory.text.length > 120,
     `${withHistory.text.length} chars rendered`);
 
@@ -808,7 +808,7 @@ check("I2 a successful load renders server values",
         const text = allText(await panel.load());
 
         return text.includes("5.00") &&
-            text.includes("Match winnings");
+            text.includes("Match won");
     })(),
     "NON-VACUITY for I1");
 
@@ -1235,10 +1235,11 @@ check("L9 BACK, logo-Home, DEPOSIT and WITHDRAW are the only controls that do an
             }
         });
 
-        // Wave 26 B6: DEPOSIT and WITHDRAW (live) plus the five
-        // history filter segments (Step411 adds Bonus); Step396 adds logo-Home
-        // click+keydown. Nothing else listens.
-        return backs === 2 && others === 9;
+        // Wave 26 B6: DEPOSIT and WITHDRAW (live); Step396 adds
+        // logo-Home click+keydown. Step421D1 (Batch D Wallet P2):
+        // design Activity is a plain list - the five filter
+        // segments are gone, so 4 other listeners remain.
+        return backs === 2 && others === 4;
     })(),
     "BACK, DEPOSIT and WITHDRAW are the only controls that do anything");
 

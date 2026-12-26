@@ -409,6 +409,28 @@ const CSS = `
   background:transparent; color:#c6ff5a; }
 .px .p3d-wallet__limitrow { align-items:center; }
 
+/* Step421D1 (Batch D Wallet P2): compact balance card
+   (Cash/Bonus/Held one stat row, one-line notes) and no
+   filter tabs, so Activity + Limits row sit in the fold
+   P and L (dock hidden on Wallet). Bonus stays separate
+   and non-withdrawable, in words. */
+.px .p3d-wallet__stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;grid-column:1/-1}
+.px .p3d-wallet__stat{display:flex;flex-direction:column;gap:2px;min-width:0}
+.px .p3d-wallet__stat .t{font-size:11.5px;line-height:1.25}
+.px .p3d-wallet__stat .h{font-size:15px}
+.px .p3d-wallet__balance-card{row-gap:8px;padding:14px}
+.px .p3d-wallet__total{font-size:48px}
+.px .p3d-wallet__reason,.px .p3d-wallet__bonus-note{grid-column:1/-1;font-size:12px;line-height:1.4}
+.px .p3d-wallet__history{max-height:none}
+@media (min-width:700px){
+.px .p3d-wallet{grid-template-areas:"top sec" "top history" "limit history" "email history"}
+.px .p3d-wallet__history{max-height:calc(100dvh - 170px)}
+}
+@media (orientation:landscape) and (max-height:560px){
+.px .p3d-wallet__total{font-size:40px}
+.px .p3d-wallet__actions .b{min-height:44px}
+.px .p3d-wallet__history .li{min-height:46px}
+}
 `;
 
 export function ensureStyle(doc) {
@@ -869,6 +891,7 @@ export default class WalletPanel {
             balanceError.setAttribute?.("role", "alert");
             usdtCard.appendChild(balanceError);
         } else {
+            const stats = el("div", "p3d-wallet__stats");
             for (const [label, value] of [
                 ["Cash \u00b7 withdrawable",
                     twoDecimalUsdt(balance.availableUnits)
@@ -880,12 +903,12 @@ export default class WalletPanel {
                     twoDecimalUsdt(balance.lockedUnits)
                         .replace(/ USDT$/, "")]
             ]) {
-                const kv = el("div", "kv");
-                const v = el("span", "h", value);
-                setVar(v, "--z", "1.6em");
-                kv.append(el("span", "t m", label), v);
-                usdtCard.appendChild(kv);
+                const kv = el("div", "p3d-wallet__stat");
+                kv.append(el("span", "t m", label),
+                    el("span", "h", value));
+                stats.appendChild(kv);
             }
+            usdtCard.appendChild(stats);
         }
 
         const actions = el("div", "gd2 p3d-wallet__actions");
@@ -908,9 +931,8 @@ export default class WalletPanel {
                     "our team; the amount is held until then."
                 : "Withdrawals are not open yet.")));
         usdtCard.appendChild(el("span", "t sm m p3d-wallet__bonus-note",
-            "Bonus balance is for playing only \u2014 it can never " +
-            "be withdrawn. Winnings from bonus stakes are paid " +
-            "to your cash balance."));
+            "Bonus is for playing only \u2014 it can never be " +
+            "withdrawn. Winnings from bonus stakes go to cash."));
         two.appendChild(usdtCard);
 
         const coinsCard = el("div", "cut pad c");
@@ -1009,27 +1031,10 @@ export default class WalletPanel {
         activitySec.className += " p3d-wallet__activity-sec";
         root.appendChild(activitySec);
 
-        const seg = el("div", "r p3d-wallet__filter");
-        const sg = el("div", "sg");
+        // Step421D1: no filter tabs (design Activity is a
+        // plain list; tabs ate the fold). All rows show.
+        this._txFilter = "All";
         this._txButtons = {};
-        for (const name of ["All", "Matches", "Deposit", "Withdraw", "Bonus"]) {
-            const b = el("button",
-                name === this._txFilter ? "on" : "", name);
-            b.type = "button";
-            b.addEventListener("click", () => {
-                this._txFilter = name;
-                for (const [n, node] of
-                    Object.entries(this._txButtons)) {
-                    node.className = n === name ? "on" : "";
-                }
-                this._paintHistory();
-            });
-            this._txButtons[name] = b;
-            sg.appendChild(b);
-        }
-        seg.appendChild(sg);
-        root.appendChild(seg);
-
         this._historyList = el("div", "lst p3d-wallet__history");
         this._historyModel = history;
         root.appendChild(this._historyList);

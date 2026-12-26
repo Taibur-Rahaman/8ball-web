@@ -137,18 +137,18 @@ const roving = (buttons, onIndex) => buttons.every((b, i) =>
     });
     const head = view._page.tabEls.slice(0,
         view._page.tabEls.length / 2);
-    // No league client: the board opens on "All time" (index 1).
+    // Step420D: the board opens on "This week" (index 0).
     check("D1 shared panel wired to the selected tab",
         view.bodyEl.getAttribute("role") === "tabpanel" &&
-        view.bodyEl.id === head[1].getAttribute("aria-controls") &&
-        view.bodyEl.getAttribute("aria-labelledby") === head[1].id &&
-        roving(head, 1) &&
+        view.bodyEl.id === head[0].getAttribute("aria-controls") &&
+        view.bodyEl.getAttribute("aria-labelledby") === head[0].id &&
+        roving(head, 0) &&
         head.every((b) => b.getAttribute("aria-controls") ===
             view.bodyEl.id));
-    key(head[1], "ArrowRight");
+    key(head[0], "ArrowRight");
     check("D2 arrow re-labels the shared panel",
-        view.bodyEl.getAttribute("aria-labelledby") === head[2].id &&
-        roving(head, 2));
+        view.bodyEl.getAttribute("aria-labelledby") === head[1].id &&
+        roving(head, 1));
 }
 
 // E. View-local tablists with persistent panes.

@@ -24,7 +24,8 @@
 import {
     ensureProtoTheme, watchProtoFit
 } from "./protoTheme.js";
-import { paintAvatar } from "./avatars.js";
+import { paintAvatar, isAvatar } from "./avatars.js";
+import { slotUrl, guardBrandImage } from "./branding.js";
 import { initialsFor } from "./initials.js";
 import { tabUid, paintTab, wireTabKeys } from "./tablist.js";
 
@@ -543,13 +544,45 @@ export function protoEmpty(doc, icon, title, sub, button = null) {
  * the player's real emblem (or initials).
  */
 export function protoAvatar(doc, avatarId, username, sizeEm = 4,
-    level = null) {
+    level = null, fallback = null) {
     const wrap = pel(doc, "span", "avx");
     const frame = pel(doc, "span", "cut avw");
     setVar(frame, "--s",
         `${safeIconSize(sizeEm, 4, 16)}em`);
     const face = pel(doc, "i", "av");
-    paintAvatar(face, avatarId, initialsFor(username));
+    // Step421B1: avatar ART, not bare initials - the player's
+    // real emblem when they picked one; else the caller's
+    // design fallback (branding slot for "you", a generic
+    // emblem for a seat with no chosen avatar); initials
+    // only when no art exists at all. An explicitly chosen
+    // "initials" avatar stays initials.
+    const slot = fallback && fallback.slot;
+    const url = !isAvatar(avatarId) && avatarId !== "initials" &&
+        slot ? slotUrl(slot) : null;
+    if (url) {
+        const img = pel(doc, "img", "p3d-ava-img");
+        img.setAttribute?.("src", url);
+        img.setAttribute?.("alt", "");
+        img.setAttribute?.("loading", "lazy");
+        img.setAttribute?.("decoding", "async");
+        img.setAttribute?.("data-brand-slot", slot);
+        guardBrandImage(img, slot, doc);
+        img.style.width = "100%";
+        img.style.height = "100%";
+        img.style.objectFit = "cover";
+        img.style.borderRadius = "50%";
+        img.style.display = "block";
+        face.textContent = "";
+        face.appendChild(img);
+        face.classList?.add?.("p3d-ava-art");
+    } else if (!isAvatar(avatarId) &&
+            avatarId !== "initials" &&
+            fallback && fallback.emblem) {
+        paintAvatar(face, fallback.emblem,
+            initialsFor(username));
+    } else {
+        paintAvatar(face, avatarId, initialsFor(username));
+    }
     frame.appendChild(face);
     wrap.appendChild(frame);
     if (level !== null && level !== undefined) {

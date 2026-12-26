@@ -62,7 +62,9 @@ export function matchInfoFor({ entryFeeUnits = null, session = null } = {}) {
         return {
             tag: [size ? `${size}X` : "KNOCKOUT", stage].filter(Boolean).join(" · "),
             prizeLabel: prize > 0 ? "Champion receives" : null,
-            prizeText: prize > 0 ? formatUsdt(prize) : null
+            prizeText: prize > 0 ? formatUsdt(prize) : null,
+            entryText: formatUsdt(fee, { fixed2: true }),
+            opponentGetsText: null
         };
 
     }
@@ -78,7 +80,10 @@ export function matchInfoFor({ entryFeeUnits = null, session = null } = {}) {
     return {
         tag: "2X MATCH",
         prizeLabel: prize > 0 ? "Winner gets" : null,
-        prizeText: prize > 0 ? formatUsdt(prize) : null
+        prizeText: prize > 0 ? formatUsdt(prize) : null,
+        entryText: formatUsdt(fee, { fixed2: true }),
+        opponentGetsText: prize > 0
+                ? formatUsdt(prize, { fixed2: true }) : null
     };
 
 }

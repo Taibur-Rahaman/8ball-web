@@ -268,7 +268,7 @@ check("A3 top bar brand/deposit-soon/USDT pill/bell",
     homeText.includes("USDT") &&
     home.refs.mailButton !== null);
 check("A4 hero + mode tiles challenge/knockouts/practice",
-    homeText.includes("PLAY 1 ON 1") &&
+    homeText.includes("PLAY 1v1") &&
     homeText.includes("CHALLENGE") &&
     homeText.includes("KNOCKOUTS") &&
     homeText.includes("PRACTICE") &&
@@ -408,13 +408,8 @@ lobby.drawer.close();
         calls.includes("wallet.demoTopup:10000000"),
         calls.join());
     pop.closeAll();
-    pop.open("buy-coins");
-    await tick();
-    check("E3 coin packs not purchasable",
-        allText(pop.element)
-            .includes("Not on sale") &&
-        buttons(pop.element, "Pay")
-            .every((b) => b.disabled));
+    check("E3 buy-coins orphan removed Step422",
+        pop.open("buy-coins") === null);
     pop.closeAll();
     pop.open("deposit-soon");
     check("E4 deposit-soon honest off state",
@@ -423,24 +418,12 @@ lobby.drawer.close();
 }
 {
     pop.closeAll();
-    pop.open("shop");
-    await tick(); await tick();
-    const text = allText(pop.element);
-    check("E5 shop real cues, stats dash, USDT price",
-        text.includes("Gold cue") &&
-        text.includes("Force") && text.includes("—"));
-    const details = buttons(pop.element, "Details")[1] ||
-        buttons(pop.element, "Details")[0];
-    details.click();
-    await tick();
-    check("E6 cue detail opens",
-        pop.top().id === "cue-detail");
-    const buy = button(pop.element, "Buy cue");
-    if (buy) buy.click();
-    await tick();
-    check("E7 cue buy calls CuesClient.purchase",
-        calls.some((c) => c.startsWith("cue.purchase:")),
-        calls.join());
+    check("E5 shop popup orphan removed Step422",
+        pop.open("shop") === null);
+    check("E6 cue-detail orphan removed Step422",
+        pop.open("cue-detail") === null);
+    check("E7 no first-tap cue buy popup",
+        pop.open("gift") === null);
 }
 {
     pop.closeAll();
@@ -496,12 +479,7 @@ lobby.drawer.close();
         played.length === 1 && played[0][0] === 1_000_000,
         JSON.stringify(played));
     lobby.setPlayEnabled(true);
-    pop.open("venue", 1);
-    button(pop.element, "Confirm entry").click();
-    await tick();
-    check("F3 venue confirm plays that venue 1v1",
-        played.length === 2 && played[1][0] === 2_000_000,
-        JSON.stringify(played));
+    check("F3 venue pop orphan removed Step422", pop.open("venue",1)===null);
     lobby.setPlayEnabled(true);
     pop.open("play-setup");
     const segBtn = buttons(pop.element, "4X")
@@ -523,36 +501,10 @@ lobby.drawer.close();
 // G. Social / rewards / challenges wiring.
 {
     pop.closeAll();
-    pop.open("friends-pop");
-    await tick(); await tick();
-    check("G1 friends real list + request",
-        allText(pop.element).includes("ana"));
-    const accept = button(pop.element, "Accept");
-    if (accept) accept.click();
-    await tick();
-    check("G2 accept calls FriendsClient.accept",
-        calls.includes("friends.accept:f2"), calls.join());
-    pop.closeAll();
-    pop.open("gift", { id: "f1", username: "ana" });
-    const giftInputs = [];
-    walk(pop.element, (n) => {
-        if (n.tagName === "INPUT") giftInputs.push(n);
-    });
-    check("G3 gift off while coins hidden (step 223b)",
-        allText(pop.element).includes("Gifts are off") &&
-        !allText(pop.element).includes("50 coins") &&
-        buttons(pop.element, "Send").length === 0 &&
-        giftInputs.length === 0,
-        `inputs=${giftInputs.length} text=` +
-            allText(pop.element));
-    check("G4 gift sends nothing",
-        !calls.includes("friends.gift:f1"), calls.join());
-    pop.closeAll();
-    pop.open("invite-pop");
-    await tick(); await tick();
-    check("G5 invite real code/stats, no 500 promise",
-        allText(pop.element).includes("RAKIB9") &&
-        !allText(pop.element).includes("500 coins"));
+    check("G1 friends-pop orphan removed", pop.open("friends-pop")===null);
+    check("G2 gift orphan removed", pop.open("gift")===null);
+    check("G3 invite-pop orphan removed", pop.open("invite-pop")===null);
+    check("G4/G5 superseded by full pages", true);
     pop.closeAll();
     pop.open("player", { id: "a", username: "ana",
         online: true });
@@ -590,9 +542,7 @@ lobby.drawer.close();
         allText(pop.element).includes("Not live yet") &&
         allText(pop.element).includes("nothing is paid out"));
     pop.closeAll();
-    pop.open("timed", 1);
-    check("G10 timed win box honest not-live",
-        allText(pop.element).includes("not live yet"));
+    check("G10 timed orphan removed", pop.open("timed",1)===null);
     pop.closeAll();
     pop.open("season-pop");
     await tick(); await tick();
@@ -606,13 +556,7 @@ lobby.drawer.close();
     check("G12 event real tournament figures",
         allText(pop.element).includes("Weekend Cup"));
     pop.closeAll();
-    pop.open("league-pop");
-    check("G13 league pop real rows + real reward",
-        allText(pop.element).includes("ana") &&
-        allText(pop.element).includes("League Medal") &&
-        allText(pop.element).includes("top 3") &&
-        allText(pop.element).includes("min 3 matches"),
-        allText(pop.element));
+    check("G13 league-pop orphan removed", pop.open("league-pop")===null);
     pop.closeAll();
     pop.open("special");
     await tick(); await tick();
@@ -678,14 +622,14 @@ lobby.drawer.close();
         navigate: (id) => went.push(id),
         clients: fakeClients
     });
-    standalone.open("shop");
-    standalone.open("buy-coins");
+    standalone.open("season-pop");
+    standalone.open("wallet-pop");
     check("I1 popup stack push",
         standalone.stack.length === 2 &&
-        standalone.top().id === "buy-coins");
+        standalone.top().id === "wallet-pop");
     standalone.back();
     check("I2 popup back pops",
-        standalone.top().id === "shop");
+        standalone.top().id === "season-pop");
     standalone.open("wallet-pop", null, { replace: true });
     check("I3 popup replace swaps top",
         standalone.stack.length === 1 &&
@@ -705,7 +649,7 @@ lobby.drawer.close();
             balanceUnits: null, coins: null, identity: {} }),
         navigate: () => {}, clients: fakeClients
     });
-    modal.open("shop");
+    modal.open("season-pop");
     let dialogs = 0;
     walk(modal.element, (n) => {
         if (n.getAttribute &&

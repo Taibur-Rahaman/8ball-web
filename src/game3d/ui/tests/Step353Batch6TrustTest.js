@@ -80,7 +80,7 @@ const settledWin = {
         authClient: { userId: ME },
         document: makeDocument(),
         playAgainInfo: () => ({
-            table: "1 ON 1 · Downtown London", fee: "2 USDT" }),
+            table: "1v1 · Downtown London", fee: "2 USDT" }),
         onLimits: () => { limits += 1; },
         reducedMotion: true
     });
@@ -89,7 +89,7 @@ const settledWin = {
     const venue = one(view.element, "p3d-result__venue");
     check("A2 venue pill reverses lobby table to venue · mode",
         venue && allText(venue).includes(
-            "Downtown London · 1 ON 1"), text.slice(0, 200));
+            "Downtown London · 1v1"), text.slice(0, 200));
     check("A3 opponent masked first-3 + ###",
         text.includes("Rah###") && !text.includes("RahimUddin"));
     check("A4 YOU GET breakdown from server figures only",
@@ -156,7 +156,7 @@ section("B. Loss: dark care cards, footer, no solid lime");
         balanceUnits: 42_000_000,
         today: { matches: 5, minutes: 42,
             netUnits: -4_000_000 },
-        venueName: "SYDNEY HARBOUR LOUNGE · 1 ON 1",
+        venueName: "SYDNEY HARBOUR LOUNGE · 1v1",
         rematchFeeText: "2 USDT"
     });
     const text = allText(view.element);
@@ -196,7 +196,7 @@ section("C. FairPlay task page, 120s kept");
     check("C1 brand row + wallet pill + title",
         text.includes("8BALL") &&
         text.includes("12.40 USDT") &&
-        text.includes("Fair play"));
+        text.includes("FAIR PLAY"));
     check("C2 120 seconds kept, no 90 seconds",
         text.includes("120") && !text.includes("90 seconds"));
     const order = ["The server plays every shot",
@@ -215,7 +215,7 @@ section("C. FairPlay task page, 120s kept");
 }
 
 // ============================================================
-section("D. Settings reorder, white knob, SOON not faked");
+section("D. Settings reorder, white knob, wired (420B)");
 // ============================================================
 
 {
@@ -241,14 +241,19 @@ section("D. Settings reorder, white knob, SOON not faked");
         order.every((v, i) => v >= 0 &&
             (i === 0 || v > order[i - 1])),
         JSON.stringify(order));
+    // Step420B issue 11 supersedes SOON: every design
+    // control is backed, toggles ON, Auto/Full selected.
     const soonRows = findByClass(view.element,
         "p3d-settings__row--soon");
-    check("D2 missing controls shown SOON (5 rows)",
-        soonRows.length >= 5, String(soonRows.length));
-    check("D3 phone alerts honest note",
-        text.includes("Phone alerts are not available yet."));
-    check("D4 no masked email / muted count / NEW invented",
-        !/@/.test(text) && !/\bNEW\b/.test(text));
+    check("D2 no SOON rows remain (420B wired)",
+        soonRows.length === 0 && !text.includes("SOON"),
+        String(soonRows.length));
+    check("D3 phone alerts are real toggles, ON",
+        text.includes("Challenges and friend requests") &&
+        text.includes("Your knockout match is ready") &&
+        !text.includes("Phone alerts are not available yet."));
+    check("D4 no masked email; design NEW badge present",
+        !/@/.test(text) && /\bNEW\b/.test(text));
     const css = read("../SettingsView.js");
     check("D5 white toggle knob both states",
         /p3d-settings__switch[^}]*::after[^}]*background:#fff/
@@ -256,7 +261,7 @@ section("D. Settings reorder, white knob, SOON not faked");
         css.includes("background:#fff"));
     check("D6 dock-cover padding present",
         css.includes("118px") && css.includes("92px"));
-    check("D7 SOON controls never fake-saved (no patch)",
+    check("D7 rendering alone saves nothing (no patch)",
         patches.length === 0);
 }
 
@@ -290,7 +295,7 @@ section("E. History split, Report unstick, Help, Stats, Install");
         text.includes("120 seconds") &&
         !text.includes("90 seconds"));
     const order = ["Message support", "Match history",
-        "Fair play", "Report a problem", "Terms and privacy"]
+        "Fair play"] /* Step421E1 design three */
         .map((s) => text.indexOf(s));
     check("E6 Help link order design-first",
         order.every((v, i) => v >= 0 &&

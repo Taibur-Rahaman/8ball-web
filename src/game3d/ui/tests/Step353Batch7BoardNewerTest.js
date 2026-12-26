@@ -114,10 +114,12 @@ section("E. Withdraw/Break honest SOON sheets");
         /confirm\.disabled = true/.test(l) &&
         l.includes("START A 24-HOUR BREAK") ||
         l.includes("24-HOUR"));
+    // Break sheet copy uses a straight apostrophe
+    // ("A break can't be ended early."); pin both rows
+    // (the old || precedence let either half pass alone).
     check("E4 break sheet rows + cannot end early",
         l.includes("Paid matches and knockouts") &&
-        l.includes("can\\u2019t be ended early") ||
-        l.includes("can’t be ended early"));
+        l.includes("can't be ended early"));
 }
 
 section("F. KoResult real-only");
@@ -207,13 +209,12 @@ section("I. FeedbackSpec graded callout");
             breakAndRun: true });
     const miss = buildShotMessage(
         { ...base, lastShotPotted: [] });
-    check("I1 levels 1/2/3/4 + miss 0",
-        one.level === 1 && two.level === 2 &&
+    check("I1 Step420C: ordinary pot no banner; levels 2/3/4 + miss 0",
+        one === null && two.level === 2 &&
         bank.level === 3 && bank.title === "BANK SHOT" &&
         run.level === 4 && miss.level === 0);
     check("I2 durations graded",
-        one.ms === 700 && two.ms === 900 &&
-        run.ms === 1600);
+        two.ms === 900 && run.ms === 1600);
     const hud = read("../GameplayHUD.js");
     const theme = read("../arenaTheme.js");
     check("I3 burst + big ball numbers surface",

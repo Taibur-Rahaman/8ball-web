@@ -495,10 +495,10 @@ section("reset clears credentials from the DOM");
     view.reset();
 
     check(
-        "R1 inputs cleared and button re-enabled",
+        "R1 inputs cleared, button disabled until valid (Step421F1)",
         view.identifierInput.value === "" &&
         view.passwordInput.value === "" &&
-        view.submitButton.disabled === false
+        view.submitButton.disabled === true
     );
 }
 

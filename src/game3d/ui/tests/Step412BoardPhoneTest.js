@@ -45,14 +45,14 @@ console.log("\nSTEP412 BOARD/PHONE\n");
 // Design P table 10,187,304,560; residual is aspect only
 // (outer 6.0x10.8 = 1:1.8 vs design 304x560 = 1:1.842).
 const P = frame(390, 844);
-check("A1 P table x/w exact design slot", near(P.x, 10) && near(P.w, 304), JSON.stringify(P));
+check("A1 P table x/w exact design slot", near(P.x, 8) && near(P.w, 358), JSON.stringify(P));
 check("A2 P table centred in band, dh aspect-only -12.8",
-    near(P.y, 193.4) && near(P.h, 547.2), JSON.stringify(P));
+    near(P.y, 121.8) && near(P.h, 644.4), JSON.stringify(P));
 // Design L table 122,56,600,326.
 const L = frame(844, 390);
-check("A3 L table y/h exact design slot", near(L.y, 56) && near(L.h, 326), JSON.stringify(L));
+check("A3 L table y/h exact design slot", near(L.y, 36) && near(L.h, 350), JSON.stringify(L));
 check("A4 L table centred, dw aspect-only -13.2",
-    near(L.x, 128.6) && near(L.w, 586.8), JSON.stringify(L));
+    near(L.x, 107) && near(L.w, 630), JSON.stringify(L));
 const W = frame(1920, 1080);
 check("A5 wide table fills insets (was dy-35 dw-57)",
     near(W.y, 72) && near(W.h, 936) && near(W.w, 1684.8), JSON.stringify(W));

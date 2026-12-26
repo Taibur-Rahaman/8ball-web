@@ -696,7 +696,7 @@ textarea:focus-visible, [role="button"]:focus-visible,
         width: auto; transform: none; justify-content: space-between; gap: 0;
     }
     .p3d-player {
-        width: min(150px, calc(50% - 37px)); padding: 5px 6px 6px 5px; border-radius: 14px;
+        width: min(158px, calc(50% - 30px)); padding: 4px 6px 5px 5px; border-radius: 14px;
         background: linear-gradient(180deg, rgba(26,36,20,0.97), rgba(8,11,7,0.97));
         border: 1px solid rgba(255,255,255,0.10);
         box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), 0 10px 22px rgba(0,0,0,0.6);
@@ -707,14 +707,14 @@ textarea:focus-visible, [role="button"]:focus-visible,
     }
     .p3d-player__top { flex-wrap: nowrap; gap: 7px; align-items: flex-start; }
     .p3d-player__avatar {
-        width: 36px; height: 36px; border-radius: 10px; font: 800 14px/1 ${DISPLAY};
+        width: 32px; height: 32px; border-radius: 9px; font: 800 13px/1 ${DISPLAY};
         background: radial-gradient(circle at 35% 25%, #4c5747 0%, #222a1f 55%, #0e120c 100%);
         border: 1px solid #3a4a30; color: ${LIME};
     }
-    .p3d-player__name { font: 800 15px/1 ${DISPLAY}; letter-spacing: 0; padding-top: 3px; }
+    .p3d-player__name { font: 800 14px/1 ${DISPLAY}; letter-spacing: 0; padding-top: 3px; }
     .p3d-player__turn { display: none; }
     .p3d-player__status {
-        display: block; margin: -17px 0 0 43px; min-height: 11px;
+        display: block; margin: -15px 0 0 39px; min-height: 11px;
         font: 700 10.5px/1 ${DISPLAY}; letter-spacing: 0; color: #8A9285;
         white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
@@ -723,10 +723,10 @@ textarea:focus-visible, [role="button"]:focus-visible,
     .p3d-player__of { color: #7E8779; }
     /* "4/7" says it; the word did not fit the card. */
     .p3d-player__potted { display: none; }
-    .p3d-player__chips { display: flex; gap: 2px; margin-top: 5px; }
+    .p3d-player__chips { display: flex; gap: 2px; margin-top: 4px; }
     .p3d-player:nth-child(2) .p3d-player__top { flex-direction: row-reverse; }
     .p3d-player:nth-child(2) .p3d-player__name { text-align: right; }
-    .p3d-player:nth-child(2) .p3d-player__status { margin: -17px 43px 0 0; text-align: right; }
+    .p3d-player:nth-child(2) .p3d-player__status { margin: -15px 39px 0 0; text-align: right; }
     .p3d-player:nth-child(2) .p3d-player__chips { justify-content: flex-end; }
     .p3d-player:nth-child(2) .p3d-player__avatar {
         background: radial-gradient(circle at 35% 25%, #6b5a2e 0%, #3a2f17 55%, #1a140a 100%);
@@ -1635,7 +1635,10 @@ button.p3d-board__tab.p3d-board__tab--current { cursor: default; }
 @media (orientation: landscape) and (min-width: 700px),
        (min-width: 1000px) {
     .ms-head, .mp-head { flex-wrap: wrap; row-gap: 6px; }
-    .ms-head::before, .mp-head::before {
+    /* Step421A1: pages with a real topbar brand (Goals,
+       Spin, Practice) must not get a second wordmark. */
+    .ms-page:not(:has(.ms-topbar)) .ms-head::before,
+    .mp-page:not(:has(.mp-topbar)) .mp-head::before {
         content: "8BALLX"; flex: 1 0 100%;
         font: italic 900 24px/1 var(--arena-font-display);
         letter-spacing: 0.04em; color: #EEF1E8; }
@@ -2008,7 +2011,7 @@ html,body{background:radial-gradient(90% 34% at 50% -4%,rgba(255,214,140,.11),rg
  #app .px.p3d-power{top:calc(337px + env(safe-area-inset-top,0px));height:288px}
  #app .p3d-fineaim{bottom:calc(97px + env(safe-area-inset-bottom,0px))}
  #app .px.p3d-call__called{right:10px;height:51px}
- #app .px.p3d-hud .p3d-practice-tag{display:none}
+ #app .px.p3d-hud .p3d-practice-tag{display:none!important}
 }
 @media (orientation:landscape) and (max-height:520px){
  #app .px.p3d-hud .p3d-player{flex:0 1 auto;max-width:264px;margin-top:0;margin-bottom:0}
@@ -2282,6 +2285,85 @@ html,body{background:radial-gradient(90% 34% at 50% -4%,rgba(255,214,140,.11),rg
  #app .px.p3d-hud .p3d-banner__detail{font-size:16px}
  #app .px.p3d-hud .p3d-strip{height:54px;width:min(440px,36vw);font-size:15px}
  #app .px.p3d-hud .p3d-sound{top:188px;right:24px;width:52px;height:52px}
+}
+
+/* ---- Step420C gameplay issues 6,9,17 (Sir, 26 Dec) ----
+   9: player cards smaller than design - portrait height 97->68,
+      avatar 40->32, ball chips 19->15 (landscape avatar 36->32,
+      chips already 15, card stays compact).
+   17: full-bleed table both orientations - HUD rows move up /
+      into the 84px landscape columns to match hudSafeArea
+      insets P{118,24,74,8} L{36,84,4,84}; right portrait
+      controls ride over the rail. No space gaps at 420x912 /
+      912x420 (measured in step420C-summary.md). */
+@media (orientation:portrait) and (max-width:700px){
+ #app .px.p3d-hud .p3d-hud__players{top:calc(8px + env(safe-area-inset-top,0px))!important;left:8px!important;right:8px!important;gap:6px!important}
+ #app .px.p3d-hud .p3d-player{height:68px!important;padding:5px 8px!important;grid-template-columns:32px minmax(0,1fr);grid-template-rows:16px 12px 12px 15px;row-gap:1px;column-gap:6px;border-radius:12px!important}
+ #app .px.p3d-hud .p3d-player:last-child{grid-template-columns:minmax(0,1fr) 32px}
+ #app .px.p3d-hud .p3d-player__avatar{width:32px;height:32px;font-size:11px}
+ #app .px.p3d-hud .p3d-player__name{font-size:13px!important;line-height:16px;margin-top:0}
+ #app .px.p3d-hud .p3d-player__status{font-size:10px;line-height:12px;margin-top:0}
+ #app .px.p3d-hud .p3d-player__group{font-size:10px}
+ #app .px.p3d-hud .p3d-chip{width:15px;height:15px;flex:0 0 15px;font-size:7.5px}
+ #app .px.p3d-hud button.p3d-btn.p3d-hud__exit{top:calc(82px + env(safe-area-inset-top,0px))!important;left:8px!important;height:38px!important;min-height:38px}
+ #app .px.p3d-hud .p3d-hud__rotate{top:calc(82px + env(safe-area-inset-top,0px))!important;right:54px}
+ #app .px.p3d-hud .p3d-hud__phrases{top:calc(82px + env(safe-area-inset-top,0px))!important;right:8px!important;width:38px!important;height:38px!important}
+ #app .p3d-emote__bubble{top:calc(84px + env(safe-area-inset-top,0px));left:86px;right:100px;height:34px}
+ #app .px.p3d-hud .p3d-strip{top:calc(84px + env(safe-area-inset-top,0px));left:86px!important;right:100px!important;height:34px}
+ #app .px.p3d-hud .p3d-hud__prize{top:calc(184px + env(safe-area-inset-top,0px));right:6px;width:52px;height:48px}
+ #app .px.p3d-hud .p3d-practice-tag{display:none}
+ #app .px.p3d-hud .p3d-sound{top:auto;bottom:calc(62px + env(safe-area-inset-bottom,0px));left:8px;width:30px;height:30px}
+ #app .px.p3d-english{top:calc(242px + env(safe-area-inset-top,0px));right:10px;width:44px;height:44px}
+ #app .px.p3d-power__label{top:calc(296px + env(safe-area-inset-top,0px));right:4px;width:52px}
+ #app .px.p3d-power{top:calc(316px + env(safe-area-inset-top,0px));right:18px;height:min(240px,calc(100dvh - 560px));min-height:100px}
+ #app .p3d-fineaim{right:12px;bottom:calc(150px + env(safe-area-inset-bottom,0px));height:92px}
+ #app .px.p3d-shoot{right:64px;bottom:calc(62px + env(safe-area-inset-bottom,0px));width:58px;min-width:58px;height:40px}
+ #app .px.p3d-call__called{left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));height:48px}
+ #app .px.p3d-english .p3d-english__presets{right:62px;top:calc(242px + env(safe-area-inset-top,0px))}
+ #app .p3d-emote{top:calc(126px + env(safe-area-inset-top,0px));right:8px}
+}
+@media (orientation:landscape) and (max-height:520px){
+ #app .px.p3d-hud .p3d-hud__players{top:6px;left:8px;right:8px}
+ #app .px.p3d-hud .p3d-player{height:48px;padding:4px 10px 4px 42px;width:252px;max-width:252px}
+ #app .px.p3d-hud .p3d-player__row{display:none}
+ #app .px.p3d-hud .p3d-player__name{max-width:140px}
+ #app .px.p3d-hud .p3d-practice-tag{display:none!important}
+ #app .px.p3d-hud .p3d-player:last-child{padding:4px 42px 4px 10px;width:264px;max-width:264px}
+ #app .px.p3d-hud .p3d-player__avatar{width:32px;height:32px;left:5px;top:7px;font-size:11px}
+ #app .px.p3d-hud .p3d-player:last-child .p3d-player__avatar{left:auto;right:5px}
+ #app .px.p3d-hud .p3d-chip{width:15px;height:15px;flex-basis:15px;font-size:7.5px}
+ #app .px.p3d-hud button.p3d-btn.p3d-hud__exit{top:60px!important;left:8px!important;width:68px;height:36px!important;min-height:36px}
+ #app .px.p3d-hud .p3d-hud__rotate{top:102px;left:20px!important;width:44px;height:36px}
+ #app .px.p3d-english{left:20px;top:144px;width:44px;height:44px}
+ #app .p3d-fineaim{left:20px;bottom:58px;height:88px}
+ #app .px.p3d-hud .p3d-hud__phrases{left:20px!important;bottom:8px!important;width:44px!important;height:38px!important}
+ #app .px.p3d-hud .p3d-hud__prize{top:60px;right:10px;width:60px;height:48px}
+ #app .px.p3d-power__label{top:116px;left:auto;right:6px;width:72px}
+ #app .px.p3d-power{top:136px;right:26px;width:28px;height:min(190px,calc(100dvh - 230px));min-height:70px}
+ #app .px.p3d-shoot{right:10px;bottom:8px;width:64px;min-width:64px;height:42px}
+ #app .px.p3d-english .p3d-english__presets{left:72px;top:144px}
+ #app .px.p3d-hud .p3d-sound{top:8px;left:calc(50% - 17px)}
+}
+/* Step421B1 (FinalWatchingP/L): ball racks stay in the
+   seat cards while watching (were hidden), pill row
+   under the cards with LEAVE + wired sound beside it.
+   No share button: no match share link is wired. */
+@media (orientation:portrait) and (max-width:700px){
+ #app.p3d-watching .px.p3d-hud .p3d-player{height:92px!important;grid-template-rows:none!important}
+ #app.p3d-watching .px.p3d-hud .p3d-player__row{display:flex!important}
+ #app.p3d-watching .px.p3d-hud .p3d-player__chips{display:flex!important}
+ #app.p3d-watching .px.p3d-hud .p3d-hud__players .p3d-turnclock{display:none}
+ #app.p3d-watching .px.p3d-hud .p3d-spectator{top:calc(108px + env(safe-area-inset-top,0px));left:10px;right:10px;max-width:none;justify-content:center}
+ #app.p3d-watching .px.p3d-hud button.p3d-btn.p3d-hud__exit{top:calc(156px + env(safe-area-inset-top,0px))!important;right:62px;width:76px}
+ #app.p3d-watching .px.p3d-hud .p3d-sound{top:calc(156px + env(safe-area-inset-top,0px));left:auto;right:10px;width:44px;height:46px}
+ #app.p3d-watching .px.p3d-hud .p3d-hud__rotate{top:calc(156px + env(safe-area-inset-top,0px))!important;right:auto;left:10px!important}
+}
+@media (orientation:landscape) and (max-height:520px){
+ #app.p3d-watching .px.p3d-hud .p3d-player__chips{display:flex!important}
+ #app.p3d-watching .px.p3d-hud .p3d-spectator{top:78px;left:10px;transform:none}
+ #app.p3d-watching .px.p3d-hud button.p3d-btn.p3d-hud__exit{top:78px!important;left:auto!important;right:62px;width:84px}
+ #app.p3d-watching .px.p3d-hud .p3d-sound{top:78px;left:auto;right:10px;width:44px;height:40px}
+ #app.p3d-watching .px.p3d-hud .p3d-hud__rotate{top:126px;right:10px;left:auto!important}
 }
 
 `;

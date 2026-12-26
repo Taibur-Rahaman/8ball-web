@@ -9,7 +9,7 @@
 // (protoTopBar contract) — without a handler each stays a
 // plain span, never a dead control. Balance is the server
 // figure only (wallet read / refreshHud setBalances feed);
-// unknown stays an honest dash. Money OFF unchanged: spin
+// unknown stays honest SOON (Step421A1, was dash). Money OFF unchanged: spin
 // actions stay SOON/disabled, no rewards invented.
 //
 // Run: node src/game3d/ui/tests/Step391SpinGoalsTopbarTest.js
@@ -90,9 +90,9 @@ console.log("\nSTEP391 SPIN/GOALS TOPBAR\n");
     await view.refresh();
     const pill = byClass(view.element, "mp-bal")[0];
     const bellEl = byClass(view.element, "mp-bell")[0];
-    check("B1 unwired spin pill is a span, honest dash",
+    check("B1 unwired spin pill is a span, honest SOON",
         pill && pill.tagName === "SPAN" &&
-        allText(pill).includes("— USDT"));
+        allText(pill).includes("USDT · SOON"));
     check("B2 unwired spin bell is an aria-hidden span",
         bellEl && bellEl.tagName === "SPAN" &&
         bellEl.getAttribute("aria-hidden") === "true");
@@ -155,9 +155,9 @@ console.log("\nSTEP391 SPIN/GOALS TOPBAR\n");
     await view.refresh();
     const pill = byClass(view.element, "ms-bal")[0];
     const bellEl = byClass(view.element, "ms-bell")[0];
-    check("D1 unwired goals pill is a span, honest dash",
+    check("D1 unwired goals pill is a span, honest SOON",
         pill && pill.tagName === "SPAN" &&
-        allText(pill).includes("— USDT"));
+        allText(pill).includes("USDT · SOON"));
     check("D2 unwired goals bell is an aria-hidden span",
         bellEl && bellEl.tagName === "SPAN" &&
         bellEl.getAttribute("aria-hidden") === "true");

@@ -226,8 +226,9 @@ section("C. muted and blocked (T4)");
     check("C1 blocked list is the server's, with when",
         text.includes("1 blocked") && text.includes("Rafiq_88") &&
         text.includes("since yesterday"));
-    check("C2 honest scope: chat hidden, matchmaking not claimed",
-        text.includes("does not stop matchmaking"));
+    check("C2 honest scope: chat hidden, no matchmaking claim",
+        text.includes("Blocking hides their chat everywhere") &&
+        !/stops (matchmaking|challenges)/.test(text));
     buttons(view.element).find((b) => allText(b) === "Unblock").click();
     await tick(); await tick();
     text = allText(view.element);

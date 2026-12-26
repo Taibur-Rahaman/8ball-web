@@ -143,6 +143,12 @@ const ProfileClient = {
         return request("/profile/your-game");
     },
 
+    /** PlayerCard week: {weekly:{username,rating,wins,losses}}. */
+    getPlayerWeekly(username) {
+        return request(
+            `/profile/weekly/${encodeURIComponent(username)}`);
+    },
+
     /**
      * A page of the ladder. The ORDER is the server's; this only
      * asks for a page (and one of the server's two orderings:
@@ -154,7 +160,7 @@ const ProfileClient = {
         return request(
             `/profile/leaderboard?page=${Number(page) || 1}` +
             `&pageSize=${Number(pageSize) || 20}` +
-            `&sort=${sort === "winnings" ? "winnings" : "rating"}`
+            `&sort=${["winnings", "friends"].includes(sort) ? sort : "rating"}`
         );
     },
 

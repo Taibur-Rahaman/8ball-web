@@ -22,11 +22,18 @@ const buttons = (root, text) => {
     walk(root); return out;
 };
 const club = {
-    id: "club-a", name: "Rack Kings", memberCount: 3,
-    wins: 4, matches: 6,
+    id: "club-a", name: "Rack Kings", memberCount: 4,
+    wins: 4, matches: 6, weeklyPoints: 120,
+    onlineCount: 3, capacity: 50,
     members: [
-        { userId: "me-1", username: "Me", role: "owner" },
-        { userId: "u-2", username: "PlayerTwo", role: "member" },
+        { userId: "me-1", username: "Me", role: "owner",
+          online: true, presence: "available" },
+        { userId: "u-2", username: "PlayerTwo",
+          role: "member", online: true,
+          presence: "available" },
+        { userId: "u-4", username: "PlayerFour",
+          role: "member", online: true, playing: true,
+          presence: "in a match" },
         { userId: "u-3", role: "member" }
     ]
 };
@@ -58,19 +65,22 @@ const client = {
         Object.keys(view.tabButtons).length === 5);
     const ch = buttons(view.element, "CHALLENGE");
     const wa = buttons(view.element, "WATCH");
-    check("one CHALLENGE + one WATCH (not self, not unnamed)",
+    check("CHALLENGE available + WATCH in-match only",
         ch.length === 1 && wa.length === 1);
     check("aria labels name the member",
         ch[0].getAttribute?.("aria-label") ===
             "Challenge PlayerTwo" &&
         wa[0].getAttribute?.("aria-label") ===
-            "Watch PlayerTwo's match");
+            "Watch PlayerFour's match");
     ch[0].click(); wa[0].click();
     check("clicks pass the member to the callbacks",
-        seen.join(",") === "ch:u-2,wa:u-2");
+        seen.join(",") === "ch:u-2,wa:u-4");
     const text = allText(view.element);
-    check("no online/presence claim, no star placeholder",
-        !/online/i.test(text) && !text.includes("★"));
+    check("real online/presence shown, no star placeholder",
+        /3 online/.test(text) &&
+        text.includes("available") &&
+        text.includes("in a match") &&
+        !text.includes("★"));
     check("crest icon rendered",
         findByClass(view.element,
             "p3d-clubs__crest").length === 1);

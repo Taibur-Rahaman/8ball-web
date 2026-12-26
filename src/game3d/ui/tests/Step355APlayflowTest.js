@@ -24,11 +24,14 @@ console.log("\nSTEP 355A PLAYFLOW ROUND2\n");
     check("A1 Waiting/Incoming own design top bar",
         shared.includes(".mp-topbar{") &&
         pages.includes("this._topbar("));
-    check("A2 balance dash when unknown, never invented",
-        shared.includes('"— USDT"'));
-    check("A3 no TURN ON push fake",
-        !pages.includes('"TURN ON"') &&
-        pages.includes("Notifications are not available"));
+    check("A2 balance SOON when unknown, never invented (Step421A1)",
+        shared.includes('"USDT \u00b7 SOON"') || shared.includes("USDT · SOON"));
+    // Step421P0 re-baseline: TURN ON = real browser
+    // permission request, push-not-open copy kept.
+    check("A3 TURN ON real permission, no push fake",
+        pages.includes('"TURN ON"') &&
+        pages.includes("api.requestPermission()") &&
+        pages.includes("Push is not "));
     check("A4 duplicate arena wordmark suppressed",
         shared.includes(".mp-head::before{content:none!important}"));
 }
@@ -84,8 +87,11 @@ console.log("\nSTEP 355A PLAYFLOW ROUND2\n");
     check("F2 Bracket subtitle only, PLAY right",
         br.includes(".p3d-tdet__title{display:none}") &&
         br.includes("grid-template-columns:minmax(0,1fr) auto"));
-    check("F3 server prize pool, no winner-gets invention",
-        !ko.includes("WINNER GETS") && !br.includes("57.60"));
+    // Step420D issue 15: winner-gets comes from the
+    // server field only, never a client-invented figure.
+    check("F3 server winner-gets field, no invented figure",
+        ko.includes("winnerGetsUnits") &&
+        !br.includes("57.60") && !ko.includes("57.60"));
 }
 {
     const r = read("../LeaderboardView.js");

@@ -27,17 +27,19 @@ console.log("\nSTEP385D SHOP/TRUST\n");
 check("wallet header back never hidden in sub-view",
     wallet.includes("_closeSubView()") &&
     !wallet.includes('open ? "none" : ""'));
-check("cue buy gated, BUY SOON disabled while OFF",
+check("cue buy gated, BUY SOON preview sheet confirm disabled while OFF (Step421D1)",
     cues.includes("setPurchasesEnabled") &&
     cues.includes("soonBuy") &&
-    cues.includes("button.disabled = this.busy || soonBuy"));
+    cues.includes("previewSkin") &&
+    cues.includes("buy.disabled = this.busy || previewOnly"));
 check("shop/profile start gated, rails propagate",
     shop.includes("purchasesEnabled: false") &&
     profile.includes("purchasesEnabled: false") &&
     shop.includes("cueShop.setPurchasesEnabled(open)") &&
     profile.includes("setMoneyRails(rails)"));
-check("avatar BUY SOON disabled, no click door",
-    (shop.match(/disabled = true;\n\s+\w+\.setAttribute\("aria-disabled"/g) || []).length >= 2);
+check("avatar BUY SOON opens AvatarBuy sheet, confirm disabled there (Step421D1)",
+    shop.includes("onBuyAvatar(firstLocked)") &&
+    shop.includes("Preview buying an avatar"));
 check("rewards board BUY SOON disabled while OFF",
     rewards.includes("setPurchasesEnabled") &&
     rewards.includes("!this.purchasesEnabled"));

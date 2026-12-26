@@ -522,7 +522,8 @@ section("E. it is not a view, and does not become one");
     const KNOWN_VIEWS = [
         "LOGIN", "LOBBY", "SEARCHING", "MATCH", "RESULT",
         "PROFILE", "LEADERBOARD", "FRIENDS", "WALLET",
-        "TOURNAMENT", "TOURNAMENT_DETAIL", "CHAT", "CHALLENGES",
+        // Step422: CHAT view removed - chat is ChatDrawer.
+        "TOURNAMENT", "TOURNAMENT_DETAIL", "CHALLENGES",
         "SEASONS", "CLUBS", "REPLAYS", "COACH", "NOTIFICATIONS", "AFFILIATE", // COACH added 15 Dec 2026 (coach/drills entry), not for the overlay
         "SETTINGS", "SHOP", "VENUES", // SHOP Wave24-B, VENUES Wave 26 (all-16 page) - neither for the overlay
         "ADMIN_REPORTS", // Step 203 admin reports UI, 2026-12-20 - not for the overlay
@@ -693,10 +694,13 @@ section("F. live events while the board is open");
     // driving the overlay, still fails here.
     // RE-BASELINED 2026-12-20 (missing screens): second
     // interval is ball-in-hand poll, not overlay polling.
+    // Step420A: third interval is the 20s venues-activity
+    // refresh (Sir: venues counts/refresh), not overlay.
     check("F9 no polling was introduced",
-        (main.match(/setInterval/g) || []).length === 2 &&
+        (main.match(/setInterval/g) || []).length === 3 &&
         /presentationTimer = setInterval/.test(main) &&
         /bihTimer = setInterval/.test(main) &&
+        /venuesActivityTimer = setInterval/.test(main) &&
         !/setTimeout\([\s\S]{0,40}tournamentOverlay/
             .test(main));
 }

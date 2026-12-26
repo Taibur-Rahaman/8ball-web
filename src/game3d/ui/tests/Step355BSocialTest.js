@@ -73,8 +73,8 @@ console.log("\nSTEP 355B SOCIAL PIXEL ROUND 2\n");
         s.includes("p3d-mb__section--blocked") &&
         !s.includes("p3d-mb__tabs"));
     check("C2 device-local mute + chat-only block honesty",
-        s.includes("Muting hides messages on this device only") &&
-        s.includes("does not stop matchmaking or") &&
+        s.includes("Muting hides messages on this device.") &&
+        s.includes("Blocking hides their chat everywhere") &&
         !s.includes("Can't challenge you"));
     check("C3 open(tab) scrolls, setTab API kept",
         s.includes("_scrollToTab()") &&

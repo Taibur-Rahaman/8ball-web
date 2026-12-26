@@ -107,6 +107,63 @@ const CSS = `
   flex-direction:column; gap:8px; align-items:center;
   padding:18px 8px 4px; }
 .px .p3d345-verdict .h { font-size:26px; line-height:1.15; }
+/* Step421F1 Account/Blocked landscape: design two-column
+   with every button above the bottom nav. */
+.px .p3d345-terms-link{align-self:flex-start;background:none;
+ border:0;color:#a9b2a2;text-decoration:underline;cursor:pointer;
+ min-height:44px;padding:0 4px;font:700 13px/1 Barlow,sans-serif;
+ letter-spacing:.04em}
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d345-account>.pbd{row-gap:10px}
+ .px.p3d345-account>.pbd>.p3d345-card{padding:10px 14px;gap:6px}
+ .px.p3d345-account>.pbd>.p3d345-card:nth-child(1){
+  grid-column:1;grid-row:1/span 2}
+ .px.p3d345-account>.pbd>.p3d345-card:nth-child(2){
+  grid-column:2;grid-row:1}
+ .px.p3d345-account>.pbd>.p3d345-card--danger{
+  grid-column:2;grid-row:2}
+ .px.p3d345-account .p3d345-row{min-height:44px}
+ .px.p3d345-account .p3d345-actions>*{min-height:46px}
+ .px.p3d345-blocked>.pbd{row-gap:6px}
+ .px.p3d345-blocked .p3d345-verdict{grid-column:1;grid-row:1;
+  padding:6px 8px 0}
+ .px.p3d345-blocked .p3d345-disc{width:56px;height:56px;
+  font-size:26px}
+ .px.p3d345-blocked .p3d345-blocked-card{grid-column:2;
+  grid-row:1;padding:8px 14px;gap:2px}
+ .px.p3d345-blocked .p3d345-blocked-card .p3d345-row{
+  min-height:38px}
+ .px.p3d345-blocked .p3d345-actions{grid-column:2;grid-row:2}
+ .px.p3d345-blocked .p3d345-actions>*{min-height:46px}
+ .px.p3d345-blocked>.pbd>.t.sm.m{grid-column:1;grid-row:2;
+  align-self:start;margin:0}
+ .px.p3d345-blocked>.pbd>.p3d345-card:last-child{
+  grid-column:1/-1;grid-row:3}
+ /* tighter so terms link + blocked buttons clear nav */
+ .px.p3d345-account .p3d345-terms-link{min-height:36px}
+ .px.p3d345-account>.pbd>.p3d345-card{gap:4px;padding:8px 14px}
+ .px.p3d345-blocked .p3d345-verdict{grid-row:1}
+ .px.p3d345-blocked .p3d345-disc{width:44px;height:44px;
+  font-size:20px}
+ .px.p3d345-blocked .p3d345-verdict .h{font-size:22px}
+ .px.p3d345-blocked .p3d345-blocked-card .p3d345-row{
+  min-height:32px}
+ .px.p3d345-blocked .p3d345-actions{grid-column:1;grid-row:2;
+  flex-wrap:wrap}
+ .px.p3d345-blocked .p3d345-actions>*{min-height:44px;
+  flex:1 1 40%}
+ .px.p3d345-blocked .p3d345-actions>.p3d345-practice{
+  flex:1 1 100%}
+ .px.p3d345-blocked>.pbd>.t.sm.m{grid-column:2;grid-row:2}
+ .px.p3d345-account .p3d345-actions>*{min-height:42px}
+ .px.p3d345-account .p3d345-terms-link{min-height:32px}
+ .px.p3d345-account .p3d345-row{min-height:38px}
+ .px.p3d345-blocked .p3d345-disc{width:36px!important;height:36px!important;font-size:18px!important}
+ .px.p3d345-blocked .p3d345-verdict{gap:4px;padding-top:2px}
+ .px.p3d345-blocked .p3d345-verdict .h{font-size:20px!important}
+ .px.p3d345-blocked .p3d345-actions{gap:6px}
+ .px.p3d345-blocked .p3d345-actions>*{min-height:40px}
+}
 @keyframes p3d345-in { from { opacity:0;
   transform:translateY(8px); } }
 .px.ly.pg.p3d345-page > .pbd > * {
@@ -188,6 +245,97 @@ const CSS = `
   white-space:normal;overflow-wrap:anywhere}
  .px.ly.pg.p3d345-support .p3d345-send,
  .px.ly.pg.p3d345-terms .p3d345-send{position:static}
+}
+/* Step421E1 (Batch E P1): Support + Terms landscape
+   two-column (design), DONE in a sticky footer bar with
+   a scrim (never floating over legal text), SEND lime
+   only when the form is valid. */
+.p3d421-cols{display:flex;flex-direction:column;gap:14px;width:100%}
+.p3d421-main,.p3d421-side{display:contents}
+.px.p3d345-terms .p3d421-cols{display:grid;gap:14px;
+ grid-template-areas:"tabs" "legal" "facts" "note" "done"}
+.px.p3d345-terms .p3d421-tabs{grid-area:tabs}
+.px.p3d345-terms .p3d421-main>*{grid-area:legal}
+.px.p3d345-terms .p3d421-facts{grid-area:facts}
+.px.p3d345-terms .p3d421-note{grid-area:note}
+.p3d421-donebar{grid-area:done;position:sticky;bottom:0;z-index:3;
+ padding:12px 0 calc(10px + env(safe-area-inset-bottom,0px));
+ background:linear-gradient(180deg,rgba(5,6,5,0),#050605 38%)}
+.px .p3d345-send:not([disabled]){background:linear-gradient(
+ 180deg,#d8ff8a,#c6ff5a 45%,#9be22d);color:#0b0f05;opacity:1}
+.px .p3d345-send[disabled]{background:#1a211a;color:#7f887a;
+ border:1px solid #283528;opacity:1;box-shadow:none}
+@media (min-width:700px){
+ .px.ly.pg.p3d345-support>.pbd,
+ .px.ly.pg.p3d345-terms>.pbd{width:min(880px,100%);
+  padding-bottom:20px}
+ .p3d421-cols{display:grid;grid-template-columns:
+  minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
+ .px.p3d345-terms .p3d421-cols{grid-template-areas:none}
+ .p3d421-main,.p3d421-side{display:flex;flex-direction:column;
+  gap:12px;min-width:0}
+ .px.p3d345-terms .p3d421-main>*,
+ .px.p3d345-terms .p3d421-tabs,
+ .px.p3d345-terms .p3d421-facts,
+ .px.p3d345-terms .p3d421-note{order:0}
+ .p3d421-donebar{position:sticky;bottom:0;z-index:3;
+  padding:10px 0 6px;background:linear-gradient(180deg,
+  rgba(5,6,5,0),#050605 38%)}
+ .px.p3d345-support .p3d345-textarea{min-height:84px}
+ .px.p3d345-support .p3d345-row{min-height:44px}
+}
+/* Step421Loop recheck fixes.
+   Terms portrait: the sticky DONE bar floated over
+   section 4 (scrim is transparent at its top edge).
+   Design has the CTA below the card, so portrait now
+   gives the legal card its own scroll region and DONE
+   sits in flow under facts/note, always visible.
+   Blocked landscape: READ TERMS / BACK sat below the
+   dock under the verdict; actions move to the right
+   column under the rows card (design L), three across,
+   note under the verdict. */
+@media (max-width:699px){
+ .px.ly.pg.p3d345-terms>.pbd{overflow:hidden;
+  padding-bottom:12px}
+ .px.p3d345-terms .p3d421-cols{flex:1;min-height:0;
+  grid-template-rows:auto minmax(0,1fr) auto auto auto;
+  gap:10px}
+ .px.p3d345-terms .p3d421-main>*{min-height:0;
+  overflow-y:auto}
+ .px.p3d345-terms .p3d421-facts{padding:10px 14px;gap:4px}
+ .px.p3d345-terms .p3d421-facts .p3d345-row{
+  min-height:40px}
+ .px.p3d345-terms .p3d421-note{margin:0}
+ .px.p3d345-terms .p3d421-donebar{position:static;
+  padding:0;background:none}
+}
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d345-blocked .p3d345-blocked-card .p3d345-row{
+  min-height:28px}
+ .px.p3d345-blocked .p3d345-actions{grid-column:2;
+  grid-row:2;flex-direction:row;flex-wrap:nowrap;gap:8px}
+ .px.p3d345-blocked .p3d345-actions>*{flex:1 1 0;
+  min-width:0;min-height:46px;padding:4px 6px;
+  white-space:normal;text-align:center;font-size:13px;
+  line-height:1.15}
+ .px.p3d345-blocked .p3d345-actions>.p3d345-practice{
+  flex:1.15 1 0}
+ .px.p3d345-blocked>.pbd>.t.sm.m{grid-column:1;grid-row:2}
+}
+/* Terms landscape: same float, DONE sticky over the
+   note/facts foot. Static DONE in the side column,
+   compact facts so tabs+facts+note+DONE fit 420px. */
+@media (min-width:700px) and (max-height:560px){
+ .px.p3d345-terms .p3d421-side{gap:8px}
+ .px.p3d345-terms .p3d421-facts{padding:10px 14px;gap:2px}
+ .px.p3d345-terms .p3d421-facts .p3d345-row{
+  min-height:38px}
+ .px.p3d345-terms .p3d421-note{margin:0;font-size:11.5px;
+  line-height:1.35}
+ .px.p3d345-terms .p3d421-donebar{position:static;
+  padding:0;background:none}
+ .px.p3d345-terms .p3d421-donebar .p3d345-send{
+  min-height:44px}
 }
 `;
 
@@ -345,7 +493,7 @@ export class AccountView extends RemainingPage {
         const email = typeof account.email === "string" &&
             account.email.includes("@") ? account.email : null;
 
-        const emailCard = this._el("div", "p3d345-card");
+        const emailCard = this._el("div", "p3d345-card p3d345-email-card");
         emailCard.appendChild(protoSec(this.doc, "Email"));
         if (email) {
             const row = this._el("div", "p3d345-row");
@@ -380,7 +528,7 @@ export class AccountView extends RemainingPage {
         }
         this.bodyEl.appendChild(emailCard);
 
-        const device = this._el("div", "p3d345-card");
+        const device = this._el("div", "p3d345-card p3d345-device-card");
         device.appendChild(protoSec(this.doc, "This device"));
         const signOut = protoButton(this.doc, "SIGN OUT",
             "s p3d345-signout", () => {
@@ -400,13 +548,11 @@ export class AccountView extends RemainingPage {
             "p3d345-card p3d345-card--danger");
         danger.appendChild(protoSec(this.doc, "Delete account"));
         danger.appendChild(this._el("p", "t sm m",
-            "You can ask for your account and its data to " +
-            "be deleted. Sending the request does not " +
-            "delete anything by itself: staff check it " +
-            "first (for example for a balance or an open " +
-            "match) and confirm with you. You can also " +
-            "email arifmjaved5@gmail.com from the email " +
-            "address linked to your account (see Privacy)."));
+            "Sending the request does not delete anything " +
+            "by itself: staff check for a balance or an " +
+            "open match and confirm with you first. Or " +
+            "email arifmjaved5@gmail.com from your " +
+            "account email."));
         if (this.deleteState === "sent") {
             danger.appendChild(this._status(
                 "Delete request sent. Your account is not " +
@@ -450,12 +596,13 @@ export class AccountView extends RemainingPage {
                     this.refresh();
                 }));
         }
+        danger.appendChild(actions);
         if (typeof this.onTerms === "function") {
-            actions.appendChild(protoButton(this.doc,
-                "TERMS AND PRIVACY", "s p3d345-terms",
+            danger.appendChild(protoButton(this.doc,
+                "TERMS AND PRIVACY",
+                "p3d345-terms p3d345-terms-link",
                 () => this.onTerms()));
         }
-        danger.appendChild(actions);
         this.bodyEl.appendChild(danger);
     }
 
@@ -543,6 +690,14 @@ export class SupportView extends RemainingPage {
         this._clear();
         this._sent = false;
 
+        // Step421E1: categories left, form right in
+        // landscape; one column portrait (display:contents).
+        const cols = this._el("div", "p3d421-cols");
+        const main = this._el("div", "p3d421-main");
+        const side = this._el("div", "p3d421-side");
+        cols.append(main, side);
+        this.bodyEl.appendChild(cols);
+
         const card = this._el("div", "p3d345-card");
         card.appendChild(protoSec(this.doc, "What is it about"));
         this._categoryRows = SUPPORT_CATEGORIES.map((entry) => {
@@ -562,7 +717,7 @@ export class SupportView extends RemainingPage {
             card.appendChild(row);
             return { entry, row, radio };
         });
-        this.bodyEl.appendChild(card);
+        main.appendChild(card);
 
         if (typeof this.onReportMatch === "function") {
             const matchCard = this._el("div", "p3d345-card");
@@ -570,7 +725,7 @@ export class SupportView extends RemainingPage {
                 "Report it from Match history, so the match " +
                 "is attached", null,
                 () => this.onReportMatch()));
-            this.bodyEl.appendChild(matchCard);
+            side.appendChild(matchCard);
         }
 
         this._message = this._el("textarea",
@@ -583,23 +738,23 @@ export class SupportView extends RemainingPage {
             String(SUPPORT_MESSAGE_MAX));
         this._message.addEventListener("input",
             () => this._paintSend());
-        this.bodyEl.appendChild(this._message);
+        side.appendChild(this._message);
 
         this._errorEl = this._el("p", "p3d345-error", "");
         this._errorEl.setAttribute("role", "alert");
         this._errorEl.setAttribute("aria-live", "polite");
-        this.bodyEl.appendChild(this._errorEl);
+        side.appendChild(this._errorEl);
 
-        this.bodyEl.appendChild(this._el("p", "t sm m",
+        side.appendChild(this._el("p", "t sm m",
             "Never send a password or a wallet key. " +
             "We won't ask for one."));
 
         this._statusEl = this._status("");
-        this.bodyEl.appendChild(this._statusEl);
+        side.appendChild(this._statusEl);
 
         this._send = protoButton(this.doc, "SEND MESSAGE",
             "p p3d345-send", () => this.submit());
-        this.bodyEl.appendChild(this._send);
+        side.appendChild(this._send);
         this._paintSend();
     }
 
@@ -618,6 +773,10 @@ export class SupportView extends RemainingPage {
             message: this._message ? this._message.value : ""
         });
         this._send.disabled = this._busy || Boolean(problem);
+        this._send.setAttribute?.("aria-disabled",
+            String(this._send.disabled));
+        this._send.className = "b p p3d345-send" +
+            (this._send.disabled ? "" : " p3d421-send--valid");
     }
 
     async submit() {
@@ -713,6 +872,7 @@ export class BlockedView extends RemainingPage {
         super({ doc: options.doc, title: "Play for USDT",
             onBack: options.onBack, onWallet: options.onWallet,
             onNotifications: options.onNotifications });
+        if (this.element) this.element.className += " p3d345-blocked";
         this.chatClient = options.chatClient || null;
         this.onPractice = options.onPractice || null;
         this.onTerms = options.onTerms || null;
@@ -767,7 +927,8 @@ export class BlockedView extends RemainingPage {
         if (actions.children.length) {
             this.bodyEl.appendChild(actions);
         }
-        this.bodyEl.appendChild(this._el("p", "t sm m",
+        this.bodyEl.appendChild(this._el("p",
+            "t sm m p3d345-blocked-note",
             "The server decides this. It covers deposits, " +
             "withdrawals, match entries and knockout " +
             "entries alike."));
@@ -909,7 +1070,17 @@ export class TermsPrivacyView extends RemainingPage {
         if (!this.bodyEl) return;
         this._clear();
 
-        const tabs = this._el("div", "p3d345-tabs");
+        // Step421E1: sections left, tabs/facts/DONE right
+        // in landscape; portrait order tabs, sections,
+        // facts, DONE bar (CSS order + display:contents).
+        const cols = this._el("div", "p3d421-cols");
+        const main = this._el("div", "p3d421-main");
+        const side = this._el("div", "p3d421-side");
+        cols.append(main, side);
+        this.bodyEl.appendChild(cols);
+
+        const tabs = this._el("div",
+            "p3d345-tabs p3d421-tabs");
         tabs.setAttribute("role", "tablist");
         this._tabButtons = {};
         for (const [id, label] of [["terms", "Terms"],
@@ -928,9 +1099,10 @@ export class TermsPrivacyView extends RemainingPage {
             this._tabButtons[id] = tab;
             tabs.appendChild(tab);
         }
-        this.bodyEl.appendChild(tabs);
+        side.appendChild(tabs);
 
-        const facts = this._el("div", "p3d345-card");
+        const facts = this._el("div",
+            "p3d345-card p3d421-facts");
         facts.appendChild(protoSec(this.doc, "At the table"));
         facts.appendChild(this._row("Lost connection",
             "The table is held for 120 seconds while you " +
@@ -942,7 +1114,7 @@ export class TermsPrivacyView extends RemainingPage {
             "Deposits and payouts are off; demo balances " +
             "have no cash value", this._chip("SOON",
                 "paused")));
-        this.bodyEl.appendChild(facts);
+        side.appendChild(facts);
 
         const legal = this._el("div",
             "p3d345-card p3d345-legal");
@@ -954,9 +1126,9 @@ export class TermsPrivacyView extends RemainingPage {
             node.appendChild(this._el("p", null, section.body));
             legal.appendChild(node);
         }
-        this.bodyEl.appendChild(legal);
+        main.appendChild(legal);
 
-        this.bodyEl.appendChild(this._el("p", "t sm m",
+        side.appendChild(this._el("p", "t sm m p3d421-note",
             this._tab === "terms"
                 ? "Terms of Use \u2014 launch draft, not in " +
                     "effect yet. Bracketed items must be " +
@@ -972,7 +1144,9 @@ export class TermsPrivacyView extends RemainingPage {
                     this.onBack();
                 }
             });
-        this.bodyEl.appendChild(done);
+        const doneBar = this._el("div", "p3d421-donebar");
+        doneBar.appendChild(done);
+        side.appendChild(doneBar);
     }
 
 }

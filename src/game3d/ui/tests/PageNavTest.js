@@ -79,7 +79,7 @@ section("A. the menu");
     check("A8 landscape/wide dock, clear var, inset class",
         /--p3d-pagenav-clear: 90px/.test(css) &&
         /--p3d-pagenav-clear: 80px/.test(css) &&
-        /width: min\(680px/.test(css) &&
+        /width: min\(860px/.test(css) && /* Step421A1 */
         /p3d-pagenav-inset/.test(css) &&
         /var\(--p3d-pagenav-clear/.test(css));
     const proto = read("../protoPage.js");

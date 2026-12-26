@@ -1758,15 +1758,19 @@ const TID_B2 = "77777777-2222-4333-8444-555555555555";
     // fills the MATCH CANCELLED card rows, spectator-guarded)
     // bound in the same guard: seventeen binds, eighteen
     // events. Still no tournament event, still bound once.
+    // Step422 connections: notification:new (challenge/
+    // friend/club alerts, preference-gated) in the same
+    // guard: eighteen binds, nineteen events.
     // pair is pinned by its literal array below because the
     // extraction only sees literal event names.
     const boundEvents = [...main.matchAll(
         /network\.socket\.on\("([^"]+)"/g)]
         .map((m) => m[1]).sort();
     check("V15b the only listeners are the terminal-return pair and the table's own extras",
-        socketBinds === 17 &&
+        socketBinds === 18 &&
         boundEvents.join(",") === [
             "connect", "disconnect", "match:liveMatch",
+            "notification:new",
             "pool:chatEligibility", "pool:chatText",
             "pool:emote", "pool:gameOver", "pool:matchVoided",
             "pool:matchVoidedDetail",

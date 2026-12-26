@@ -26,9 +26,13 @@ console.log("\nSTEP 358 PIXEL ROUND4\n");
     check("A4 L head/tabs right column, JOIN in frame",
         ko.includes(".px.b328-ko .pt{padding-left:61%}") &&
         ko.includes("align-self:flex-end"));
-    check("A5 no invented winner-gets, server pool kept",
-        !ko.includes("WINNER GETS") &&
-        ko.includes('"PRIZE POOL"'));
+        // Step420D: WINNER GETS is the server's net figure
+        // (winnerGetsUnits, when full); without it the cell
+        // falls back to the honest PRIZE POOL label/figure.
+        // Nothing is derived client-side.
+    check("A5 winner-gets server figure, pool fallback kept",
+        ko.includes("tournament.winnerGetsUnits") &&
+        ko.includes('winner !== null ? "WINNER GETS" : "PRIZE POOL"'));
 }
 {
     const br = read("../TournamentDetailView.js");
@@ -40,7 +44,7 @@ console.log("\nSTEP 358 PIXEL ROUND4\n");
         br.includes(".p3d-tdet__list{margin-top:-88px}"));
     check("B3 subtitle money trimmed, pool server figure",
         br.includes("`entry ${formatUsdt(t.entryFeeUnits)}") &&
-        br.includes("prize pool ${formatUsdt(t.prizePoolUnits || 0)}"));
+        br.includes("`winner gets ${formatUsdt(") && br.includes("t.winnerGetsUnits"));
 }
 {
     const vs = read("../ProtoVenues.js");
@@ -61,8 +65,11 @@ console.log("\nSTEP 358 PIXEL ROUND4\n");
     const pages = read("../MissingPages223.js");
     check("D1 Waiting L leave note right column under cancel",
         shared.includes(".mp-waiting-leave{grid-column:2;grid-row:7"));
-    check("D2 no TURN ON push fake",
-        !pages.includes('"TURN ON"') &&
+    // Step421P0 re-baseline: TURN ON = real browser
+    // permission; unsupported copy + push-not-open kept.
+    check("D2 TURN ON real permission, no push fake",
+        pages.includes('"TURN ON"') &&
+        pages.includes("api.requestPermission()") &&
         pages.includes("Notifications are not available"));
 }
 {
@@ -101,8 +108,10 @@ console.log("\nSTEP 358 PIXEL ROUND4\n");
     check("H3 row pitch 49, pinned clear of last row",
         ranks.includes(".p3d-board__list{gap:0}") &&
         ranks.includes(".p3d-board__youslot{margin-top:10px}"));
-    check("H4 Total won kept, no Friends fake",
-        ranks.includes('label: "Total won"'));
+    check("H4 Friends tab server order, Total won kept",
+        ranks.includes('id: "friends", label: "Friends"') &&
+        ranks.includes("sort=friends") &&
+        ranks.includes("Total won"));
 }
 console.log(`\n${passed} passed, ${failed} failed\n`);
 if (failed) process.exit(1);

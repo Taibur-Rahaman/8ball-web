@@ -308,6 +308,21 @@ const CSS = `
   .p3d-tjoin__card{width:min(620px,calc(100vw - 48px))}
   .p3d-tjoin__title{font-size:25px}
 }
+/* Step421F1: wide two-column landscape sheet (design):
+   title/sub/rows left, notes + buttons right. */
+@media (orientation:landscape) and (max-height:560px){
+ .p3d-tjoin__card{width:min(860px,calc(100vw - 48px))!important;
+  padding:16px 20px}
+ .p3d-tjoin__body{display:grid;
+  grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);
+  column-gap:24px;align-items:start}
+ .p3d-tjoin__title{grid-column:1}
+ .p3d-tjoin__sub{grid-column:1}
+ .p3d-tjoin__rows{grid-column:1}
+ .p3d-tjoin__notes{grid-column:2;grid-row:1/span 2;margin-top:2px}
+ .p3d-tjoin__warn,.p3d-tjoin__error{grid-column:2}
+ .p3d-tjoin__buttons{grid-column:2;margin-top:12px}
+}
 `;
 
 function ensureStyle(doc) {
@@ -746,33 +761,18 @@ export default class TournamentJoinDialog {
 
         }
 
-        if (typeof t.state === "string" &&
-                t.state.toUpperCase() === "OPEN") {
+        const joinState = typeof t.state === "string"
+            ? t.state
+            : typeof t.status === "string" ? t.status : "";
+        if (["OPEN", "REGISTRATION"].includes(
+                joinState.toUpperCase())) {
             rows.appendChild(this._row(
                 "Starts", "When the last seat fills"));
         }
 
-        rows.appendChild(this._row(
-            "Your balance",
-            this.availableUnits === null
-                ? "—"
-                : formatUsdt(this.availableUnits,
-                    { fixed2: true })));
-
-        // "After entry" is a DISPLAY subtraction of two
-        // server-supplied numbers. Nothing is deducted: the real
-        // movement happens in the registration transaction.
-        if (this.availableUnits !== null && this.feeUnits > 0) {
-
-            rows.appendChild(this._row(
-                "After entry",
-                formatUsdt(
-                    Math.max(0, this.availableUnits - this.feeUnits),
-                    { fixed2: true }),
-                "after"));
-
-        }
-
+        // Step421F1: design rows only (entry / winner /
+        // seats / starts). Balance figures appear in the
+        // insufficient-balance warning when they matter.
         this.bodyEl.appendChild(rows);
 
         const notes = el("div", "p3d-tjoin__notes");

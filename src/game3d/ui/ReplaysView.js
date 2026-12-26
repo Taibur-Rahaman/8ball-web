@@ -383,6 +383,50 @@ const CSS = `
  flex:1;min-height:50px}
 .px.p3d-replays .p3d-replays__row .p3d-replays__input{
  min-height:48px}
+/* Step421F1 board-first player: board, then transport
+   (prev / play-pause / next / scrubber), shot list below.
+   Landscape: board left, list+actions right column. */
+.px.p3d-replays .p3d-replays__board{position:relative;border-radius:18px;
+ overflow:hidden;border:1px solid #283528;background:#0b0d11}
+.px.p3d-replays .p3d-replays__board .p3d-replays__stage{margin:0;border:0;
+ border-radius:0;height:min(520px,62dvh);min-height:300px}
+.px.p3d-replays .p3d-replays__board .p3d-replays__table{margin:0;border:0;
+ border-radius:0;max-height:none;height:min(520px,62dvh)}
+.px.p3d-replays .p3d-replays__board-fallback{height:min(520px,62dvh);
+ min-height:300px;display:grid;place-items:center;text-align:center;
+ padding:24px;box-sizing:border-box;color:#d8dcd2;font-size:14px;line-height:1.5;
+ background:radial-gradient(70% 90% at 50% 40%,#14532d 0%,#0b3d20 58%,#07130b 100%);
+ box-shadow:inset 0 0 0 14px #3a2417,inset 0 0 0 16px #54341f}
+.px.p3d-replays .p3d-replays__transport2{display:flex;align-items:center;
+ gap:10px;margin-top:10px;padding:10px 12px;border:1px solid #283528;
+ border-radius:16px;background:#0d120d}
+.px.p3d-replays .p3d-replays__tbtn{flex:none;width:48px;height:48px;
+ border-radius:12px;border:1px solid #283528;background:#141b11;
+ color:#EEF1E8;font:800 15px/1 Barlow,sans-serif;cursor:pointer}
+.px.p3d-replays .p3d-replays__tbtn--play{width:56px;height:56px;
+ border-radius:50%;background:#C6FF5A;color:#0B0F05;border:0;font-size:17px}
+.px.p3d-replays .p3d-replays__tbtn[disabled]{opacity:.4;cursor:not-allowed}
+.px.p3d-replays .p3d-replays__scrubber{flex:1;min-width:64px;
+ accent-color:#C6FF5A;height:44px;cursor:pointer}
+.px.p3d-replays .p3d-replays__ttime{flex:none;font:700 11.5px/1.3 Barlow,sans-serif;
+ color:#A9B2A2;text-align:right;font-variant-numeric:tabular-nums}
+.px.p3d-replays .p3d-replays__empty-cta{margin-top:6px;min-height:48px;
+ padding:0 22px;border-radius:14px;border:0;cursor:pointer;
+ background:linear-gradient(180deg,#d8ff8a,#c6ff5a 45%,#9be22d);
+ color:#0b0f05;font:800 16px/1 "Barlow Condensed",sans-serif;
+ letter-spacing:.05em;text-transform:uppercase}
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-replays .p3d-replays__card{height:100dvh;max-height:100dvh}
+ .px.p3d-replays .p3d-replays__board .p3d-replays__stage,
+ .px.p3d-replays .p3d-replays__board .p3d-replays__table,
+ .px.p3d-replays .p3d-replays__board-fallback{
+  height:calc(100dvh - 300px);min-height:110px}
+ .px.p3d-replays .p3d-replays__transport2{padding:6px 10px}
+ .px.p3d-replays .p3d-replays__tbtn{width:44px;height:44px}
+ .px.p3d-replays .p3d-replays__tbtn--play{width:50px;height:50px}
+ .px.p3d-replays .p3d-replays__line--dim{display:none}
+ .px.p3d-replays .p3d-replays__section{margin:4px 0}
+}
 @media (max-width:560px){
  .px.p3d-replays .p3d-replays__match{flex-wrap:nowrap}
  .px.p3d-replays .p3d-replays__match
@@ -559,6 +603,7 @@ export default class ReplaysView {
         const {
             ws5Client = null,
             onBack = null,
+            onPractice = null,
             setIntervalFn = (fn, ms) => setInterval(fn, ms),
             clearIntervalFn = (id) => clearInterval(id),
             createReplay3DPlayer = null,
@@ -590,6 +635,8 @@ export default class ReplaysView {
 
         this.ws5Client = ws5Client;
         this.onBack = onBack;
+        this.onPractice = onPractice;
+        this._boardFallback = false;
         this.doc = doc;
 
         this.matchId = "";
@@ -965,6 +1012,7 @@ export default class ReplaysView {
             this.error = null;
             this._status("", "");
             this._render();
+            await this._prepareBoard();
             return { ok: true };
         })().finally(() => {
             this._pending = null;
@@ -1045,6 +1093,7 @@ export default class ReplaysView {
             "Shared replay — names are masked, and it shows " +
             "shots only, never a stake or a payout.", "good");
         this._render();
+        await this._prepareBoard();
         return { ok: true };
     }
 
@@ -1418,6 +1467,84 @@ export default class ReplaysView {
     }
 
     /**
+     * Step421F1 board-first default: opening a replay puts
+     * the board player first, paused on the first renderable
+     * shot. Play/pause + scrubber are the transport under
+     * it. No recorded table / no WebGL = honest fallback
+     * board, shot list still below.
+     */
+    async _prepareBoard() {
+        const shots = Array.isArray(this.replay?.shots)
+            ? this.replay.shots : [];
+        if (!shots.length || this.play3d) return { ok: false };
+        const player = await this._ensurePlayer3D();
+        if (!player) {
+            this._boardFallback = true;
+            this._render();
+            return { ok: false, reason: "NO_3D" };
+        }
+        for (let i = 0; i < shots.length; i += 1) {
+            const clip = await this._clipForShot3D(shots[i]);
+            if (!clip) continue;
+            this.currentShot = i;
+            this.clip = clip;
+            this.clipFrame = 0;
+            this._boardFallback = false;
+            this.play3d = {
+                mode: "match", shotIndex: i,
+                shotNumber: shots[i].n, clip, tMs: 0,
+                phase: "aim", speed: 1, playing: false,
+                lastNow: this._now(), skipped: [],
+                frameId: null
+            };
+            this._showStage3d = true;
+            this._render();
+            this._draw3D();
+            return { ok: true, shotNumber: shots[i].n };
+        }
+        this._boardFallback = true;
+        this._showStage3d = false;
+        this._status(
+            "No recorded table in this replay, so there " +
+            "is no board to re-render — the shot list " +
+            "below is the record.", "bad");
+        this._render();
+        return { ok: false, reason: "NO_TABLE" };
+    }
+
+    /** Scrubber seek: pause on the chosen shot's board. */
+    async _seekBoard(index) {
+        const shots = Array.isArray(this.replay?.shots)
+            ? this.replay.shots : [];
+        const at = Math.max(0, Math.min(
+            shots.length - 1, index));
+        this.currentShot = at;
+        if (this.play3d) this.pause3D();
+        const clip = await this._clipForShot3D(shots[at]);
+        if (clip && this._player3d) {
+            this.clip = clip;
+            this.clipFrame = 0;
+            this._boardFallback = false;
+            this.play3d = {
+                mode: "match", shotIndex: at,
+                shotNumber: shots[at].n, clip, tMs: 0,
+                phase: "aim",
+                speed: this.play3d ? this.play3d.speed : 1,
+                playing: false, lastNow: this._now(),
+                skipped: [], frameId: null
+            };
+            this._showStage3d = true;
+            this._render();
+            this._draw3D();
+        } else {
+            this._boardFallback = true;
+            this._showStage3d = false;
+            this._render();
+        }
+        return { ok: Boolean(clip) };
+    }
+
+    /**
      * Plays the whole recorded match on the 3D table, shot by
      * shot from shot 1. Resumes a paused full-match session.
      */
@@ -1717,12 +1844,24 @@ export default class ReplaysView {
                 const disc = el("span",
                     "p3d-replays__empty-disc", "8");
                 disc.setAttribute?.("aria-hidden", "true");
+                const cta = el("button",
+                    "p3d-replays__empty-cta",
+                    typeof this.onPractice === "function"
+                        ? "PLAY FREE PRACTICE"
+                        : "BACK TO LOBBY");
+                cta.type = "button";
+                cta.addEventListener("click", () => {
+                    if (typeof this.onPractice ===
+                            "function") this.onPractice();
+                    else this._goBack();
+                });
                 empty.append(
                     disc,
                     el("span", "h", "No replays yet"),
                     el("span", "t m",
                         "Every match you finish is saved " +
-                        "here, shot by shot."));
+                        "here, shot by shot."),
+                    cta);
                 this.bodyEl.appendChild(empty);
             } else {
                 for (const summary of this.matches) {
@@ -1850,9 +1989,8 @@ export default class ReplaysView {
         this.bodyEl.appendChild(
             el("div", "p3d-replays__section", "THE MATCH"));
         const players = (replay.players || [])
-            .map((p, i) => this.sharedMode
-                ? (maskUsername(p.username) || `Player ${i + 1}`)
-                : (p.username || `Player ${i + 1}`));
+            .map((p, i) =>
+                maskUsername(p.username) || `Player ${i + 1}`);
         const oppName = typeof replay.opponent === "string" &&
                 replay.opponent.trim()
             ? replay.opponent.trim() : null;
@@ -1867,7 +2005,7 @@ export default class ReplaysView {
                         : [oppName ? `vs ${oppName}` : "Recorded match",
                             resultWord].filter(Boolean).join(" \u00b7 ")));
         this.bodyEl.appendChild(
-            el("div", "p3d-replays__line p3d-replays__dim",
+            el("div", "p3d-replays__line p3d-replays__dim p3d-replays__line--dim",
                 `${shots.length} shot${shots.length === 1 ? "" : "s"}` +
                 ((replay.recordedAt || replay.playedAt)
                     ? ` · recorded ${new Date(replay.recordedAt || replay.playedAt).toLocaleString([], {
@@ -1881,19 +2019,6 @@ export default class ReplaysView {
                 el("div", "p3d-replays__line p3d-replays__dim",
                     "This match has no recorded shots."));
         } else {
-            const stepRow = el("div",
-                "p3d-replays__row p3d-replays__transport");
-            const prev = el("button", "p3d-btn", "◀ PREV SHOT");
-            prev.type = "button";
-            prev.disabled = this.currentShot <= 0 ||
-                Boolean(this.play3d && this.play3d.playing);
-            prev.addEventListener("click", () => this._step(-1));
-            const next = el("button", "p3d-btn", "NEXT SHOT ▶");
-            next.type = "button";
-            next.disabled = this.currentShot >= shots.length - 1 ||
-                Boolean(this.play3d && this.play3d.playing);
-            next.addEventListener("click", () => this._step(1));
-            stepRow.append(prev, next);
             // Design player chrome: CLOSE / SHOT n OF m /
             // CALLED chip (only when the record carries a
             // called ball/pocket - never invented).
@@ -1923,18 +2048,133 @@ export default class ReplaysView {
                     (calledPocket ? ` \u00b7 ${calledPocket}` : "")));
             }
             this.bodyEl.appendChild(bar);
-            const scrub = el("div", "p3d-replays__scrub");
-            scrub.setAttribute?.("role", "progressbar");
-            scrub.setAttribute?.("aria-label",
-                `Shot ${this.currentShot + 1} of ${shots.length}`);
-            const scrubFill = el("i", null);
-            if (scrubFill.style) {
-                scrubFill.style.width = Math.round(
-                    ((this.currentShot + 1) / shots.length) * 100) + "%";
+
+            // Step421F1: board first. 3D stage when it
+            // exists, the 2D clip table when a clip is
+            // loaded, otherwise an honest fallback board.
+            const board = el("div", "p3d-replays__board");
+            if (this._showStage3d && this._stage3dEl) {
+                board.appendChild(this._stage3dEl);
+                if (this._player3d &&
+                    typeof this._player3d.resize ===
+                        "function") {
+                    this._player3d.resize();
+                }
+            } else if (this.clip &&
+                    Array.isArray(this.clip.frames) &&
+                    this.clip.frames.length > 0) {
+                const frame = this.clip.frames[Math.min(
+                    this.clipFrame,
+                    this.clip.frames.length - 1)];
+                const table = el("div", "p3d-replays__table");
+                const place = (node, x, z) => {
+                    const pos = ballPositionPercent(x, z);
+                    node.style.left = `${pos.left}%`;
+                    node.style.top = `${pos.top}%`;
+                    table.appendChild(node);
+                };
+                if (frame.cue && frame.cue.visible) {
+                    place(el("div",
+                        "p3d-replays__ball " +
+                        "p3d-replays__ball--cue"),
+                        frame.cue.x, frame.cue.z);
+                }
+                for (const ball of frame.balls || []) {
+                    if (!ball.visible ||
+                            !Number.isInteger(ball.number)) {
+                        continue;
+                    }
+                    place(el("div", "p3d-replays__ball",
+                        String(ball.number)), ball.x, ball.z);
+                }
+                board.appendChild(table);
+            } else {
+                board.appendChild(el("div",
+                    "p3d-replays__board-fallback",
+                    this._boardFallback
+                        ? "No recorded table for this shot, " +
+                            "so there is no board to " +
+                            "re-render. The shot list below " +
+                            "is the server's record."
+                        : "Setting up the board\u2026"));
             }
-            scrub.appendChild(scrubFill);
-            this.bodyEl.appendChild(scrub);
-            this.bodyEl.appendChild(stepRow);
+            this.bodyEl.appendChild(board);
+            if (this.play3d && this.play3d.clip &&
+                    this._player3d) {
+                this._draw3D();
+            }
+
+            // Transport: prev / play-pause / next /
+            // scrubber (seek by shot) / time.
+            const transport = el("div",
+                "p3d-replays__transport2");
+            const playing = Boolean(
+                (this.play3d && this.play3d.playing) ||
+                this._clipTimer !== null);
+            const prev = el("button",
+                "p3d-replays__tbtn", "\u23ee");
+            prev.type = "button";
+            prev.setAttribute?.("aria-label", "Previous shot");
+            prev.disabled = this.currentShot <= 0;
+            prev.addEventListener("click", () =>
+                this._seekBoard(this.currentShot - 1));
+            const playPause = el("button",
+                "p3d-replays__tbtn p3d-replays__tbtn--play",
+                playing ? "\u275a\u275a" : "\u25b6");
+            playPause.type = "button";
+            playPause.setAttribute?.("aria-label",
+                playing ? "Pause replay" : "Play replay");
+            playPause.addEventListener("click", () => {
+                if (this.play3d && this.play3d.playing) {
+                    this.pause3D();
+                } else if (this.play3d && this.play3d.clip) {
+                    this.resume3D();
+                } else if (this.clip) {
+                    this.toggleClipPlay();
+                } else {
+                    this.playFullMatch3D();
+                }
+            });
+            const next = el("button",
+                "p3d-replays__tbtn", "\u23ed");
+            next.type = "button";
+            next.setAttribute?.("aria-label", "Next shot");
+            next.disabled =
+                this.currentShot >= shots.length - 1;
+            next.addEventListener("click", () =>
+                this._seekBoard(this.currentShot + 1));
+            const scrubber = el("input",
+                "p3d-replays__scrubber");
+            scrubber.type = "range";
+            scrubber.min = "1";
+            scrubber.max = String(shots.length);
+            scrubber.step = "1";
+            scrubber.value = String(this.currentShot + 1);
+            scrubber.setAttribute?.("aria-label",
+                `Shot ${this.currentShot + 1} of ` +
+                `${shots.length}`);
+            scrubber.addEventListener("change", () =>
+                this._seekBoard(
+                    Number(scrubber.value) - 1));
+            const durMs = this.play3d && this.play3d.clip &&
+                    Number.isFinite(this.play3d.clip.durationMs)
+                ? this.play3d.clip.durationMs : null;
+            const fmtT = (ms) => {
+                const sec = Math.max(0,
+                    Math.round(ms / 1000));
+                return `${Math.floor(sec / 60)}:` +
+                    String(sec % 60).padStart(2, "0");
+            };
+            const ttime = el("span", "p3d-replays__ttime",
+                `Shot ${this.currentShot + 1} of ` +
+                `${shots.length}` +
+                (durMs
+                    ? `\n${fmtT(this.play3d.tMs)} / ` +
+                        `${fmtT(durMs)}`
+                    : ""));
+            transport.append(prev, playPause, next,
+                scrubber, ttime);
+            this.bodyEl.appendChild(transport);
             this.bodyEl.appendChild(el("div",
                 "p3d-replays__rebuilt",
                 "Rebuilt from the server\u2019s record of " +
@@ -1967,7 +2207,7 @@ export default class ReplaysView {
                 }
                 const at = i;
                 marker.addEventListener("click", () =>
-                    this._step(at - this.currentShot));
+                    this._seekBoard(at));
                 track.appendChild(marker);
             }
             timeline.appendChild(track);
@@ -2003,11 +2243,10 @@ export default class ReplaysView {
         // per-shot clip reads go through the share token in
         // recipient mode (_clipForShot3D), seated reads
         // otherwise - the same clip specs either way.
+        // Step421F1: board opens paused; this stays the
+        // full-match play/resume action under its name.
         const full3dButton = el("button", "p3d-btn",
-            this.play3d && this.play3d.mode === "match" &&
-                !this.play3d.playing
-                ? "RESUME 3D MATCH"
-                : "PLAY FULL MATCH IN 3D");
+            "PLAY FULL MATCH IN 3D");
         full3dButton.type = "button";
         full3dButton.disabled = shots.length === 0;
         full3dButton.addEventListener("click", () =>
@@ -2033,7 +2272,7 @@ export default class ReplaysView {
         }
         this.bodyEl.appendChild(actions);
 
-        // ---- 3D re-render stage ----
+        // ---- 3D re-render controls (board is above) ----
         if (this._showStage3d && this._stage3dEl) {
             this.bodyEl.appendChild(
                 el("div", "p3d-replays__section", "3D REPLAY"));
@@ -2049,12 +2288,6 @@ export default class ReplaysView {
                     ? "3D replay finished — final table."
                     : "Setting up the 3D table…"));
             this.bodyEl.appendChild(this._caption3dEl);
-            // Re-append the persistent host (canvas survives).
-            this.bodyEl.appendChild(this._stage3dEl);
-            if (this._player3d &&
-                typeof this._player3d.resize === "function") {
-                this._player3d.resize();
-            }
             const row3d = el("div", "p3d-replays__row");
             const toggle3d = el("button", "p3d-btn",
                 this.play3d && this.play3d.playing
@@ -2103,9 +2336,6 @@ export default class ReplaysView {
             stop3d.addEventListener("click", () => this.stop3D());
             row3d.appendChild(stop3d);
             this.bodyEl.appendChild(row3d);
-            if (this.play3d && this.play3d.clip && this._player3d) {
-                this._draw3D();
-            }
         } else {
             this._caption3dEl = null;
         }
@@ -2162,29 +2392,6 @@ export default class ReplaysView {
                         : "Rendered from the recorded shot; ball " +
                           "paths between recorded positions are " +
                           "interpolated, not re-simulated."));
-            const table = el("div", "p3d-replays__table");
-            const place = (node, x, z) => {
-                const pos = ballPositionPercent(x, z);
-                node.style.left = `${pos.left}%`;
-                node.style.top = `${pos.top}%`;
-                table.appendChild(node);
-            };
-            if (frame.cue && frame.cue.visible) {
-                place(el("div",
-                    "p3d-replays__ball p3d-replays__ball--cue"),
-                    frame.cue.x, frame.cue.z);
-            }
-            for (const ball of frame.balls || []) {
-                if (!ball.visible ||
-                    !Number.isInteger(ball.number)) {
-                    continue;
-                }
-                place(el("div", "p3d-replays__ball",
-                    String(ball.number)), ball.x, ball.z);
-            }
-            if (!this._showStage3d) {
-                this.bodyEl.appendChild(table);
-            }
             const clipRow = el("div", "p3d-replays__row");
             const play3d = el("button", "p3d-btn", "PLAY IN 3D");
             play3d.type = "button";

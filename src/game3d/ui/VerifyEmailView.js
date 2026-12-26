@@ -521,12 +521,19 @@ export default class VerifyEmailView extends AccountScreen {
         }
     }
 
-    _sentTo(masked) {
+    _sentTo(masked, expiresInSeconds) {
         if (masked) this.emailMasked = masked;
-        // The expiry rides in the sent line, where the design
-        // puts it - at the server's 10 minutes, not the board's 15.
+        // Step421A1: expiry copy is the SERVER's figure
+        // (CODE_TTL_MS = 10 min today, sent as
+        // expiresInSeconds), never the board's 15 and
+        // never a client-side guess that can drift.
+        const mins = Number.isFinite(expiresInSeconds) &&
+            expiresInSeconds > 0
+            ? Math.max(1, Math.round(expiresInSeconds / 60))
+            : 10;
         this._setLead(this.leadEl, "We sent a 6-digit code to ",
-            this.emailMasked || "your email", ". It works for 10 minutes.");
+            this.emailMasked || "your email",
+            `. It works for ${mins} minute${mins === 1 ? "" : "s"}.`);
     }
 
     async requestCode() {
@@ -552,7 +559,7 @@ export default class VerifyEmailView extends AccountScreen {
         }
 
         if (r && r.ok) {
-            this._sentTo(r.emailMasked);
+            this._sentTo(r.emailMasked, r.expiresInSeconds);
             this._status(this.statusEl, null);
             this._waitUntil(r.resendAfterSeconds);
             this._clearDigits();
@@ -688,7 +695,7 @@ export default class VerifyEmailView extends AccountScreen {
         if (r && r.ok) {
             this._buildCodeForm();
             if (r.codeSent) {
-                this._sentTo(r.emailMasked);
+                this._sentTo(r.emailMasked, r.expiresInSeconds);
                 this._status(this.statusEl, "ok", `Code sent to ${r.emailMasked}.`);
             } else if (r.mailUnavailable) {
                 this.emailMasked = r.emailMasked || this.emailMasked;

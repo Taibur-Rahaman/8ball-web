@@ -426,6 +426,15 @@ const MM_CSS = `
  .px.p3d-mm[data-found="1"] .p3d-mm-vs{font-size:54px}
  .px.p3d-mm[data-found="0"] .bk{left:14px;top:12px;width:42px;height:42px}
 }
+/* Step421B1 (FinalSearch/Vs): hall art behind the hero -
+   venue branding slot (lounge hall fallback), darkened so
+   type stays readable; content rides above it. */
+.px.p3d-mm{position:relative}
+.p3d-mm-hall{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+.p3d-mm-hall img{width:100%;height:46%;object-fit:cover;object-position:center 30%;display:block;opacity:.55;mask-image:linear-gradient(180deg,#000 55%,transparent);-webkit-mask-image:linear-gradient(180deg,#000 55%,transparent)}
+.px.p3d-mm .pt,.px.p3d-mm .pbd{position:relative;z-index:1}
+.p3d-mm-games{text-align:center;font-size:13px;color:#a9b2a2;margin:2px 0 0;font-family:Barlow,sans-serif;letter-spacing:normal}
+.p3d-mm-games b{color:#f7d250}
 
 `;
 function ensureMmStyle(doc) {
@@ -659,14 +668,32 @@ export class ProtoMatchmaking {
     }
 
     setOpponent(name, rating = null, myRating = null,
-        level = null) {
+        level = null, extra = null) {
         this.opponent = {
             name: name || null,
             rating: Number.isInteger(rating) ? rating : null,
-            level: Number.isInteger(level) ? level : null
+            level: Number.isInteger(level) ? level : null,
+            // Step421B1: real avatar id + real head-to-head
+            // when the server sent them; absent = omitted,
+            // never invented.
+            avatar: extra && typeof extra.avatar === "string"
+                ? extra.avatar : null,
+            games: extra && extra.games &&
+                Number.isInteger(extra.games.played) &&
+                Number.isInteger(extra.games.myWins) &&
+                Number.isInteger(extra.games.theirWins)
+                ? extra.games : null
         };
         if (Number.isInteger(myRating)) {
             this.me = { ...(this.me || {}), rating: myRating };
+        }
+        if (extra && (Number.isInteger(extra.myLevel) ||
+                typeof extra.myAvatar === "string")) {
+            this.me = { ...(this.me || {}),
+                ...(Number.isInteger(extra.myLevel)
+                    ? { level: extra.myLevel } : {}),
+                ...(typeof extra.myAvatar === "string"
+                    ? { avatar: extra.myAvatar } : {}) };
         }
         this._render();
     }
@@ -751,7 +778,7 @@ export class ProtoMatchmaking {
         const f2 = (u) => formatUsdt(u, u % 1000000 ? { fixed2: true } : {});
         if (this.titleEl) {
             this.titleEl.textContent = this.found
-                ? (tier ? `${String(tier.name || "").toUpperCase()} · ${n === 2 ? "1 ON 1" : `${n} PLAYERS`}` : "Opponent found")
+                ? (tier ? `${String(tier.name || "").toUpperCase()} · ${n === 2 ? "1v1" : `${n} PLAYERS`}` : "Opponent found")
                 : "FINDING A PLAYER";
         }
         if (this.heldTagEl) {
@@ -771,6 +798,35 @@ export class ProtoMatchmaking {
                 "data-found", this.found ? "1" : "0");
         }
 
+        // Step421B1: hall art (venue slot, lounge-hall
+        // fallback) behind Search/Vs hero.
+        if (this.element && this.doc.createElement) {
+            const slot = (tier && VENUE_SLOT[tier.id]) ||
+                "background-lounge-hall";
+            const url = slotUrl(slot) ||
+                slotUrl("background-lounge-hall");
+            let hall = null;
+            for (const child of this.element.children || []) {
+                if (child.className === "p3d-mm-hall") {
+                    hall = child;
+                }
+            }
+            if (url && (!hall ||
+                    hall.getAttribute?.("data-slot") !== slot)) {
+                if (hall) hall.remove?.();
+                hall = el("div", "p3d-mm-hall");
+                hall.setAttribute?.("aria-hidden", "true");
+                hall.setAttribute?.("data-slot", slot);
+                const img = el("img", null);
+                img.setAttribute?.("src", url);
+                img.setAttribute?.("alt", "");
+                img.setAttribute?.("data-brand-slot", slot);
+                guardBrandImage(img, slot, doc);
+                hall.appendChild(img);
+                this.element.insertBefore?.(
+                    hall, this.element.firstChild);
+            }
+        }
         if (!this.found) {
             // ---- Search (FinalSearchP/L): centred avatar +
             // radar rings, playing pill (real count only -
@@ -781,7 +837,7 @@ export class ProtoMatchmaking {
                 this.bodyEl.appendChild(el("div",
                     "p3d-mm-sub",
                     `${String(tier.name || "").toUpperCase()} · ` +
-                    `${n === 2 ? "1 ON 1" : `${n} PLAYERS`} · ` +
+                    `${n === 2 ? "1v1" : `${n} PLAYERS`} · ` +
                     (paid ? `ENTRY ${f2(tier.entryFeeUnits)}`
                         : "FREE PRACTICE")));
             }
@@ -789,7 +845,8 @@ export class ProtoMatchmaking {
             const radar = el("div", "radar p3d-mm-radar");
             radar.append(el("i", "rg"),
                 protoAvatar(doc, me.avatar, me.username, 8.6,
-                    me.level ?? null));
+                    me.level ?? null,
+                    { slot: "avatar-player-you" }));
             hero.appendChild(radar);
             hero.appendChild(el("div", "p3d-mm-name",
                 me.username || "You"));
@@ -825,10 +882,12 @@ export class ProtoMatchmaking {
             // gold VS, money strip, preset-hello chips,
             // BREAKING IN countdown. No matched-within /
             // head-to-head claim (FIFO, no such data).
-            const card = (who, name, rating, level) => {
+            const card = (who, name, rating, level, isMe) => {
                 const box = el("div", "cut pad p3d-mm-player");
                 box.appendChild(protoAvatar(doc,
-                    who && who.avatar, name, 8.6, null));
+                    who && who.avatar, name, 8.6, null,
+                    isMe ? { slot: "avatar-player-you" }
+                        : { emblem: "crown" }));
                 const words = el("div", "c p3d-mm-pwords");
                 words.appendChild(el("span", "p3d-mm-pname",
                     name || "—"));
@@ -846,12 +905,26 @@ export class ProtoMatchmaking {
             };
             this.bodyEl.appendChild(card(opp,
                 opp && opp.name, opp && opp.rating,
-                opp && opp.level !== undefined ? opp.level : null));
+                opp && opp.level !== undefined ? opp.level : null,
+                false));
             const vs = el("div", "vs p3d-mm-vs", "VS");
             this.bodyEl.appendChild(vs);
+            // Step421B1: games-together line ONLY from real
+            // server head-to-head; no matched-within claim
+            // (FIFO seating), omitted when unknown.
+            if (opp && opp.games && opp.games.played > 0) {
+                const games = el("p", "p3d-mm-games");
+                games.append(
+                    el("span", null, "Your games together: "),
+                    el("b", null,
+                        `you ${opp.games.myWins} · ` +
+                        `${opp.name || "them"} ` +
+                        `${opp.games.theirWins}`));
+                vs.appendChild(games);
+            }
             this.bodyEl.appendChild(card(me,
                 me.username || "You", me.rating,
-                me.level ?? null));
+                me.level ?? null, true));
             if (paid) {
                 const pot = this._potUnits();
                 if (pot !== null && this.stage === 2 &&

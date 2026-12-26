@@ -370,7 +370,7 @@ export function winnerPrizeUnits(tier, feeBps) {
 // the 10% platform fee: 1.8x, 3.6x, 7.2x, 14.4x the entry.
 export const LOBBY_MODES = Object.freeze([
     Object.freeze({ id: "2x", size: 2, label: "2X", kind: "MATCH",
-        title: "1V1 · 2 PLAYERS" }),
+        title: "1v1 · 2 PLAYERS" }),
     Object.freeze({ id: "4x", size: 4, label: "4X", kind: "KNOCKOUT",
         title: "1V3 · 4 PLAYERS" }),
     Object.freeze({ id: "8x", size: 8, label: "8X", kind: "KNOCKOUT",

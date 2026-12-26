@@ -145,7 +145,7 @@ const CSS = `
    with one display:none (which still downloads). */
 .mp-splash__bg{position:absolute;inset:0;display:block}
 .mp-splash__bg img{width:100%;height:100%;display:block;
- object-fit:cover;opacity:.55}
+ object-fit:cover;opacity:.88}/* Step421A1: design-bright art (was .55, visibly darker) */
 /* Step 353 batch 2 (FinalSplashP/L): wordmark at the
    design top (P y96 66px, L x44 y123 72px), tag under
    it, progress bar + connecting + legal at the design
@@ -174,7 +174,10 @@ const CSS = `
  color:#D7DDD0;font-size:12px}
 /* Step412 FinalOffline: message + TRY AGAIN 180x46 lime. */
 .mp-splash__offline{position:absolute;left:16px;right:16px;
- bottom:150px;color:#EEF1E8;font:700 17px "Barlow",sans-serif;
+ bottom:188px;color:#EEF1E8;font:700 17px "Barlow",sans-serif;
+ text-shadow:0 1px 10px rgba(0,0,0,.9)}
+.mp-splash__offline-note{position:absolute;left:16px;right:16px;
+ bottom:146px;color:#D7DDD0;font:600 13.5px/1.45 "Barlow",sans-serif;
  text-shadow:0 1px 10px rgba(0,0,0,.9)}
 .mp-splash__retry{position:absolute;left:50%;bottom:89px;
  transform:translateX(-50%);width:180px;height:46px;border:0;
@@ -199,6 +202,15 @@ const CSS = `
   top:253px}
  .mp-splash__legal{left:44px;right:auto;bottom:20px;
   text-align:left}
+ /* Step421F1: heading, explainer and TRY AGAIN share the
+    logo's left edge (44px), never centred/clipped. */
+ .mp-splash__offline{left:44px;right:auto;bottom:auto;
+  top:232px;text-align:left}
+ .mp-splash__offline-note{left:44px;right:auto;bottom:auto;
+  top:260px;width:min(430px,calc(100vw - 88px));text-align:left}
+ .mp-splash__retry{left:44px;bottom:auto;top:312px;
+  transform:none}
+ .mp-splash__retry:active{transform:scale(.96)}
 }
 @media (prefers-reduced-motion:reduce){
  .mp-splash__bar-fill{animation:none}}
@@ -785,6 +797,20 @@ button.mp-bal{font:700 15px/1 "Barlow",sans-serif}
  .mp-waiting-hero{padding:6px 12px}
 }
 
+/* Step421P0 Waiting TURN ON card (FinalWaiting): bell +
+   words + real-permission button, one row both
+   orientations; clock check gold like design. */
+.mp-waiting-notify{flex-direction:row;align-items:center;gap:12px}
+.mp-waiting-bell{flex:none;font-size:20px}
+.mp-waiting-notify-words{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.mp-waiting-turnon{flex:none;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid #283528;background:#141b11;color:#EEF1E8;font:800 14px/1 "Barlow Condensed",sans-serif;letter-spacing:.06em;cursor:pointer}
+.mp-waiting-turnon[disabled]{opacity:.65;cursor:default}
+.mp-waiting-row .mp-check--clock{border-color:#f7d250;color:#f7d250}
+@media (orientation:landscape) and (max-height:560px){
+ .mp-waiting-notify{gap:8px}
+ .mp-waiting-bell{font-size:16px}
+ .mp-waiting-turnon{min-height:44px;padding:0 12px}
+}
 /* Step385A play-flow (FinalIncoming/Waiting vs
    tokens): countdown/VS/who 800 (was 900), buttons
    r14 ls1.08 lime/dark token gradients+shadows,
@@ -794,7 +820,223 @@ button.mp-bal{font:700 15px/1 "Barlow",sans-serif}
 .mp-btn{border-radius:14px;letter-spacing:1.08px}
 .mp-btn--lime{background:linear-gradient(180deg,#D9FF8C 0%,#C6FF5A 45%,#A6E23A 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 4px 0 #5E8A1C,0 12px 20px rgba(198,255,90,.14);color:#0A1205}
 .mp-btn--danger{background:linear-gradient(180deg,#2A1512 0%,#190C0A 100%);border:1px solid #5A2F2A;color:#FF9B8C}
+/* Step421B1: Incoming avatar art discs (protoAvatar). */
+.mp-incoming-seats .mp-seat .avw{width:64px;height:64px;border-radius:50%;overflow:hidden;display:grid;place-items:center}
+.mp-incoming-seats .mp-seat .av{width:100%;height:100%;display:grid;place-items:center;border-radius:50%;overflow:hidden}
+@media (orientation:landscape) and (max-height:560px){
+ .mp-incoming-seats .mp-seat .avw{width:48px;height:48px}
+}
 
+
+/* Step421A1 batch-A P1/P2: Practice fit + chrome, Spin
+   info, FirstShot table/rails. */
+.mp-info-btn{margin-left:auto;width:42px;height:42px;flex:none;
+ border-radius:12px;border:1px solid #5E8A1C;background:#0F150F;
+ color:#C6FF5A;font:800 19px/1 Georgia,serif;font-style:italic;
+ cursor:pointer;display:grid;place-items:center}
+.mp-screen-practice .mp-topbar{display:none}
+.mp-screen-practice .mp-wrap{padding:14px 16px 24px;gap:10px;
+ min-height:0}
+.mp-screen-practice .mp-head{margin-top:0}
+.mp-screen-practice .mp-title{font:italic 900 30px/1.05
+ "Barlow Condensed",sans-serif;text-transform:uppercase;
+ letter-spacing:.02em}
+.mp-screen-practice .mp-practice-hero{padding:14px}
+.mp-screen-practice .mp-practice-hero .mp-robot{
+ width:min(196px,46vw)}
+.mp-screen-practice .mp-level{min-height:54px;padding:5px 14px}
+.mp-screen-practice .mp-practice-levels .mp-actions{gap:7px}
+.mp-screen-practice .mp-practice-fixed{padding:8px 14px;gap:2px}
+.mp-screen-practice .mp-practice-fixed .mp-row{
+ align-items:center;padding:5px 0}
+.mp-screen-practice .mp-practice-start{position:static;
+ min-height:54px}
+.mp-screen-practice .mp-practice-online,
+.mp-screen-practice .mp-practice-coach{min-height:46px}
+.mp-screen-practice .mp-grid--practice .mp-actions{gap:8px}
+@media (orientation:landscape) and (max-height:560px){
+ .mp-screen-practice .mp-topbar{display:flex;min-height:50px;
+  margin:0 -12px;padding:3px 14px}
+ .mp-screen-practice .mp-wrap{display:block;max-width:980px;
+  padding:0 12px 16px;min-height:0}
+ .mp-screen-practice .mp-head{position:absolute;top:58px;
+  left:26px;z-index:3;margin:0}
+ .mp-screen-practice .mp-back{width:38px;height:38px;
+  min-height:38px}
+ .mp-screen-practice .mp-title{font-size:19px}
+ .mp-grid--practice{display:grid;gap:10px 14px;
+  grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);
+  grid-template-areas:"hero levels" "fixed start"
+   "fixed online" "fixed coach"}
+ .mp-grid--practice>.mp-actions{display:contents}
+ .mp-practice-hero{grid-area:hero;min-height:0;padding:34px 14px 10px}
+ .mp-practice-words{padding-top:0}
+ .mp-practice-hero .mp-robot{width:min(172px,40vh)}
+ .mp-practice-vs{font-size:34px}
+ .mp-practice-levels{grid-area:levels}
+ .mp-practice-levels>.mp-kicker{font-size:19px}
+ .mp-practice-levels .mp-actions{display:flex;gap:5px}
+ .mp-screen-practice .mp-level{min-height:41px;padding:3px 12px}
+ .mp-screen-practice .mp-level-name{font-size:17px}
+ .mp-screen-practice .mp-level .mp-note{font-size:11.5px;
+  white-space:normal}
+ .mp-practice-note{display:none}
+ .mp-practice-fixed{grid-area:fixed}
+ .mp-practice-start{grid-area:start;min-height:44px;
+  font-size:21px}
+ .mp-practice-online{grid-area:online;min-height:40px}
+ .mp-practice-coach{grid-area:coach;min-height:38px}
+}
+/* FirstShot: table keeps its rails/aspect, controls sit
+   OUTSIDE the table (design), EXIT left in landscape. */
+.mp-screen-first .mp-wrap{max-width:560px;padding:12px 14px 18px;
+ gap:10px;min-height:0}
+.mp-first-board{display:grid;gap:10px;align-items:stretch;
+ grid-template-columns:minmax(0,1fr) 62px}
+.mp-first-stage{position:relative;border-radius:16px;
+ overflow:hidden;border:1px solid #283528;background:#0B3D20;
+ min-height:0;aspect-ratio:960/1767;max-height:calc(100dvh - 330px);
+ margin:0 auto;width:100%}
+.mp-first-stage .mp-first-hero{position:absolute;inset:0;
+ width:100%;height:100%;object-fit:cover}
+.mp-first-rail{position:static;width:auto;display:flex;
+ flex-direction:column;align-items:center;gap:7px;
+ padding:6px 0}
+.mp-first-rail--left{display:none}
+.mp-first-power{flex:1;width:22px;min-height:120px}
+.mp-first-fine{width:34px;flex:1;min-height:64px;
+ border:1px solid #283528;border-radius:10px;
+ background:repeating-linear-gradient(180deg,#141B11 0 7px,
+  #0D120D 7px 14px)}
+.mp-first-exit{min-height:40px;padding:6px 10px;
+ border-radius:10px;border:1px solid #5A2F2A;background:#160E0C;
+ color:#FF9B8C;font:800 14px "Barlow Condensed",sans-serif;
+ letter-spacing:.08em;cursor:pointer}
+.mp-first-callout--power{right:12px;top:32%}
+.mp-first-callout--aim{left:10px;bottom:16%}
+.mp-screen-first .mp-first-actions{flex-direction:column}
+.mp-screen-first .mp-first-actions .mp-btn{width:100%}
+@media (orientation:landscape) and (max-height:560px){
+ .mp-screen-first .mp-wrap{max-width:980px;
+  padding:8px 14px 12px;gap:7px}
+ .mp-first-board{grid-template-columns:64px minmax(0,1fr) 62px}
+ .mp-first-rail--left{display:flex}
+ .mp-first-rail--right .mp-first-spinball,
+ .mp-first-rail--right .mp-first-spin-lab{display:none}
+ .mp-first-stage{aspect-ratio:1767/960;
+  max-height:calc(100dvh - 190px);width:auto;max-width:100%;
+  height:calc(100dvh - 190px)}
+ .mp-first-hero--p{display:none}
+ .mp-first-hero--l{display:block}
+ .mp-first-callout--power{right:14px;top:auto;bottom:12%}
+ .mp-first-callout--aim{left:36%;bottom:40%}
+ .mp-screen-first .mp-first-note{display:none}
+ .mp-screen-first .mp-first-actions{flex-direction:row}
+ .mp-screen-first .mp-first-actions .mp-btn{min-height:42px}
+ .mp-first-vs{padding:5px 12px}
+ .mp-first-seat .mp-seat-ava{width:34px;height:34px}
+}
+
+/* Step421A1 loop: Practice START+ONLINE above dock P+L,
+   head clear of chrome, Spin L info right + card fit. */
+.mp-screen-practice .mp-wrap{gap:8px;padding-top:10px}
+.mp-screen-practice .mp-practice-hero{padding:10px 14px}
+.mp-screen-practice .mp-practice-hero .mp-robot{
+ width:min(142px,36vw)}
+.mp-screen-practice .mp-practice-vs{font-size:32px}
+.mp-screen-practice .mp-level{min-height:46px}
+.mp-screen-practice .mp-practice-note{font-size:11.5px;
+ line-height:1.3}
+.mp-screen-practice .mp-practice-fixed .mp-row{padding:3px 0}
+.mp-screen-practice .mp-practice-start{min-height:50px}
+.mp-screen-practice .mp-practice-online{min-height:50px}
+@media (orientation:landscape) and (max-height:560px){
+ .mp-screen-practice .mp-topbar .mp-brand{display:none}
+ .mp-screen-practice .mp-head{top:6px;left:14px}
+ .mp-screen-practice .mp-practice-hero{padding:12px 14px 8px}
+ .mp-screen-practice .mp-practice-hero .mp-robot{
+  width:min(132px,32vh)}
+ .mp-screen-practice .mp-level{min-height:37px}
+ .mp-screen-practice .mp-practice-start{min-height:42px}
+ .mp-screen-practice .mp-practice-online{min-height:42px}
+ .mp-grid--practice{gap:7px 14px}
+ .mp-screen-spin .mp-head{width:100%}
+ .mp-screen-spin .mp-wrap{gap:6px}
+ .mp-screen-spin .mp-spin-wheel{width:min(196px,48vh)}
+ .mp-screen-spin .mp-btn{min-height:42px}
+ .mp-screen-spin .mp-card{padding:8px 12px}
+}
+
+/* Step421A1 loop2: Practice fit, Spin L card fit. */
+.mp-screen-practice .mp-practice-hero .mp-robot{
+ width:min(126px,32vw)}
+.mp-screen-practice .mp-level{padding:3px 14px;min-height:42px}
+.mp-screen-practice .mp-level-name{font-size:19px}
+.mp-screen-practice .mp-level .mp-note{font-size:12px}
+@media (orientation:landscape) and (max-height:560px){
+ .mp-screen-practice .mp-practice-hero .mp-robot{
+  width:min(108px,26vh)}
+ .mp-screen-practice .mp-level{min-height:34px;
+  padding:2px 12px}
+ .mp-screen-practice .mp-level-name{font-size:16px}
+ .mp-screen-practice .mp-level .mp-note{font-size:11px}
+ .mp-screen-practice .mp-practice-levels>.mp-kicker{
+  font-size:16px}
+ .mp-screen-practice .mp-practice-start{min-height:40px}
+ .mp-screen-practice .mp-practice-online{min-height:40px}
+ .mp-info-btn{margin-left:2px}
+ .mp-grid--spin .mp-bonus img{width:44px;height:34px}
+ .mp-grid--spin .mp-bonus .mp-btn{min-height:36px}
+ .mp-spin-hero .mp-btn{min-height:42px}
+ .mp-wrap:has(.mp-grid--spin){gap:4px 22px;
+  grid-template-rows:50px 54px auto auto auto}
+}
+
+/* Step421A1 loop3: ONLINE + slices fully above dock L. */
+@media (orientation:landscape) and (max-height:560px){
+ .mp-screen-practice .mp-practice-online small{display:none}
+ .mp-screen-practice .mp-practice-start small{display:none}
+ .mp-screen-practice .mp-practice-fixed .mp-row{padding:2px 0}
+ .mp-wrap:has(.mp-grid--spin){
+  grid-template-rows:50px 40px auto auto auto}
+ .mp-grid--spin .mp-bonus{padding:2px 10px}
+ .mp-grid--spin .mp-bonus img{width:38px;height:28px}
+ .mp-grid--spin .mp-bonus .mp-note{font-size:11.5px}
+ .mp-grid--spin>.mp-actions{gap:5px}
+}
+
+/* Step421A1 loop4 */
+@media (orientation:landscape) and (max-height:560px){
+ .mp-screen-practice .mp-practice-fixed .mp-note{display:none}
+ .mp-screen-practice .mp-practice-fixed{padding:6px 14px}
+ .mp-grid--practice{gap:5px 14px}
+ .mp-spin-headline{font-size:21px}
+ .mp-spin-hero .mp-btn{min-height:38px;font-size:21px}
+ .mp-grid--spin .mp-bonus .mp-bonus-title{font-size:16px}
+ .mp-grid--spin .mp-bonus .mp-btn{min-height:32px}
+ .mp-grid--spin .mp-card{padding:6px 12px}
+}
+
+/* Step421A1 loop5 */
+@media (orientation:landscape) and (max-height:560px){
+ .mp-screen-practice .mp-level{padding:1px 12px;min-height:32px}
+ .mp-screen-practice .mp-level-name{font-size:15px}
+ .mp-screen-practice .mp-practice-start,
+ .mp-screen-practice .mp-practice-online{
+  padding:5px 12px;font-size:19px;min-height:38px}
+ .mp-grid--spin .mp-bonus .mp-note{display:none}
+ .mp-grid--spin .mp-bonus{padding:4px 10px}
+}
+
+/* Step421A1 loop6 spin L */
+@media (orientation:landscape) and (max-height:560px){
+ .mp-wrap:has(.mp-grid--spin){
+  grid-template-rows:48px 34px auto auto auto;gap:3px 22px}
+ .mp-spin-hero .mp-btn{min-height:34px}
+ .mp-grid--spin .mp-bonus img{width:34px;height:24px}
+ .mp-grid--spin .mp-bonus .mp-btn{min-height:30px}
+ .mp-grid--spin .mp-card{padding:5px 12px}
+}
 `;
 
 export function ensureStyle(doc) {
@@ -866,7 +1108,7 @@ export class BasePage {
         const bal = this._el(
             typeof onWallet === "function"
                 ? "button" : "span", "mp-bal",
-            balanceText || "— USDT");
+            balanceText || "USDT · SOON");
         if (typeof onWallet === "function") {
             bal.type = "button";
             bal.setAttribute?.("aria-label", "Wallet");
@@ -903,9 +1145,14 @@ export class BasePage {
         return bar;
     }
 
-    _head(kicker, title, sub) {
+    _head(kicker, title, sub, opts = {}) {
         const head = this._el("div", "mp-head");
         const back = this._el("button", "mp-back");
+        // Step421B1: pages whose design has no back chip
+        // (Incoming - DECLINE is the exit) can omit it.
+        if (opts && opts.back === false) {
+            back.style.display = "none";
+        }
         back.append(this._el("span", null, "‹"),
             this._el("span", "mp-back__sr", "Back"));
         back.setAttribute?.("aria-label", "Back");

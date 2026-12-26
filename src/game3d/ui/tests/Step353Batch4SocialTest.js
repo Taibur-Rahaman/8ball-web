@@ -81,7 +81,7 @@ console.log("\nSTEP 353 BATCH 4 SOCIAL/CHAT\n");
         d.includes("p3d-profilecard__tapped") &&
         d.includes("Abuse or hate") &&
         d.includes("A person reviews every report") &&
-        d.includes("weeklyForm"));
+        d.includes("getPlayerWeekly"));
     const tabs = read("../ChatDrawerTabs.js");
     check("B9 mute/report actions real (store + report reason)",
         tabs.includes("store.mute") &&
@@ -111,9 +111,10 @@ console.log("\nSTEP 353 BATCH 4 SOCIAL/CHAT\n");
     check("D2 invite link only from real invitePath",
         f.includes("invite.invitePath") &&
         f.includes("p3d-friends__invite-link"));
-    check("D3 FRIENDLY=PRACTICE / FOR USDT=DUEL split",
+    check("D3 FRIENDLY=PRACTICE / FOR USDT money-OFF SOON",
         f.includes('category: "PRACTICE"') &&
-        f.includes('category: "DUEL"') &&
+        !f.includes('category: "DUEL"') &&
+        f.includes("USDT \\u00b7 SOON") &&
         f.includes("free, unranked"));
     const board = read("../ChallengesBoard.js");
     check("D4 board honours private PRACTICE category",

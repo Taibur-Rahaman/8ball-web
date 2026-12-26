@@ -185,9 +185,9 @@ export class ReconnectOverlay {
             title: "RECONNECTING",
             body: "Your connection dropped. Trying again.",
             lines: [
-                "The server is holding the table.",
-                "Balls, turn and pot stay exactly as " +
-                    "they were.",
+                "The server is holding the table \u2014 " +
+                    "balls, turn and pot stay exactly " +
+                    "as they were.",
                 "Your 30-second shot clock keeps running. " +
                     "A shot that times out is a foul, " +
                     "not a loss.",

@@ -40,8 +40,13 @@ console.log("\nSTEP397 LIVE FAIL FIXES\n");
             icons.push(n.className);
         }
     });
-    check("1a Home header glossy wallet/bell/gear (3 svg)",
-        icons.length === 3, icons.join(","));
+    // Step420B issue 12 supersedes glossy header tiles:
+    // design outline bell + gear, wallet pill amount+plus.
+    check("1a Home header design outline bell/gear (420B)",
+        icons.length === 0 &&
+        read("../HomeView.js").includes("fh-outline-ic") &&
+        read("../HomeView.js").includes("fh-gear{display:flex}"),
+        icons.join(","));
     const hud = read("../CurrencyHud.js");
     check("1b CurrencyHud compact unhides glossy pill icon",
         hud.includes(".pill .px-ic.p3d-glossy-icon" +
@@ -147,8 +152,13 @@ console.log("\nSTEP397 LIVE FAIL FIXES\n");
             "#f7d250)") &&
         !/\.b353-av-col > \.cut \.b\.s \{[^}]*#c6ff5a/
             .test(shop));
-    check("8b soon button still disabled in code",
-        shop.includes("soonBtn.disabled = true"));
+    // Step421D1 cue/avatar preview: BUY·SOON is a preview
+    // door to the AvatarBuy sheet (confirm inside disabled
+    // SOON), not a dead disabled pill; nothing charges.
+    check("8b soon button is a preview door, confirm SOON",
+        !shop.includes("soonBtn.disabled = true") &&
+        shop.includes("Preview buying an avatar - buying soon") &&
+        /soonBtn\.addEventListener\("click"[\s\S]{0,200}this\.onBuyAvatar\(firstLocked\)/.test(shop));
 }
 
 // Money OFF allowlists empty.

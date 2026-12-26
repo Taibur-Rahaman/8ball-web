@@ -34,16 +34,21 @@ console.log("\nSTEP 357 PIXEL ROUND3\n");
     check("B2 MY BRACKET only when entered, in head slot",
         ko.includes("koMineEl") &&
         ko.includes("t.you && t.you.registered"));
-    check("B3 no invented winner-gets on Knockouts",
-        !ko.includes("WINNER GETS"));
+        // Step420D: WINNER GETS is the server's net figure
+        // (winnerGetsUnits, when full); without it the cell
+        // falls back to the honest PRIZE POOL label/figure.
+        // Nothing is derived client-side.
+    check("B3 winner-gets is the server figure, pool fallback",
+        ko.includes("tournament.winnerGetsUnits") &&
+        ko.includes('winner !== null ? "WINNER GETS" : "PRIZE POOL"'));
     check("B4 Bracket ready card design copy",
         br.includes("is ready`") &&
         br.includes("p3d-tdet__ready-disc") &&
         br.includes("You v ${opponent}"));
     check("B5 Bracket final names feeding semis",
         br.includes("Winner of ${roundLabel(round - 1, total)"));
-    check("B6 prize pool stays server figure",
-        br.includes("prize pool ${formatUsdt(t.prizePoolUnits"));
+    check("B6 winner gets stays server figure (Step421B1)",
+        br.includes("`winner gets ${formatUsdt(") && br.includes("t.winnerGetsUnits"));
 }
 {
     const vs = read("../ProtoVenues.js");
@@ -60,18 +65,21 @@ console.log("\nSTEP 357 PIXEL ROUND3\n");
     check("D1 Waiting/Incoming filled discs + circled checks",
         shared.includes(".mp-waiting-ava{background:radial-gradient") &&
         shared.includes(".mp-waiting-row .mp-check{width:26px"));
-    check("D2 no TURN ON push fake",
-        !pages.includes('"TURN ON"') &&
+    // Step421P0 re-baseline: TURN ON = real browser
+    // permission; unsupported copy + push-not-open kept.
+    check("D2 TURN ON real permission, no push fake",
+        pages.includes('"TURN ON"') &&
+        pages.includes("api.requestPermission()") &&
         pages.includes("Notifications are not available"));
-    check("D3 sentence-case rating",
-        pages.includes("`Rating ${this.myRating}`"));
+    check("D3 sentence-case rating, comma grouped (Step421B1)",
+        pages.includes('Rating ${this.myRating.toLocaleString("en-US")}'));
 }
 {
     const lounge = read("../MissingScreensLazy.js");
     const ms = read("../missingScreensShared.js");
     check("E1 Lounge waiting card + 8-ball centre",
         lounge.includes("ms-lounge-waiting") &&
-        lounge.includes('"ms-vs", "8"'));
+        lounge.includes('"ms-vs", cuesUrl'));
     check("E2 masking kept, no SEND AGAIN",
         lounge.includes("maskUsername(who)") &&
         !lounge.includes("Send again"));
@@ -100,8 +108,13 @@ console.log("\nSTEP 357 PIXEL ROUND3\n");
     check("G3 Ranks plain rank + You label",
         ranks.includes("`${entry.position}`") &&
         ranks.includes('_fillCells(bar, me, "You")'));
-    check("G4 Total won tab kept (no Friends endpoint)",
-        ranks.includes('label: "Total won"'));
+    // Step420D issue14: Friends tab is a real server order
+    // (sort=friends); Total-won ordering stays server-side
+    // and its figure still renders on rows.
+    check("G4 Friends tab is the server order, Total won kept",
+        ranks.includes('id: "friends", label: "Friends"') &&
+        ranks.includes("sort=friends") &&
+        ranks.includes("Total won"));
 }
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

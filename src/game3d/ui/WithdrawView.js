@@ -174,9 +174,17 @@ const CSS = `
 }
 
 /* Step353 batch7 confirm sheet (FinalWithdrawConfirm /
-   FinalBreakConfirm): bottom sheet P, centred L. */
-.p3d-sheet{position:fixed;inset:0;z-index:220;display:flex;align-items:flex-end;justify-content:center;background:rgba(2,3,2,.72);padding-bottom:calc(76px + env(safe-area-inset-bottom,0px));box-sizing:border-box}
-.p3d-sheet__card{width:min(430px,100%);max-height:calc(100dvh - 96px);overflow:auto;display:flex;flex-direction:column;gap:10px;padding:20px 18px calc(16px + env(safe-area-inset-bottom,0px));border-radius:20px 20px 0 0;border:1px solid #283528;background:linear-gradient(180deg,#141b11,#0d120d);color:#EEF1E8;box-sizing:border-box}
+   FinalBreakConfirm): bottom sheet P, centred L.
+   Step421D1 (Batch D P1): rules scoped under
+   .p3d-withdraw__sheet - the plain .p3d-sheet__confirm
+   single-class rule lost to the proto theme's
+   .px button reset, so CONFIRM/GO BACK rendered as
+   plain text. Sheet is centred on the task page (dock hidden on
+   Wallet, design card not a low strip), wide two-column
+   in landscape; CONFIRM is the big lime button and
+   GO BACK the outlined one. SOON stays disabled. */
+.p3d-sheet{position:fixed;inset:0;z-index:220;display:flex;align-items:center;justify-content:center;background:rgba(2,3,2,.72);padding:14px 12px calc(14px + env(safe-area-inset-bottom,0px));box-sizing:border-box}
+.p3d-sheet__card{width:min(430px,100%);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:20px 18px calc(16px + env(safe-area-inset-bottom,0px));border-radius:20px;border:1px solid #283528;background:linear-gradient(180deg,#141b11,#0d120d);color:#EEF1E8;box-sizing:border-box}
 .p3d-sheet__title{margin:0;font:italic 800 24px/1.1 "Barlow Condensed",sans-serif;letter-spacing:.02em;text-transform:uppercase}
 .p3d-sheet__sub{margin:0;font-size:13px;color:#A9B2A2}
 .p3d-sheet__row{display:flex;justify-content:space-between;gap:14px;min-height:32px;align-items:center;font-size:14px;border-bottom:1px solid #222e22}
@@ -185,7 +193,82 @@ const CSS = `
 .p3d-sheet__confirm{min-height:50px;border-radius:14px;border:0;background:#C6FF5A;color:#0B0F05;font:800 16px/1 "Barlow",sans-serif;letter-spacing:.04em;text-transform:uppercase;cursor:pointer}
 .p3d-sheet__confirm[disabled]{opacity:.45;cursor:not-allowed}
 .p3d-sheet__back{min-height:46px;border-radius:14px;border:1px solid #283528;background:transparent;color:#EEF1E8;font:700 14px/1 "Barlow",sans-serif;letter-spacing:.04em;text-transform:uppercase;cursor:pointer}
-@media (orientation:landscape) and (max-height:560px){.p3d-sheet{align-items:center}.p3d-sheet__card{border-radius:20px;max-height:94dvh}}
+.p3d-withdraw__sheet .p3d-sheet__card{width:min(560px,100%);gap:12px;padding:22px 20px 18px;border-radius:22px;box-shadow:0 24px 60px rgba(0,0,0,.6)}
+.p3d-withdraw__sheet .p3d-sheet__main,.p3d-withdraw__sheet .p3d-sheet__side{display:flex;flex-direction:column;gap:10px;min-width:0}
+.p3d-withdraw__sheet .p3d-sheet__title{font-size:30px}
+.p3d-withdraw__sheet .p3d-sheet__rows{border:1px solid #283528;border-radius:14px;padding:4px 14px;background:rgba(0,0,0,.35)}
+.p3d-withdraw__sheet .p3d-sheet__row{min-height:42px}
+.p3d-withdraw__sheet .p3d-sheet__row:last-child{border-bottom:0}
+.px .p3d-withdraw__sheet .p3d-sheet__confirm,.p3d-withdraw__sheet .p3d-sheet__confirm{min-height:56px;width:100%;border-radius:14px;border:0;background:linear-gradient(180deg,#D8FF8A,#C6FF5A 45%,#9BE22D);color:#0B0F05;font:800 19px/1 "Barlow Condensed",sans-serif;letter-spacing:.05em;text-transform:uppercase;text-align:center;box-shadow:0 4px 0 #5E8A1C}
+.px .p3d-withdraw__sheet .p3d-sheet__confirm[disabled],.p3d-withdraw__sheet .p3d-sheet__confirm[disabled]{opacity:.62;filter:saturate(.55);cursor:not-allowed}
+.px .p3d-withdraw__sheet .p3d-sheet__back,.p3d-withdraw__sheet .p3d-sheet__back{min-height:52px;width:100%;border-radius:14px;border:1px solid #3a4a3a;background:#141b11;color:#EEF1E8;font:800 17px/1 "Barlow Condensed",sans-serif;letter-spacing:.05em;text-transform:uppercase;text-align:center;cursor:pointer}
+@media (orientation:landscape) and (max-height:560px){
+.p3d-withdraw__sheet{padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px))}
+.p3d-withdraw__sheet .p3d-sheet__card{width:min(860px,100%);display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);column-gap:20px;align-items:start;padding:16px 20px}
+.p3d-withdraw__sheet .p3d-sheet__title{font-size:26px}
+.p3d-withdraw__sheet .p3d-sheet__row{min-height:34px}
+.p3d-withdraw__sheet .p3d-sheet__side{padding-top:34px}
+.px .p3d-withdraw__sheet .p3d-sheet__confirm,.p3d-withdraw__sheet .p3d-sheet__confirm{min-height:50px}
+.px .p3d-withdraw__sheet .p3d-sheet__back,.p3d-withdraw__sheet .p3d-sheet__back{min-height:46px}
+}
+
+/* Step421P0 (Batch D P0/P1): REVIEW was a translucent
+   sticky button floating over the summary rows and
+   under the dock. Now an opaque sticky FOOTER masks
+   content scrolling beneath it in both orientations:
+   solid ground + top rule, REVIEW solid (disabled SOON
+   muted by colour, never opacity), Back beside it.
+   Footer bottom keeps the design 14px inset; the
+   ::after skirt masks the 14px slit below it so no
+   summary text peeks between footer and dock. The
+   page box already ends above the dock
+   (applyPageNavInset), so the footer is tappable. */
+.px .p3d-withdraw__footer { position:sticky; z-index:7;
+  bottom:calc(14px + env(safe-area-inset-bottom,0px));
+  display:flex; gap:10px; align-items:stretch;
+  margin-top:auto; padding:10px 0 0;
+  background:#0d120d;
+  border-top:1px solid rgba(237,239,232,.14);
+  box-shadow:0 -14px 24px rgba(0,0,0,.55); }
+.px .p3d-withdraw__footer::after { content:"";
+  position:absolute; left:0; right:0; top:100%;
+  height:calc(var(--p3d-pagenav-clear,90px) + 20px);
+  background:#0d120d; }
+.px .p3d-withdraw__footer .p3d-withdraw__pinned {
+  position:static; flex:1 1 auto; min-width:0;
+  width:auto; min-height:52px; box-shadow:none; }
+.px .p3d-withdraw__footer .p3d-withdraw__pinned[disabled] {
+  opacity:1; filter:none; color:#0B0F05;
+  background:linear-gradient(180deg,#8fae6b,#6f8f4e); }
+.px .p3d-withdraw__footer .p3d-withdraw__back {
+  flex:0 1 auto; min-height:52px; padding:0 14px;
+  white-space:nowrap; }
+@media (min-width:700px) {
+  /* Landscape: REVIEW keeps the right column width
+     (design), Back sits left of it, footer full width
+     so summary rows never show through/around it. */
+  .px .p3d-withdraw__footer { justify-content:flex-end; }
+  .px .p3d-withdraw__footer .p3d-withdraw__pinned.b.l.w {
+    flex:none; width:calc(50% - 9px);
+    align-self:flex-end; box-sizing:border-box; }
+}
+.px .p3d-withdraw__footer .p3d-withdraw__pinned {
+  font-size:16px; letter-spacing:.02em; line-height:1.05;
+  white-space:normal; text-align:center; padding:0 8px; }
+.px .p3d-withdraw__footer .p3d-withdraw__back {
+  font-size:14px; padding:0 10px; }
+@media (orientation:landscape) and (max-height:560px) {
+  /* Compact the deliberate SOON banner + amount so
+     summary rows sit above the footer, not under it. */
+  .px .p3d-withdraw { gap:8px; }
+  .px .p3d-withdraw__soon { padding:8px 12px; }
+  .px .p3d-withdraw__soon-h { font-size:16px; }
+  .px .p3d-withdraw__field--amount { min-height:52px; }
+  .px .p3d-withdraw__cols { gap:8px; }
+  .px .p3d-withdraw__col { gap:8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .px .p3d-withdraw__footer { transition:none; } }
 
 `;
 
@@ -403,7 +486,7 @@ export default class WithdrawView {
         const submit = el("button", "b l w p3d-withdraw__primary", "Request withdrawal");
         submit.type = "button";
         submit.disabled = this.busy || !this.selectedId;
-        submit.addEventListener("click", () => this.submit(amt.value));
+        submit.addEventListener("click", () => this._openConfirmSheet(amt.value));
         root.appendChild(submit);
 
         // ---- requests ----
@@ -622,16 +705,32 @@ export default class WithdrawView {
         // Step385D: SOON means disabled - no preview door.
         submit.disabled = true;
         submit.setAttribute("aria-disabled", "true");
-        root.appendChild(submit);
 
-        const back = el("button", "b q p3d-withdraw__secondary",
+        const back = el("button",
+            "b q p3d-withdraw__secondary p3d-withdraw__back",
             "Back to wallet");
         back.type = "button";
         back.addEventListener("click", () => { if (this.onBack) this.onBack(); });
-        root.appendChild(back);
+        // Step421P0: opaque sticky footer (see CSS).
+        const footer = el("div", "p3d-withdraw__footer");
+        footer.setAttribute("data-surface",
+            "withdraw-footer");
+        footer.append(back, submit);
+        root.appendChild(footer);
     }
 
-    _openConfirmSheet() {
+    _openConfirmSheet(amountText) {
+        // Step422+421D1: real-mode confirm with real
+        // values; designOnly preview stays SOON/disabled.
+        const units = parseAmountUnits(amountText);
+        if (!this.designOnly &&
+            (units === null ||
+            units < WITHDRAW_MIN_USDT * UNITS_PER_USDT)) {
+            this.render({ ok: false, text: `Enter at least ${WITHDRAW_MIN_USDT} USDT.` }); return;
+        }
+        if (!this.designOnly && (this.busy || !this.selectedId)) return;
+        const dest = (this.destinations||[]).find(d=>d.id===this.selectedId);
+        this._pendingWithdrawText = amountText;
         if (!this.element || this._sheetEl) return;
         const el = (t, c, x) => this._el(t, c, x);
         const sheet = el("div", "p3d-sheet p3d-withdraw__sheet");
@@ -640,36 +739,60 @@ export default class WithdrawView {
         sheet.setAttribute("aria-label",
             "Send this withdrawal?");
         const card = el("div", "p3d-sheet__card");
-        card.append(
+        // Step421D1: design two-column card in landscape
+        // (rows left, note + buttons right); stacked in P.
+        const main = el("div", "p3d-sheet__main");
+        const side = el("div", "p3d-sheet__side");
+        card.append(main, side);
+        main.append(
             el("h3", "p3d-sheet__title",
                 "Send this withdrawal?"),
             el("p", "p3d-sheet__sub",
                 "Nothing is sent until you confirm here."));
+        const rowsBox = el("div", "p3d-sheet__rows");
+        main.appendChild(rowsBox);
         for (const [k, v] of [
-            ["You withdraw", "10.00 USDT"],
-            ["Network", "Not open yet"],
-            ["To", "No address saved"],
+            ["You withdraw", this.designOnly
+                ? "Not open yet" : formatUsdt(units)],
+            this.designOnly
+                ? ["Network", "Not open yet"]
+                : ["Network", "TRON (TRC-20)"],
+            ["To", this.designOnly ? "No address saved"
+                : dest ? (dest.address || dest.label || "Saved address") : "Saved address"],
             ["Network fee", "Shown before you confirm"],
             ["You receive", "Shown before you confirm"]
         ]) {
             const row = el("div", "p3d-sheet__row");
             row.append(el("span", null, k),
                 el("b", null, v));
-            card.appendChild(row);
+            rowsBox.appendChild(row);
         }
-        card.appendChild(el("p", "p3d-sheet__note",
-            "Payouts are off, so this cannot be confirmed " +
-            "yet. Read the address once more when it opens: " +
+        side.appendChild(el("p", "p3d-sheet__note",
+            (this.designOnly
+                ? "Payouts are off, so this cannot be confirmed " +
+                    "yet. Read the address once more when it opens: "
+                : "Read the address once more: ") +
             "a withdrawal sent to a wrong address or " +
             "network can\u2019t be recovered. A person may " +
             "check it before it\u2019s sent."));
         const confirm = el("button", "p3d-sheet__confirm",
-            "Confirm withdrawal \u00b7 SOON");
+            this.designOnly
+                ? "Confirm withdrawal \u00b7 SOON"
+                : "Confirm withdrawal");
         confirm.type = "button";
-        confirm.disabled = true;
-        confirm.setAttribute("aria-disabled", "true");
-        confirm.setAttribute("data-surface",
-            "withdraw-confirm-soon");
+        if (this.designOnly) {
+            confirm.disabled = true;
+            confirm.setAttribute("aria-disabled", "true");
+            confirm.setAttribute("data-surface",
+                "withdraw-confirm-soon");
+        } else {
+            confirm.setAttribute("data-surface",
+                "withdraw-confirm");
+            confirm.addEventListener("click", () => {
+                sheet.remove?.(); this._sheetEl = null;
+                this.submit(this._pendingWithdrawText);
+            });
+        }
         const back = el("button", "p3d-sheet__back",
             "Go back and edit");
         back.type = "button";
@@ -677,7 +800,7 @@ export default class WithdrawView {
             sheet.remove?.();
             this._sheetEl = null;
         });
-        card.append(confirm, back);
+        side.append(confirm, back);
         sheet.appendChild(card);
         this.element.appendChild(sheet);
         this._sheetEl = sheet;

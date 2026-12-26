@@ -77,9 +77,9 @@ console.log("\nWAVE 24-B HOME\n");
     check("B1 no nav rail element",
         !read("../LobbyView.js").includes('"p3d-lobby__nav"') &&
         !lobby.navEls.play);
-    check("B2 PLAY 1 ON 1 is the big mode button",
+    check("B2 PLAY 1v1 is the big mode button",
         lobby.modeOneVsOneButton.className.includes("--big") &&
-        allText(lobby.modeOneVsOneButton).includes("PLAY 1 ON 1"));
+        allText(lobby.modeOneVsOneButton).includes("PLAY 1v1"));
     check("B3 home icons render with labels",
         ["CLUBS", "CUES", "FREE REWARDS", "LEAGUE", "SHOP",
             "FRIENDS"].every((l) => text.includes(l)));
@@ -273,8 +273,11 @@ console.log("\nWAVE 24-B HOME\n");
         !text.includes("Coins"));
     view.tabButtons.find.click();
     text = allText(view.element);
+    // Step421C1 design titles: find tab is "FIND A CLUB"
+    // (tab label "Find clubs"), search row unchanged.
     check("D5 find clubs tab with search",
-        text.includes("FIND CLUBS") &&
+        text.includes("FIND A CLUB") &&
+        text.includes("Find clubs") &&
         Boolean(view.searchInput));
     check("D6 no accept-by-id typing anywhere",
         !text.includes("Challenge id to accept"));

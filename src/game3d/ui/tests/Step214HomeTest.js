@@ -36,7 +36,7 @@ check("A1 design sections present",
         "fh-chat", "fh-tabs"].every((c) =>
         findByClass(home.element, c).length > 0));
 check("A2 exact design copy",
-    ["8-BALL · 1 ON 1", "PLAY 1 ON 1", "ENTRY FROM",
+    ["8-BALL · 1v1", "PLAY 1v1", "ENTRY FROM",
         "PLAY NOW", "CHALLENGE", "Play a friend",
         "KNOCKOUTS", "4, 8 or 16 players", "PRACTICE",
         "Free vs CPU", "THIS WEEK", "LIVE NOW",

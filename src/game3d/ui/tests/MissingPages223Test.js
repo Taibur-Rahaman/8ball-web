@@ -172,8 +172,8 @@ console.log("C. incoming challenge: real money maths, real actions");
     view.show(challenge, { balanceUnits: 12_400_000, myRating: 1234 });
     const text = allText(view.element);
     check("C4 page shows venue/ratings/money/balance/countdown",
-        text.includes("Rafi_88") && text.includes("1187") &&
-        text.includes("1234") && text.includes("1.8 USDT") &&
+        text.includes("Rafi_88") && text.includes("1,187") &&
+        text.includes("1,234") && text.includes("1.80 USDT") &&
         text.includes("12.40 USDT") &&
         text.includes("left to answer"), text.slice(0, 400));
     const accept = buttons(view.element).find((b) =>
@@ -400,7 +400,8 @@ console.log("H. Step 247 practice full page (A7 dedupe: spin already a page)");
     check("H1 spin already full page, practice now registered",
         isView(VIEW.DAILY_SPIN) && isView(VIEW.PRACTICE) &&
         main.includes('[VIEW.DAILY_SPIN]: "none"') &&
-        main.includes('[VIEW.PRACTICE]: null'));
+        // Step421A1: Practice carries the dock like Spin.
+        main.includes('[VIEW.PRACTICE]: "none"'));
     const model = practiceModel();
     check("H2 default MODEL MEDIUM, unknown id falls back",
         model.selected === "MODEL_MEDIUM" &&

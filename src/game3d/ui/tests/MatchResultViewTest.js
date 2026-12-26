@@ -251,13 +251,15 @@ section("C. a loss");
 
     const text = allText(view.element);
 
-    check("C1 the verdict is LOSS", text.includes("LOSS"));
+    check("C1 the verdict names the masked winner (Step421E1)",
+        text.includes("PLA### WON THIS ONE"));
 
     check("C2 it is styled as a loss",
         view.verdictEl.className.includes("--loss"));
 
     check("C3 the opponent is the winner, named masked",
-        text.includes("Pla###") && !text.includes("PlayerTwo"));
+        text.includes("PLA### WON THIS ONE") &&
+        !text.includes("PlayerTwo"));
 
     check("C4 the rating movement is the loser's",
         view.ratingEl.textContent === "1374 → 1356",
@@ -374,8 +376,8 @@ section("E. buttons use the existing paths");
     check("E1 both buttons exist",
         Boolean(view.playAgainButton) && Boolean(view.lobbyButton));
 
-    check("E2 they are labelled",
-        view.playAgainButton.textContent === "REMATCH" &&
+    check("E2 they are labelled (REMATCH carries entry, Step421E1)",
+        view.playAgainButton.textContent === "REMATCH \u00b7 10 USDT" &&
         view.lobbyButton.textContent === "BACK TO TABLES");
 
     view.playAgainButton.click();
@@ -434,15 +436,15 @@ section("E. buttons use the existing paths");
     const nothing = make({ playAgainInfo: () => null });
     nothing.show(settled(ME));
 
-    check("E12 with nothing to replay it is a plain PLAY AGAIN, no table line",
-        nothing.playAgainButton.textContent === "REMATCH" &&
+    check("E12 no lobby info: entry from match stake, no table line",
+        nothing.playAgainButton.textContent === "REMATCH \u00b7 10 USDT" &&
         nothing.tableEl.style.display === "none");
 
     const broken = make({ playAgainInfo: () => { throw new Error("lobby gone"); } });
 
     check("E13 a lobby that throws cannot stop the card",
         broken.show(settled(ME)) === true &&
-        broken.playAgainButton.textContent === "REMATCH");
+        broken.playAgainButton.textContent === "REMATCH \u00b7 10 USDT");
 
     // Amounts grouped like the HUD and the lobby: 1,843.2 not 1843.2.
     const big = make();
@@ -512,7 +514,7 @@ section("G. repeated and mobile-safe");
     const text = allText(view.element);
 
     check("G1 a second result replaces the first",
-        text.includes("LOSS") && !text.includes("YOU WON"));
+        text.includes("WON THIS ONE") && !text.includes("YOU WON"));
 
     check("G2 buttons are not stacked",
         findByClass(view.element, "p3d-result__buttons").length === 1);

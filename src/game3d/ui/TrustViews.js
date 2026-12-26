@@ -458,9 +458,25 @@ export class MatchHistoryView extends TrustPage {
         mid.appendChild(el("span",
             "nm p3d-trust__opponent",
             match.opponent ? `vs ${match.opponent}` : "vs —"));
-        // Design sub-line: venue · time, nothing else.
-        const sub = [
-            venueNameForEntry(match.entryFeeUnits),
+        // Design sub-line: venue · context · time.
+        // Knockout/void context from real fields only:
+        // server mode/tournament flag, void flag. A venue
+        // is never guessed for a zero-entry row.
+        const venue = (typeof match.venue === "string" &&
+                match.venue.trim() ? match.venue.trim() : "") ||
+            (typeof match.venueName === "string" &&
+                match.venueName.trim()
+                ? match.venueName.trim() : "") ||
+            venueNameForEntry(match.entryFeeUnits);
+        const knockout = match.knockout === true ||
+            match.mode === "TOURNAMENT" ||
+            Boolean(match.tournamentId);
+        const context = knockout ? "knockout round"
+            : isVoid ? (typeof match.voidReason === "string" &&
+                    match.voidReason.trim()
+                ? match.voidReason.trim()
+                : "entry returned") : "";
+        const sub = [venue, context,
             formatPlayedTime(match.playedAt)
         ].filter(Boolean).join(" · ");
         if (sub) {
@@ -496,7 +512,12 @@ export class MatchHistoryView extends TrustPage {
             ? `${day.toLowerCase()} ` +
                 formatPlayedTime(match.playedAt)
             : formatPlayedTime(match.playedAt);
-        const sub = [venue, "1 on 1", when.trim()]
+        const knockout = match.knockout === true ||
+            match.mode === "TOURNAMENT" ||
+            Boolean(match.tournamentId);
+        const sub = [venue,
+            knockout ? "knockout round" : "1v1",
+            when.trim()]
             .filter(Boolean).join(" · ");
         if (sub) {
             box.appendChild(el("div",
@@ -569,7 +590,10 @@ export class MatchHistoryView extends TrustPage {
                     Number.isFinite(match.ratingAfter)
                 ? `Rating ${match.ratingBefore.toLocaleString()} ` +
                     `→ ${match.ratingAfter.toLocaleString()}`
-                : "",
+                : Number.isFinite(match.ratingDelta)
+                    ? `Rating ${match.ratingDelta > 0 ? "+" : ""}` +
+                        `${match.ratingDelta}`
+                    : "",
             formatMatchDuration(match.startedAt,
                 match.playedAt),
             match.matchId !== null &&
@@ -580,7 +604,8 @@ export class MatchHistoryView extends TrustPage {
             box.appendChild(el("div",
                 "t sm m p3d-trust__detail-meta", meta));
         }
-        const actions = el("div", "r wr");
+        const actions = el("div",
+            "r wr p3d-trust__detail-actions");
         setVar(actions, "--g", ".6em");
         if (typeof this.onReplay === "function") {
             const b = protoButton(this.doc, "▸ REPLAY",
@@ -840,7 +865,9 @@ export class YourGameView extends TrustPage {
 
         // Recent form: the server's W/L list, in its order.
         const form = Array.isArray(g.recentForm)
-            ? g.recentForm.filter((x) => x === "W" || x === "L")
+            ? g.recentForm
+                .filter((x) => x === "W" || x === "L")
+                .slice(0, 10)
             : [];
         const formCard = el("div", "cut pad c p3d-trust__form-card");
         const formWon = form.filter((x) => x === "W").length;
@@ -884,14 +911,20 @@ export class YourGameView extends TrustPage {
                 typeof g.worthPractising === "object" &&
                 AREA_WORDS[g.worthPractising.area]
             ? g.worthPractising : null;
-        if (worth) {
+        {
             const card = el("div",
                 "cut pad c p3d-trust__worth");
             card.appendChild(protoSec(this.doc,
                 "WORTH PRACTISING"));
             card.appendChild(el("p", "nm",
-                AREA_WORDS[worth.area]));
-            if (Number.isFinite(worth.value)) {
+                worth ? AREA_WORDS[worth.area]
+                    : "Not enough shots yet"));
+            if (!worth) {
+                card.appendChild(el("p", "t sm m",
+                    "Play a few more matches and your " +
+                    "weakest area shows here."));
+            }
+            if (worth && Number.isFinite(worth.value)) {
                 const shown = worth.area === "run"
                     ? `${worth.value} ` +
                         `${worth.value === 1 ? "ball" : "balls"}`
@@ -1059,6 +1092,7 @@ export class ReportProblemView extends TrustPage {
         // "idle" | "loading" | "ready" | "error" | "unavailable"
         this.reportsState = "idle";
         this.reports = [];
+        this._reportsOpen = false;
         this._pending = null;
         if (this.element) {
             this.element.className += " p3d-trust-report";
@@ -1204,6 +1238,7 @@ export class ReportProblemView extends TrustPage {
 
         if (result && result.ok === true) {
             this.submitState = "success";
+            this._reportsOpen = true;
             this.lastReport = result.report || null;
             this.sentReason = reason ? reason.label : "";
             this.message = "";
@@ -1344,9 +1379,26 @@ export class ReportProblemView extends TrustPage {
             this.bodyEl.appendChild(form);
         }
 
-        this.bodyEl.appendChild(
-            protoSec(this.doc, "Your reports"));
-        this.bodyEl.appendChild(this._reportsList());
+        // Step421E1: design ends at SEND REPORT; own
+        // reports sit behind a toggle, not a section
+        // peeking below the fold. Opens after a send.
+        const toggle = protoButton(this.doc,
+            this._reportsOpen
+                ? "Hide your reports" : "Your reports",
+            "q w p3d-trust__btn p3d-trust__reports-toggle",
+            () => {
+                this._reportsOpen = !this._reportsOpen;
+                this._render();
+            });
+        toggle.setAttribute("aria-expanded",
+            String(this._reportsOpen));
+        this.reportsToggle = toggle;
+        this.bodyEl.appendChild(toggle);
+        if (this._reportsOpen) {
+            this.bodyEl.appendChild(
+                protoSec(this.doc, "Your reports"));
+            this.bodyEl.appendChild(this._reportsList());
+        }
 
     }
 
@@ -1529,17 +1581,6 @@ export const HELP_LINKS = Object.freeze([
         label: "Fair play",
         hint: "How a match is judged"
     }),
-    Object.freeze({
-        id: "report",
-        label: "Report a problem",
-        hint: "A match problem, with the match attached. " +
-            "You can see its status there."
-    }),
-    Object.freeze({
-        id: "terms",
-        label: "Terms and privacy",
-        hint: "Terms and privacy (launch draft)."
-    })
 ]);
 
 /**
@@ -1759,6 +1800,9 @@ export class AddToHomeView extends TrustPage {
         this.nav = nav;
         this.installPrompt = installPrompt;
         this.installing = false;
+        // Real result behind the sheet, when the caller
+        // has one ({verdict, sub}); never invented here.
+        this.behind = options.behind || null;
         if (this.element) {
             this.element.className += " p3d-trust-add-home";
             // The browser's offer can arrive while this page
@@ -1771,6 +1815,13 @@ export class AddToHomeView extends TrustPage {
             }
             this._render();
         }
+    }
+
+    /** Real result summary to dim behind the sheet. */
+    setBehind(behind) {
+        this.behind = behind && typeof behind === "object"
+            ? behind : null;
+        this._render();
     }
 
     /** Adopts the lobby's shared InstallPrompt. */
@@ -1837,7 +1888,37 @@ export class AddToHomeView extends TrustPage {
         // match figures are fabricated behind it - the
         // backdrop is plain dim with the brand. Alerts
         // bullet stays absent: no push backs it.
+        // Step421E1: sheet over a dimmed scene (design:
+        // over Win). With a real result summary from the
+        // caller it dims that; from Settings it dims a
+        // plain table scene - no invented win or figures.
+        const backdrop = el("div",
+            "p3d-trust__install-backdrop");
+        backdrop.setAttribute("aria-hidden", "true");
+        if (this.behind && this.behind.verdict) {
+            backdrop.appendChild(el("div",
+                "p3d-trust__behind-verdict",
+                String(this.behind.verdict)));
+            if (this.behind.sub) {
+                backdrop.appendChild(el("div",
+                    "p3d-trust__behind-sub",
+                    String(this.behind.sub)));
+            }
+        } else {
+            backdrop.appendChild(el("div",
+                "p3d-trust__behind-brand", "8BALLX"));
+            const felt = el("div", "p3d-trust__behind-felt");
+            for (let i = 0; i < 6; i += 1) {
+                felt.appendChild(el("i", null));
+            }
+            backdrop.appendChild(felt);
+        }
+        this.bodyEl.appendChild(backdrop);
+
         const sheet = el("div", "p3d-trust__sheet");
+        const grab = el("span", "p3d-trust__sheet-grab");
+        grab.setAttribute("aria-hidden", "true");
+        sheet.appendChild(grab);
         const words = el("div", "p3d-trust__sheet-words");
         const headRow = el("div", "p3d-trust__sheet-head");
         const iconWrap = el("span", "p3d-trust__sheet-icon");

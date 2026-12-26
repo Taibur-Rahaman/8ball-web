@@ -344,6 +344,7 @@ check("C5 validation: a real report passes",
         }
     });
     await view.refresh();
+    view.reportsToggle.click(); // Step421E1 toggle
     // Step345 EmptyStates: heading + next-step sub.
     check("C6 own reports start honestly empty",
         allText(view.element).includes("No reports yet") &&
@@ -410,6 +411,7 @@ check("C5 validation: a real report passes",
         }
     });
     await view.refresh();
+    view.reportsToggle.click(); // Step421E1 toggle
     check("C16 reports list failure is honest",
         allText(view.element)
             .includes("Couldn't load your reports."));
@@ -429,6 +431,7 @@ check("C5 validation: a real report passes",
         document: makeDocument()
     });
     await view.refresh();
+    view.reportsToggle.click(); // Step421E1 toggle
     view.chooseCategory("account");
     view.message = "Locked out.";
     await view.submit();
@@ -459,7 +462,7 @@ section("D. help");
     // doors now, plus Terms and privacy.
     check("D2 links report their ids in order",
         nav.join(",") ===
-            "support,match-history,fair-play,report,terms" /* Step353 batch6 design order */);
+            "support,match-history,fair-play" /* Step421E1 design three */);
     check("D3 design headings, 120s window open by default",
         text.includes("COMMON QUESTIONS") &&
         text.includes("STILL STUCK?") &&
@@ -605,7 +608,7 @@ check("F1 countdown formatting mm:ss",
         text.includes("RECONNECTING") &&
         text.includes("Your connection dropped. " +
             "Trying again.") &&
-        text.includes("The server is holding the table.") &&
+        text.includes("The server is holding the table") &&
         text.includes("Not back within 120 seconds: " +
             "the match goes to your opponent.") &&
         !text.includes("90 seconds") &&
@@ -1092,7 +1095,7 @@ section("J. Step 214 exact-copy fixtures");
     check("J9 reconnect countdown + TRY AGAIN NOW wired",
         overlay.countdownEl.textContent === "72 s" &&
         text.includes("left to get back, out of 120") &&
-        text.includes("Balls, turn and pot stay exactly " +
+        text.includes("balls, turn and pot stay exactly " +
             "as they were.") &&
         text.includes("Your 30-second shot clock keeps " +
             "running. A shot that times out is a foul, " +

@@ -64,7 +64,7 @@ export const VIEW = Object.freeze({
 
     // 2026-12-12. Global Chat: one room, every player.
     // Reachable only from the lobby, like FRIENDS.
-    CHAT: "CHAT",
+    // CHAT removed Step422: chat is ChatDrawer, no view.
 
     // 2026-12-12. Challenges: the CoC-style challenge board
     // (ChallengeService + ChallengesBoard). Reachable only from

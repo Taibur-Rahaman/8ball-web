@@ -55,9 +55,9 @@ check("1g EARNED heading wraps, never clips",
 check("1h portrait design 4-col grid untouched",
     shop.includes(
         "grid-template-columns:repeat(4, minmax(0,1fr)); }"));
-check("1i BUY SOON still disabled, gold",
-    shop.includes("soonBtn.disabled = true") &&
-    shop.includes("heroBuy.disabled = true"));
+check("1i BUY SOON preview door to AvatarBuy sheet (Step421D1)",
+    shop.includes("onBuyAvatar(firstLocked)") &&
+    shop.includes("b353-doom-buy"));
 
 const profile = read("../ProfileView.js");
 const p398 = profile.slice(

@@ -189,14 +189,13 @@ console.log("D. friends CHALLENGE / LIVE · WATCH");
     byLabel("WATCH")[0].click();
     check("D3 WATCH tap hands the playing friend on",
         watched.join() === "playing-1");
-    // CHALLENGE expands the FRIENDLY/FOR USDT split first;
-    // FRIENDLY hands the friend on as private PRACTICE.
-    byLabel("CHALLENGE")[0].click();
+    // Step421C1: online friend's split expanded by
+    // default; FRIENDLY hands on as private PRACTICE.
     buttons.length = 0;
     walk(view.element);
     buttons.find((b) =>
         b.className.includes("split-friendly")).click();
-    check("D4 CHALLENGE+FRIENDLY hands that non-playing friend on",
+    check("D4 FRIENDLY hands that non-playing friend on",
         challenged.join() === "idle-1");
 }
 

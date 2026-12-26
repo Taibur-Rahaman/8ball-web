@@ -164,6 +164,38 @@ const CSS = `
  .p3d-rewards{padding-left:18px;padding-right:18px}
 }
 
+/* Step421D1 (Batch D Rewards P1, no design artboard -
+   token match): header chrome (back + REWARDS title +
+   balance pill), big lime CLAIM, gold BUY\u00b7SOON,
+   two-column landscape cards (was full-width stretched),
+   bottom clears the profile dock. */
+.p3d-rewards{padding-bottom:calc(var(--p3d-pagenav-clear,90px) + 18px + env(safe-area-inset-bottom,0px));color:#EEF1E8;font-family:"Barlow",system-ui,sans-serif}
+.p3d-rewards__head{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.px .p3d-rewards .p3d-rewards__back,.p3d-rewards .p3d-rewards__back{width:46px;height:46px;min-height:46px;flex:none;display:grid;place-items:center;border:1px solid #283528;border-radius:14px;background:#141b11;color:#EEF1E8;font:800 24px/1 "Barlow Condensed",sans-serif;cursor:pointer}
+.p3d-rewards__title{font:italic 800 30px/1 "Barlow Condensed",sans-serif;letter-spacing:.02em;text-transform:uppercase;flex:1;min-width:0;margin:0}
+.p3d-rewards__bal{flex:none;display:flex;align-items:center;min-height:44px;padding:0 15px;border:1px solid #5A4C16;border-radius:22px;background:#1A1608;color:#F7D250;font:700 15px/1 "Barlow",sans-serif}
+.p3d-rewards__balance{gap:8px;margin-bottom:12px}
+.p3d-rewards__balance span{border:1px solid #283528;border-radius:999px;padding:7px 12px;background:#0d120d;font-size:13px;font-weight:700}
+.p3d-rewards__daily{padding:16px}
+.px .p3d-rewards .p3d-rewards__claim,.p3d-rewards .p3d-rewards__claim{min-height:54px;min-width:150px;border:0;border-radius:14px;background:linear-gradient(180deg,#D8FF8A,#C6FF5A 45%,#9BE22D);color:#0B0F05;font:800 19px/1 "Barlow Condensed",sans-serif;letter-spacing:.06em;cursor:pointer;box-shadow:0 4px 0 #5E8A1C;margin-left:auto}
+.px .p3d-rewards .p3d-rewards__claim[disabled],.p3d-rewards .p3d-rewards__claim[disabled]{opacity:.55;filter:saturate(.4);cursor:not-allowed;box-shadow:none}
+.px .p3d-rewards .p3d-rewards__soon-btn,.p3d-rewards .p3d-rewards__soon-btn{min-height:46px;min-width:110px;border:1px dashed rgba(247,210,80,.5);border-radius:12px;background:rgba(247,210,80,.07);color:#F7D250;font:800 15px/1 "Barlow Condensed",sans-serif;letter-spacing:.06em}
+.px .p3d-rewards .p3d-rewards__buy-soon,.p3d-rewards .p3d-rewards__buy-soon{min-height:48px;width:100%;border:1px solid #f7d250;border-radius:12px;background:linear-gradient(180deg,#ffe27a,#f7d250);color:#141005;font:800 16px/1 "Barlow Condensed",sans-serif;letter-spacing:.05em;opacity:.62;filter:saturate(.55);cursor:not-allowed}
+.px .p3d-rewards .p3d-rewards__owned,.p3d-rewards .p3d-rewards__owned{min-height:48px;width:100%;border:1px solid rgba(198,255,90,.5);border-radius:12px;background:rgba(198,255,90,.1);color:#C6FF5A;font:800 16px/1 "Barlow Condensed",sans-serif;letter-spacing:.05em}
+.px .p3d-rewards button.p3d-rewards__claim,.px .p3d-rewards button.p3d-rewards__soon-btn,.px .p3d-rewards button.p3d-rewards__buy-soon,.px .p3d-rewards button.p3d-rewards__owned{display:inline-flex;align-items:center;justify-content:center;text-align:center;padding:0 18px}
+.p3d-rewards__cols{display:flex;flex-direction:column}
+@media (orientation:landscape) and (max-height:560px){
+.p3d-rewards{padding-top:10px}
+.p3d-rewards__head{margin-bottom:8px}
+.p3d-rewards__title{font-size:24px}
+.px .p3d-rewards .p3d-rewards__back,.p3d-rewards .p3d-rewards__back{width:40px;height:40px;min-height:40px}
+.p3d-rewards__cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:16px;align-items:start}
+.p3d-rewards__daily,.p3d-rewards__soon{padding:10px 12px;margin-bottom:8px}
+.px .p3d-rewards .p3d-rewards__claim{min-height:44px}
+.px .p3d-rewards .p3d-rewards__soon-btn{min-height:40px}
+.px .p3d-rewards .p3d-rewards__buy-soon,.px .p3d-rewards .p3d-rewards__owned{min-height:40px}
+.p3d-rewards__balance{margin-bottom:8px}
+}
 `;
 
 function ensureStyle(doc) {
@@ -356,6 +388,8 @@ export default class RewardsView {
 
         const {
             rewardsClient = null,
+            onBack = null,
+            balanceText = null,
             purchasesEnabled = false,
             document: doc = (typeof document !== "undefined" ? document : null),
             setInterval: setTimer = (typeof setInterval === "function"
@@ -369,6 +403,9 @@ export default class RewardsView {
         } = options;
 
         this.rewardsClient = rewardsClient;
+        this.onBack = onBack;
+        this.balanceText = typeof balanceText === "string"
+            ? balanceText : null;
         this.purchasesEnabled = purchasesEnabled === true;
         this.doc = doc;
         this._setTimer = setTimer;
@@ -394,6 +431,17 @@ export default class RewardsView {
             this._render();
         }
 
+    }
+
+    /** Server balance text for the header pill. */
+    setBalanceText(text) {
+        const next = typeof text === "string" && text
+            ? text : null;
+        if (next === this.balanceText) return;
+        this.balanceText = next;
+        if (this.element && this.state === "ready") {
+            this._render();
+        }
     }
 
     setPurchasesEnabled(enabled) {
@@ -509,8 +557,24 @@ export default class RewardsView {
         this._countdowns = [];
         this.element.replaceChildren();
 
-        this.element.appendChild(
-            this._el("h3", "p3d-section__title", "REWARDS"));
+        const head = this._el("div", "p3d-rewards__head");
+        if (typeof this.onBack === "function") {
+            const back = this._el("button",
+                "p3d-rewards__back", "\u2039");
+            back.type = "button";
+            back.setAttribute("aria-label", "Back");
+            back.addEventListener("click", () =>
+                this.onBack());
+            this.backButton = back;
+            head.appendChild(back);
+        }
+        head.appendChild(this._el("h3",
+            "p3d-rewards__title", "Rewards"));
+        if (this.balanceText) {
+            head.appendChild(this._el("span",
+                "p3d-rewards__bal", this.balanceText));
+        }
+        this.element.appendChild(head);
 
         if (this.state === "loading") {
             this.element.appendChild(this._el("p", "p3d-rewards__empty", "Loading rewards…"));
@@ -534,6 +598,11 @@ export default class RewardsView {
         balance.appendChild(this._el(
             "span", "", `Free challenge entries: ${me.freeChallengeEntries || 0}`));
         this.element.appendChild(balance);
+        const cols = this._el("div", "p3d-rewards__cols");
+        const colA = this._el("div", "p3d-rewards__col");
+        const colB = this._el("div", "p3d-rewards__col");
+        cols.append(colA, colB);
+        this.element.appendChild(cols);
 
         // ---- daily reward ----
         const daily = this._el("div", "p3d-rewards__daily");
@@ -547,7 +616,7 @@ export default class RewardsView {
             dailyRewardText(me.todayReward) +
             (me.mysteryBoxDue ? " + mystery box (7-day streak!)" : "")));
         const claim = this._el(
-            "button", "p3d-btn p3d-rewards__action",
+            "button", "p3d-rewards__action p3d-rewards__claim",
             me.claimedToday ? "CLAIMED" : "CLAIM");
         claim.disabled = Boolean(me.claimedToday || this.busy);
         claim.addEventListener("click", () => this._claim());
@@ -561,7 +630,7 @@ export default class RewardsView {
                 "div", "p3d-rewards__sub", oddsText));
         }
 
-        this.element.appendChild(daily);
+        colA.appendChild(daily);
 
         // Step 340: spin + hourly are not live - honest SOON,
         // disabled, no invented amount or timer.
@@ -575,10 +644,10 @@ export default class RewardsView {
             soon.appendChild(this._el(
                 "div", "p3d-rewards__sub", sub));
             const btn = this._el(
-                "button", "p3d-btn p3d-rewards__action", "SOON");
+                "button", "p3d-rewards__action p3d-rewards__soon-btn", "SOON");
             btn.disabled = true;
             soon.appendChild(btn);
-            this.element.appendChild(soon);
+            colA.appendChild(soon);
         }
 
         // ---- best-shot prize ----
@@ -590,15 +659,15 @@ export default class RewardsView {
             prize.appendChild(this._el(
                 "div", "p3d-rewards__sub",
                 bestShotPrizeText(me.bestShotPrize)));
-            this.element.appendChild(prize);
+            colA.appendChild(prize);
         }
 
         // ---- temporary skin inventory ----
-        this.element.appendChild(this._el(
+        colB.appendChild(this._el(
             "div", "p3d-rewards__subhead", "MY SKINS — TEMPORARY"));
         const skins = Array.isArray(me.temporarySkins) ? me.temporarySkins : [];
         if (skins.length === 0) {
-            this.element.appendChild(this._el(
+            colB.appendChild(this._el(
                 "p", "p3d-rewards__empty",
                 "No temporary skins — win matches or claim daily rewards to earn one."));
         } else {
@@ -628,16 +697,16 @@ export default class RewardsView {
                 });
                 grid.appendChild(card);
             }
-            this.element.appendChild(grid);
+            colB.appendChild(grid);
             this._startTicking();
         }
 
         // ---- board designs ----
-        this.element.appendChild(this._el(
+        colB.appendChild(this._el(
             "div", "p3d-rewards__subhead", "BOARD DESIGNS — PERMANENT"));
         const boards = Array.isArray(me.boards) ? me.boards : [];
         if (boards.length === 0) {
-            this.element.appendChild(this._el(
+            colB.appendChild(this._el(
                 "p", "p3d-rewards__empty", "No board designs available."));
         } else {
             const grid = this._el("div", "p3d-rewards__grid");
@@ -654,7 +723,11 @@ export default class RewardsView {
                             ? "Contest winner — permanent"
                             : design.owned ? "Owned — permanent" : formatUsdt(design.priceUnits)));
                 const action = this._el(
-                    "button", "p3d-btn p3d-rewards__action",
+                    "button", "p3d-rewards__action" +
+                    (design.owned ? " p3d-rewards__owned"
+                        : !this.purchasesEnabled
+                            ? " p3d-rewards__buy-soon"
+                            : " p3d-rewards__claim"),
                     design.owned ? "OWNED"
                         : !this.purchasesEnabled
                             ? "BUY \u00b7 SOON"
@@ -670,14 +743,14 @@ export default class RewardsView {
                 card.appendChild(action);
                 grid.appendChild(card);
             }
-            this.element.appendChild(grid);
+            colB.appendChild(grid);
         }
 
         const message = this._el(
             "div", "p3d-rewards__message" +
                 (this.messageKind ? ` p3d-rewards__message--${this.messageKind}` : ""),
             this.message);
-        this.element.appendChild(message);
+        colB.appendChild(message);
 
     }
 

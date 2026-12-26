@@ -16,7 +16,9 @@ check("CueBuy sheet title/rows/notes/BUY/CANCEL",
     cue.includes("BUY THIS CUE?") &&
     cue.includes("b355c-cuebuy") &&
     cue.includes("Looks only. Every cue hits") &&
-    cue.includes("server confirms the"));
+    cue.includes("server confirms ") &&
+    // Step421D1: money-OFF preview note, nothing charged.
+    cue.includes("Cue buying is not open yet"));
 check("CueBuy balance rows only when balance supplied",
     cue.includes("Number.isSafeInteger(this.balanceUnits)") &&
     cue.includes("Your balance now") &&

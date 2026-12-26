@@ -183,12 +183,14 @@ console.log("\nSTEP 223c VENUE SWIPE\n");
         const slot = n.getAttribute?.("data-brand-slot");
         if (slot) slots.push(slot);
     });
-    check("B1 flow mode->players->venue order kept",
-        text.indexOf("1 · Players") > -1 &&
-        text.indexOf("1 · Players") <
-            text.indexOf("2 · Venue / table") &&
-        text.indexOf("2 · Venue / table") <
-            text.indexOf("Swipe to change venue"));
+    // Step420B issue 5: step labels + swipe pill removed,
+    // one small subheading; flow order unchanged.
+    check("B1 flow kept, no step labels/pill (420B)",
+        !text.includes("Players") &&
+        !text.includes("Venue / table") &&
+        text.includes("Mode picked. Now swipe to choose") &&
+        text.indexOf("2X") <
+            text.indexOf("Mode picked"));
     check("B2 peek cards: Manhattan prev, Sydney next",
         allText(prev).includes("MANHATTAN") &&
         allText(prev).includes("32768") &&
@@ -216,10 +218,8 @@ console.log("\nSTEP 223c VENUE SWIPE\n");
         dots[0].getAttribute("aria-current") === "true" &&
         dots[15].getAttribute("aria-label")
             .includes("MANHATTAN"));
-    check("B6 hint pill + one-time nudge, marked seen",
-        hint && allText(hint).includes(
-            "Swipe to change venue") &&
-        hint.className.includes("vs-hint--anim") &&
+    check("B6 no hint pill; one-time nudge, marked seen",
+        !hint &&
         track.className.includes("vs-nudge") &&
         venueHintSeen(storage));
     check("B7 branding slotUrl art on current + peeks",
@@ -238,9 +238,8 @@ console.log("\nSTEP 223c VENUE SWIPE\n");
     const pop2 = openSetup({ storage });
     const hint2 = findByClass(pop2.element, "vs-hint")[0];
     const track2 = findByClass(pop2.element, "vs-track")[0];
-    check("B9 hint animation is one-time, pill remains",
-        allText(hint2).includes("Swipe to change venue") &&
-        !hint2.className.includes("vs-hint--anim") &&
+    check("B9 nudge is one-time, no pill either open",
+        !hint2 &&
         !track2.className.includes("vs-nudge"));
 }
 
@@ -251,9 +250,8 @@ console.log("\nSTEP 223c VENUE SWIPE\n");
     try {
         const pop = openSetup({ storage });
         const track = findByClass(pop.element, "vs-track")[0];
-        check("C1 reduced motion: static pill, no nudge",
-            allText(pop.element).includes(
-                "Swipe to change venue") &&
+        check("C1 reduced motion: no pill, no nudge",
+            !findByClass(pop.element, "vs-hint")[0] &&
             !track.className.includes("vs-nudge") &&
             !venueHintSeen(storage));
     } finally {
@@ -393,9 +391,9 @@ console.log("\nSTEP 223c VENUE SWIPE\n");
 // F. Source pins: slotUrl + flow strings survive.
 {
     const src = read("../ProtoPopupScreens.js"); // Step 275: bodies moved
-    check("F1 play-setup still players-then-venue, slotUrl",
-        src.indexOf('"1 · Players"') <
-            src.indexOf('"2 · Venue / table"') &&
+    check("F1 play-setup players-then-venue, slotUrl",
+        src.indexOf("playersStep,") <
+            src.indexOf("carousel,") &&
         // Step 235 (F1): img() gained a defer flag for far
         // cards; pin the call shape, not the old exact text.
         src.includes("this.img(slot, {}, deferArt)") &&

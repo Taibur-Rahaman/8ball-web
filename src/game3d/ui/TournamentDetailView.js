@@ -556,6 +556,20 @@ const CSS = `
 .px.p3d-tdet .pbd>.cut.pad.c .kv .t{font-size:12px;color:#a9b2a2}
 .px.p3d-tdet .pbd>.cut.pad.c .kv .am{font-size:13.5px}
 .px.p3d-tdet .p3d-tdet__ready-title{white-space:nowrap}
+/* Step421B1 (FinalBracketP/L): own header, title clear. */
+.px.p3d-tdet .p3d-tdet__topbar{display:flex;align-items:center;gap:10px;min-height:71px;padding:14px 16px 11px;box-sizing:border-box;flex:none}
+.px.p3d-tdet .p3d-tdet__brand{font:italic 800 24px/1.2 var(--fc);color:var(--tx)}
+.px.p3d-tdet .p3d-tdet__brand-x{color:#c6ff5a}
+.px.p3d-tdet .p3d-tdet__bal{display:flex;align-items:center;min-height:46px;padding:0 8px 0 15px;border:1px solid #5a4c16;border-radius:22px;background:#1a1608;color:#f7d250;font:700 15px/1 var(--fb);cursor:pointer}
+.px.p3d-tdet .p3d-tdet__bal::after{content:"+";width:30px;height:30px;margin-left:8px;border:1.5px solid #8a7428;border-radius:50%;display:grid;place-items:center;font-size:18px}
+.px.p3d-tdet .p3d-tdet__bell{width:46px;height:46px;flex:none;display:grid;place-items:center;border:1px solid #283528;border-radius:12px;background:rgba(237,239,232,.04);color:#eef1e8;font-size:20px;cursor:pointer}
+.px.p3d-tdet .pt{padding-top:6px}
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-tdet .p3d-tdet__topbar{min-height:54px;padding:4px 14px}
+ .px.p3d-tdet .p3d-tdet__bal{min-height:44px}
+ .px.p3d-tdet .p3d-tdet__bell{width:44px;height:44px}
+ .px.p3d-tdet .pt{padding-top:2px}
+}
 @media (orientation:landscape) and (max-height:560px){
  .px.p3d-tdet .pbd{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"hero hero" "you you" "list list" "prize foot";gap:6px 14px}
  .px.p3d-tdet .p3d-tdet__you{max-width:401px}
@@ -683,6 +697,7 @@ export default class TournamentDetailView {
             onUnsubscribe = null,
             wallet = null,
             onWallet = null,
+            onNotifications = null,
             document: doc =
                 (typeof document !== "undefined" ? document : null)
         } = options;
@@ -711,6 +726,7 @@ export default class TournamentDetailView {
         this.onUnsubscribe = onUnsubscribe;
         this.wallet = wallet;
         this.onWallet = onWallet;
+        this.onNotifications = onNotifications;
         this.doc = doc;
 
         this.tournamentId = null;
@@ -791,6 +807,56 @@ export default class TournamentDetailView {
         return pill;
     }
 
+    // Step421B1: own design header (8BALLX + balance),
+    // same contract as ChallengesBoard; main3d hides the
+    // fixed CurrencyHud on this view.
+    _topbar() {
+        const el = (t, c, x) => this._el(t, c, x);
+        const bar = el("div", "p3d-tdet__topbar");
+        const brand = el("span", "p3d-tdet__brand");
+        brand.setAttribute?.("aria-hidden", "true");
+        brand.append(el("span", null, "8BALL"),
+            el("span", "p3d-tdet__brand-x", "X"));
+        const bal = el(typeof this.onWallet === "function"
+            ? "button" : "span", "p3d-tdet__bal");
+        bal.type = "button";
+        bal.setAttribute?.("aria-label", "Wallet");
+        if (typeof this.onWallet === "function") {
+            bal.addEventListener("click",
+                () => this.onWallet());
+        }
+        this.balancePill = bal;
+        this._paintBalance();
+        bar.append(brand, el("span", "f1"), bal);
+        if (typeof this.onNotifications === "function") {
+            const bell = el("button", "p3d-tdet__bell",
+                "\u{1F514}");
+            bell.type = "button";
+            bell.setAttribute?.("aria-label", "Notifications");
+            bell.addEventListener("click",
+                () => this.onNotifications());
+            bar.appendChild(bell);
+        }
+        return bar;
+    }
+
+    _paintBalance() {
+        if (!this.balancePill) return;
+        const raw = this.wallet && this.wallet.usdt !== undefined
+            ? String(this.wallet.usdt) : null;
+        this.balancePill.textContent = raw
+            ? (/USDT$/i.test(raw) ? raw : `${raw} USDT`)
+            : "USDT";
+    }
+
+    setBalances(balances = {}) {
+        if (balances && balances.usdt !== undefined) {
+            this.wallet = { ...(this.wallet || {}),
+                usdt: balances.usdt };
+            this._paintBalance();
+        }
+    }
+
     _build() {
 
         ensureStyle(this.doc);
@@ -819,7 +885,7 @@ export default class TournamentDetailView {
         });
         head.append(this.backButton,
             el("h1", "h", "Bracket"),
-            el("span", "f1"), this._walletPill());
+            el("span", "f1"));
 
         // Hero (prototype cut gd): trophy, name + status tag,
         // prize pool / entry / seats from the server row.
@@ -865,8 +931,8 @@ export default class TournamentDetailView {
             prizeSec, this.prizeEl,
             el("div", "p3d-tdet__foot",
                 "Lose a round and you're out. The winner of " +
-                "the final is paid from the prize pool."));
-        this.card.append(head, body);
+                "the final is paid the pot after the fee."));
+        this.card.append(this._topbar(), head, body);
         this.element.appendChild(this.card);
         this._render();
 
@@ -1429,12 +1495,21 @@ export default class TournamentDetailView {
 
         if (this.subtitleEl) {
             const t = this.tournament;
+            // Step421B1: design "winner gets" label from the
+            // SERVER's winnerGetsUnits (full bracket, net of
+            // fee); pool wording only when the server did
+            // not send it - never derived here.
+            const winner = Number.isSafeInteger(
+                t.winnerGetsUnits) && t.winnerGetsUnits > 0
+                ? `winner gets ${formatUsdt(
+                    t.winnerGetsUnits, { fixed2: true })}`
+                : `prize pool ${formatUsdt(
+                    t.prizePoolUnits || 0)}`;
             this.subtitleEl.textContent =
                 `${t.name || "Knockout"} · ${t.maxPlayers ?? 0} players · ` +
                 (t.entryFeeUnits
                     ? `entry ${formatUsdt(t.entryFeeUnits)} · `
-                    : "free · ") +
-                `prize pool ${formatUsdt(t.prizePoolUnits || 0)}`;
+                    : "free · ") + winner;
         }
         this.statsEl.style.display = "none";
 
@@ -1447,7 +1522,14 @@ export default class TournamentDetailView {
                 return row;
             };
             // Server figures only; no fee split is computed.
+            const winnerUnits = this.tournament.winnerGetsUnits;
             this.prizeEl.append(
+                ...(Number.isSafeInteger(winnerUnits) &&
+                        winnerUnits > 0
+                    ? [kv("Winner gets",
+                        formatUsdt(winnerUnits,
+                            { fixed2: true }))]
+                    : []),
                 kv("Prize pool",
                     formatUsdt(this.tournament.prizePoolUnits || 0)),
                 kv("Entry",

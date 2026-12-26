@@ -77,12 +77,13 @@ const read = (rel) => readFileSync(
     pop.open("play-setup");
     const text = allText(pop.element || pop.root || {});
     const src = read("../ProtoPopupScreens.js"); // Step 275: bodies moved
-    check("2 play-setup players step before venue",
-        src.indexOf('"1 · Players"') > -1 &&
-        src.indexOf('"1 · Players"') <
-            src.indexOf('"2 · Venue / table"') &&
-        (text === "" || text.indexOf("Players") <
-            text.indexOf("Venue")));
+    // Step420B issue 5: step labels removed; segment row
+    // still precedes the venue carousel in flow order.
+    check("2 play-setup players before venue, no step labels",
+        !src.includes('"1 · Players"') &&
+        !src.includes('"2 · Venue / table"') &&
+        src.indexOf("playersStep") <
+            src.indexOf("vs-viewport"));
 }
 
 // 3+4. Trust/Report: inset helper must not squeeze the

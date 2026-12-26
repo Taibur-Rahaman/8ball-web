@@ -561,8 +561,9 @@ section("G. challenge a friend (2026-12-14)");
         String(challengeButtons.length));
 
     const callsBefore = client.calls.length;
-    challengeButtons[0].click();
-    check("G2 CHALLENGE expands FRIENDLY/FOR USDT, sends nothing",
+    // Step421C1: first online friend's split is expanded
+    // by default (FinalFriends), sends nothing.
+    check("G2 FRIENDLY/FOR USDT split visible, sends nothing",
         challenged.length === 0 &&
         buttons(view.element).some((b) =>
             b.className.includes("split-friendly")) &&

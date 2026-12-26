@@ -61,7 +61,9 @@ console.log("B. the sound");
     calls.length = 0; fake.muted = true;
     check("B3 silent when muted", SoundEngine.prototype.tick.call(fake, 3) === false && calls.length === 0);
 }
-check("B4 the app plays it through the game's sound engine", /gameplay\.hud\.onClockTick = \(seconds\) => \{\s*if \(gameSound\) \{\s*gameSound\.tick\(seconds\);/.test(main));
+// Step420B: clock-tick preference gates the ticks (default
+// ON); still the game's own sound engine, no new timer.
+check("B4 the app plays it through the game's sound engine", /gameplay\.hud\.onClockTick = \(seconds\) => \{[\s\S]{0,300}effectivePreferences\.clockTick !==\s*\n?\s*false\)\) \{\s*gameSound\.tick\(seconds\);/.test(main));
 // RE-BASELINED 2026-12-15 (Wave 3, section 2): main3d now
 // holds exactly one interval - the presentation-switch
 // recheck (presentationTimer, 250 ms, only while a switch
@@ -69,10 +71,14 @@ check("B4 the app plays it through the game's sound engine", /gameplay\.hud\.onC
 // own; any second interval fails here.
 // RE-BASELINED 2026-12-20 (missing screens): second
 // interval is the ball-in-hand overlay poll, not clock.
+// Step420A (Sir: venues counts/refresh): third interval is
+// the 20s venues-activity refresh, stopped on leaving
+// Venues; the clock tick still adds none of its own.
 check("B5 no timer was added for it",
-    (main.match(/setInterval/g) || []).length === 2 &&
+    (main.match(/setInterval/g) || []).length === 3 &&
     /presentationTimer = setInterval/.test(main) &&
-    /bihTimer = setInterval/.test(main));
+    /bihTimer = setInterval/.test(main) &&
+    /venuesActivityTimer = setInterval\(\s*\n?\s*refreshVenuesActivity, 20_000\)/.test(main));
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);

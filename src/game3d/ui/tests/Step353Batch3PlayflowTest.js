@@ -53,7 +53,7 @@ check("A2 default trim unchanged (read-back callers)",
     check("C1 countdown 08:41 shape",
         /^08:4\d$/.test(countdownText(at)));
     check("C2 expiry mm:ss left, not 251m",
-        /^\d{2,}:\d{2} left$/.test(
+        /^(\d{2}:\d{2}|\d+:\d{2}:\d{2}) left$/.test(
             timeLeftText(new Date(
                 Date.now() + 252 * 60_000).toISOString())));
 }
@@ -92,9 +92,14 @@ check("A2 default trim unchanged (read-back callers)",
         model.who === "Rafi_88" &&
         model.winnerUnits === 1_800_000 &&
         model.cancelLabel === "CANCEL AND GET 1 USDT BACK");
-    check("E2 no fake TURN ON, honest notifications line",
-        m.includes("Notifications are not available") &&
-        !m.includes('"TURN ON"'));
+    // Step421P0 re-baseline: TURN ON now requests the
+    // real browser permission; copy stays honest that
+    // push is not open yet (no fake hear-back promise).
+    check("E2 TURN ON real permission, honest push line",
+        m.includes('"TURN ON"') &&
+        m.includes("api.requestPermission()") &&
+        m.includes("Push is not ") &&
+        !m.includes("Hear back when the app is closed"));
     check("E3 wired view + board Open + existing cancel",
         main.includes("VIEW.CHALLENGE_SENT") &&
         main.includes("onOpenWaiting") &&
@@ -125,10 +130,14 @@ check("A2 default trim unchanged (read-back callers)",
     check("G1 carousel peek + arrows/progress dots",
         k.includes("b328-ko__peek") &&
         k.includes("b328-ko__dots"));
-    check("G2 MY BRACKET pill, prize pool not winner-gets",
-        k.includes('"MY BRACKET"') &&
-        k.includes('"PRIZE POOL"') &&
-        !k.includes('"WINNER GETS"'));
+    // Step420D issue 15: WINNER GETS is server-computed
+    // (winnerGetsUnits, net of fee); PRIZE POOL remains
+    // the fallback when the server sends no figure.
+    check("G2 MY BRACKET pill, server winner-gets + pool fallback",
+        k.includes("MY BRACKET") &&
+        k.includes("PRIZE POOL") &&
+        k.includes("WINNER GETS") &&
+        k.includes("winnerGetsUnits"));
 }
 
 // H. Search/Vs geometry, preset hello, BREAKING IN, FIFO.

@@ -18,8 +18,13 @@ check("A2 tab labels centred, not clipped",
     ko.includes(".b328-ko__tab{text-align:center}"));
 check("A3 featured name fits art",
     ko.includes("max-width:246px") && ko.includes("text-overflow:ellipsis"));
-check("A4 server prize pool kept, no winner-gets",
-    !ko.includes("WINNER GETS") && ko.includes('"PRIZE POOL"'));
+        // Step420D: WINNER GETS is the server's net figure
+        // (winnerGetsUnits, when full); without it the cell
+        // falls back to the honest PRIZE POOL label/figure.
+        // Nothing is derived client-side.
+check("A4 winner-gets server figure, pool fallback kept",
+    ko.includes("tournament.winnerGetsUnits") &&
+    ko.includes('winner !== null ? "WINNER GETS" : "PRIZE POOL"'));
 const ch = read("../ChallengesBoard.js");
 check("B1 Challenges L foot space for fixed NEW button",
     ch.includes(".px.b328-chal .pbd{padding-bottom:128px}"));

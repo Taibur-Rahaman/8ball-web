@@ -494,8 +494,8 @@ section("E. rating and XP that used to be thrown away");
 
     const text = allText(view.element);
 
-    check("E1 XP earned is shown",
-        text.includes("+40"));
+    check("E1 XP boxes dropped (Step421F1 Batch F)",
+        !text.includes("XP EARNED"));
 
     check("E2 the rating movement is shown",
         text.includes("1,200") && text.includes("1,216"));
@@ -503,13 +503,12 @@ section("E. rating and XP that used to be thrown away");
     check("E3 with its signed delta",
         text.includes("(+16)"));
 
-    check("E4 level, wins and streak are shown",
-        text.includes("LEVEL") && text.includes("WINS") &&
+    check("E4 wins and streak shown, no LEVEL box",
+        !text.includes("LEVEL") && text.includes("WINS") &&
         text.includes("STREAK"));
 
-    check("E5 the XP bar reflects the server's progress",
-        view.xpFillEl && view.xpFillEl.style.width === "50%",
-        view.xpFillEl ? view.xpFillEl.style.width : "no bar");
+    check("E5 no XP bar on knockout result (Step421F1)",
+        !view.xpFillEl);
 
     // The numbers must be REPORTED, not derived. A card that did
     // its own Elo or XP arithmetic could disagree with the rows

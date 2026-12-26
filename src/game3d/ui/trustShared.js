@@ -237,6 +237,22 @@ const CSS = `
   display:block; grid-area:bar; height:4px;
   border-radius:2px; background:rgba(247,210,80,.22);
   overflow:hidden; margin-top:8px; }
+/* Step421F1: shorter self-reconnect card (design). */
+.px.p3d-trust-reconnect:not(.p3d-trust-reconnect--opponent)
+  .dlg{padding:16px 18px;gap:9px}
+.px.p3d-trust-reconnect:not(.p3d-trust-reconnect--opponent)
+  .p3d-trust__spinner{width:36px;height:36px}
+.px.p3d-trust-reconnect:not(.p3d-trust-reconnect--opponent)
+  .p3d-trust__countdown{font-size:3.1em}
+.px.p3d-trust-reconnect:not(.p3d-trust-reconnect--opponent)
+  .p3d-trust__reconnect-lines{gap:.35em!important;
+  font-size:13.5px;line-height:1.4}
+.px.p3d-trust-reconnect:not(.p3d-trust-reconnect--opponent)
+  .p3d-trust__retry.b{min-height:48px}
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-trust-reconnect:not(.p3d-trust-reconnect--opponent)
+   .dlg{width:min(620px,100%)}
+}
 .px .p3d-trust__progress-fill { display:block; height:100%;
   width:100%; background:#f7d250; border-radius:2px; }
 
@@ -391,7 +407,9 @@ const CSS = `
  .p3d-trust__form-card{grid-column:2;grid-row:2}
  .p3d-trust__worth{grid-column:2;grid-row:3}
  .p3d-trust__all-matches{grid-column:2;grid-row:4}
- .p3d-trust__window-note{grid-column:1/-1}
+ .p3d-trust__window-note{grid-column:2;grid-row:5}
+ .px .p3d-trust__worth .p3d-trust__practice{
+  align-self:flex-start;min-height:44px;padding:0 18px}
 }
 /* Install sheet over dimmed backdrop */
 .px.ly.pg.p3d-trust-add-home{background:
@@ -441,6 +459,53 @@ const CSS = `
 .px.ly.pg.p3d-trust-add-home .pt{background:transparent;
  border-bottom:0}
 .px.ly.pg.p3d-trust-add-home .ptitle .h{display:none}
+/* Step421E1 (Batch E P1+P2): history detail buttons in
+   view, reports toggle, install sheet over dimmed scene. */
+.px .p3d-trust-history .p3d-trust__history-row{min-height:44px;
+ padding:3px 8px}
+.px .p3d-trust-history .p3d-trust__day{margin:5px 0 2px}
+.px .p3d-trust__kv{line-height:1.35}
+.px .p3d-trust__detail-meta{font-size:12px}
+.px .p3d-trust-history .p3d-trust__list{padding:6px 12px}
+.px .p3d-trust__detail{gap:4px;padding:10px 13px}
+.px .p3d-trust__detail .p3d-trust__btn{min-height:40px}
+.px .p3d-trust__detail-actions{position:sticky;bottom:0;
+ padding-top:6px;background:linear-gradient(180deg,
+ rgba(13,18,13,0),#0d120d 40%)}
+.px .p3d-trust__reports-toggle{min-height:44px;width:100%;
+ color:#a9b2a2}
+.px.ly.pg.p3d-trust-add-home>.pbd{position:relative;overflow:hidden}
+.p3d-trust__install-backdrop{position:absolute;inset:0;
+ display:flex;flex-direction:column;align-items:center;
+ justify-content:flex-start;gap:10px;padding:12% 20px 0;
+ opacity:.38;filter:saturate(.7);pointer-events:none;
+ background:radial-gradient(90% 40% at 50% 0%,
+ rgba(255,214,140,.14),rgba(255,214,140,0) 70%)}
+.p3d-trust__behind-verdict{font:italic 800 54px/1
+ "Barlow Condensed",sans-serif;color:#f7d250;text-align:center}
+.p3d-trust__behind-sub{font-size:14px;color:#d8dcd2}
+.p3d-trust__behind-brand{font:italic 800 30px/1
+ "Barlow Condensed",sans-serif;color:#eef1e8}
+.p3d-trust__behind-felt{width:min(520px,86%);aspect-ratio:2/1;
+ border-radius:18px;border:10px solid #3a2a18;
+ background:radial-gradient(80% 90% at 50% 50%,#177a4c,#0a4d2e);
+ display:flex;align-items:center;justify-content:center;gap:12px}
+.p3d-trust__behind-felt i{width:22px;height:22px;border-radius:50%;
+ background:#eef1e8;box-shadow:inset -4px -5px 8px rgba(0,0,0,.35)}
+.p3d-trust__behind-felt i:nth-child(2){background:#f7d250}
+.p3d-trust__behind-felt i:nth-child(3){background:#111}
+.p3d-trust__behind-felt i:nth-child(4){background:#d8412f}
+.p3d-trust__behind-felt i:nth-child(5){background:#7ac7ff}
+.p3d-trust__behind-felt i:nth-child(6){background:#ff9d5c}
+.p3d-trust__sheet{position:relative;z-index:1}
+.p3d-trust__sheet-grab{align-self:center;width:44px;height:5px;
+ border-radius:99px;background:#3a4a3a;margin:-8px 0 -6px}
+@media (min-width:700px){
+ .p3d-trust__install-backdrop{padding-top:4%}
+ .p3d-trust__behind-verdict{font-size:44px}
+ .p3d-trust__behind-felt{width:min(620px,70%)}
+ .p3d-trust__sheet-grab{display:none}
+}
 .px .p3d-trust__match-card,.px .p3d-trust__reasons-card{
  clip-path:none}
 .px .p3d-trust__match-card::before,

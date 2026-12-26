@@ -167,6 +167,15 @@ ${S} .p3d-acct__status--ok { background:#101A0C; border:1px solid #4C6A1E; color
 ${S} .p3d-acct__status--ok .p3d-acct__status-icon { color:#C6FF5A; }
 ${S} .p3d-acct__note { margin-top:auto; padding:14px 0 0; border:0; border-radius:0; background:none; flex:none;
     font-size:12.5px; line-height:1.45; color:#A9B2A2; text-align:left; }
+${S} .p3d-acct__reset-info { border:1px solid #283528; border-radius:14px;
+    background:linear-gradient(180deg,#141D14,#0D120D); padding:13px 15px;
+    display:flex; flex-direction:column; gap:7px; }
+${S} .p3d-acct__reset-info b { font:800 13px/1.2 ${BODY};
+    letter-spacing:.08em; color:#EEF1E8; text-transform:uppercase; }
+${S} .p3d-acct__reset-info span { font-size:13px; line-height:1.45;
+    color:#A9B2A2; }
+${S} .p3d-acct__reset-info span::before { content:"✓  ";
+    color:#C6FF5A; font-weight:800; }
 ${S} .p3d-acct__hero { padding-top:36px; gap:12px; }
 ${S} .p3d-acct__ring { display:flex; width:76px; height:76px; }
 ${S} .p3d-acct__hero .p3d-acct__title { font-size:30px; }
@@ -190,6 +199,10 @@ ${S} .p3d-acct__hero .p3d-acct__lead { margin:0; }
     ${S} .p3d-acct__label:first-of-type { grid-column:2; grid-row:3; margin-top:0; }
     ${S} .p3d-acct__meter { grid-column:2; grid-row:4; margin-top:8px; }
     ${S} .p3d-acct__rules { grid-column:1; grid-row:3; margin-top:16px; }
+    /* Step421A1: left column carries the link facts card
+       (was near-empty under the rules in landscape). */
+    ${S} .p3d-acct__reset-info { grid-column:1; grid-row:4 / span 3;
+        align-self:start; margin-top:16px; }
     ${S} .p3d-acct__label:last-of-type { grid-column:2; grid-row:5; margin-top:10px !important; }
     ${S} .p3d-acct__dark { grid-column:2; grid-row:6; margin-top:10px !important; }
     ${S} .p3d-acct__form--reset > .p3d-acct__slot { grid-column:2; grid-row:7;
@@ -431,7 +444,21 @@ export default class ResetPasswordView extends AccountScreen {
             "Setting a new password signs you out on every other device. " +
             "Withdrawals pause for 24 hours after a password change.");
 
-        form.append(after, pw.label, meter, rules, confirm.label, save, status, note);
+        // Step421A1: honest link facts fill the landscape
+        // left column (server: RESET_TTL_MS 30 min, once).
+        const info = this._el("div", "p3d-acct__reset-info");
+        info.append(
+            this._el("b", null, "About this link"),
+            this._el("span", null,
+                "It works once, for 30 minutes."),
+            this._el("span", null,
+                "Your password stays the same until you " +
+                "set a new one here."),
+            this._el("span", null,
+                "Didn't ask for this? Close this page - " +
+                "nothing changes."));
+        form.append(after, pw.label, meter, rules, info,
+            confirm.label, save, status, note);
         body.appendChild(form);
 
         this.passwordInput = pw.input;

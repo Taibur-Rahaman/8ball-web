@@ -114,9 +114,9 @@ console.log("\nSTEP396 LIVE FAIL FIXES\n");
         cue.includes(".p3d-cue__action--soon.p3d-btn:disabled{") &&
         cue.includes("linear-gradient(180deg,#ffe27a,#f7d250)") &&
         cue.includes("color:#141005"));
-    check("5c soon still disabled, aria-disabled",
-        cue.includes("soon.disabled = true") &&
-        cue.includes("button.disabled = this.busy || soonBuy"));
+    check("5c soon preview door, sheet confirm disabled SOON (Step421D1)",
+        cue.includes("previewSkin") &&
+        cue.includes("buy.disabled = this.busy || previewOnly"));
 }
 
 // 6 Chevron literal everywhere CSS content, title guard.

@@ -504,6 +504,26 @@ const CSS = `
 .px.b328-ko .b328-ko__tab{font:700 13.5px Barlow,sans-serif;letter-spacing:normal}
 .px.b328-ko .p3d-tour__value{font-size:28px;font-weight:800;letter-spacing:normal}
 
+/* Step420D issue15: venue art full-bleed with name over it,
+   ENTRY/WINNER GETS/SEATED panel, big full-width JOIN,
+   MY BRACKET pill in head. Winner figure is the server's
+   winnerGetsUnits (net of fee, when full). */
+.px.b328-ko .b328-ko__art{width:100%;height:262px;margin:0}
+.px.b328-ko .b328-ko__art img{width:100%;height:100%;object-fit:cover;display:block}
+.px.b328-ko .b328-ko__art .p3d-tour__badge{left:12px;top:12px;bottom:auto}
+.px.b328-ko .b328-ko__artname{position:absolute;left:16px;right:16px;bottom:14px;z-index:2;display:flex;flex-direction:column;gap:2px;text-shadow:0 2px 14px rgba(0,0,0,.85)}
+.px.b328-ko .b328-ko__artname .p3d-tour__name{position:static;max-width:100%;font-size:32px}
+.px.b328-ko .b328-ko__artsub{font:600 13px var(--fb);color:#e8ecdf}
+.px.b328-ko .p3d-tour__card--featured .p3d-tour__actions .p3d-tour__join{flex:1 1 100%;min-height:56px;font-size:19px}
+.px.b328-ko .b328-ko__mine{min-height:40px;padding:0 16px;border-radius:999px;font-size:13px}
+.px.b328-ko .b328-ko__mine[disabled]{opacity:.45}
+.px.b328-ko .b328-ko__winnersub{font:600 11.5px var(--fb);color:var(--mu)}
+@media (orientation:landscape) and (max-height:560px){
+ .px.b328-ko .b328-ko__art{width:252px;height:252px;min-height:252px}
+ .px.b328-ko .b328-ko__artname .p3d-tour__name{font-size:26px}
+ .px.b328-ko .p3d-tour__card--featured .p3d-tour__actions .p3d-tour__join{min-height:48px}
+}
+
 `;
 
 function ensureStyle(doc) {
@@ -588,6 +608,22 @@ export function venueSlotForName(name) {
     ];
     const hit = slots.find(([word]) => n.includes(word));
     return hit ? hit[1] : "hero-london-table";
+}
+
+/** Design venue sub-line by city word; "" when unknown. Pure. */
+export function venueSubForName(name) {
+    const n = String(name || "").toLowerCase();
+    const subs = [
+        ["london", "Downtown \u00b7 Where every legend starts"],
+        ["sydney", "Harbour lights, fast cloth"],
+        ["tokyo", "Paper lanterns, quiet focus"],
+        ["vegas", "The Strip never sleeps"],
+        ["dubai", "A table above the clouds"],
+        ["paris", "Rooftops and the iron tower"],
+        ["manhattan", "Riverfront neon, old money"]
+    ];
+    const hit = subs.find(([word]) => n.includes(word));
+    return hit ? hit[1] : "";
 }
 
 export default class TournamentLobbyView {
@@ -737,9 +773,9 @@ export default class TournamentLobbyView {
         const body = el("div", "pbd");
         body.append(
             el("div", "t sm m b328-ko__intro",
-                "Win every round and take the prize pool. " +
-                "An unfilled knockout refunds every entry " +
-                "in full."),
+                "Win every round and take the pot. " +
+                "Leave before it starts and your whole " +
+                "entry comes back."),
             this.status, this.koTabsEl, this.koLayoutEl);
         this.card.append(head, body);
         this.element.appendChild(this.card);
@@ -1024,17 +1060,20 @@ export default class TournamentLobbyView {
         const mine = this.tournaments.find(
             (t) => t.you && t.you.registered);
         if (this.koMineEl) this.koMineEl.replaceChildren();
-        if (mine) {
-            const pill = el("button", "b328-ko__mine",
-                "MY BRACKET");
-            pill.type = "button";
-            pill.addEventListener("click", () => {
-                if (typeof this.onOpen === "function") {
-                    this.onOpen(mine.id);
-                }
-            });
-            (this.koMineEl || this.koTabsEl).appendChild(pill);
-        }
+        // Step420D: MY BRACKET always in the head (design);
+        // disabled until the server says you are entered.
+        const pill = el("button", "b328-ko__mine",
+            "\u25cf MY BRACKET");
+        pill.type = "button";
+        pill.disabled = !mine;
+        if (!mine) pill.setAttribute?.("aria-disabled", "true");
+        pill.addEventListener("click", () => {
+            if (mine && typeof this.onOpen === "function") {
+                this.onOpen(mine.id);
+            }
+        });
+        this.myBracketButton = pill;
+        (this.koMineEl || this.koTabsEl).appendChild(pill);
     }
 
     _koNav(count) {
@@ -1140,10 +1179,20 @@ export default class TournamentLobbyView {
             if (url) img.src = url;
             guardBrandImage(img, slot, this.doc);
             art.append(img, badge);
+            const artName = el("div", "b328-ko__artname");
+            artName.appendChild(el(
+                "div", "p3d-tour__name",
+                tournament.name || "Knockout"));
+            const sub = venueSubForName(tournament.name);
+            if (sub) {
+                artName.appendChild(el(
+                    "div", "b328-ko__artsub", sub));
+            }
+            art.appendChild(artName);
             card.appendChild(art);
         }
 
-        card.appendChild(el(
+        if (!featured) card.appendChild(el(
             "div", "p3d-tour__name", tournament.name || "Knockout"));
 
         if (!featured) card.appendChild(badge);
@@ -1176,11 +1225,24 @@ export default class TournamentLobbyView {
                 : "FREE"
         ));
 
-        meta.appendChild(cell(
-            "PRIZE POOL",
-            formatUsdt(tournament.prizePoolUnits || 0),
+        // Step420D: WINNER GETS is the server's net figure
+        // (when full); without it, honest PRIZE POOL label.
+        const winner = Number.isSafeInteger(
+            tournament.winnerGetsUnits)
+            ? tournament.winnerGetsUnits : null;
+        const winnerCell = cell(
+            winner !== null ? "WINNER GETS" : "PRIZE POOL",
+            winner !== null
+                ? formatUsdt(winner, { fixed2: true })
+                : formatUsdt(tournament.prizePoolUnits || 0),
             true
-        ));
+        );
+        if (winner !== null && featured) {
+            winnerCell.appendChild(el(
+                "span", "b328-ko__winnersub",
+                "when full \u00b7 after the fee"));
+        }
+        meta.appendChild(winnerCell);
 
         meta.appendChild(cell(
             "SEATED",
@@ -1289,6 +1351,7 @@ export default class TournamentLobbyView {
 
         actions.appendChild(joinButton);
 
+        if (!featured) {
         const viewButton = el("button", "b s q p3d-btn", "VIEW");
         viewButton.type = "button";
 
@@ -1301,6 +1364,7 @@ export default class TournamentLobbyView {
         });
 
         actions.appendChild(viewButton);
+        }
 
         card.appendChild(actions);
 

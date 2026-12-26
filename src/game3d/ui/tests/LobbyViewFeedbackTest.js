@@ -325,9 +325,9 @@ section("D. icon+drawer home no longer promises screens (Wave 24-B)");
          "shop","friends","notifications","settings","more"]
             .every((id) => ids.includes(id)),
         JSON.stringify(ids));
-    check("D2 PLAY 1 ON 1 is the big mode button, not a nav link",
+    check("D2 PLAY 1v1 is the big mode button, not a nav link",
         lobby.modeOneVsOneButton.className.includes("--big") &&
-        textOf(lobby.modeOneVsOneButton).includes("PLAY 1 ON 1"));
+        textOf(lobby.modeOneVsOneButton).includes("PLAY 1v1"));
     check("D3 FRIENDS navigates now - one click handler",
         lobby.navEls.friends.listenerCount("click") === 1,
         String(lobby.navEls.friends.listenerCount("click")));

@@ -598,11 +598,11 @@ console.log("\n  -- H. CP314 lobby redesign --");
             .join(",") === "2X,4X,8X,16X",
         `got ${modes.length}`);
 
-    // Wave 24-B: the 2X card is the big PLAY 1 ON 1 button.
+    // Wave 24-B: the 2X card is the big PLAY 1v1 button.
     check("H6 each card states its mode and the winner's multiple",
         LOBBY_MODES.every((mode, i) =>
             textOf(modes[i]).includes(
-                mode.id === "2x" ? "PLAY 1 ON 1" : mode.title) &&
+                mode.id === "2x" ? "PLAY 1v1" : mode.title) &&
             textOf(modes[i]).includes(modeWinnerMultiple(mode.size))));
 
     check("H7 they are real buttons, so they are focusable",

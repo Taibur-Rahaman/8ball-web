@@ -90,7 +90,7 @@ console.log("C. edges");
     check("C2 a failed request shows the retry, never an old table", m.calls.league === 1 && m.v.state === "error" && m.v.retryButton && !allText(m.v.element).includes("THIS WEEK ·  +"));
 
     m = make({ noLeague: true });
-    await m.v.setMode("week");
+    await m.v.refresh(); // Step420D: week is default
     check("C3 with no league client the tab cannot load, and says so", m.v.state === "error");
 
     m = make({ leagueResult: league({ me: { ...row(null, ME, "Me", 5, 1, 1), position: null }, entries: [row(1, "a", "Ann", 48, 3, 3)] }) });
@@ -125,7 +125,7 @@ check("D3 main3d hands the league client to the leaderboard", /leagueClient: Lea
 // 2026-12-15 (plan §1): the WINS/WIN RATE SOON placeholders
 // retired when TOP WINNERS landed - every tab is server-ordered.
 // Wave24-B put the WEEKLY LEAGUE tab first.
-check("D4 every tab is a real server ordering, no SOON placeholder, league first", TABS.filter((t) => !t.enabled).length === 0 && TABS.map((t) => t.id).join() === "week,rating,winnings");
+check("D4 every tab is a real server ordering, no SOON placeholder, league first", TABS.filter((t) => !t.enabled).length === 0 && TABS.map((t) => t.id).join() === "week,rating,friends");
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

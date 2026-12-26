@@ -297,8 +297,11 @@ section("D. in the profile, and on the table");
         // intervals in main3d are the presentation-switch
         // recheck and the ball-in-hand overlay poll,
         // neither a cue poll; a third one fails here.
-        (main.match(/setInterval/g) || []).length === 2 &&
+        // Step420A issue 1: third interval is the All
+        // Venues activity poll, still not a cue poll.
+        (main.match(/setInterval/g) || []).length === 3 &&
         /presentationTimer = setInterval/.test(main) &&
+        /venuesActivityTimer = setInterval/.test(main) &&
         /bihTimer = setInterval/.test(main));
 
     // the cue asks whose it is as it is drawn, and keeps each painting

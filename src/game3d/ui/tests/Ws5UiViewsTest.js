@@ -535,10 +535,10 @@ section("D. ClubsView render + flows + no money data");
     const view = new ClubsView({ ws5Client: client, document: makeDocument() });
     await view.refresh();
     const text = allText(view.element);
-    check("D1 my club renders: name, members, wins, matches",
+    check("D1 my club renders: name, members, weekly pts",
         text.includes("Rack Kings") &&
-        text.includes("3 members") &&
-        text.includes("4 wins") && text.includes("6 matches"));
+        text.includes("3 of 50 members") &&
+        text.includes("pts"));
 
     // Final Clubs design: landing first for a member
     // (my-club card + Club Clash), chat is its tab.
@@ -654,7 +654,7 @@ section("D. ClubsView render + flows + no money data");
     const text = allText(view.element);
     check("D16 with no club: Find Clubs first, create + join, no chat feed",
         view.tab === "find" &&
-        text.includes("FIND CLUBS") &&
+        text.includes("FIND A CLUB") &&
         buttonNamed(view.element, "CREATE CLUB") !== undefined &&
         buttonNamed(view.element, "JOIN") !== undefined &&
         !text.includes("REQUEST 50 COINS GIFT"));
@@ -885,7 +885,7 @@ section("F. ReplaysView render + flows + no money data");
         client.calls.includes("getReplay:m-123"));
 
     check("F2 the match renders: both players, the shot count",
-        text.includes("PlayerOne vs PlayerTwo") &&
+        text.includes("Pla### vs Pla###") &&
         text.includes("3 shots"));
 
     check("F3 every recorded shot renders, shot by shot",
@@ -907,12 +907,14 @@ section("F. ReplaysView render + flows + no money data");
         !text.includes("HIDDEN-SENTINEL-999"));
 
     // Step through the shots.
-    buttonNamed(view.element, "NEXT SHOT").click();
+    buttons(view.element).find((b)=>b.getAttribute&&b.getAttribute("aria-label")==="Next shot").click();
+    await new Promise((r)=>setTimeout(r,0)); // Step421F1 async seek
     check("F6 stepping forward moves the current shot",
         view.currentShot === 1 &&
         allText(view.element).includes("SHOT 2 OF 3") &&
         findByClass(view.element, "p3d-replays__shot--current").length === 1);
-    buttonNamed(view.element, "PREV SHOT").click();
+    buttons(view.element).find((b)=>b.getAttribute&&b.getAttribute("aria-label")==="Previous shot").click();
+    await new Promise((r)=>setTimeout(r,0));
     check("F7 stepping back moves it back",
         view.currentShot === 0 &&
         allText(view.element).includes("SHOT 1 OF 3") &&

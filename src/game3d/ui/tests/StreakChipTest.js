@@ -117,10 +117,13 @@ console.log("D. earned cues in the shop");
     // RE-BASELINED Step387 (run152, Step385D money OFF):
     // buyable cue is BUY \u00b7 SOON disabled (no price pill),
     // earned cues carry HOW only and HOW still says how.
-    check("D6 its button is HOW, not a price", shop.buttons["streak-30"] && shop.buttons["streak-30"].textContent === "HOW" && shop.buttons["streak-30"].disabled !== true && shop.buttons["league-medal"].textContent === "HOW" && shop.buttons.neon.textContent === "BUY \u00b7 SOON" && shop.buttons.neon.disabled === true && !/3 USDT/.test(shop.buttons.neon.textContent));
+    // Step421D1+422 cue preview: the SOON pill is an enabled
+    // preview door (price \u00b7 SOON) to the BUY THIS CUE?
+    // sheet whose confirm stays disabled SOON; HOW unchanged.
+    check("D6 its button is HOW, not a price", shop.buttons["streak-30"] && shop.buttons["streak-30"].textContent === "HOW" && shop.buttons["streak-30"].disabled !== true && shop.buttons["league-medal"].textContent === "HOW" && /SOON$/.test(shop.buttons.neon.textContent) && shop.buttons.neon.disabled !== true && shop.buttons.neon.getAttribute("data-soon-preview") === "true");
     await shop.press("neon");
     await shop.press("neon");
-    check("D6b pressing BUY SOON twice buys nothing", calls.length === 0 && /not open yet/.test(shop.message));
+    check("D6b pressing BUY SOON twice buys nothing", calls.length === 0 && shop.previewSkin && shop.previewSkin.id === "neon" && shop.cueBuyButton && shop.cueBuyButton.disabled === true && /not open yet/.test(allText(shop.element)));
     await shop.press("streak-30");
     await shop.press("streak-30");
     check("D7 tapping HOW, even twice, buys nothing and says how", calls.length === 0 && /Come in 30 days in a row/.test(shop.message));

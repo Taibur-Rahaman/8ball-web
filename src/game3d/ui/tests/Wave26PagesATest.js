@@ -143,9 +143,11 @@ section("B2 venues");
     venues.setActivity([
         { size: 4, entryFeeUnits: 1_000_000, playing: 7, waiting: 1 }
     ]);
-    check("server activity count renders, dash elsewhere",
-        allText(venues.element).includes("7 playing") &&
-        allText(venues.element).includes("— playing"));
+    // Step420A: feed omits empty tables, so a missing row
+    // is honest 0/0 with waiting shown, never dash.
+    check("server activity count renders, honest 0 elsewhere",
+        allText(venues.element).includes("7 playing · 1 waiting") &&
+        allText(venues.element).includes("0 playing · 0 waiting"));
 }
 
 // ---- B3 matchmaking ----
@@ -233,21 +235,14 @@ section("B6 wallet");
         dep.attributes["data-design-only"] === "true" &&
         (dep.listeners.click || []).length === 1);
     // RE-BASELINED Step357b: limits row sub-line copy.
-    // RE-BASELINED Step410 (Step411 bonus): history filters are
-    // All/Matches/Deposit/Withdraw/Bonus (was Top-ups/Shop).
-    check("limits row + history filter segments",
+    // RE-BASELINED Step421D1 (Batch D Wallet): design
+    // Activity has no filter tabs; every row shows with
+    // design labels.
+    check("limits row + activity rows, no filter tabs",
         text.includes("Limits and time check") &&
         text.includes("Deposit limit, reminders, take a break") &&
-        text.includes("Matches") && text.includes("Deposit") &&
-        text.includes("Withdraw") && text.includes("Bonus"));
-    panel._txButtons.Matches.click();
-    const filtered = allText(panel.element);
-    check("Matches filter keeps match rows, drops purchases",
-        filtered.includes("Match winnings") &&
-        !filtered.includes("Purchase"));
-    panel._txButtons.All.click();
-    check("All filter restores every row",
-        allText(panel.element).includes("Match winnings"));
+        text.includes("Match won") &&
+        !text.includes("Matches"));
 }
 
 // ---- B7 shop ----
@@ -308,9 +303,14 @@ section("B7 shop");
         text.includes("Arena Classic") &&
         text.includes("Midnight") &&
         text.includes("BUY \u00b7 SOON") &&
-        !text.includes("1 USDT") &&
+        // Step420D issue 13: catalogue price pill now
+        // visible while money OFF, disabled + SOON.
+        text.includes("1 USDT \u00b7 SOON") &&
         soonBtns.length > 0 &&
-        soonBtns.every((b) => b.disabled === true));
+        // Step421D1 (Batch D CueBuy P1): BUY SOON pills are
+        // preview doors to the BUY THIS CUE? sheet; only the
+        // confirm inside the sheet is disabled SOON.
+        soonBtns.every((b) => b.disabled !== true));
     check("skins pane: real board design with price",
         text.includes("Neon Board") && text.includes("2 USDT"));
     check("badges pane: earned copy, owned + locked badges",

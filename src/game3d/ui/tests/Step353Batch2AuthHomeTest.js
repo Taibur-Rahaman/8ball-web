@@ -75,12 +75,13 @@ console.log("\nSTEP 353 BATCH 2 AUTH/HOME/PLAY\n");
     const swipe = read("../venueSwipe.js");
     check("D1 play-setup back + ALL VENUES wired to venues",
         popups.includes("p3d-table-all") &&
-        popups.includes('this.navigate("venues")') &&
+        // Step420A issue 3: ALL VENUES preserves Choose.
+        popups.includes('navigate("venues-from-choose")') &&
         popups.includes('"back"'));
-    check("D2 Sir flow order kept players then venue",
-        screens.indexOf('"1 · Players"') > -1 &&
-        screens.indexOf('"1 · Players"') <
-            screens.indexOf('"2 · Venue / table"'));
+    check("D2 flow order kept, step labels gone (420B)",
+        screens.indexOf("playersStep,") > -1 &&
+        screens.indexOf("playersStep,") <
+            screens.indexOf("carousel,"));
     check("D3 table card 304 P / 252 L, arrows progress row",
         swipe.includes("height:304px") &&
         swipe.includes("height:252px") &&

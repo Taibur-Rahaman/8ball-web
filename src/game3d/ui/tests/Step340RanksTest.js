@@ -29,14 +29,13 @@ check("ranks root: no back row, sky tab, grouped 49px rows",
 check("ranks pinned You clears dock P+L",
     ranks.includes("calc(82px + env(safe-area-inset-bottom") &&
     ranks.includes("calc(60px + env(safe-area-inset-bottom"));
-check("ranks week rows hide extra fields, Total won kept real",
+check("ranks week rows hide extra fields, Friends tab real (Step420D)",
     ranks.includes("p3d-board__body--week .p3d-board__sub") &&
-    ranks.includes('label: "Total won"') &&
-    !ranks.includes('label: "Friends"'));
-check("knockouts carousel r24 + sticky JOIN 52px, no winner-gets",
+    ranks.includes('label: "Friends"'));
+check("knockouts carousel r24 + sticky JOIN, server winner-gets (Step420D)",
     lobby.includes("border-radius:24px") &&
     lobby.includes("position:sticky;bottom:0") &&
-    !lobby.includes("WINNER GETS") &&
+    lobby.includes("winnerGetsUnits") &&
     !lobby.includes("3.6 times"));
 check("bracket grouped rows + pills, board r16",
     detail.includes("p3d-tdet__list .lst{border-radius:16px") &&
