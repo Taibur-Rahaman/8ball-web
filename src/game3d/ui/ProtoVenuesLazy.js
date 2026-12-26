@@ -134,7 +134,7 @@ const VENUE_CSS = `
  grid-template-columns:1fr}
 .px .p3d-vcard{height:152px;min-height:152px;margin-top:0;
  padding:12px 13px;gap:2px;border-radius:18px}
-.px .p3d-vcard .tn{top:8px;right:10px;left:auto;width:auto;font-size:11px}
+.px .p3d-vcard .tn{position:absolute;top:8px;right:10px;left:auto;width:auto;font-size:11px;z-index:3;text-shadow:0 1px 4px rgba(0,0,0,.8)}
 .px.p3d-venues-page .ptitle>.h{font-size:30px;text-transform:uppercase}
 .px .p3d-vcard .h{font-size:30px;line-height:.95}
 .px .p3d-vcard__room{font-size:12.5px;line-height:1.25}

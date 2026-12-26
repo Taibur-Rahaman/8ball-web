@@ -927,7 +927,7 @@ export default class WalletPanel {
             ]) {
                 const kv = el("div", "p3d-wallet__stat");
                 kv.append(el("span", "t m", label),
-                    el("span", "h", value));
+                    el("span", "h p3d-wallet__amount", value));
                 stats.appendChild(kv);
             }
             usdtCard.appendChild(stats);
@@ -963,7 +963,7 @@ export default class WalletPanel {
         setVar(coinsLeft, "--g", "1em");
         const coinsText = el("div", "c");
         setVar(coinsText, "--g", ".4em");
-        const coinsValue = el("span", "h",
+        const coinsValue = el("span", "h p3d-wallet__amount",
             this._coins === null ? "—" : fmtNum(this._coins));
         setVar(coinsValue, "--z", "3.6em");
         coinsText.append(el("span", "lb", "Coins"), coinsValue);

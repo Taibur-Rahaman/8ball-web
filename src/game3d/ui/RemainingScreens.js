@@ -355,6 +355,16 @@ const CSS = `
 .px.p3d345-support .sec .h{font:700 11px/1 "Barlow",
  sans-serif;letter-spacing:.14em;text-transform:uppercase;
  color:#a9b2a2;font-style:normal}
+/* Step430E cycle4: Step428 italic .h sheet made every
+   RemainingScreens section head (Account Email/This
+   device/Delete, Blocked, Terms facts) a large italic
+   display line; Claude boards draw small straight grey
+   caps labels. Page titles stay italic 28P/24L. */
+#app .px.p3d345-page .sec .h{font:700 11px/1 "Barlow",sans-serif;
+ letter-spacing:.14em;text-transform:uppercase;
+ color:#a9b2a2;font-style:normal!important}
+#app .px.p3d345-page .p3d345-card--danger .sec .h{color:#ff7a7a}
+#app .px.p3d345-page .sec::after{display:none}
 .px.p3d345-support .sec::after{display:none}
 .px.p3d345-support .p3d345-card{gap:2px;padding:12px 16px}
 .px.p3d345-support .p3d345-row{min-height:48px}

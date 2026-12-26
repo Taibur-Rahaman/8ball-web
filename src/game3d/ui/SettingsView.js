@@ -271,6 +271,17 @@ const CSS = `
  gap:12px}
 .px.p3d-settings .p3d-settings__row:last-child{border-bottom:0}
 .px .p3d-settings__label{font:700 14.5px/1.25 "Barlow",sans-serif}
+/* Step430E cycle4 (FinalSettingsP/L): row labels and
+   segment choices are sentence case on the board
+   (Vibration, Auto/Full); the Step428 __label caps rule
+   and segment uppercase made them shout. Section
+   labels stay small caps but straight, not italic. */
+#app .px.p3d-settings .p3d-settings__label{
+ text-transform:none;letter-spacing:normal}
+#app .px.p3d-settings .p3d-settings__segment button{
+ text-transform:none;letter-spacing:.01em}
+#app .px.p3d-settings .p3d-settings__seclabel .h{
+ font-style:normal!important}
 .px .p3d-settings__hint{font:400 11.5px/1.35 "Barlow",sans-serif;
  color:#a9b2a2;margin-top:2px}
 .p3d-settings__labelrow{display:flex;align-items:center;gap:8px}
@@ -383,6 +394,17 @@ const CSS = `
  .px.p3d-settings .p3d-settings__row--stack .p3d-settings__words{flex:1 1 auto;min-width:0}
  .px.p3d-settings .p3d-settings__row--stack .p3d-settings__segment{width:auto;flex:none}
  .px.p3d-settings .p3d-settings__segment button{padding:0 10px}
+ /* Step430E cycle4 (FinalSettingsL): orientation
+    segment sat half under the dock at 912x420 - hint
+    wrapped to two lines and pushed the row down.
+    Narrower segment + smaller hint keeps it one line
+    and the segment clear of the dock. */
+ .px.p3d-settings .p3d-settings__row--stack
+  .p3d-settings__segment button{padding:0 8px;
+  font-size:12px;min-height:32px}
+ .px.p3d-settings .p3d-settings__row--stack
+  .p3d-settings__hint{font-size:10.5px}
+ .px.p3d-settings .p3d-settings__row{padding:5px 0}
 }
 @media (min-width:1000px){
  .px.p3d-settings{font-size:11px!important}

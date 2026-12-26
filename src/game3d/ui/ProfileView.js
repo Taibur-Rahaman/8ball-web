@@ -513,7 +513,8 @@ const CSS = `
  grid-template-rows:auto auto;column-gap:10px;
  align-content:center;min-height:64px;height:64px;
  padding:10px 12px;box-sizing:border-box}
-.px .p3d-profile__action img{grid-row:1/3;align-self:center}
+.px .p3d-profile__action img,.px .p3d-profile__action-gear{grid-row:1/3;align-self:center}
+.px .p3d-profile__action-gear{width:24px;height:24px}
 /* Step426C: pin words to column 2 so a hidden/broken
    tile icon cannot collapse label+sub onto one row. */
 .px .p3d-profile__action .h{grid-column:2;font-size:15.5px;
@@ -2096,10 +2097,11 @@ export default class ProfileView {
             const tileSlot = TILE_ICON_SLOTS[id];
             const tileUrl = tileSlot ? slotUrl(tileSlot) : null;
             if (id === "settings" && this.doc) {
-                const gear = settingsGearEl(this.doc, 42);
+                const gear = settingsGearEl(this.doc, 24);
                 if (gear) {
+                    gear.classList?.add(
+                        "p3d-profile__action-gear");
                     gear.style.color = "#eef1e8";
-                    gear.style.marginBottom = "6px";
                     tile.appendChild(gear);
                 }
             }

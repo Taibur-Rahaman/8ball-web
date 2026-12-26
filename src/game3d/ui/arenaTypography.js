@@ -65,7 +65,8 @@ export const TYPOGRAPHY_CSS = `
 #app .p3d-deposit__title,#app .p3d-withdraw__title,
 #app .p3d-limits__title,#app .p3d-replays__title,
 #app .p3d-chat__title,#app .p3d-drawer__title,
-#app .p3d-chal__title,#app .p3d-tour__title{
+#app .p3d-chal__title,#app .p3d-tour__title,
+#app .p3d-affiliate__title,#app .p3d-admin-reports__title{
  font-size:var(--type-title-size)!important;line-height:1!important}
 /* SUBHEADING / CARD TITLE: straight condensed 800 */
 #app [class*="__subtitle"],#app [class*="__subheading"],
@@ -113,6 +114,34 @@ export const TYPOGRAPHY_CSS = `
 #app [class*="__connection__title"],#app [class*="__groupcall__title"],
 #app [class*="__call__title"],#app [class*="__status-title"]{
  font-style:normal!important}
+
+/* Step430A cycle4: .h is reused for names/amounts in
+   Challenges/Choose/Knockouts — design draws those straight
+   (names Barlow 700 ~15px, amounts Condensed 800 straight),
+   never italic display. Page-title size must not leak into
+   the challenge name (was 28px italic). */
+#app .px .h.p3d-chal__title,#app .px .p3d-chal__flowcard .h{font-family:var(--type-body)!important;
+ font-style:normal!important;font-weight:700!important;
+ font-size:15px!important;line-height:1.2!important;
+ letter-spacing:0!important;text-transform:none!important}
+#app .px .h.p3d-tour__value,#app .fh-eamt{font-style:normal!important}
+#app .px .p3d-table-money .h,#app .px .p3d-table-stat .h{font-style:normal!important}
+/* Step430B: kv values are numbers/amounts, not headings -
+   the .h italic rule above slanted every settle figure
+   (win/loss/void). Straight, tabular. */
+#app .px .kv .h{font-style:normal!important;
+ font-variant-numeric:tabular-nums}
+/* Step430B: <b> bolder-from-800 computed to 900 (exit sheet
+   rating line) - design max is 800, cap it. */
+#app .px b,#app .px strong{font-weight:800}
+/* Step430D: card names + money numbers are straight even
+   when they carry .h (Claude FinalCues/Wallet: names and
+   balances upright; only headings/hero italic). The .h
+   display rule above outranks the __name/__amount rule on
+   specificity, so restate at equal-or-higher weight. */
+#app .px .h[class*="__name"],#app .px .h[class*="__amount"],
+#app .px .h.p3d-wallet__total{
+ font-style:normal!important;font-variant-numeric:tabular-nums}
 /* No weight above 800 anywhere (design max) */
 #app .px .b.xl,#app .px .bdg,#app .px .rk,#app .px .vs,
 #app .px .clock,#app .px .step>b{font-weight:800!important}

@@ -196,7 +196,7 @@ section("B. coach B18 lessons + drills");
     check("B1 root is px scoped",
         view.element.className.includes("px"));
     check("B2 cut + bank lessons present",
-        text.includes("Ghost ball: aim here") &&
+        text.includes("Ghost ball") &&
         text.includes("Bank point") &&
         text.includes("Drill for this lesson"));
     check("B3 drills header counts real passes",

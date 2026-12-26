@@ -551,8 +551,9 @@ const CSS = `
    (ready+quarters | semis+final+footer) instead of three
    cramped columns, ready title one line. */
 .px.p3d-tdet .b328-prize-sec{display:none}
-.px.p3d-tdet .pbd>.cut.pad.c{display:flex;flex-direction:row;gap:18px;padding:8px 13px}
-.px.p3d-tdet .pbd>.cut.pad.c .kv{flex:1;padding:2px 0;border:0;gap:8px}
+/* Step430A: 2x2 grid — one row clipped/overlapped Seats at 420px. */
+.px.p3d-tdet .pbd>.cut.pad.c{display:grid;grid-template-columns:1fr 1fr;gap:2px 18px;padding:8px 13px}
+.px.p3d-tdet .pbd>.cut.pad.c .kv{min-width:0;padding:2px 0;border:0;gap:8px;align-items:baseline}
 .px.p3d-tdet .pbd>.cut.pad.c .kv .t{font-size:12px;color:#a9b2a2}
 .px.p3d-tdet .pbd>.cut.pad.c .kv .am{font-size:13.5px}
 .px.p3d-tdet .p3d-tdet__ready-title{white-space:nowrap}

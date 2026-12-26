@@ -420,7 +420,7 @@ const CSS = `
   font-weight:700;white-space:nowrap;overflow:hidden;
   text-overflow:ellipsis}
 .px.p3d-clubs .p3d-clubs__member-act{min-height:40px;
-  border-radius:999px;padding:0 14px}
+  border-radius:12px;padding:0 14px}
 @media (orientation:landscape) and (max-height:560px){
  .px.p3d-clubs .p3d-clubs__body{padding:4px 14px 20px}
  .px.p3d-clubs .p3d-clubs__home-grid{
@@ -1777,7 +1777,7 @@ export default class ClubsView {
                 (message.username || "P")
                     .slice(0, 1).toUpperCase());
             av.style = av.style || {};
-            av.style["--s"] = "3.2em";
+            av.style.setProperty?.("--s", "3.2em");
             av.style.textAlign = "center";
             const col = el("div", "c");
             const node = el("span", "bub");
@@ -2369,7 +2369,7 @@ export default class ClubsView {
     _renderLeaderboardTab(el) {
         const two = el("div", "two");
         two.style = two.style || {};
-        two.style["--cols"] = "1fr 1.2fr";
+        two.style.setProperty?.("--cols", "1fr 1.2fr");
         const left = el("div", "c");
         const bar = this._clubBar(el);
         if (bar) left.appendChild(bar);

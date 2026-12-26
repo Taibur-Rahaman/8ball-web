@@ -103,8 +103,18 @@ const CSS = `
     text-transform: uppercase; letter-spacing: 0.03em; margin: 0 0 6px;
 }
 .px.p3d-affiliate .p3d-affiliate__note { color: #A3AC9C; opacity: 1; }
+/* Step430E cycle4: invite-link card had no padding, so
+   its label sat on the cut corner and clipped. */
+.px.p3d-affiliate .cut.on{padding:14px}
+/* Step430E cycle4: at 912x420 the two columns overflowed
+   the 560px page card (right column outside the card).
+   Columns may shrink; landscape card widens like Settings. */
+.p3d-affiliate__cols>*{min-width:0}
+@media (orientation:landscape) and (max-height:560px){
+ .p3d-affiliate-page .p3d-over__card{width:min(880px,100vw)}
+}
 .p3d-affiliate__cols { display: grid; gap: 18px;
-    grid-template-columns: 1.6fr 1fr; align-items: start; }
+    grid-template-columns: minmax(0,1.6fr) minmax(0,1fr); align-items: start; }
 @media (max-width: 760px) {
     .p3d-affiliate__cols { grid-template-columns: 1fr; }
 }
@@ -429,7 +439,7 @@ export default class AffiliateView {
             row.appendChild(this._el("span", null,
                 total.amountUnits > 0
                     ? `${total.count} · ` +
-                        `${formatUsdt(total.amountUnits)}`
+                        `${formatUsdt(total.amountUnits, { fixed2: true })}`
                     : String(total.count)));
             right.appendChild(row);
 

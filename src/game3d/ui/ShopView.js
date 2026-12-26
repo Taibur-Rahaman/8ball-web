@@ -334,11 +334,14 @@ const CSS = `
    skin tiles get a cloth swatch (below) and two-line
    names (Mahogany Wood was clipped italic one-line). */
 .px.b328-shop .b353-doom-buy{opacity:.68;filter:saturate(.55)}
-.px.b328-shop .p3d-shop__cloth{width:100%;height:44px;border-radius:10px;border:1px solid rgba(237,239,232,.16);display:grid;place-items:center;flex:none}
-.px.b328-shop .p3d-shop__cloth .i{width:30px;height:30px}
+/* Step430D: ball disc overflowed the cloth and covered the
+   tile name in landscape - clip cloth, cap icon to cloth. */
+.px.b328-shop .p3d-shop__cloth{width:100%;height:44px;border-radius:10px;border:1px solid rgba(237,239,232,.16);display:grid;place-items:center;flex:none;overflow:hidden}
+.px.b328-shop .p3d-shop__cloth .i{width:30px;height:30px;max-width:100%;max-height:100%}
+.px.b328-shop .p3d-shop__cloth .i svg{width:100%;height:100%;display:block}
 .px.b328-shop .pn>.gd2>.cut{height:124px;justify-content:flex-start;padding-top:10px}
 .px.b328-shop .pn>.gd2 .h{font-style:normal;font-size:12.5px;line-height:1.15;text-align:center;white-space:normal}
-@media (orientation:landscape) and (max-height:560px){.px.b328-shop .pn>.gd2>.cut{height:118px}.px.b328-shop .p3d-shop__cloth{height:36px}}
+@media (orientation:landscape) and (max-height:560px){.px.b328-shop .pn>.gd2>.cut{height:118px}.px.b328-shop .p3d-shop__cloth{height:36px}.px.b328-shop .p3d-shop__cloth .i{width:26px;height:26px}}
 .px.b328-shop .p3d-shop__skin-preview{gap:6px;border-radius:16px;clip-path:none;background:#141b11;border:1px solid rgba(198,255,90,.45);padding:12px}
 .px.b328-shop .p3d-shop__cloth--big{height:84px}
 .px.b328-shop .p3d-shop__tile--previewing{outline:1.5px solid #C6FF5A;outline-offset:-1.5px}
@@ -646,6 +649,25 @@ export default class ShopView {
                 this._skinPreviewId = design.id;
                 this._renderSkins();
             });
+            // Step430D: role=button tile must answer keyboard
+            // like cue cards do (Enter/Space previews).
+            card.addEventListener("keydown", (event) => {
+                if (event && (event.key === "Enter" ||
+                        event.key === " ")) {
+                    if (event.preventDefault) {
+                        event.preventDefault();
+                    }
+                    this._skinPreviewId = design.id;
+                    this._renderSkins();
+                    // Re-render drops the focused tile; put
+                    // focus back on its replacement.
+                    const again = this.panes[1] &&
+                        this.panes[1].querySelector(
+                            `[aria-label="Preview ${
+                                design.name || design.id}"]`);
+                    if (again && again.focus) again.focus();
+                }
+            });
             setVar(card, "--g", ".6em");
             // Step426D: cloth swatch in the board's own
             // colour (was identical 8-ball on every tile).
@@ -660,7 +682,7 @@ export default class ShopView {
                 : "linear-gradient(135deg,#1e7a3c,#0d4d24)";
             cloth.appendChild(protoIcon(this.doc, "ball8", 3));
             card.appendChild(cloth);
-            const name = el("span", "h", design.name || design.id);
+            const name = el("span", "h p3d-shop__name", design.name || design.id);
             setVar(name, "--z", "1.5em");
             card.appendChild(name);
             if (design.featured) {
@@ -827,7 +849,7 @@ export default class ShopView {
             art.style.width = "4.6em";
             art.style.height = "4.6em";
             paintBadgeTemplate(art, id);
-            const name = el("span", "h", badge.name);
+            const name = el("span", "h p3d-shop__name", badge.name);
             setVar(name, "--z", "1.35em");
             card.append(art, name, protoTag(this.doc,
                 !isOwned ? "Locked"

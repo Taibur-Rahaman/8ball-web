@@ -1351,7 +1351,7 @@ export default class GlobalChatView {
             (message.username || "P").slice(0, 1)
                 .toUpperCase());
         av.style = av.style || {};
-        av.style["--s"] = "32px";
+        av.style.setProperty?.("--s", "32px");
         av.style.textAlign = "center";
         const col = this._el("div", "c");
         const tappable = message.kind === "message" &&

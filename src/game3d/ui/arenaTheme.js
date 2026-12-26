@@ -2389,6 +2389,15 @@ html,body{background:radial-gradient(90% 34% at 50% -4%,rgba(255,214,140,.11),rg
  #app .px.p3d-power{top:calc(330px + env(safe-area-inset-top,0px));height:min(220px,calc(100dvh - 574px))}
 }
 
+/* Step430B cycle4: BIH/break strip hint was clipped in
+   portrait (34px fixed height, two lines, overflow hidden).
+   Strip grows to its text. Landscape strip stays hidden by
+   design (status line + tip carry BIH there). */
+@media (orientation:portrait) and (max-width:700px){
+ #app .px.p3d-hud .p3d-strip{height:auto;min-height:34px;padding:5px 10px}
+ #app .px.p3d-hud .p3d-strip__hint{display:block}
+}
+
 ${TYPOGRAPHY_CSS}
 `;
 

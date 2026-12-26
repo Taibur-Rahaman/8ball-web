@@ -431,7 +431,11 @@ const CSS = `
  .px.p3d-replays .p3d-replays__board .p3d-replays__stage,
  .px.p3d-replays .p3d-replays__board .p3d-replays__table,
  .px.p3d-replays .p3d-replays__board-fallback{
-  height:calc(100dvh - 300px);min-height:110px}
+  /* Step430B: 110px stage pushed transport half below the
+     390px fold (play button clipped); 84 keeps it in frame. */
+  height:calc(100dvh - 326px);min-height:84px}
+ .px.p3d-replays .p3d-replays__playerbar{min-height:40px}
+ .px.p3d-replays .p3d-replays__head{margin-bottom:6px}
  .px.p3d-replays .p3d-replays__transport2{padding:6px 10px}
  .px.p3d-replays .p3d-replays__tbtn{width:44px;height:44px}
  .px.p3d-replays .p3d-replays__tbtn--play{width:50px;height:50px}

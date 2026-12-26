@@ -1597,7 +1597,7 @@ export default class ChallengesBoard {
                 challenge.creator?.username || null;
             titles.append(
                 el("span", "lb lm", "Incoming challenge"),
-                el("span", "h", who
+                el("span", "h p3d-chal__title", who
                     ? who + (Number.isInteger(
                         challenge.creatorRating)
                         ? ` ${challenge.creatorRating
@@ -1656,7 +1656,7 @@ export default class ChallengesBoard {
                 : null;
             titles.append(
                 el("span", "lb lm", "Challenge sent"),
-                el("span", "h", who
+                el("span", "h p3d-chal__title", who
                     ? `Waiting for ${who}`
                     : "Waiting for a player"),
                 el("span", "t sm m",

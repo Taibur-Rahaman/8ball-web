@@ -242,6 +242,11 @@ const CSS = `
         inset 0 0 0 15px rgba(198,255,90,0.35);
     overflow: hidden;
 }
+/* Step430E cycle4: diagram labels overlapped each
+   other at 420px wide (Cut/Pocket, Ghost/Contact).
+   Smaller straight labels, positions spread below. */
+.px .p3d-coach__diagram .lbl{font-size:11px;
+ padding:2px 6px;white-space:nowrap;font-style:normal}
 .p3d-coach__diagram svg { position: absolute; inset: 9% 7%;
     width: 86%; height: 82%; overflow: visible; }
 .p3d-coach__dball {
@@ -775,11 +780,11 @@ export default class CoachDrillsView {
             ball(18, 77, "", "#f2efe4", false);
             ball(62, 42, "3", "#d6362b", false);
             ball(70, 81, "", "#f2efe4", true);
-            label(38, 52, "Cue ball path");
-            label(66, 22, "Cut about 40°");
-            label(56, 62, "Ghost ball: aim here");
-            label(74, 66, "Contact point");
-            label(86, 30, "Pocket line");
+            label(30, 46, "Cue ball path");
+            label(56, 15, "Cut about 40°");
+            label(42, 68, "Ghost ball");
+            label(76, 74, "Contact point");
+            label(85, 34, "Pocket line");
         } else {
             line(200, 420, 520, 180, "#EDEFE8", "10 8");
             line(560, 150, 700, 60, "#C6FF5A", "10 8");
@@ -788,11 +793,11 @@ export default class CoachDrillsView {
             ghostRing(520, 180);
             ball(20, 81, "", "#f2efe4", false);
             ball(56, 29, "8", "#141414", false);
-            label(52, 52, "Ghost ball");
-            label(70, 16, "Bank point");
+            label(42, 52, "Ghost ball");
+            label(64, 14, "Bank point");
             label(30, 88,
-                "Aim at the pocket mirrored below the rail");
-            label(86, 30, "Into the corner");
+                "Aim at mirrored pocket");
+            label(84, 34, "Into the corner");
         }
         diagram.appendChild(svg);
         left.appendChild(diagram);

@@ -1388,7 +1388,9 @@ export default class CueShop {
                     (skin.owned
                         ? " q p3d-btn--secondary " +
                             "p3d-cue__action--use"
-                        : " l") +
+                        // Step430D: price·SOON pill is a price,
+                        // straight - not primary-CTA italic (.l).
+                        : soonBuy ? "" : " l") +
                     (confirming || soonBuy
                         ? " p3d-cue__action--confirm" : "") +
                     (soonBuy

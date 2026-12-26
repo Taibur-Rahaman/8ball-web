@@ -244,7 +244,7 @@ const CSS = `
    below-left, unread dot on the disc. */
 .px.p3d-notifications .p3d-notifications__markall{
   margin-left:auto;flex:none;min-height:44px;padding:0 4px;
-  background:none;border:0;cursor:pointer;color:var(--mu);
+  background:none;border:0;cursor:pointer;color:var(--li);
   font:700 13px/1 var(--fb);white-space:nowrap}
 .px.p3d-notifications .ptitle .tb{margin-left:12px}
 .p3d-notifications__badge--sr{position:absolute;width:1px;
@@ -252,7 +252,8 @@ const CSS = `
   white-space:nowrap}
 .px.p3d-notifications .pbd{padding:4px 16px 28px;gap:8px}
 .px.p3d-notifications .sec{margin:8px 0 2px}
-.px.p3d-notifications .sec .h{font-size:11px;
+#app .px.p3d-notifications .sec .h{font-family:var(--fb) !important;
+  font-style:normal !important;font-weight:700;font-size:11px;
   letter-spacing:.14em;color:var(--mu)}
 .px.p3d-notifications .p3d-notifications__item{
   align-items:flex-start;min-height:0;padding:14px;
@@ -757,7 +758,7 @@ export default class NotificationsView {
 
         const two = el("div", "two");
         two.style = two.style || {};
-        two.style["--cols"] = "1fr 1.1fr";
+        two.style.setProperty?.("--cols", "1fr 1.1fr");
         const left = el("div", "c");
         this.listEl = el("div", "lst p3d-notifications__list");
         this.listEl.setAttribute?.("aria-live", "off");

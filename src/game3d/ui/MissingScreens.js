@@ -413,13 +413,13 @@ export class LossCareView extends BaseView {
         facts.append(
             this._row("Your entry",
                 Number.isFinite(m.entryFeeUnits)
-                    ? `${formatUsdt(m.entryFeeUnits)}, ` +
+                    ? `${formatUsdt(m.entryFeeUnits, { fixed2: true })}, ` +
                         "not returned"
                     : "—", "ms-value--red"),
             this._row("Rating",
                 Number.isFinite(m.ratingBefore) &&
                 Number.isFinite(m.rating)
-                    ? `${m.ratingBefore} → ${m.rating}` +
+                    ? `${m.ratingBefore.toLocaleString("en-US")} → ${m.rating.toLocaleString("en-US")}` +
                         (Number.isFinite(m.ratingDelta)
                             ? ` (${m.ratingDelta > 0 ? "+" : ""}` +
                                 `${m.ratingDelta})`
@@ -427,7 +427,7 @@ export class LossCareView extends BaseView {
                     : "—"),
             this._row("Balance",
                 Number.isFinite(m.balanceUnits)
-                    ? formatUsdt(m.balanceUnits) : "—"));
+                    ? formatUsdt(m.balanceUnits, { fixed2: true }) : "—"));
         this.wrap.appendChild(facts);
 
         // Care card: lime section label, dark option cards

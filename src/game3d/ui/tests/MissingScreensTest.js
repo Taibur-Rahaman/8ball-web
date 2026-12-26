@@ -95,9 +95,9 @@ console.log("B. loss care renders real figures, dashes otherwise");
     check("B1 masked opponent, venue, entry, rating, balance",
         /Raf### won this one/.test(text) &&
         /SYDNEY HARBOUR LOUNGE/.test(text) &&
-        /2 USDT, not returned/.test(text) &&
-        /1246 → 1234 \(-12\)/.test(text) &&
-        /10\.4 USDT/.test(text), text.slice(0, 200));
+        /2\.00 USDT, not returned/.test(text) &&
+        /1,246 → 1,234 \(-12\)/.test(text) &&
+        /10\.40 USDT/.test(text), text.slice(0, 200));
     check("B2 care copy + MODEL practice + today line",
         /Three losses in a row/.test(text) &&
         /MODEL computer/.test(text) &&

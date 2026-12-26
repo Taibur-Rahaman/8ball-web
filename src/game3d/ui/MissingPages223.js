@@ -710,7 +710,7 @@ export class ChallengeSentView extends BasePage {
             : model.venueName;
         const sub = [venueWords,
             model.entryUnits > 0
-                ? `win ${formatUsdt(model.winnerUnits)}`
+                ? `win ${formatUsdt(model.winnerUnits, { fixed2: true })}`
                 : "free practice"].filter(Boolean).join(" · ");
         if (sub) {
             hero.appendChild(

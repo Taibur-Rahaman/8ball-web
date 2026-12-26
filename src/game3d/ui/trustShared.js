@@ -22,6 +22,10 @@ const STYLE_ID = "p3d-trust-style";
 const CSS = `
 /* Step 293 (2026-12-22): dead trust chips/chip/counter removed (form-chip tones kept: dynamic); provably selector-only in production, no dynamic construction. */
 .px .p3d-trust__btn { min-height: 44px; }
+#app .px.p3d-trust-page .sec > .h { font-family: var(--fb) !important;
+  font-style: normal !important; font-weight: 700; font-size: 11px;
+  letter-spacing: .14em; text-transform: uppercase;
+  color: var(--mu); }
 .px .p3d-trust__row { min-height: 44px; width: 100%;
   text-align: left; }
 .px button.p3d-trust__row { cursor: pointer; }
@@ -433,8 +437,8 @@ const CSS = `
  .p3d-trust__shot-stats{grid-column:1;grid-row:2/span 3}
  .p3d-trust__form-card{grid-column:2;grid-row:2}
  .p3d-trust__worth{grid-column:2;grid-row:3}
- .p3d-trust__all-matches{grid-column:2;grid-row:4}
- .p3d-trust__window-note{grid-column:2;grid-row:5}
+ .px.ly.pg.p3d-trust-your-game>.pbd>.p3d-trust__all-matches{grid-column:2;grid-row:4}
+ .px.ly.pg.p3d-trust-your-game>.pbd>.p3d-trust__window-note{grid-column:2;grid-row:5}
  .px .p3d-trust__worth .p3d-trust__practice{
   align-self:center;min-height:44px;padding:0 16px}
 }
@@ -552,6 +556,12 @@ const CSS = `
 .px.p3d-trust-report .sec .h{font:700 11px/1 "Barlow",
  sans-serif;letter-spacing:.14em;text-transform:uppercase;
  color:#a9b2a2;font-style:normal}
+/* Step430E cycle4: section heads are straight small
+   caps labels on every trust board; Step428 italic .h
+   sheet must not italicise them (titles stay italic). */
+#app .px.p3d-trust-page .sec .h{font:700 11px/1 "Barlow",
+ sans-serif;letter-spacing:.14em;text-transform:uppercase;
+ color:#a9b2a2;font-style:normal!important}
 .px.p3d-trust-report .sec::after{display:none}
 .px .h.p3d-trust__sheet-title{font-style:normal}
 .px .p3d-trust__not-now.b{text-transform:none;

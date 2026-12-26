@@ -3,6 +3,8 @@
 // _ensureWorld below). The bar/preview/unread shell, drawer
 // chrome and sync entry calls stay eager.
 import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
+import { tabUid, paintTab, wireTabKeys, wireTabPanel }
+    from "./tablist.js";
 
 // ============================================================
 // CHAT DRAWER + LOBBY CHAT BAR (Wave24-A, 2026-12-17)
@@ -350,7 +352,7 @@ const CSS = `
    bottom sheet P / right panel L. Drawer over lobby is
    deliberate (Wave24-A); full mode gains the topbar. */
 .px.p3d-drawer .dh{padding:12px 16px 8px;gap:10px}
-.px.p3d-drawer .p3d-drawer__title{font:italic 800 26px/1.1 var(--fc);
+.px.p3d-drawer .p3d-drawer__title{font:italic 800 var(--type-title-size,28px)/1.1 var(--fc);
   text-transform:none;color:var(--tx)}
 .px.p3d-drawer .p3d-drawer__online{margin-left:auto}
 .px.p3d-drawer .p3d-drawer__close{width:40px;height:40px;
@@ -387,7 +389,8 @@ const CSS = `
   cursor:pointer}
 .px.p3d-drawer .p3d-drawer__row .avw{width:44px;height:44px;
   flex:none;border-radius:50%;display:grid;place-items:center;
-  font-weight:800}
+  font-weight:800clip-path:none}
+.px.p3d-drawer .msg .avw{clip-path:none;border-radius:50%;overflow:hidden}
 .px.p3d-drawer .p3d-drawer__name{font-size:15px;color:var(--tx);
   text-decoration:none;text-align:left}
 .px.p3d-drawer .p3d-drawer__row-name{flex:1 1 auto;min-width:0;
@@ -749,14 +752,24 @@ export default class ChatDrawer {
         }
         this.topBarEl.append(brand, el("span", "f1"), topPill);
         const tabs = el("nav", "tb p3d-drawer__tabs");
+        // Step430C: real tablist semantics (was plain
+        // buttons; Friends/Clubs/Notifications already had
+        // role=tab + roving tabindex + arrow keys).
+        tabs.setAttribute?.("role", "tablist");
+        tabs.setAttribute?.("aria-label", "Chat");
+        this._tabUid = tabUid("p3d-drawer");
         this.tabButtons = {};
         for (const tab of CHAT_TABS) {
             const b = el("button", "p3d-drawer__tab", tab.label);
             b.type = "button";
+            b.id = `${this._tabUid}-tab-${tab.id}`;
+            b.setAttribute?.("role", "tab");
             b.addEventListener("click", () => this.selectTab(tab.id));
             this.tabButtons[tab.id] = b;
             tabs.appendChild(b);
         }
+        wireTabKeys(CHAT_TABS.map((t) => this.tabButtons[t.id]),
+            (i) => this.selectTab(CHAT_TABS[i].id));
         this.closeButton = el("button",
             "x p3d-drawer__close", "\u2715");
         this.closeButton.type = "button";
@@ -768,6 +781,9 @@ export default class ChatDrawer {
         for (const tab of CHAT_TABS) {
             this.panes[tab.id] = el("div",
                 `pn p3d-drawer__pane p3d-drawer__pane--${tab.id}`);
+            wireTabPanel(this.panes[tab.id],
+                this.tabButtons[tab.id],
+                `${this._tabUid}-panel-${tab.id}`);
         }
 
         // World: the existing view, embedded (moderation
@@ -1046,6 +1062,7 @@ export default class ChatDrawer {
                 this.tabButtons[tab.id].className =
                     "p3d-drawer__tab" +
                     (on ? " on p3d-drawer__tab--on" : "");
+                paintTab(this.tabButtons[tab.id], on);
             }
             if (this.panes?.[tab.id]) {
                 this.panes[tab.id].className =

@@ -591,6 +591,11 @@ const CSS = `
 .px.b328-ko .b328-ko__tab{flex:1 1 0;min-width:0;height:42px;min-height:42px;padding:0;border:0;border-radius:12px;background:transparent;color:#A9B2A2;font:700 14px/1 Barlow,sans-serif;letter-spacing:normal;text-align:center;cursor:pointer}
 .px.b328-ko .b328-ko__tab.on{background:#C6FF5A;color:#0B0F05}
 @media (orientation:landscape) and (max-height:560px){.px.b328-ko .b328-ko__tabs,.px.b328-ko .b328-ko__intro{width:min(390px,100%)}}
+/* Step430A: landscape peek spine overlapped the 16-players
+   tab + intro (x854 over tabs ending x892). Next knockout
+   stays reachable via arrows + Coming up; hide spine in L. */
+@media (orientation:landscape) and (max-height:560px){
+ .px.b328-ko .b328-ko__peek{display:none}}
 
 `;
 

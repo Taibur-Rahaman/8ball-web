@@ -585,7 +585,7 @@ export default class SeasonsView {
         const endsValue = el("span", "h",
             ends || "—");
         setVar(endsValue, "--z", "1.6em");
-        endsBox.append(el("span", "lb", "Ends"), endsValue);
+        endsBox.append(endsValue); // value already reads "Ends …"
 
         head.append(protoIcon(this.doc, "crest", 5.4),
             headMid, endsBox);
@@ -642,7 +642,7 @@ export default class SeasonsView {
                 "radial-gradient(circle at 35% 30%," +
                 "#2e4a3a,#0a1a12)";
             frameDisc.style.color = "#edeFE8";
-            frameDisc.style.fontWeight = "900";
+            frameDisc.style.fontWeight = "800";
             const frameArt = el("span",
                 "p3d-seasons__frame-art");
             frameArt.style.position = "absolute";
@@ -756,7 +756,7 @@ export default class SeasonsView {
                         "radial-gradient(circle at 35% 30%," +
                         "#2e4a3a,#0a1a12)";
                     disc.style.color = "#edeFE8";
-                    disc.style.fontWeight = "900";
+                    disc.style.fontWeight = "800";
                     const art = el("span",
                         "p3d-seasons__frame-art");
                     art.style.position = "absolute";

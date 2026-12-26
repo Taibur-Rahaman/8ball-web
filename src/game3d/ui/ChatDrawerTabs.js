@@ -230,7 +230,7 @@ export const chatDrawerTabs = {
         paintAvatar(av, m.avatar,
             m.username.slice(0, 1).toUpperCase());
         av.style = av.style || {};
-        av.style["--s"] = "32px";
+        av.style.setProperty?.("--s", "32px");
         av.style.textAlign = "center";
         const col = this._el("div", "c");
         const name = this._el("button",
@@ -566,7 +566,7 @@ export const chatDrawerTabs = {
                 (friend.username || "P").slice(0, 1)
                     .toUpperCase());
             av.style = av.style || {};
-            av.style["--s"] = "40px";
+            av.style.setProperty?.("--s", "40px");
             av.style.textAlign = "center";
             const dot = this._el("span",
                 "dot p3d-drawer__dot" +
