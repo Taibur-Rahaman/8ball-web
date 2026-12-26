@@ -939,8 +939,8 @@ export class SplashOverlay {
             this.offlineNoteEl,
             this.retryEl,
             el("div", "mp-splash__legal",
-                "18+ only. Real-money play. Set limits " +
-                "any time in Settings."));
+                "18+ only. Demo beta - no real-money play; " +
+                "deposits and payouts are off."));
         // Follow the browser's own online/offline signal while
         // the splash is up; listeners removed on hide().
         this.win = options.window ||

@@ -2702,9 +2702,15 @@ export default class GameplayHUD {
         this.exitBtn.addEventListener("click", () => this.openExitSheet());
         this.root.appendChild(this.exitBtn);
         // FinalMatch rotate control: asks for the other
-        // presentation. The app may wire onRotate; otherwise a
-        // p3d:rotate event plus an opportunistic device lock
-        // (refusals swallowed - a page cannot rotate the phone).
+        // presentation. Step424C: it emits a bare TOGGLE, not a
+        // target computed from the viewport shape - the HUD
+        // does not know which presentation is applied (it may
+        // already be forced opposite the viewport, pillarbox /
+        // letterbox, where a viewport-derived target named the
+        // presentation already on screen and the tap did
+        // nothing). main3d owns the applied orientation, flips
+        // it through the preference path (forced branch +
+        // persistence) and attempts the device lock there.
         this.rotateBtn = el("button", "p3d-hud__rotate");
         this.rotateBtn.type = "button";
         this.rotateBtn.setAttribute?.("aria-label",
@@ -2714,25 +2720,12 @@ export default class GameplayHUD {
                 '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="13" height="8" rx="1.6"></rect><path d="M8 7.5A7 7 0 0 1 19.5 9"></path><path d="M20 5.4v3.8h-3.8"></path></svg>';
         } catch { this.rotateBtn.textContent = "⟳"; }
         this.rotateBtn.addEventListener("click", () => {
-            const target = (typeof window !== "undefined" &&
-                window.innerHeight > window.innerWidth)
-                ? "landscape" : "portrait";
             if (typeof this.onRotate === "function") {
-                this.onRotate(target);
+                this.onRotate();
             } else if (typeof document !== "undefined") {
                 document.dispatchEvent?.(new CustomEvent(
-                    "p3d:rotate", { detail: { orientation: target } }));
+                    "p3d:rotate", { detail: { toggle: true } }));
             }
-            try {
-                const lock = typeof navigator !== "undefined" &&
-                    navigator.screen && navigator.screen.orientation &&
-                    navigator.screen.orientation.lock;
-                if (typeof lock === "function") {
-                    const r = lock.call(
-                        navigator.screen.orientation, target);
-                    if (r && typeof r.catch === "function") r.catch(() => {});
-                }
-            } catch { /* lock is opportunistic only */ }
         });
         this.root.appendChild(this.rotateBtn);
         this.phrasesBtn = el("button", "p3d-hud__phrases");

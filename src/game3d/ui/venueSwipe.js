@@ -362,7 +362,10 @@ export const VENUE_SWIPE_CSS = `
 .px .px-layer[data-go="play-setup"]{align-items:stretch;
  justify-content:stretch;background:transparent}
 .px .px-layer[data-go="play-setup"] .dlg{width:100%;
- height:calc(100dvh - 71px);max-height:calc(100dvh - 71px);
+ /* Step424A: host lobby is dock-inset (bottom cut), so
+    100dvh pushed PLAY under the dock. Size to the layer
+    (100%) instead: foot ends above the dock, both ways. */
+ height:calc(100% - 71px);max-height:calc(100% - 71px);
  margin-top:71px;border:0;border-radius:0;clip-path:none;
  background:radial-gradient(90% 34% at 50% -4%,
   rgba(255,214,140,.11),rgba(255,214,140,0) 70%),
@@ -380,7 +383,8 @@ export const VENUE_SWIPE_CSS = `
  font:700 12.5px var(--fb);letter-spacing:.08em;
  color:#C6FF5A;white-space:nowrap}
 .px .px-layer[data-go="play-setup"] .db{padding:2px 16px 8px;
- overflow-x:hidden}
+ overflow-x:hidden;overflow-y:auto;min-height:0;flex:1 1 auto}
+.px .px-layer[data-go="play-setup"] .df{flex:none}
 .px .p3d-table-body{gap:8px!important}
 .px .p3d-table-players{flex-direction:row;align-items:center;
  gap:10px!important}
@@ -456,12 +460,12 @@ export const VENUE_SWIPE_CSS = `
  .px .px-layer[data-go="play-setup"] .vs-arrow--next{right:32px}
  .px .px-layer[data-go="play-setup"] .vs-dot{height:30px}
  .px .px-layer[data-go="play-setup"] .vs-dots{margin-top:28px}
- .px .px-layer[data-go="play-setup"] .df{padding:4px 16px 31px}
+ .px .px-layer[data-go="play-setup"] .df{padding:4px 16px calc(16px + env(safe-area-inset-bottom,0px))}
 }
 @media (orientation:landscape) and (max-height:560px){
  .px .px-layer[data-go="play-setup"] .dlg{
-  height:calc(100dvh - 54px);
-  max-height:calc(100dvh - 54px);margin-top:54px;
+  height:calc(100% - 54px);
+  max-height:calc(100% - 54px);margin-top:54px;
   width:100%;border-radius:0;position:relative}
  .px .px-layer[data-go="play-setup"] .p3d-table-head{
   position:absolute;left:514px;top:2px;width:318px;
@@ -515,7 +519,7 @@ export const VENUE_SWIPE_CSS = `
  .px .p3d-table-money .h{font-size:24px!important}
  .px .p3d-table-stat{min-height:48px}
  .px .px-layer[data-go="play-setup"] .df{position:absolute;
-  left:514px;bottom:8px;width:318px;padding:0;z-index:5}
+  left:min(514px,calc(100% - 330px));bottom:calc(12px + env(safe-area-inset-bottom,0px));width:min(318px,calc(100% - 24px));padding:0;z-index:5}
  .px .px-layer[data-go="play-setup"] .df .b.xl{
   min-height:46px;font-size:21px}
 }

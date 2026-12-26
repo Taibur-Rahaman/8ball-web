@@ -516,11 +516,13 @@ lobby.drawer.close();
     pop.closeAll();
     pop.open("challenge-create",
         { id: "f1", username: "ana" });
-    button(pop.element, "SEND · HOLD 1 USDT").click();
+    // Step424B: money OFF by default, so the entry defaults to
+    // FREE and the send is the ungated PRACTICE category at 0.
+    button(pop.element, "SEND · FREE").click();
     await tick();
-    check("G7 challenge create maps DUEL + invitee",
+    check("G7 challenge create maps PRACTICE free + invitee",
         calls.some((c) =>
-            c.startsWith("challenge.create:DUEL:1000000") &&
+            c.startsWith("challenge.create:PRACTICE:0") &&
             c.endsWith(":f1")), calls.join());
     pop.closeAll();
     pop.open("challenge-join", { id: "c1",

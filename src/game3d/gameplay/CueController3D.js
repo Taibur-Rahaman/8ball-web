@@ -72,8 +72,78 @@ export const CUE = Object.freeze({
     // this angle the shaft clears the rail top (y 0.34) roughly
     // one unit back from the ball, so the cue rides over the
     // rail instead of through it.
-    ELEVATION_DEGREES: 7
+    ELEVATION_DEGREES: 7,
+
+    // Step424C (Sir: cue tail past rail/screen edge): the butt
+    // CENTRE may not pass these world limits while aiming or
+    // stroking. They are the outer rail edge (play/2 + rail
+    // 0.5 + frame 0.1 = x 3.0, z 5.4) less a 0.1 inset, so the
+    // butt cap (skin radius ~0.072) also stays on the rail and
+    // therefore on screen in both presentations - the fitted
+    // table never leaves the safe area. The drawn cue shortens
+    // along its own axis to honour this (see cueRailLength);
+    // the tip, aim and power never move.
+    BUTT_LIMIT_X: 2.9,
+    BUTT_LIMIT_Z: 5.3,
+
+    // Shortest drawn cue, when the ball hugs a cushion and the
+    // player aims straight in: still a readable stub behind
+    // the tip rather than a vanishing stick.
+    MIN_VISIBLE_LENGTH: 0.3
 });
+
+/**
+ * Step424C: the longest cue that can be DRAWN from `tip` back
+ * along -aimDir without the butt centre leaving the rail
+ * rectangle (|x| <= BUTT_LIMIT_X, |z| <= BUTT_LIMIT_Z), capped
+ * at the full LENGTH. Pure: tip {x,z}, aimDir unit {x,z} in
+ * the cloth plane. The elevation foreshortens the cloth-plane
+ * reach by cos(ELEVATION), which is accounted for here, so
+ * the returned length is along the cue axis itself.
+ *
+ * Why shortening, not moving: the tip must stay exactly
+ * BALL_RADIUS + offset behind the ball or aim/power read
+ * wrong, and a fixed shorter cue (Step420C 4.2 -> 3.5) still
+ * ran 0.65 past the rail at the break and ~2.9 past it with
+ * the ball on a cushion aiming in. Scaling the group along
+ * its axis keeps every section in proportion and the tip
+ * pinned; only the tail gives way, continuously as the aim
+ * swings, so there is no pop.
+ */
+export function cueRailLength(tip, aimDir) {
+
+    const reach = Math.cos(
+        THREE.MathUtils.degToRad(CUE.ELEVATION_DEGREES));
+
+    let length = CUE.LENGTH;
+
+    const axes = [
+        [tip.x, aimDir.x, CUE.BUTT_LIMIT_X],
+        [tip.z, aimDir.z, CUE.BUTT_LIMIT_Z]
+    ];
+
+    for (const [tipAt, dirAt, limit] of axes) {
+
+        // Butt coordinate: tipAt - length * reach * dirAt.
+        // |butt| <= limit bounds length from above on the side
+        // the butt travels toward; the other side is already
+        // satisfied because the tip itself is inside the rail
+        // (ball centre within the play area, tip one ball
+        // radius + offset behind it).
+        if (dirAt > 1e-9) {
+            length = Math.min(length,
+                (tipAt + limit) / (reach * dirAt));
+        } else if (dirAt < -1e-9) {
+            length = Math.min(length,
+                (limit - tipAt) / (reach * -dirAt));
+        }
+
+    }
+
+    return Math.max(CUE.MIN_VISIBLE_LENGTH,
+        Math.min(CUE.LENGTH, length));
+
+}
 
 const PHASE = Object.freeze({
     IDLE: "IDLE",
@@ -128,6 +198,10 @@ export default class CueController3D {
 
         // Current offset of the tip behind the ball surface.
         this.offset = CUE.CUE_REST_DISTANCE;
+
+        // Step424C: drawn length after the rail clamp; the
+        // full LENGTH until the first _applyTransform().
+        this.visibleLength = CUE.LENGTH;
 
         this.aimDirection = new THREE.Vector3(0, 0, -1);
         this.ballPosition = new THREE.Vector3();
@@ -411,7 +485,23 @@ export default class CueController3D {
         // extended LENGTH units FORWARD, straight through the
         // ball and out the far side. Measured tip overshoot was
         // 5.17 units.
-        _pos.copy(_tip).addScaledVector(_toTip, -CUE.LENGTH);
+        //
+        // Step424C: the drawn length is clamped to the rail
+        // rectangle (cueRailLength) and the group is scaled
+        // along its local Y by the same factor, so the tip
+        // lands exactly where it always did - origin +
+        // scale.y * LENGTH along the axis = _tip - while the
+        // butt stops on the rail. Radius (local X/Z) is not
+        // scaled. The skin is a child of this group, so it
+        // shortens with the stick it dresses. Charging and
+        // the stroke only move _tip via offset, so power
+        // telegraphing is unchanged; at the rail limit the
+        // butt simply stays pinned while the tip draws back.
+        this.visibleLength = cueRailLength(_tip, _dir);
+
+        this.group.scale.set(1, this.visibleLength / CUE.LENGTH, 1);
+
+        _pos.copy(_tip).addScaledVector(_toTip, -this.visibleLength);
 
         this.group.position.copy(_pos);
 

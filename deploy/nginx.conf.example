@@ -235,6 +235,29 @@ server {
         return 404;
     }
 
+    # Step424B: the legal pages are static files
+    # (privacy.html / terms.html in dist). The bare spellings
+    # /privacy and /terms match no file and no directory, so
+    # the SPA fallback below served index.html and Home
+    # rendered under a legal-page URL. Exact locations win
+    # over the prefix fallback; =404 (not the shell) if a
+    # deploy ever ships without the files.
+    location = /privacy {
+        try_files /privacy.html =404;
+    }
+
+    location = /privacy/ {
+        try_files /privacy.html =404;
+    }
+
+    location = /terms {
+        try_files /terms.html =404;
+    }
+
+    location = /terms/ {
+        try_files /terms.html =404;
+    }
+
     location / {
         try_files $uri $uri/ /index.html;
     }

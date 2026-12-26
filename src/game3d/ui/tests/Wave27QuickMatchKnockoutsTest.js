@@ -62,14 +62,24 @@ check("B1 mode tiles CHALLENGE/KNOCKOUTS/PRACTICE",
         "PLAY 1v1", "PLAY NOW"]
         .every((l) => allText(home.element).includes(l)) &&
     !allText(home.element).includes("Quick match"));
-check("B2 entry from cheapest tier, 16 tables, fee copy",
+check("B2 entry from cheapest tier, 16 tables, demo copy",
     refs.heroEntryEl.textContent.includes("1") &&
     refs.heroEntryEl.textContent.includes("USDT") &&
     refs.heroTablesEl.textContent.includes("16 tables") &&
-    refs.heroSubEl.textContent.includes("10% fee"),
+    // Step424B: pot/fee copy is a real-money promise; at boot
+    // (rails unknown = money OFF) the hero says demo beta.
+    refs.heroSubEl.textContent.includes("Demo beta") &&
+    !refs.heroSubEl.textContent.includes("pot"),
     `${refs.heroEntryEl.textContent} ` +
     `${refs.heroTablesEl.textContent} ` +
     `${refs.heroSubEl.textContent}`);
+lobby.setMoneyRails({ depositsEnabled: true,
+    payoutsEnabled: true, demoTopupEnabled: false });
+check("B2b fee copy returns only when both rails open",
+    refs.heroSubEl.textContent.includes("10% fee"),
+    refs.heroSubEl.textContent);
+lobby.setMoneyRails({ depositsEnabled: false,
+    payoutsEnabled: false, demoTopupEnabled: true });
 check("B3 win equals modePrizeUnits(entry, 2) exactly",
     modePrizeUnits(STAKE_TIERS[0].entryFeeUnits, 2) ===
     1_800_000);

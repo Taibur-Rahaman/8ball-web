@@ -172,6 +172,18 @@ export const FEEDBACK = Object.freeze({
             "against other players.",
         persist: true
     },
+    // Step424B: the compliance/money gate refusing a paid entry
+    // (COMPLIANCE_NOT_AVAILABLE) is NOT maintenance - nothing is
+    // broken and retrying shortly changes nothing. Paid play is
+    // simply not open in this demo beta; the free routes are.
+    // Naming them is the action that changes the outcome.
+    MONEY_NOT_OPEN: {
+        tone: TONE.WARN,
+        text: "Paid tables are not open yet in this demo " +
+            "beta - deposits and payouts are off. Practice " +
+            "and free challenges are open.",
+        persist: true
+    },
 
     // ---- the server ----
     //

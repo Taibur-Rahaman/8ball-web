@@ -641,7 +641,13 @@ const CHALLENGE_REASON_TEXT = Object.freeze({
     REQUEST_FAILED: "Could not reach the server. Check " +
         "your connection and try again.",
     NO_CLIENT: "Challenges are not available right now. " +
-        "Try again in a moment."
+        "Try again in a moment.",
+    // Step424B: paid challenge refused by the money/compliance
+    // gate while money is OFF - not maintenance, not a fault.
+    // The free Practice challenge is the route that works.
+    COMPLIANCE_NOT_AVAILABLE: "Paid challenges are not open " +
+        "yet in this demo beta. Send a free Practice " +
+        "challenge instead."
 });
 
 const CHALLENGE_ACTION_TEXT = Object.freeze({

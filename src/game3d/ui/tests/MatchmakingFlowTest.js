@@ -531,15 +531,16 @@ for (const [code, expected] of [
         reasons: Object.freeze(["COMPLIANCE_POLICY_NOT_CONFIGURED"])
     });
 
-    check("D13f the live compliance refusal is MAINTENANCE, not "
-        + "SERVER_ERROR",
-        searchFailureKey(LIVE_COMPLIANCE_PAYLOAD) === "MAINTENANCE",
+    check("D13f the live compliance refusal is MONEY_NOT_OPEN, "
+        + "not MAINTENANCE or SERVER_ERROR (Step424B)",
+        searchFailureKey(LIVE_COMPLIANCE_PAYLOAD)
+            === "MONEY_NOT_OPEN",
         searchFailureKey(LIVE_COMPLIANCE_PAYLOAD));
 
     check("D13g it maps from `reason` too, so a future server that "
         + "moves to the canonical field still reads",
         searchFailureKey({ reason: "COMPLIANCE_NOT_AVAILABLE" })
-            === "MAINTENANCE");
+            === "MONEY_NOT_OPEN");
 
     check("D13h MAINTENANCE and SERVER_ERROR really are different "
         + "text - the mapping would be pointless otherwise",
@@ -583,7 +584,8 @@ for (const [code, expected] of [
 // ---- D13k THE REFUSAL AS THE PLAYER ACTUALLY SEES IT ----
 //
 // Through the real shell, not the mapper alone: a compliance
-// refusal arriving on the socket must put the maintenance text on
+// refusal arriving on the socket must put the honest
+// money-not-open text (Step424B, never fake maintenance) on
 // the lobby's one status surface.
 {
     const t = build();
@@ -597,8 +599,10 @@ for (const [code, expected] of [
 
     const shown = t.lobbyView.statusEl.textContent;
 
-    check("D13k the player is told to come back, not to retry",
-        shown === FEEDBACK.MAINTENANCE.text,
+    check("D13k the player is told paid play is not open yet, "
+        + "with the free routes named - not maintenance",
+        shown === FEEDBACK.MONEY_NOT_OPEN.text &&
+        !/maintenance/i.test(shown),
         shown);
 }
 

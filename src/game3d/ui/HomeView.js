@@ -89,7 +89,7 @@ export const PROMO_TILES = Object.freeze([
     Object.freeze({ action: "cues", id: "cues", icon: "cues",
         title: "YOUR CUE", sub: "Force, aim and time - equip in Cues" }),
     Object.freeze({ action: "invite", id: "affiliate",
-        icon: "affiliate", title: "INVITE & EARN",
+        icon: "affiliate", title: "INVITE FRIENDS",
         sub: "Share your invite link" })
 ]);
 
@@ -1552,8 +1552,13 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
     refs.heroBg = el("div", "fh-hero-bg", [heroImg]);
     refs.heroEntryEl = el("span", "fh-eamt", "— USDT");
     refs.heroTablesEl = el("span", null, "· — tables");
+    // Step424B: demo-beta wording until the server says BOTH
+    // money rails are open (state.moneyLive, LobbyView). The
+    // pot/fee line is a real-money promise and must not render
+    // while deposits and payouts are off.
     refs.heroSubEl = el("div", "fh-hero-sub",
-        "Winner takes the pot, minus the fee.");
+        "Demo beta - demo balance, no cash value. " +
+        "Practice is free.");
     refs.heroVenueEl = el("span", "fh-hidden", "—");
     refs.heroWinEl = el("span", "fh-hidden", "—");
     refs.heroDemoEl = el("span", "fh-hidden", "Demo");
@@ -2151,19 +2156,28 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
             refs.heroEl.classList.toggle("fh-hero--zero", zero);
         }
         if (zero) {
-            refs.heroSubEl.textContent =
-                "Your balance is 0.00. Add funds " +
-                "to sit at a table.";
+            refs.heroSubEl.textContent = refs._depositReady
+                ? "Your balance is 0.00. Add funds " +
+                    "to sit at a table."
+                : "Your demo balance is 0.00. Deposits " +
+                    "are off - practice is free.";
             refs.heroCtaEl.textContent = refs._depositReady
                 ? "ADD FUNDS" : "ADD FUNDS \u00b7 SOON";
             refs.heroEl.setAttribute?.("aria-label",
                 refs._depositReady
                     ? "Add funds"
                     : "Add funds, soon. Deposits are off");
-        } else if (refs.heroCtaEl.textContent !== "PLAY NOW") {
-            refs.heroCtaEl.textContent = "PLAY NOW";
-            refs.heroEl.setAttribute?.("aria-label",
-                "Play now, then choose your table");
+        } else {
+            refs.heroSubEl.textContent = refs._moneyLive
+                ? "Winner takes the pot, minus the " +
+                    `${refs._feeText || "10%"} fee.`
+                : "Demo beta - demo balance, no cash " +
+                    "value. Practice is free.";
+            if (refs.heroCtaEl.textContent !== "PLAY NOW") {
+                refs.heroCtaEl.textContent = "PLAY NOW";
+                refs.heroEl.setAttribute?.("aria-label",
+                    "Play now, then choose your table");
+            }
         }
     }
 
@@ -2202,6 +2216,10 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
             refs.usdtDemoEl.style.display = show;
             refs.coinsDemoEl.style.display = show;
             refs.heroDemoEl.style.display = show;
+        }
+        if ("moneyLive" in state) {
+            refs._moneyLive = state.moneyLive === true;
+            paintZero();
         }
         if ("depositReady" in state) {
             const ready = state.depositReady === true;
@@ -2251,10 +2269,8 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
                 refs.heroTablesEl.textContent =
                     `· ${state.hero.tables} tables`;
             }
-            if (state.hero.feeText && !refs._zeroBalance) {
-                refs.heroSubEl.textContent =
-                    "Winner takes the pot, minus the " +
-                    `${state.hero.feeText} fee.`;
+            if (state.hero.feeText) {
+                refs._feeText = state.hero.feeText;
             }
             paintZero();
             // Design hero art is the imported webp;

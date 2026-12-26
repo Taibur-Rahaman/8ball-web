@@ -190,6 +190,13 @@ const VENUE_CSS = `
  .p3d-vcard__wamt::before{content:"· win ";
   color:#D8DECF;font-weight:400}
 }
+/* Step424A: back always visible/tappable on All Venues. */
+.px.p3d-venues-page .ptitle .bk{display:grid!important;
+ width:46px;height:46px;min-width:46px;min-height:46px;
+ flex:none;place-items:center}
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-venues-page .ptitle .bk{width:42px;height:42px;
+  min-width:42px;min-height:42px}}
 @media (min-width:1000px){
  /* Step385B: DEPOSIT SOON chip wrapped under money line on
     high-entry cards, misaligning rows. */
@@ -261,6 +268,28 @@ export class ProtoVenues {
             this.element = this._page.root;
             this.element.className += " p3d-venues-page";
             this.backButton = this._page.backButton;
+            if (this.backButton && this.backButton.style) {
+                this.backButton.style.display = "";
+            }
+            // Step424A: Escape returns to the previous
+            // screen (same onBack as the visible button),
+            // only while this page is the shown view.
+            this._onBack = onBack;
+            if (typeof doc.addEventListener === "function") {
+                doc.addEventListener("keydown", (event) => {
+                    if (!event || event.key !== "Escape") return;
+                    if (!this.element ||
+                        this.element.style.display === "none") {
+                        return;
+                    }
+                    const tag = event.target?.tagName;
+                    if (tag === "INPUT" || tag === "TEXTAREA" ||
+                        tag === "SELECT") return;
+                    if (typeof this._onBack === "function") {
+                        this._onBack();
+                    }
+                });
+            }
             this._render();
         }
     }

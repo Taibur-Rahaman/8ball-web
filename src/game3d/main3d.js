@@ -18,6 +18,7 @@ import "../style.css";
 // See startEngine() for why deferring it is safe rather than
 // merely faster.
 import { CameraModes } from "./camera/CameraModes.js";
+import { staticPageRedirect } from "./staticPageRoute.js";
 
 import NetworkManager from "../network/NetworkManager.js";
 import AuthClient from "../network/AuthClient.js";
@@ -1414,23 +1415,36 @@ let emoteBar = null;
 // B4 HUD phrases button toggles the quick-chat bar.
 if (typeof document !== "undefined") document.addEventListener("p3d:phrases", () => { if (emoteBar) emoteBar.toggle(); });
 
-// ROTATE (Step 334, FinalMatch board control): the HUD's rotate
-// button emits p3d:rotate with the other orientation. Attempt
-// the device lock for it; attemptOrientationLock is graceful -
-// no API or a refusal (not fullscreen, desktop) resolves false
-// and the presentation simply stays as it is. A missing/invalid
-// detail toggles from the current viewport shape.
+// ROTATE (Step 334, FinalMatch board control; Step424C fix):
+// the HUD's rotate button emits p3d:rotate as a bare toggle.
+// ROOT CAUSE of the landscape no-op: this handler used to ONLY
+// attempt screen.orientation.lock() and never switch the
+// presentation - on iOS, desktop and non-fullscreen Android
+// the lock refuses silently, so the tap did nothing at all
+// (and the HUD's viewport-derived target could even name the
+// presentation already forced on screen). Now the tap flips
+// the APPLIED presentation (the pending one, if a switch is
+// held mid-shot) through changePreference - the same path as
+// Settings: device + account persistence, the forced camera
+// branch via applyEffectivePreferences/requestOrientation
+// (still deferred while a shot is in flight), and the
+// opportunistic device lock, whose refusal is fine because
+// the forced render branch carries the choice on its own.
+// An explicit valid detail.orientation is still honoured for
+// any other emitter.
 if (typeof document !== "undefined") {
     document.addEventListener("p3d:rotate", (event) => {
         const asked = event && event.detail &&
             event.detail.orientation;
+        const current = pendingOrientation || appliedOrientation ||
+            ((typeof window !== "undefined" &&
+                window.innerHeight > window.innerWidth)
+                ? "portrait" : "landscape");
         const target = (asked === "portrait" ||
             asked === "landscape")
             ? asked
-            : ((typeof window !== "undefined" &&
-                window.innerHeight > window.innerWidth)
-                ? "landscape" : "portrait");
-        attemptOrientationLock(target).catch(() => {});
+            : (current === "portrait" ? "landscape" : "portrait");
+        changePreference({ orientation: target });
     });
 }
 
@@ -3416,6 +3430,16 @@ function markOffTable(off) {
 }
 
 async function boot() {
+    // Step424B: /privacy and /terms are static pages. If an SPA
+    // fallback still handed this shell a bare legal-page URL
+    // (nginx/Vite rewrites are the first layers), go to the real
+    // page before any view - Home must never render there.
+    const staticPage = staticPageRedirect(window.location);
+    if (staticPage) {
+        window.location.replace(staticPage);
+        return;
+    }
+
     trackLaunch("page_view", { surface: "landing" });
 
     const container = document.getElementById("app");
@@ -5187,6 +5211,9 @@ async function boot() {
         };
         const venuesView = createLazyView({
             viewState, viewName: VIEW.VENUES,
+            // Step424A: All Venues back must stay visible
+            // (lazy default hid it; harness bypassed lazy).
+            hideBackButton: false,
             load: async () => {
                 const { ProtoVenues } =
                     await import("./ui/ProtoVenuesLazy.js");
@@ -5247,9 +5274,17 @@ async function boot() {
         // selectTier trigger it and queue exact state.
         lazyViewsToPrefetch.push(venuesView);
 
+        // Step424A: Knockouts is built below this read;
+        // hold the rails word and hand it over there.
+        const moneyRailsHolder = { result: null, koView: null };
         LobbyClient.getMoneyRails()
             .then((result) => {
                 if (result && result.ok) {
+                    moneyRailsHolder.result = result;
+                    if (moneyRailsHolder.koView) {
+                        moneyRailsHolder.koView
+                            .setMoneyRails(result);
+                    }
                     loginView.setMoneyRails(result);
                     lobbyView.setMoneyRails(result);
                     walletPanel.setMoneyRails(result);
@@ -5425,11 +5460,14 @@ async function boot() {
 
         // Step 267: the tournament list is lazy (see the
         // import note); options/callbacks identical, entry
-        // refresh() is the delegate that loads it, and the
-        // swap hides its Back button like the eager build
-        // (menu-replaces-back loop, hideBackButton default).
+        // refresh() is the delegate that loads it.
+        // Step424A: Back stays visible (hideBackButton
+        // false) - the menu-replaces-back hide left
+        // Knockouts with no visible way out.
         const tournamentLobbyView = createLazyView({
             viewState, viewName: VIEW.TOURNAMENT,
+            // Step424A: Knockouts back/close stay visible.
+            hideBackButton: false,
             load: async () => {
                 const { default: TournamentLobbyView } =
                     await import(
@@ -5534,6 +5572,11 @@ async function boot() {
         // it through refresh()/show() instead.
         lazyViewsToPrefetch.push(tournamentLobbyView,
             tournamentJoinDialog);
+        moneyRailsHolder.koView = tournamentLobbyView;
+        if (moneyRailsHolder.result) {
+            tournamentLobbyView.setMoneyRails(
+                moneyRailsHolder.result);
+        }
 
         tournamentJoinDialog.mount(container);
 
@@ -6754,7 +6797,7 @@ async function boot() {
         const QUICK_JOIN_FEEDBACK = {
             TOURNAMENT_FULL: "TOURNAMENT_FULL",
             REGISTRATION_CLOSED: "TOURNAMENT_CLOSED",
-            COMPLIANCE_NOT_AVAILABLE: "MAINTENANCE",
+            COMPLIANCE_NOT_AVAILABLE: "MONEY_NOT_OPEN",
             NETWORK: "OFFLINE",
             TIMEOUT: "OFFLINE"
         };

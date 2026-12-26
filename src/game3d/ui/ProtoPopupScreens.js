@@ -2906,13 +2906,24 @@ export const protoPopupScreens = {
     // design chips read 1/2/4/8/16 - that is a money-tier
     // decision for Sir, escalated in the batch summary,
     // NOT changed here.
+    // Step424B: a FREE chip leads the row. Paid entries are
+    // refused by the money/compliance gate while money is OFF
+    // (COMPLIANCE_NOT_AVAILABLE), so with only paid chips the
+    // send could never succeed and the Waiting (CHALLENGE
+    // SENT) page was unreachable from here. Free sends the
+    // server's PRACTICE category at 0 - no gate, nothing held -
+    // and is the default until both money rails are open.
     _scr_challenge_create(entry) {
         const doc = this.doc;
         const target = entry.param &&
             typeof entry.param === "object"
             ? entry.param : null;
+        const rails = this.state().moneyRails || {};
+        const moneyLive = rails.depositsEnabled === true &&
+            rails.payoutsEnabled === true;
         const local = entry.local || {
-            type: "Duel", tier: 0, vis: "Open", ex: "10 min",
+            type: "Duel", tier: moneyLive ? 1 : 0,
+            vis: "Open", ex: "10 min",
             who: "friend",
             friendId: target ? (target.id || target.userId || null) : null,
             friendName: target ? target.username || null : null,
@@ -2921,18 +2932,23 @@ export const protoPopupScreens = {
         };
         entry.local = local;
         const tiers = [
+            ["Free", "crestB", 0],
             ["Bronze", "crestB", 1], ["Silver", "crestS", 5],
             ["Gold", "crest", 25], ["Diamond", "crestD", 100]
         ];
-        const size = local.type === "Bracket 4" ? 4
-            : local.type === "Bracket 8" ? 8 : 2;
+        if (!tiers[local.tier]) local.tier = moneyLive ? 1 : 0;
         const stakeUsdt = tiers[local.tier][2];
+        const free = stakeUsdt === 0;
+        const size = free ? 2
+            : local.type === "Bracket 4" ? 4
+            : local.type === "Bracket 8" ? 8 : 2;
         const entryUnits = stakeUsdt * 1_000_000;
-        const short = this._shortfall(entryUnits);
+        const short = free ? null : this._shortfall(entryUnits);
         const f2 = (u) => formatUsdt(u);
         const venues = this.state().venues || [];
-        const venueName = venues[local.tier]?.name ||
-            `${tiers[local.tier][0]} tier`;
+        const venueName = free ? "Free practice"
+            : venues[local.tier - 1]?.name ||
+                `${tiers[local.tier][0]} tier`;
         const friends = entry.data?.friends || null;
         const friendRow = (friend) => {
             const id = friend.id || friend.userId || null;
@@ -3086,13 +3102,15 @@ export const protoPopupScreens = {
                                 this.el("span", "c ce", [
                                     this.el("span",
                                         "p3d-nc-stake",
-                                        String(stake))
+                                        stake === 0 ? "FREE"
+                                            : String(stake))
                                 ], { style: { "--g": ".15em" } })
                             ], {
                                 type: "button",
                                 attrs: {
-                                    "aria-label":
-                                        `${name} entry ${stake} USDT`,
+                                    "aria-label": stake === 0
+                                        ? "Free entry, nothing held"
+                                        : `${name} entry ${stake} USDT`,
                                     "aria-pressed":
                                         String(i === local.tier)
                                 },
@@ -3104,37 +3122,51 @@ export const protoPopupScreens = {
                                 }
                             }))),
                 this.el("span", "t sm m",
-                    `${venueName} · USDT`)
+                    free ? "Free practice · nothing held"
+                        : `${venueName} · USDT`)
             ], { style: { "--g": ".5em" } }),
             this.el("div", "c p3d-nc-type", [
                 this.el("span", "lb", "Type"),
                 protoSeg(doc,
                     ["Duel", "Bracket 4", "Bracket 8",
                         "King of the Table"],
-                    local.type,
+                    free ? "Duel" : local.type,
                     (v) => {
                         local.type = v;
+                        if (free && v !== "Duel") local.tier = 1;
                         this.refresh();
                     })
             ], { style: { "--g": ".5em" } }),
-            this.el("div", "cut pad c p3d-nc-money", [
-                protoKv(doc, "Held from you now",
-                    moneyPrize(entryUnits)),
-                protoKv(doc, size === 2
-                    ? "Pot, two entries" : `Pot (${size} players)`,
-                    moneyPrize(entryUnits * size)),
-                protoKv(doc, `Fee, ${platformFeePercentText()}`,
-                    moneyPrize(entryUnits * size -
-                        modePrizeUnits(entryUnits, size))),
-                protoKv(doc, "Winner gets",
-                    moneyPrize(modePrizeUnits(entryUnits, size)))
-            ], { style: { "--g": "0" } }),
+            this.el("div", "cut pad c p3d-nc-money",
+                free ? [
+                    protoKv(doc, "Entry", "Free"),
+                    protoKv(doc, "Held from you now", "Nothing"),
+                    protoKv(doc, "Pot", "No pot - free practice")
+                ] : [
+                    protoKv(doc, "Held from you now",
+                        moneyPrize(entryUnits)),
+                    protoKv(doc, size === 2
+                        ? "Pot, two entries"
+                        : `Pot (${size} players)`,
+                        moneyPrize(entryUnits * size)),
+                    protoKv(doc,
+                        `Fee, ${platformFeePercentText()}`,
+                        moneyPrize(entryUnits * size -
+                            modePrizeUnits(entryUnits, size))),
+                    protoKv(doc, "Winner gets",
+                        moneyPrize(modePrizeUnits(
+                            entryUnits, size)))
+                ], { style: { "--g": "0" } }),
             this.el("p", "t sm m p3d-nc-note",
                 (local.who === "friend" && !local.friendId
                     ? "Pick a friend above to send. "
                     : "") +
-                "Not accepted in 10 minutes? The whole entry " +
-                "comes back to you.")
+                (free
+                    ? "Free practice: nothing is held and " +
+                        "no pot is paid. Not accepted in " +
+                        "10 minutes? It simply expires."
+                    : "Not accepted in 10 minutes? The whole " +
+                        "entry comes back to you."))
         ], { style: { "--g": "1.1em" } });
         const needFriend = local.who === "friend" &&
             !local.friendId;
@@ -3146,11 +3178,12 @@ export const protoPopupScreens = {
                 // (design SEND · HOLD 1 USDT); disabled with
                 // the pick-a-friend hint until a friend is
                 // chosen, never a different promise.
-                this.btn(`SEND · HOLD ${stakeUsdt} USDT`,
+                this.btn(free ? "SEND · FREE"
+                    : `SEND · HOLD ${stakeUsdt} USDT`,
                 async () => {
                     if (needFriend) return;
-                    const category =
-                        local.type === "Duel" ? "DUEL"
+                    const category = free ? "PRACTICE"
+                        : local.type === "Duel" ? "DUEL"
                             : local.type ===
                                 "King of the Table"
                                 ? "KING" : "BRACKET";
@@ -3166,7 +3199,11 @@ export const protoPopupScreens = {
                         }));
                     this.toast(result?.ok
                         ? "Challenge sent — waiting for an answer"
-                        : "Could not post that challenge");
+                        : result?.reason ===
+                            "COMPLIANCE_NOT_AVAILABLE"
+                            ? "Paid challenges are not open " +
+                                "yet - pick FREE to send"
+                            : "Could not post that challenge");
                     if (result?.ok) {
                         // Step421P0: sent -> dedicated
                         // Waiting page with the server

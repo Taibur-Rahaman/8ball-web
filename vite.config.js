@@ -96,10 +96,23 @@ const API_PORT = 3000;
 // already resolves /admin/ to admin/index.html.
 function adminPanelRoute() {
     const rewrite = (req, _res, next) => {
-        if (req.url === "/admin" || req.url === "/admin/" ||
-            /^\/admin\/?\?/.test(req.url || "")) {
-            req.url = "/admin/index.html" +
-                (req.url.includes("?") ? req.url.slice(req.url.indexOf("?")) : "");
+        const url = req.url || "";
+        const query = url.includes("?")
+            ? url.slice(url.indexOf("?")) : "";
+        if (url === "/admin" || url === "/admin/" ||
+            /^\/admin\/?\?/.test(url)) {
+            req.url = "/admin/index.html" + query;
+        } else if (/^\/(privacy|terms)\/?(\?|$)/.test(url)) {
+            // Step424B: /privacy and /terms are static pages
+            // (public/privacy.html, public/terms.html). The bare
+            // spellings match no file, so the SPA fallback
+            // served the game shell and Home rendered under a
+            // legal-page URL. Rewrite to the real file, exactly
+            // as /admin above; production nginx carries the
+            // same exact locations (deploy/nginx.conf.example)
+            // and main3d keeps a client belt
+            // (src/game3d/staticPageRoute.js).
+            req.url = "/" + url.split(/[/?]/)[1] + ".html" + query;
         }
         next();
     };

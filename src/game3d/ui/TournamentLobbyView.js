@@ -524,6 +524,49 @@ const CSS = `
  .px.b328-ko .p3d-tour__card--featured .p3d-tour__actions .p3d-tour__join{min-height:48px}
 }
 
+/* Step424A: right close always visible; 4/8/16 tabs and
+   a full empty/how card even with no open knockout (the
+   page was sparse: empty list returned before tabs). */
+.px.b328-ko .b328-ko__close{width:46px;height:46px;min-width:46px;
+ min-height:46px;flex:none;margin-left:auto;display:grid;
+ place-items:center;border:1px solid #283528;border-radius:12px;
+ background:rgba(237,239,232,.04);color:#eef1e8;
+ font-size:20px;line-height:1;cursor:pointer}
+.px.b328-ko .pt .bk{display:grid!important;place-items:center}
+.px.b328-ko .pt .bk::before{content:"‹";font:800 34px/.8 var(--fc);color:#eef1e8}
+.px.b328-ko .b328-ko__intro{white-space:normal}
+@media (orientation:landscape) and (max-height:560px){
+ .px.b328-ko .b328-ko__layout:has(.b328-ko__emptycard){margin-top:0}
+ .px.b328-ko .pbd:has(.b328-ko__emptycard) .b328-ko__tabs,
+ .px.b328-ko .pbd:has(.b328-ko__emptycard) .b328-ko__intro{width:100%;margin-left:0;align-self:stretch}}
+.px.b328-ko .b328-ko__layout{order:3}
+.px.b328-ko .b328-ko__how{order:4}
+.b328-ko__emptycard{border:1px solid #283528;border-radius:20px;
+ background:linear-gradient(180deg,#161f16,#0d120d);
+ padding:20px 18px;display:flex;flex-direction:column;gap:8px}
+.b328-ko__emptycard .h{font-size:26px}
+.b328-ko__emptycard p{margin:0;font-size:13.5px;line-height:1.5;color:#c9d1c0}
+.b328-ko__rounds{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.b328-ko__round{border:1px solid rgba(198,255,90,.4);border-radius:999px;
+ padding:6px 12px;font:700 12px Barlow,sans-serif;color:#c6ff5a}
+.b328-ko__how{border:1px solid #283528;border-radius:20px;
+ background:linear-gradient(180deg,#131b12,#0b100b);
+ padding:16px 18px;display:flex;flex-direction:column;gap:10px}
+.b328-ko__how .h{font-size:16px;letter-spacing:.06em}
+.b328-ko__steps{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.b328-ko__step{display:flex;flex-direction:column;gap:4px;
+ font-size:12.5px;line-height:1.45;color:#c9d1c0}
+.b328-ko__step b{color:#eef1e8;font-size:13px}
+.b328-ko__step i{width:26px;height:26px;border-radius:50%;
+ background:#c6ff5a;color:#0b0f05;display:grid;place-items:center;
+ font:900 14px Barlow,sans-serif;font-style:normal}
+@media (orientation:portrait){
+ .b328-ko__steps{grid-template-columns:1fr}
+ .b328-ko__step{flex-direction:row;align-items:flex-start;gap:10px}
+ .b328-ko__step i{flex:none}}
+@media (orientation:landscape) and (max-height:560px){
+ .px.b328-ko .b328-ko__close{width:42px;height:42px;min-width:42px;min-height:42px}}
+
 `;
 
 function ensureStyle(doc) {
@@ -668,6 +711,7 @@ export default class TournamentLobbyView {
         this.doc = doc;
 
         this.tournaments = [];
+        this.moneyRails = null;
         // Step 328 Batch C carousel state (display only).
         this._koSize = null;
         this._koIndex = 0;
@@ -753,9 +797,22 @@ export default class TournamentLobbyView {
             }
         });
         this.koMineEl = el("span", "b328-ko__mineslot");
+        // Step424A: visible right-hand close, same exit
+        // as Back (onBack), always tappable.
+        this.closeButton = el("button", "b328-ko__close",
+            "\u2715");
+        this.closeButton.type = "button";
+        this.closeButton.setAttribute("aria-label",
+            "Close knockouts");
+        this.closeButton.addEventListener("click", () => {
+            if (typeof this.onBack === "function") {
+                this.onBack();
+            }
+        });
         head.append(this.backButton,
             el("h1", "h p3d-tour__title", "Knockouts"),
-            this.koMineEl, this._walletPill());
+            this.koMineEl, this._walletPill(),
+            this.closeButton);
 
         this.status = el("div", "p3d-tour__status", "");
         this.status.setAttribute?.("aria-live", "polite");
@@ -776,11 +833,19 @@ export default class TournamentLobbyView {
                 "Win every round and take the pot. " +
                 "Leave before it starts and your whole " +
                 "entry comes back."),
-            this.status, this.koTabsEl, this.koLayoutEl);
+            this.status, this.koTabsEl, this.koLayoutEl,
+            this._buildHow());
         this.card.append(head, body);
         this.element.appendChild(this.card);
         this._render();
 
+    }
+
+    /** Server rails word: only literal true arms deposits. */
+    setMoneyRails(rails) {
+        this.moneyRails = rails && typeof rails === "object"
+            ? rails : null;
+        this._render();
     }
 
     /** Same contract as every other overlay in this folder. */
@@ -924,6 +989,67 @@ export default class TournamentLobbyView {
 
     }
 
+    _buildHow() {
+        const el = (t, c, x) => this._el(t, c, x);
+        const how = el("div", "b328-ko__how");
+        how.appendChild(el("div", "h", "How knockouts work"));
+        const steps = el("div", "b328-ko__steps");
+        const rows = [
+            ["1", "Pick your size",
+                "4, 8 or 16 players. Every seat pays the " +
+                "same entry."],
+            ["2", "Win to advance",
+                "Win your match and you move to the next " +
+                "round. Lose and you are out."],
+            ["3", "Last player takes it",
+                "The winner gets the pot minus the fee. " +
+                "Leave before it starts and your whole " +
+                "entry comes back."]];
+        for (const [n, title, text] of rows) {
+            const step = el("div", "b328-ko__step");
+            const words = el("span");
+            words.append(el("b", null, title),
+                el("span", null, ` \u2014 ${text}`));
+            step.append(el("i", null, n), words);
+            steps.appendChild(step);
+        }
+        how.appendChild(steps);
+        return how;
+    }
+
+    _emptyCard() {
+        const el = (t, c, x) => this._el(t, c, x);
+        const size = this._koSize || 4;
+        const rounds = { 4: ["Semi-final", "Final"],
+            8: ["Quarter-final", "Semi-final", "Final"],
+            16: ["Round of 16", "Quarter-final",
+                "Semi-final", "Final"] }[size] || [];
+        const card = el("div", "b328-ko__emptycard");
+        card.appendChild(el("div", "h",
+            "No knockouts open yet"));
+        card.appendChild(el("p", null,
+            `${size}-player bracket: ${rounds.length} ` +
+            "wins to " +
+            "take the pot. When a bracket opens, its " +
+            "entry, winner-gets and seats appear here " +
+            "and joining asks you to confirm first."));
+        const chips = el("div", "b328-ko__rounds");
+        for (const round of rounds) {
+            chips.appendChild(el("span",
+                "b328-ko__round", round));
+        }
+        card.appendChild(chips);
+        const depositsOn = this.moneyRails &&
+            this.moneyRails.depositsEnabled === true;
+        card.appendChild(el("p", null, depositsOn
+            ? "Pick another size above, or check back " +
+              "soon \u2014 new brackets open here."
+            : "Deposits are off right now, so no entry " +
+              "can be taken yet. Pick another size " +
+              "above to see how each bracket runs."));
+        return card;
+    }
+
     _render() {
 
         if (!this.element) {
@@ -938,6 +1064,16 @@ export default class TournamentLobbyView {
             this.comingSection.style.display =
                 this.tournaments.length > 1 ? "" : "none";
         }
+
+        // Step424A: 4/8/16 options live on this page in
+        // every state (loading/error/empty included).
+        if (this._koSize === null) {
+            const first = this.tournaments[0];
+            this._koSize = [4, 8, 16].includes(
+                first && first.maxPlayers)
+                ? first.maxPlayers : 4;
+        }
+        this._renderKoTabs();
 
         if (this.state === "loading") {
             this.status.className = "p3d-tour__status";
@@ -962,33 +1098,19 @@ export default class TournamentLobbyView {
         }
 
         if (this.tournaments.length === 0) {
-
-            const empty = el("div", "emp");
-            empty.append(
-                el("div", "h", "No knockouts"),
-                el("div", "t m p3d-tour__empty",
-                    "No knockouts are open right now."));
-
-            this.grid.appendChild(empty);
-
+            // Step424A: full empty card for the chosen
+            // size instead of one sparse line.
+            this.featuredEl.appendChild(this._emptyCard());
             return;
-
         }
 
         // Step 328 Batch C: size tabs + venue carousel over the
         // server list. Filtering is display only; every other
         // tournament stays listed under Coming up.
-        if (this._koSize === null) {
-            const first = this.tournaments[0];
-            this._koSize = [4, 8, 16].includes(
-                first && first.maxPlayers)
-                ? first.maxPlayers : 8;
-        }
         const inSize = this.tournaments.filter(
             (t) => t.maxPlayers === this._koSize);
         if (this._koIndex >= inSize.length) this._koIndex = 0;
         const featured = inSize[this._koIndex] || null;
-        this._renderKoTabs();
         if (featured) {
             // Step353 batch3 carousel: featured card + peek
             // of the next real knockout in this size, arrows
@@ -1018,10 +1140,7 @@ export default class TournamentLobbyView {
                     this._koNav(inSize.length));
             }
         } else {
-            this.featuredEl.appendChild(el(
-                "div", "p3d-tour__empty",
-                `No ${this._koSize}-player knockouts are ` +
-                "open right now."));
+            this.featuredEl.appendChild(this._emptyCard());
         }
         for (const tournament of this.tournaments) {
             if (featured && tournament.id === featured.id) {

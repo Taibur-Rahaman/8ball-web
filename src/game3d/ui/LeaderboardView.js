@@ -638,6 +638,21 @@ const CSS = `
 .px.p3d-board .p3d-board__youlabel{font:800 10px/1 Barlow,sans-serif;letter-spacing:.14em;color:#c6ff5a;margin:0 2px 6px;padding:4px 2px;background:#070a07}
 @media (orientation:landscape) and (max-height:560px){.px.p3d-board .p3d-board__youslot{padding-bottom:calc(58px + env(safe-area-inset-bottom,0px))}.px.p3d-board .p3d-board__you{min-height:50px}}
 
+/* Step424A: own-position bar is a page footer OUTSIDE
+   the scrolling list (was sticky inside it with 84px
+   dock padding on an already dock-inset page, so it
+   floated over rows/pager). Rows scroll above it; it
+   never overlaps, All-time and This-week alike. */
+.px.p3d-board .p3d-board__youslot{position:static;flex:none;
+ margin:0;padding:8px 16px calc(12px + env(safe-area-inset-bottom,0px));
+ background:#070a07;border-top:1px solid rgba(198,255,90,.18)}
+.px.p3d-board .p3d-board__youslot:empty{display:none}
+.px.p3d-board .pbd{padding-bottom:16px}
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-board .p3d-board__youslot{margin-left:0;
+  padding:6px 14px calc(10px + env(safe-area-inset-bottom,0px))}
+ .px.p3d-board .pbd{padding-bottom:12px}}
+
 `;
 
 function ensureStyle(doc) {
@@ -897,7 +912,10 @@ export default class LeaderboardView {
         wireTabPanel(this.bodyEl, this._page.tabEls[active],
             this._page.tabPanelId(active));
         this.youSlot = el("div", "p3d-board__youslot");
-        this.card.append(this.bodyEl, this.youSlot);
+        this.card.appendChild(this.bodyEl);
+        // Step424A: footer of the page root, after the
+        // scrolling body - never over the rows.
+        this.element.appendChild(this.youSlot);
 
         this.tabEls = {};
         TABS.forEach((tab, i) => {
@@ -1502,9 +1520,6 @@ export default class LeaderboardView {
             "p3d-board__youlabel", "YOUR POSITION");
         this.youSlot.appendChild(label);
         const bar = this._el("div", "li me p3d-board__you");
-        bar.style.position = "sticky";
-        bar.style.bottom = "0";
-        bar.style.zIndex = "2";
         bar.style.background =
             "linear-gradient(90deg,#2b3d1a,#111a0d)";
         this._fillCells(bar, me, "You");

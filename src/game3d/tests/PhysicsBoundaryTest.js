@@ -334,8 +334,14 @@ const EXPECTED = Object.freeze({
     // CueController3D LENGTH 4.2->3.5 / pullback 0.95->0.65 /
     // butt fade (cue cut-off). Presentation/input only:
     // PHYSICS-CONST and COLLIDER below are unchanged.
+    // Re-baselined 26 Dec 2026 (Step424C): CueController3D
+    // gained the rail clamp (cueRailLength + axis scale) so
+    // the drawn butt stays on the rail; tip/offset/power and
+    // every physics value are untouched. Presentation only:
+    // PHYSICS-CONST and COLLIDER below are unchanged.
+    // Step424CTest pins the clamp.
     physicsText:
-        "1024e9026c5f00064880810d54030e07556b9a8a391f746e17fc07c417ac0703",
+        "9952e314ef2a8f68fb232a2b3a95385969fdcf4e5e9e59d0c506ec6c0e9fbdce",
     physicsConstants:
         "1ec3ef3fa2e7791b74b45fbdf40c2d77cadf3733f1816fc84f6270ec8c913539",
     collider:

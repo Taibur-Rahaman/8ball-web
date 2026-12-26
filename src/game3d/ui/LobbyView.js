@@ -2057,6 +2057,7 @@ export default class LobbyView {
             balanceText: state.balanceText,
             coins: state.coins,
             demo: state.demo,
+            moneyLive: this._moneyLive(),
             depositReady: Boolean(this.moneyRails &&
                 this.moneyRails.depositsEnabled === true &&
                 typeof this.onDeposit === "function"),
@@ -2476,8 +2477,24 @@ export default class LobbyView {
             : null;
 
         this._syncDepositButton();
+        this._syncTagline();
         this._syncProtoHome();
 
+    }
+
+    /** True only when the server says BOTH rails are open. */
+    _moneyLive() {
+        return Boolean(this.moneyRails) &&
+            this.moneyRails.depositsEnabled === true &&
+            this.moneyRails.payoutsEnabled === true;
+    }
+
+    _syncTagline() {
+        if (this.taglineEl) {
+            this.taglineEl.textContent = this._moneyLive()
+                ? "FIXED ENTRY PER VENUE · REAL USDT"
+                : "FIXED ENTRY PER VENUE · DEMO BETA";
+        }
     }
 
     /** Arms DEPOSIT only when a flow exists AND the rail is open. */
@@ -2635,8 +2652,11 @@ export default class LobbyView {
 
         hero.appendChild(el("div", "p3d-lobby__logo", "CHOOSE A MATCH"));
 
-        hero.appendChild(
-            el("div", "p3d-lobby__tagline", "FIXED ENTRY PER VENUE · REAL USDT"));
+        // Step424B: "REAL USDT" only when both rails are open;
+        // demo-beta wording while money is OFF (_syncTagline).
+        this.taglineEl = el("div", "p3d-lobby__tagline",
+            "FIXED ENTRY PER VENUE · DEMO BETA");
+        hero.appendChild(this.taglineEl);
 
         // THE STREAK (2026-12-08): "DAY 3 · 4 more days in a row for
         // the Seven Day cue". Empty - and hidden - until the server

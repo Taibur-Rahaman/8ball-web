@@ -93,22 +93,22 @@ const AUTH_FAILURES = [
  * went wrong, please try again" about a refusal that no amount of
  * retrying can change.
  *
- * Feedback.js's own comment draws the line this needs: MAINTENANCE
- * means come back, SERVER_ERROR means try again. A compliance
- * refusal is the former. Mapping it here does NOT weaken the gate
- * and does not make the match joinable - it stops the client
- * lying about whether retrying is worth the player's time.
- *
- * Still no new catalogue key: MAINTENANCE already carries the
- * correct behavioural instruction, and Feedback.js stays out of
- * scope.
+ * Step424B: this used to map to MAINTENANCE ("under
+ * maintenance, try again shortly") - a fake state. Nothing is
+ * under maintenance; paid play is not open in the demo beta
+ * (money OFF, no compliance policy configured) and retrying
+ * shortly changes nothing. MONEY_NOT_OPEN says exactly that
+ * and names the routes that DO work (practice, free
+ * challenges). Mapping it here does NOT weaken the gate and
+ * does not make the match joinable - it stops the client
+ * lying about why the player was refused.
  */
 const SEARCH_FAILURE_KEYS = Object.freeze({
     NOT_FOUND: "ROOM_UNAVAILABLE",
     NOT_WAITING: "ROOM_UNAVAILABLE",
     NOT_A_PLAYER: "SERVER_ERROR",
     CANCEL_FAILED: "SERVER_ERROR",
-    COMPLIANCE_NOT_AVAILABLE: "MAINTENANCE",
+    COMPLIANCE_NOT_AVAILABLE: "MONEY_NOT_OPEN",
     // Join refusals the player can act on (audit fix batch
     // 2): the socket catch passes these stable codes through
     // instead of flattening them to SERVER_ERROR, and each

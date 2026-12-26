@@ -335,7 +335,10 @@ section("H. page classes and the opportunistic lock");
 
 {
     // Step 334: the FinalMatch board rotate button emits
-    // p3d:rotate; main3d must listen and attempt the lock.
+    // p3d:rotate. Step424C: main3d must flip the APPLIED
+    // presentation through changePreference (forced branch +
+    // persistence + lock attempt inside it) - a lock-only
+    // handler was a silent no-op wherever the lock refuses.
     const fs = await import("node:fs");
     const path = await import("node:path");
     const { fileURLToPath } = await import("node:url");
@@ -343,9 +346,14 @@ section("H. page classes and the opportunistic lock");
         path.dirname(fileURLToPath(import.meta.url)), "../../..");
     const main = fs.readFileSync(
         path.join(root, "src/game3d/main3d.js"), "utf8");
-    check("H7 main3d listens for p3d:rotate and attempts the lock",
+    const rotateBlock = main.slice(
+        main.indexOf('addEventListener("p3d:rotate"'));
+    check("H7 main3d rotate flips applied presentation via preference",
         /addEventListener\("p3d:rotate"/.test(main) &&
-        /attemptOrientationLock\(target\)/.test(main));
+        rotateBlock.slice(0, 900).includes(
+            "pendingOrientation || appliedOrientation") &&
+        rotateBlock.slice(0, 900).includes(
+            "changePreference({ orientation: target })"));
 }
 
 console.log(`\n  ${passed} passed, ${failed} failed\n`);
