@@ -50,6 +50,7 @@ import { debitPromoForShopItem } from "./InfluencerService.js";
 
 export const BOARD_ERROR = Object.freeze({
     UNKNOWN_DESIGN: "UNKNOWN_DESIGN",
+    NOT_OWNED: "NOT_OWNED",
     ALREADY_OWNED: "ALREADY_OWNED",
     WALLET_NOT_FOUND: "WALLET_NOT_FOUND",
     INSUFFICIENT_BALANCE: "INSUFFICIENT_BALANCE",
@@ -88,6 +89,9 @@ export function contestDesignId(entryId) {
 
 }
 
+/** The design every player already has; the equipped fallback. */
+export const DEFAULT_BOARD_DESIGN = "classic-green";
+
 export default class BoardDesignService {
 
     /** The catalog as this player sees it, with what they own. */
@@ -103,6 +107,18 @@ export default class BoardDesignService {
         );
 
         const ownedIds = new Set(owned.rows.map((row) => row.design_id));
+
+        // Step427 deep-QA: the equipped choice lives in
+        // users.preferences.boardDesign (migration 063 JSONB,
+        // no new column). It is only honoured below if the
+        // player actually owns that design.
+        const pref = await db.query(
+            "SELECT preferences ->> 'boardDesign' AS board_design " +
+            "FROM users WHERE id = $1",
+            [userId]
+        );
+        const chosen = pref.rows.length
+            ? pref.rows[0].board_design : null;
 
         // Decided contest winners join the main-board catalog for
         // every player (free, permanent). Most recently decided
@@ -140,21 +156,99 @@ export default class BoardDesignService {
             mainBoard: index === 0
         }));
 
+        const designs = [
+            ...BOARD_DESIGNS.map((design) => ({
+                id: design.id,
+                name: design.name,
+                priceUnits: design.priceUnits,
+                owned: isFreeBoardDesign(design) ||
+                    ownedIds.has(design.id)
+            })),
+            ...contestDesigns
+        ];
+        // A stored choice the player does not own (or that left
+        // the catalog) falls back to the free design, exactly
+        // like CueSkinService.list does for cue_skin.
+        const equipped = designs.some(
+            (d) => d.id === chosen && d.owned)
+            ? chosen : DEFAULT_BOARD_DESIGN;
+        for (const design of designs) {
+            design.equipped = design.id === equipped;
+        }
+
         return {
             ok: true,
-            designs: [
-                ...BOARD_DESIGNS.map((design) => ({
-                    id: design.id,
-                    name: design.name,
-                    priceUnits: design.priceUnits,
-                    owned: isFreeBoardDesign(design) || ownedIds.has(design.id)
-                })),
-                ...contestDesigns
-            ],
+            designs,
+            equipped,
             mainBoardDesignId: contestDesigns.length > 0
                 ? contestDesigns[0].id
                 : null
         };
+
+    }
+
+    /**
+     * Chooses the board design to play with (Step427 deep-QA:
+     * owned board skins had no Use/equip tap anywhere - the
+     * shop showed a dead "Owned" tag and no equip API existed).
+     * Only a design the player owns: the free design, a
+     * purchase/gift/contest grant row, or a decided contest
+     * winner (free for every player, as list() serves it).
+     * One statement, same pattern as CueSkinService.equip: the
+     * choice is written only if ownership holds at that moment.
+     * A look only - no money, physics or aim value reads it.
+     */
+    static async equip(db, userId, designId) {
+
+        if (!isUser(userId)) {
+            return fail(BOARD_ERROR.UNAUTHENTICATED);
+        }
+
+        const design = findBoardDesign(designId);
+        const isContest = typeof designId === "string" &&
+            /^contest-[a-z0-9]{1,16}$/.test(designId);
+
+        if (!design && !isContest) {
+            return fail(BOARD_ERROR.UNKNOWN_DESIGN);
+        }
+
+        const result = await db.query(
+            `
+            UPDATE users
+            SET preferences = COALESCE(preferences, '{}'::jsonb) ||
+                jsonb_build_object('boardDesign', $2::text),
+                updated_at = NOW()
+            WHERE id = $1
+            AND (
+                $3::boolean
+                OR EXISTS (
+                    SELECT 1 FROM board_design_purchases
+                    WHERE user_id = $1 AND design_id = $2
+                )
+                OR EXISTS (
+                    SELECT 1 FROM board_contest_entries e
+                    WHERE e.status = 'WINNER'
+                    AND 'contest-' ||
+                        substr(replace(e.id::text, '-', ''), 1, 16)
+                        = $2
+                )
+            )
+            RETURNING id
+            `,
+            [userId, designId,
+                Boolean(design && isFreeBoardDesign(design))]
+        );
+
+        if (result.rows.length === 0) {
+            // Unknown contest id vs known-but-unowned catalog
+            // design: a contest id that names no winner is
+            // unknown; a catalog design is simply not owned.
+            return fail(isContest
+                ? BOARD_ERROR.UNKNOWN_DESIGN
+                : BOARD_ERROR.NOT_OWNED);
+        }
+
+        return { ok: true, equipped: designId };
 
     }
 

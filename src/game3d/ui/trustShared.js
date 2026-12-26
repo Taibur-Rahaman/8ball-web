@@ -31,7 +31,7 @@ const CSS = `
   flex-wrap: wrap; }
 .px .p3d-trust__form-chip { width: 2.6em; height: 2.6em;
   display: grid; place-items: center;
-  font: 900 1.5em/1 var(--fc);
+  font: 800 1.5em/1 var(--fc);
   clip-path: polygon(.5em 0,100% 0,100% calc(100% - .5em),
     calc(100% - .5em) 100%,0 100%,0 .5em); }
 .px .p3d-trust__form-chip--w { background: var(--li);
@@ -58,7 +58,7 @@ const CSS = `
 .px.P.ly.ov.p3d-trust-reconnect { align-items: flex-end; }
 .px.p3d-trust-reconnect .dlg { text-align: center;
   align-items: center; }
-.px .p3d-trust__countdown { font: 900 4.6em/1 var(--fc);
+.px .p3d-trust__countdown { font: 800 4.6em/1 var(--fc);
   color: var(--li); letter-spacing: .04em; }
 .px .p3d-trust__hero { align-items: center;
   text-align: center; }

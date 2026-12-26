@@ -261,7 +261,7 @@ const CSS = `
 }
 .px.p3d-result .p3d-result__verdict {
     text-align: center;
-    font: 900 clamp(48px, 7vw, 84px)/0.9 "Barlow Condensed", sans-serif;
+    font: 800 clamp(48px, 7vw, 84px)/0.9 "Barlow Condensed", sans-serif;
     letter-spacing: 0.02em; text-transform: uppercase;
 }
 .px.p3d-result .p3d-result__verdict--win {
@@ -359,7 +359,7 @@ const CSS = `
 }
 .p3d-result__sharecard-venue { color: #A3AC9C; font-size: 13px; }
 .p3d-result__sharecard-amount {
-    font: 900 clamp(36px, 6vw, 64px)/0.9 "Barlow Condensed", sans-serif;
+    font: 800 clamp(36px, 6vw, 64px)/0.9 "Barlow Condensed", sans-serif;
     text-transform: uppercase; color: #EDEFE8;
     text-shadow: 0 1px 0 #9BE22D, 0 2px 0 #78B81C, 0 3px 0 #4F7D12;
 }
@@ -526,6 +526,9 @@ const CSS = `
   background:#c6ff5a; color:#0a1205; transform:skewX(-12deg);
   padding:3px 12px; font:800 13px/1.25 "Barlow Condensed",sans-serif;
   letter-spacing:.03em; text-transform:uppercase; }
+/* Step427B V1: Sir's mode token is 1v1 (small v); the
+   pill/eyebrow uppercase must never render it 1V1. */
+.px.p3d-result .p3d-result__mode { text-transform:none; }
 .px.p3d-result .p3d-result__venue--loss { background:#283528;
   color:#d7ddd0; }
 .px.p3d-result .p3d-result__verdict { font-size:58px;
@@ -1067,6 +1070,29 @@ export default class MatchResultView {
 
     }
 
+    /**
+     * Step427B V1: a venue/mode pill whose trailing mode
+     * token (1v1, 1v3...) sits in its own span exempt from
+     * the container's uppercase, normalised to small-v
+     * even if a caller handed in 1V1.
+     */
+    _modePill(tag, className, text) {
+        const el = (t, c, x) => this._el(t, c, x);
+        const pill = el(tag, className);
+        const match = /^(.*?)(\s*\u00b7\s*)?(1v\d+)$/i
+            .exec(String(text).trim());
+        if (!match) {
+            pill.textContent = text;
+            return pill;
+        }
+        const [, head, sep, mode] = match;
+        if (head) pill.appendChild(el("span", null, head));
+        if (sep) pill.appendChild(el("span", null, sep));
+        pill.appendChild(el("span", "p3d-result__mode",
+            mode.replace(/v/i, "v")));
+        return pill;
+    }
+
     _build() {
 
         ensureProto(this.doc);
@@ -1286,10 +1312,11 @@ export default class MatchResultView {
             : typeof payload.venueName === "string" &&
                 payload.venueName.trim()
                 ? payload.venueName.trim() : null;
-        this.bodyEl.appendChild(
-            el("div", "p3d-result__eyebrow",
-                venue ? `${venue} \u00b7 1v1`
-                    : "NO RESULT"));
+        this.bodyEl.appendChild(venue
+            ? this._modePill("div", "p3d-result__eyebrow",
+                `${venue} \u00b7 1v1`)
+            : el("div", "p3d-result__eyebrow",
+                "NO RESULT"));
         this.verdictEl = el("div",
             "p3d-result__verdict p3d-result__verdict--loss",
             "MATCH CANCELLED");
@@ -1616,13 +1643,13 @@ export default class MatchResultView {
                 .split("·").map((x) => x.trim())
                 .filter(Boolean);
             const pillText = parts.length === 2 &&
-                    /^(1v1|1 on 1|knockout)/i.test(parts[0])
+                    /^(1v\d+|1 on 1|knockout)/i.test(parts[0])
                 ? `${parts[1]} · ${parts[0]}`
                 : parts.length === 1 &&
-                    !/(1v1|1 on 1|knockout)/i.test(parts[0])
+                    !/(1v\d+|1 on 1|knockout)/i.test(parts[0])
                     ? `${parts[0]} · 1v1`
                     : tableName;
-            this.venueEl = el("div",
+            this.venueEl = this._modePill("div",
                 "p3d-result__venue" +
                 (this.won ? "" : " p3d-result__venue--loss"),
                 pillText);

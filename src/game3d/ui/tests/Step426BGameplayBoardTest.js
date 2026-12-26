@@ -94,19 +94,20 @@ check("17 venue pill 1v1 + void Fee None kept (Step425B)",
 // Sir list 6/8/9/10/17 (side-by-side P+L)
 check("18 issue6 pocket animation small burst at pocket",
     flash.includes("export const FLASH_MS = 300;") &&
-    flash.includes("export const BURST_MS = 600;") &&
+    flash.includes("export const BURST_MS = 450;") &&
     flash.includes("Small burst centred ON the pocket"));
 check("19 issue8 bot shoots only after call popup ends",
     practice.includes("export const CALL_PREVIEW_MS = 2200;") &&
     practice.includes("MODEL must not shoot before that popup ends") &&
-    practice.includes("return Math.max(holdMs, CALL_PREVIEW_MS - sweepMs);"));
+    practice.includes("BOT_FIRE_MARGIN_MS") &&
+    practice.includes("aimHoldRemainingMs"));
 check("20 issue9 smaller player cards P68 + L48",
     arena.includes(".p3d-player{height:68px!important") &&
-    arena.includes(".p3d-player{height:48px;"));
+    arena.includes(".p3d-player{height:42px;"));
 check("21 issue10 cue butt clamped inside rail (not cut)",
     cue.includes("BUTT_LIMIT_X: 2.9") &&
     cue.includes("BUTT_LIMIT_Z: 5.3") &&
-    cue.includes("butt stops on the rail"));
+    cue.includes("butt centre leaving the rail"));
 check("22 issue17 table-fill safe-area insets (420x912)",
     safe.length > 500 && /inset/i.test(safe));
 check("23 OppAway landscape pill compact top-centre",

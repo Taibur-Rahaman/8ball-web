@@ -87,9 +87,14 @@ const settledWin = {
     check("A1 settled win shows", view.show(settledWin) === true);
     const text = allText(view.element);
     const venue = one(view.element, "p3d-result__venue");
+    // Step427B V1: mode token is its own span (exempt from
+    // the pill uppercase so 1v1 never renders 1V1).
     check("A2 venue pill reverses lobby table to venue · mode",
-        venue && allText(venue).includes(
-            "Downtown London · 1v1"), text.slice(0, 200));
+        venue && venue.children.map((c) => c.textContent)
+            .join("").includes("Downtown London · 1v1") &&
+        venue.children.some((c) =>
+            String(c.className).includes("p3d-result__mode") &&
+            c.textContent === "1v1"), text.slice(0, 200));
     check("A3 opponent masked first-3 + ###",
         text.includes("Rah###") && !text.includes("RahimUddin"));
     check("A4 YOU GET breakdown from server figures only",

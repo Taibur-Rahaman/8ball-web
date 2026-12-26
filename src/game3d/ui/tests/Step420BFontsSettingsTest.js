@@ -90,9 +90,9 @@ check("11e design toggles ON by default",
             .getAttribute("aria-checked") === "true"));
 check("11f Auto + Full pressed by default",
     one(view.element, "p3d-settings__orientation-auto")
-        .getAttribute("aria-pressed") === "true" &&
+        .getAttribute("aria-checked") === "true" &&
     one(view.element, "p3d-settings__shotCelebrations-full")
-        .getAttribute("aria-pressed") === "true");
+        .getAttribute("aria-checked") === "true");
 check("11g NEW badge + design hints",
     text.includes("NEW") &&
     text.includes("Auto follows your phone") &&

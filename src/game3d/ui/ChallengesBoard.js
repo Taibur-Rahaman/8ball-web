@@ -278,11 +278,11 @@ const CSS = `
    pinned above the tab bar, labels 10-11px. */
 .px.b328-chal .p3d-chal__section{font-size:11px;letter-spacing:.1em;color:#a9b2a2}
 .px.b328-chal .p3d-chal__flowlabel{font:800 11px/1 var(--fc);letter-spacing:.1em;color:#a9b2a2;text-transform:uppercase}
-.px.b328-chal .p3d-chal__disc{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font:900 14px var(--fc);background:radial-gradient(circle at 35% 30%,#2b3a22,#0d120d 72%);border:1px solid rgba(198,255,90,.4);flex:none}
+.px.b328-chal .p3d-chal__disc{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font:800 14px var(--fc);background:radial-gradient(circle at 35% 30%,#2b3a22,#0d120d 72%);border:1px solid rgba(198,255,90,.4);flex:none}
 .px.b328-chal .p3d-chal__card{grid-template-columns:32px minmax(0,1fr) auto;grid-template-areas:"d t b" "d m b"}
 .px.b328-chal .p3d-chal__disc{grid-area:d}
 .px.b328-chal .p3d-chal__title{font-size:14.5px;text-transform:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.px.b328-chal .p3d-chal__new{position:sticky;bottom:82px;z-index:4;width:100%;min-height:52px;border-radius:14px;clip-path:none;background:#c6ff5a;color:#0b0f05;font:900 18px var(--fc);letter-spacing:.06em}
+.px.b328-chal .p3d-chal__new{position:sticky;bottom:82px;z-index:4;width:100%;min-height:52px;border-radius:14px;clip-path:none;background:#c6ff5a;color:#0b0f05;font:800 18px var(--fc);letter-spacing:.06em}
 .px.b328-chal .p3d-chal__new::before{display:none}
 @media (min-width:700px) and (max-height:560px){.px.b328-chal .p3d-chal__new{bottom:58px}}
 

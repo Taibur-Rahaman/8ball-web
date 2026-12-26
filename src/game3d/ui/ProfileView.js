@@ -9,6 +9,7 @@ import { AVATARS, AVATAR_IDS, isAvatar, paintAvatar } from "./avatars.js";
 import { paintBadge } from "./badges.js";
 import { BADGE_IDS } from "../../../shared/badges/badgeCatalogue.js";
 import { slotUrl, guardBrandImage } from "./branding.js";
+import { settingsGearEl } from "./glossyIcons.js";
 import {
     partnerBadgeLabel
 } from "../../../shared/identity/partnerBadge.js";
@@ -768,6 +769,7 @@ export default class ProfileView {
      *   client (me / claimDaily / purchaseBoard); without it the
      *   profile has no REWARDS section
      * @param {Function} [options.onCueEquipped] - (skinId) the cue in use changed
+     * @param {Function} [options.onBoardEquipped] - (designId) board skin changed
      * @param {Function} [options.onCuePurchased] - the balance changed
      * @param {Function} [options.onAvatarChanged] - (avatarId|null) saved by the server
      * @param {Document} [options.document]
@@ -781,6 +783,7 @@ export default class ProfileView {
             cuesClient = null,
             rewardsClient = null,
             onCueEquipped = null,
+            onBoardEquipped = null,
             onCuePurchased = null,
             onAvatarChanged = null,
             onBuyAvatar = null,
@@ -840,6 +843,7 @@ export default class ProfileView {
         this.rewardsView = rewardsClient && this.doc
             ? new RewardsView({
                 rewardsClient,
+                onBoardEquipped,
                 // Step421D1: Rewards header back returns to
                 // the profile top (its section home).
                 onBack: () => {
@@ -2062,8 +2066,10 @@ export default class ProfileView {
             shop: "avatar-doomsday-8ball",
             wallet: "icon-win-box-chest",
             "fair-play": "icon-season-pass-shield",
-            limits: "icon-hourly-bonus-lightning",
-            settings: "robot-practice-cpu"
+            limits: "icon-hourly-bonus-lightning"
+            // Step427B I2: settings has no art slot - it
+            // renders the shared outline gear below, not
+            // the robot-practice-cpu picture.
         };
         for (const [id, label, sub] of [
             ["affiliate", "INVITE", "Share link"],
@@ -2089,6 +2095,14 @@ export default class ProfileView {
             }
             const tileSlot = TILE_ICON_SLOTS[id];
             const tileUrl = tileSlot ? slotUrl(tileSlot) : null;
+            if (id === "settings" && this.doc) {
+                const gear = settingsGearEl(this.doc, 42);
+                if (gear) {
+                    gear.style.color = "#eef1e8";
+                    gear.style.marginBottom = "6px";
+                    tile.appendChild(gear);
+                }
+            }
             if (tileUrl && this.doc) {
                 const img = this.doc.createElement("img");
                 img.src = tileUrl;

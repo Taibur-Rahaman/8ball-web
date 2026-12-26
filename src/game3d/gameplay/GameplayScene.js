@@ -3264,6 +3264,15 @@ export default class GameplayScene {
                 event.pocketIndex
             );
 
+            // Step427A: pocket burst at DROP START (this hook
+            // fires when the sensor catches the ball, cue ball
+            // included), at the authoritative pocket - not from
+            // ImpactListener after the 300ms drop hid the mesh.
+            // Display only; a visual failure must not reach rules.
+            try {
+                this.pocketFlash?.pocketAt?.(event);
+            } catch { /* look only */ }
+
         };
 
         // ---- THE PLACEMENT THE SERVER NEVER HEARD ABOUT ----

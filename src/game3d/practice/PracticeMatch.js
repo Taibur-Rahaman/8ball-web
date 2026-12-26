@@ -75,13 +75,52 @@ export const AIM_HOLD_MS = 320;
  * after sweep+hold = 840ms while the popup ran 2200ms. */
 export const CALL_PREVIEW_MS = 2200;
 
-/** Hold needed so sweep+hold covers the whole call preview. */
-export function aimHoldMs(sweepMs, holdMs, previewShown) {
-    if (!previewShown) return holdMs;
-    return Math.max(holdMs, CALL_PREVIEW_MS - sweepMs);
+/** Aim-step cadence shared by BotMatch/PracticeMatch sweeps. */
+export const AIM_STEP_MS = 16;
+
+/**
+ * Safety margin past the popup end (Step427 deep-QA). Firing
+ * AT 2200 exactly races the popup's own hide timer and any
+ * setTimeout granularity: two aim steps of margin put the
+ * nominal fire at 2232ms, still imperceptible, never early.
+ */
+export const BOT_FIRE_MARGIN_MS = 2 * AIM_STEP_MS;
+
+/**
+ * Actual elapsed sweep time: steps = round(sweep/16) and the
+ * FIRST step runs immediately, so elapsed is (steps-1)*16, not
+ * sweepMs (Step427A: 520ms sweep really takes 512ms (33 steps), which is
+ * why 512+1680 fired 8ms before the 2200ms popup ended).
+ */
+export function aimSweepElapsedMs(sweepMs) {
+    const steps = Math.max(1,
+        Math.round(sweepMs / AIM_STEP_MS));
+    return (steps - 1) * AIM_STEP_MS;
 }
 
-const AIM_STEP_MS = 16;
+/**
+ * Hold needed so the shot never starts before CALL_PREVIEW_MS
+ * from aim/preview start - for EVERY shot type (Step427A):
+ * called-pocket preview, open table, break and no-call alike.
+ * previewShown is accepted for call compatibility; the floor
+ * no longer depends on it.
+ */
+export function aimHoldMs(sweepMs, holdMs, _previewShown) {
+    return Math.max(holdMs,
+        CALL_PREVIEW_MS + BOT_FIRE_MARGIN_MS -
+            aimSweepElapsedMs(sweepMs));
+}
+
+/**
+ * Timestamp form: hold remaining at sweep end so fire time is
+ * >= CALL_PREVIEW_MS after `startedAt`, whatever timer jitter
+ * did to the sweep. Never below the caller's own hold.
+ */
+export function aimHoldRemainingMs(startedAt, nowMs, holdMs) {
+    const elapsed = Math.max(0, nowMs - startedAt);
+    return Math.max(holdMs,
+        CALL_PREVIEW_MS + BOT_FIRE_MARGIN_MS - elapsed);
+}
 
 function defaultSchedule(fn, ms) {
     return setTimeout(fn, ms);
@@ -603,6 +642,10 @@ export default class PracticeMatch {
 
         this.lastPlan = { plan, shot };
 
+        // Step427A: the 2200ms floor runs from here (preview /
+        // aim start) for every shot type, timestamp-checked at
+        // sweep end so timer jitter cannot fire early.
+        const aimStartedAt = this.now();
         // Show the pocket the computer is calling while it aims.
         // (Only once groups are set: an open table has no calls.)
         let previewShown = false;
@@ -652,7 +695,10 @@ export default class PracticeMatch {
             if (step < steps) {
                 this._after(AIM_STEP_MS, sweep);
             } else {
-                this._after(holdMs, () => this._shoot(token, shot));
+                this._after(
+                    aimHoldRemainingMs(
+                        aimStartedAt, this.now(), holdMs),
+                    () => this._shoot(token, shot));
             }
 
         };

@@ -485,9 +485,11 @@ section("G. main3d.js: off the table from boot, then with the view");
     // pot, so the impact listener is built with sound and haptics
     // only. Comments may still name the module; code may not.
     const code = main.replace(/\/\/.*$/gm, "");
-    check("G3 Step420C: small pocket burst wired as impact effects",
-        /new PocketFlash\(\{ scene: pool\.scene \}\)/.test(code) &&
-        /effects: new PocketFlash/.test(code));
+    // Step427A: burst moved to drop-start onPocket; impacts
+    // (drop-end) must NOT carry it any more.
+    check("G3 Step427A: pocket burst at drop-start, not impacts",
+        /gameplay\.pocketFlash =\s*new PocketFlash\(\{ scene: pool\.scene \}\)/.test(code) &&
+        !/effects: new PocketFlash/.test(code));
 }
 
 console.log(`\n  ${passed} passed, ${failed} failed\n`);

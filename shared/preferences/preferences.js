@@ -51,7 +51,13 @@ export const PREFERENCE_KEYS = Object.freeze([
     // Step420B issue 11: the design Settings controls, now
     // with real backing preferences (were disabled SOON).
     "bigBallNumbers", "shotCelebrations", "clockTick",
-    "alertChallenges", "alertKnockout"
+    "alertChallenges", "alertKnockout",
+    // Step427 deep-QA: equipped board design id. Ownership is
+    // NOT decided here - BoardDesignService.equip checks the
+    // purchase/contest rows and list() falls back to the free
+    // design for a stored id the player does not own, so a
+    // hand-patched preference can never grant a board.
+    "boardDesign"
 ]);
 
 /** Volume a player who never chose gets (percent). */
@@ -88,6 +94,11 @@ function cleanField(key, value) {
 
     if (key === "shotCelebrations") {
         return CELEBRATION_MODES.includes(value) ? value : null;
+    }
+
+    if (key === "boardDesign") {
+        return typeof value === "string" &&
+            /^[a-z0-9-]{1,24}$/.test(value) ? value : null;
     }
 
     if (key === "soundVolume") {

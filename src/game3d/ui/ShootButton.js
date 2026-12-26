@@ -110,7 +110,7 @@ const CSS = `
         #9BE22D 84%, #78B81C 84%, #3B5F0C);
     color: #0B0F05; padding-bottom: 6px;
     font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
-    font-weight: 900; letter-spacing: 0.05em; text-transform: uppercase;
+    font-weight:800; letter-spacing: 0.05em; text-transform: uppercase;
 }
 .p3d-shoot.px:active { filter: brightness(0.9); background: linear-gradient(180deg, #E2FF93, #C6FF5A 34%, #9BE22D 84%, #78B81C 84%, #3B5F0C); }
 .p3d-shoot.px.p3d-shoot--charged { filter: brightness(1.12) drop-shadow(0 0 12px rgba(198,255,90,0.55)); }

@@ -36,7 +36,7 @@ const CSS = `
   background:linear-gradient(180deg,#141b12 0%,#0a0d09 100%); box-shadow:0 18px 40px rgba(0,0,0,.6); }
 .p3d-reality__kicker { font:700 12px/1 var(--arena-font-body,system-ui,sans-serif); letter-spacing:.2em;
   color:var(--arena-lime,#C6FF5A); }
-.p3d-reality__title { margin:0; font:900 26px/1.05 var(--arena-font-display,system-ui,sans-serif); letter-spacing:.01em; }
+.p3d-reality__title { margin:0; font:800 26px/1.05 var(--arena-font-display,system-ui,sans-serif); letter-spacing:.01em; }
 .p3d-reality__rows { margin:0; display:flex; flex-direction:column; gap:8px; }
 .p3d-reality__row { display:flex; justify-content:space-between; gap:12px; padding:8px 0;
   border-bottom:1px solid rgba(255,255,255,.08); font-size:14px; }

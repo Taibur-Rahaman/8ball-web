@@ -68,8 +68,10 @@ console.log("  -- A. the insets --");
         phone.alignX === 0 && phone.alignY === 0.5);
 
     const notched = hudSafeArea(393, 852, { top: 59, bottom: 34 });
-    check("A3 an installed app under a notch: the table moves down with the HUD and stays off the home bar",
-        notched.top === PORTRAIT_INSETS.top + 59 - 6 && notched.bottom === 74 + 34,
+    // Step427A budgeting: insets capped inside the reserves
+    // (top +14, bottom +8) so the table keeps its fill.
+    check("A3 notch insets budgeted inside reserves (Step427A)",
+        notched.top === PORTRAIT_INSETS.top + 14 && notched.bottom === 74 + 8,
         JSON.stringify(notched));
 
     check("A4 a desktop or tablet in landscape keeps the Step 334 wide insets",
@@ -82,8 +84,9 @@ console.log("  -- A. the insets --");
         side.left === 84 && side.right === 84 && side.top === 36 && side.bottom === 4 && side.tight === true,
         JSON.stringify(side));
     const notchedSide = hudSafeArea(844, 390, { left: 47, right: 47, bottom: 21 });
-    check("A4c with a notch at the side the columns move in with it",
-        notchedSide.left === 84 + 41 && notchedSide.right === 84 + 41 && notchedSide.bottom === 25,
+    // Step427A: side extra capped at 30, home bar budgeted to 0.
+    check("A4c side notch budgeted: columns +30, bottom stays 4",
+        notchedSide.left === 84 + 30 && notchedSide.right === 84 + 30 && notchedSide.bottom === 4,
         JSON.stringify(notchedSide));
 
     check("A5 with no DOM the device has no insets", JSON.stringify(readDeviceInsets(null)) ===

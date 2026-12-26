@@ -108,6 +108,13 @@ const RewardsClient = {
         });
     },
 
+    /** Play with a board design you own. { equipped } */
+    equipBoard(designId) {
+        return request(`/rewards/boards/${id(designId)}/equip`, {
+            method: "POST"
+        });
+    },
+
     /** Buy a permanent board design with USDT. */
     purchaseBoard(designId) {
         return request(`/rewards/boards/${id(designId)}/purchase`, {

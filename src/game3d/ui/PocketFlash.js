@@ -12,18 +12,22 @@ import { visualPocketCircles } from "../table/PoolTable.js";
 // everything (no depth test) so the rail cannot hide the half of a
 // corner ring that runs under it.
 //
-// Display only, and only on the client. ImpactListener tells it
-// about each pot - that listener reads the table and changes
-// nothing - and this draws a mesh, fades it and takes it away. It
-// moves no ball, decides no foul and is never built on the server.
-// A device that asks for reduced motion gets no flash at all.
+// Display only, and only on the client. Step427A: it is told at
+// DROP START (PocketController.onPocket, via GameplayScene), not
+// when the drop ends - the burst must play while the ball is
+// falling in, scratch included, at the authoritative pocket.
+// It moves no ball, decides no foul and is never built on the
+// server. Reduced motion gets no flash; the Shot celebrations
+// setting gates it (off: no pot burst, small: ring only, full:
+// ring + burst; a scratch is foul information, so its red ring
+// still shows under small/off, without burst dots under small).
 
 /** How long the pocket ring lasts, ms (Step420C: 420 -> 300,
  * a small glow at the pocket, not a banner moment). */
 export const FLASH_MS = 300;
 
 /** How long the small particle burst at the pocket lasts, ms. */
-export const BURST_MS = 600;
+export const BURST_MS = 450;
 
 /** Particles in one pocket burst. */
 export const BURST_COUNT = 12;
@@ -33,14 +37,14 @@ export const FLASH_COLOR = Object.freeze({
     CUE_BALL: 0xFF5A55
 });
 
-const START_OPACITY = 0.7;
+const START_OPACITY = 0.55;
 
 // The ring starts on the hole's edge and ends this much wider.
-const GROW = 0.45; // Step420C: small burst, not a big ring
+const GROW = 0.18; // Step427A: ~1.3x hole diameter max, not 1.9x
 
 // In units of the hole's radius: a band just outside its edge.
 const RING_INNER = 1.0;
-const RING_OUTER = 1.22;
+const RING_OUTER = 1.12;
 
 // Just above the cloth.
 const RING_Y = 0.01;
@@ -85,7 +89,8 @@ export default class PocketFlash {
         raf = typeof requestAnimationFrame === "function"
             ? (fn) => requestAnimationFrame(fn)
             : null,
-        reducedMotion = defaultReducedMotion
+        reducedMotion = defaultReducedMotion,
+        celebrationMode = "full"
     } = {}) {
 
         this.scene = scene;
@@ -94,6 +99,7 @@ export default class PocketFlash {
             ? reducedMotion
             : () => false;
 
+        this.setCelebrationMode(celebrationMode);
         this.holes = visualPocketCircles();
         this.active = [];
         this._running = false;
@@ -101,31 +107,64 @@ export default class PocketFlash {
 
     }
 
+    /** full | small | off (Settings: Shot celebrations). */
+    setCelebrationMode(mode) {
+        this.celebrationMode =
+            mode === "small" || mode === "off" ? mode : "full";
+        return this.celebrationMode;
+    }
+
     /**
-     * A ball has just been potted. `ball` is the rack's ball; its
-     * mesh is at the pocket mouth by now, which says which pocket.
+     * Step427A: drop-start entry. `event` is PocketController's
+     * onPocket payload {number, isCueBall, pocketIndex, pocket} -
+     * fired the tick the sensor catches the ball, cue ball too,
+     * so the burst plays over the falling ball at the pocket the
+     * sensor named, never guessed from a hidden mesh 300ms later.
+     */
+    pocketAt(event) {
+        if (!event || typeof event !== "object") return null;
+        const cueBall = event.isCueBall === true ||
+            event.number === 0;
+        const hole = Number.isInteger(event.pocketIndex) &&
+                this.holes[event.pocketIndex]
+            ? this.holes[event.pocketIndex]
+            : event.pocket
+                ? nearestHole(this.holes,
+                    event.pocket.x, event.pocket.z)
+                : null;
+        return hole ? this._flash(hole, cueBall) : null;
+    }
+
+    /**
+     * Legacy ball-shaped entry (authoritative recovery, tests):
+     * the mesh position says which pocket.
      *
      * @returns {object|null} the flash, or null when none was drawn.
      */
     pocket(ball) {
+        const at = ball && ball.mesh && ball.mesh.position
+            ? ball.mesh.position
+            : null;
+        if (!at) return null;
+        const hole = nearestHole(this.holes, at.x, at.z);
+        return hole
+            ? this._flash(hole, ball.number === 0)
+            : null;
+    }
+
+    _flash(hole, cueBall) {
 
         if (!this.scene || !this.raf || this.reducedMotion()) {
             return null;
         }
 
-        const at = ball && ball.mesh && ball.mesh.position
-            ? ball.mesh.position
-            : null;
-
-        if (!at) {
+        // Celebration gate: off suppresses the pot burst (the
+        // scratch ring is foul information and stays); small
+        // keeps the ring and drops the burst dots.
+        if (this.celebrationMode === "off" && !cueBall) {
             return null;
         }
-
-        const hole = nearestHole(this.holes, at.x, at.z);
-
-        if (!hole) {
-            return null;
-        }
+        const withBurst = this.celebrationMode === "full";
 
         if (!this._geometry) {
             this._geometry = new THREE.RingGeometry(
@@ -133,7 +172,7 @@ export default class PocketFlash {
         }
 
         const material = new THREE.MeshBasicMaterial({
-            color: ball.number === 0
+            color: cueBall
                 ? FLASH_COLOR.CUE_BALL
                 : FLASH_COLOR.BALL,
             transparent: true,
@@ -146,25 +185,29 @@ export default class PocketFlash {
 
         // Small burst centred ON the pocket (Step420C issue 6):
         // BURST_COUNT dots radiating from the hole, fading out.
-        const burstGeometry = new THREE.BufferGeometry();
-        const positions = new Float32Array(BURST_COUNT * 3);
+        const burstGeometry = withBurst
+            ? new THREE.BufferGeometry() : null;
         const dirs = [];
-        for (let i = 0; i < BURST_COUNT; i += 1) {
-            const a = (i / BURST_COUNT) * Math.PI * 2;
-            dirs.push([Math.cos(a), Math.sin(a)]);
-            positions.set([hole.x, RING_Y + 0.02, hole.z], i * 3);
+        let burst = null;
+        if (withBurst) {
+            const positions = new Float32Array(BURST_COUNT * 3);
+            for (let i = 0; i < BURST_COUNT; i += 1) {
+                const a = (i / BURST_COUNT) * Math.PI * 2;
+                dirs.push([Math.cos(a), Math.sin(a)]);
+                positions.set([hole.x, RING_Y + 0.02, hole.z], i * 3);
+            }
+            burstGeometry.setAttribute("position",
+                new THREE.BufferAttribute(positions, 3));
+            burst = new THREE.Points(burstGeometry,
+                new THREE.PointsMaterial({
+                    color: cueBall
+                        ? FLASH_COLOR.CUE_BALL : FLASH_COLOR.BALL,
+                    size: 0.06, transparent: true, opacity: 0.95,
+                    depthTest: false, depthWrite: false
+                }));
+            burst.renderOrder = 1000;
+            this.scene.add(burst);
         }
-        burstGeometry.setAttribute("position",
-            new THREE.BufferAttribute(positions, 3));
-        const burst = new THREE.Points(burstGeometry,
-            new THREE.PointsMaterial({
-                color: ball.number === 0
-                    ? FLASH_COLOR.CUE_BALL : FLASH_COLOR.BALL,
-                size: 0.09, transparent: true, opacity: 0.95,
-                depthTest: false, depthWrite: false
-            }));
-        burst.renderOrder = 1000;
-        this.scene.add(burst);
 
         // Flat on the table: the ring's own x/y become the table's
         // x/z, so scaling those two follows an oval side pocket too.
@@ -175,7 +218,7 @@ export default class PocketFlash {
 
         this.scene.add(mesh);
 
-        const flash = { mesh, burst, dirs, hole, start: null, cueBall: ball.number === 0 };
+        const flash = { mesh, burst, dirs, hole, start: null, cueBall };
 
         this.active.push(flash);
         this._loop();
@@ -212,10 +255,11 @@ export default class PocketFlash {
             flash.mesh.material.opacity = START_OPACITY * (1 - k);
             flash.mesh.visible = k < 1;
 
-            const bk = Math.min(1, (t - flash.start) / BURST_MS);
+            const bk = Math.min(1, (t - flash.start) /
+                (flash.burst ? BURST_MS : FLASH_MS));
             if (flash.burst) {
                 const pos = flash.burst.geometry.attributes.position;
-                const reach = flash.hole.rx * (0.4 + 1.5 * (1 - Math.pow(1 - bk, 2)));
+                const reach = flash.hole.rx * (0.35 + 0.75 * (1 - Math.pow(1 - bk, 2)));
                 for (let i = 0; i < flash.dirs.length; i += 1) {
                     pos.setXYZ(i,
                         flash.hole.x + flash.dirs[i][0] * reach,

@@ -1,0 +1,120 @@
+// Step428 FONT major fix (Sir, 26 Dec 2026): one typography
+// system for every page, measured from Claude design-139
+// source/*.dc.html (139 screens, 4,625 styled text nodes):
+//   italic = 555 nodes, ALL Barlow Condensed 800 display
+//     headings / brand / hero / large primary CTA only.
+//   straight = everything else: body, subheadings, labels,
+//     numbers, names, tabs, secondary buttons.
+//   weights in design: 500/600/700/800 only — never 900.
+//   body sizes cluster 12.5-14.5px, labels 10.5-11px ls.16em,
+//   condensed straight 14/15/18px ls.06em, brand 24P/23L,
+//   page title 28P/24L italic, hero 36-52 italic lh.95.
+// Root cause of the mix: each view hand-wrote font shorthand
+// (793 declarations, 88 at weight 900, titles italic in some
+// views and straight in others, clamp/vw/em sizes). This sheet
+// is appended to arenaTheme (kept last in <head>) and wins by
+// element type, so a view cannot drift again. Sizes are only
+// forced where Claude fixes them (chrome/page title/brand);
+// hero/display sizes stay per-screen as drawn.
+export const TYPE_TOKENS = Object.freeze({
+    display: "'Barlow Condensed',sans-serif",
+    body: "'Barlow',system-ui,sans-serif",
+    title: "italic 800 28px/1 'Barlow Condensed',sans-serif",
+    titleLandscape: "italic 800 24px/1 'Barlow Condensed',sans-serif",
+    brand: "italic 800 24px/1 'Barlow Condensed',sans-serif",
+    hero: "italic 800 36px/0.95 'Barlow Condensed',sans-serif",
+    subheading: "800 18px/1.1 'Barlow Condensed',sans-serif",
+    bodyText: "500 14px/1.4 'Barlow',system-ui,sans-serif",
+    secondary: "500 12.5px/1.4 'Barlow',system-ui,sans-serif",
+    label: "700 11px/1 'Barlow',system-ui,sans-serif",
+    buttonPrimary: "italic 800 18px/1 'Barlow Condensed',sans-serif",
+    button: "800 15px/1 'Barlow Condensed',sans-serif",
+    number: "800 18px/1 'Barlow Condensed',sans-serif",
+});
+
+export const TYPOGRAPHY_CSS = `
+/* Step428 typography tokens (Claude design-139 measured) */
+:root{
+ --type-display:'Barlow Condensed',sans-serif;
+ --type-body:'Barlow',system-ui,sans-serif;
+ --type-title-size:28px; --type-brand-size:24px;
+ --type-sub-size:18px; --type-body-size:14px;
+ --type-secondary-size:12.5px; --type-label-size:11px;
+ --type-button-size:15px; --type-cta-size:18px;
+}
+@media (orientation:landscape) and (max-height:500px){
+ :root{--type-title-size:24px;--type-brand-size:23px}
+}
+/* DISPLAY: italic condensed 800 — headings, brand, hero */
+#app .px .h,#app [class*="__title"],#app [class*="-title"],
+#app [class*="__brand"],#app .pbrand,#app .px .big,
+#app .fh-h1,#app .fh-tile-t,#app h1,#app h2{
+ font-family:var(--type-display)!important;
+ font-style:italic!important;font-weight:800!important;
+ letter-spacing:.01em}
+#app .px .ptitle>.h{font-size:var(--type-title-size)!important;
+ line-height:1!important}
+#app .pbrand,#app [class*="__brand"]{
+ font-size:var(--type-brand-size)!important;line-height:1!important}
+/* Page titles: one size everywhere (auth/hero/result keep
+   their drawn display sizes via their own classes below) */
+#app .p3d-settings__title,#app .p3d-friends__title,
+#app .p3d-clubs__title,#app .p3d-rewards__title,
+#app .p3d-notifications__title,#app .p3d-admin__title,
+#app .p3d-coach__title,#app .p3d-fair__title,
+#app .p3d-deposit__title,#app .p3d-withdraw__title,
+#app .p3d-limits__title,#app .p3d-replays__title,
+#app .p3d-chat__title,#app .p3d-drawer__title,
+#app .p3d-chal__title,#app .p3d-tour__title{
+ font-size:var(--type-title-size)!important;line-height:1!important}
+/* SUBHEADING / CARD TITLE: straight condensed 800 */
+#app [class*="__subtitle"],#app [class*="__subheading"],
+#app .p3d-section__title{
+ font-family:var(--type-display)!important;
+ font-style:normal!important;font-weight:800!important;
+ font-size:var(--type-sub-size)!important;line-height:1.1!important;
+ letter-spacing:.02em}
+/* BODY: straight Barlow */
+#app .px .t,#app [class*="__sub"],#app [class*="__note"],
+#app [class*="__desc"],#app [class*="__hint"],#app p{
+ font-family:var(--type-body)!important;
+ font-style:normal!important}
+#app .px .t{font-size:var(--type-body-size)!important;
+ font-weight:500!important;line-height:1.4!important}
+/* LABEL / EYEBROW: straight Barlow 700, wide tracking */
+#app .px .lb,#app [class*="__label"],#app [class*="__eyebrow"]{
+ font-family:var(--type-body)!important;
+ font-style:normal!important;font-weight:700!important;
+ letter-spacing:.16em;text-transform:uppercase}
+/* BUTTONS: primary CTA italic, secondary/tabs straight */
+#app .px .b,#app .p3d-btn{
+ font-family:var(--type-display)!important;font-weight:800!important;
+ font-style:normal!important;letter-spacing:.06em;
+ text-transform:uppercase}
+#app .px .b.l,#app .px .b.xl,#app .p3d-btn--primary{
+ font-style:italic!important;letter-spacing:.01em}
+#app .px .sg button,#app .px .tb button{
+ font-family:var(--type-display)!important;font-weight:800!important;
+ font-style:normal!important;letter-spacing:.05em;
+ text-transform:uppercase}
+/* NAMES + NUMBERS: straight condensed 800, tabular */
+#app [class*="__name"],#app [class*="__amount"],
+#app [class*="__balance"],#app [class*="__count"],
+#app [class*="__score"],#app .px .am,#app .px .nm{
+ font-family:var(--type-display)!important;
+ font-style:normal!important;font-weight:800!important;
+ font-variant-numeric:tabular-nums}
+#app .px .nm{font-family:var(--type-body)!important;font-weight:700!important}
+/* Small label-titles are labels, not display headings */
+#app [class*="__fb-title"],#app [class*="__special-title"],
+#app [class*="__bestshot-title"],#app [class*="__prematch-title"],
+#app [class*="__ready-title"],#app [class*="__warn-title"],
+#app [class*="__ok-title"],#app [class*="__next-title"],
+#app [class*="__connection__title"],#app [class*="__groupcall__title"],
+#app [class*="__call__title"],#app [class*="__status-title"]{
+ font-style:normal!important}
+/* No weight above 800 anywhere (design max) */
+#app .px .b.xl,#app .px .bdg,#app .px .rk,#app .px .vs,
+#app .px .clock,#app .px .step>b{font-weight:800!important}
+`;
+export default TYPOGRAPHY_CSS;

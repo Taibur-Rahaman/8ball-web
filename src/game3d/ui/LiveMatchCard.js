@@ -84,16 +84,16 @@ const CSS = `
 .p3d-live-match__body { flex:1 1 auto; min-width:0; }
 .p3d-live-match__kicker { font:700 11px/1 var(--arena-font-body,system-ui,sans-serif);
   letter-spacing:.2em; color:var(--arena-lime,#C6FF5A); }
-.p3d-live-match__title { margin:5px 0 0; font:900 19px/1.15 var(--arena-font-display,system-ui,sans-serif);
+.p3d-live-match__title { margin:5px 0 0; font:800 19px/1.15 var(--arena-font-display,system-ui,sans-serif);
   letter-spacing:.02em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .p3d-live-match__sub { margin:4px 0 0; font:400 13px/1.4 var(--arena-font-body,system-ui,sans-serif);
   color:rgba(237,239,232,.74); }
-.p3d-live-match__clock { flex:0 0 auto; font:900 30px/1 var(--arena-font-display,system-ui,sans-serif);
+.p3d-live-match__clock { flex:0 0 auto; font:800 30px/1 var(--arena-font-display,system-ui,sans-serif);
   letter-spacing:.03em; color:var(--arena-lime,#C6FF5A); font-variant-numeric:tabular-nums; }
 .p3d-live-match__clock--urgent { color:var(--arena-gold,#F7D250); }
 .p3d-live-match__rejoin { flex:0 0 auto; min-height:48px; padding:0 22px; border:0;
   border-radius:12px; background:var(--arena-lime,#C6FF5A); color:#10160a;
-  font:900 16px/1 var(--arena-font-display,system-ui,sans-serif); letter-spacing:.06em;
+  font:800 16px/1 var(--arena-font-display,system-ui,sans-serif); letter-spacing:.06em;
   cursor:pointer; }
 .p3d-live-match__rejoin:disabled { opacity:.55; cursor:default; }
 /* Wave 26 match-reconnect: prototype cut card + clock ring. */

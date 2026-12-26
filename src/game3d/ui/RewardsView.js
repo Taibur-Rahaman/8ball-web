@@ -390,7 +390,8 @@ export default class RewardsView {
 
     /**
      * @param {object} options
-     * @param {object} options.rewardsClient - me / claimDaily / purchaseBoard
+     * @param {object} options.rewardsClient - me / claimDaily / purchaseBoard / equipBoard
+     * @param {Function} [options.onBoardEquipped] - (designId)
      * @param {Document} [options.document]
      * @param {Function} [options.setInterval] - wrapped, like CueShop's timers
      * @param {Function} [options.clearInterval]
@@ -401,6 +402,7 @@ export default class RewardsView {
 
         const {
             rewardsClient = null,
+            onBoardEquipped = null,
             onBack = null,
             balanceText = null,
             purchasesEnabled = false,
@@ -416,6 +418,7 @@ export default class RewardsView {
         } = options;
 
         this.rewardsClient = rewardsClient;
+        this.onBoardEquipped = onBoardEquipped;
         this.onBack = onBack;
         this.balanceText = typeof balanceText === "string"
             ? balanceText : null;
@@ -735,24 +738,39 @@ export default class RewardsView {
                         : design.source === "CONTEST"
                             ? "Contest winner — permanent"
                             : design.owned ? "Owned — permanent" : formatUsdt(design.priceUnits)));
+                // Step427 deep-QA: owned = USE / IN USE equip
+                // tap (was a disabled OWNED button, a dead end
+                // with no equip API behind it).
+                const inUse = design.equipped === true ||
+                    me.equippedBoard === design.id;
                 const action = this._el(
                     "button", "p3d-rewards__action" +
                     (design.owned ? " p3d-rewards__owned"
                         : !this.purchasesEnabled
                             ? " p3d-rewards__buy-soon"
                             : " p3d-rewards__claim"),
-                    design.owned ? "OWNED"
+                    design.owned
+                        ? (inUse ? "IN USE" : "USE")
                         : !this.purchasesEnabled
                             ? "BUY \u00b7 SOON"
                             : this.confirming === design.id
                                 ? "CONFIRM" : "BUY");
-                action.disabled = Boolean(design.owned ||
-                    this.busy || !this.purchasesEnabled);
+                action.disabled = Boolean(this.busy || inUse ||
+                    (!design.owned && !this.purchasesEnabled));
+                if (design.owned) {
+                    action.setAttribute("aria-label", inUse
+                        ? `${design.name} is in use`
+                        : `Use ${design.name} board skin`);
+                    action.setAttribute("aria-pressed",
+                        inUse ? "true" : "false");
+                }
                 if (!this.purchasesEnabled && !design.owned) {
                     action.setAttribute("aria-disabled", "true");
                 }
                 action.addEventListener("click", () =>
-                    this._buyBoard(design, action));
+                    design.owned
+                        ? this._equipBoard(design)
+                        : this._buyBoard(design, action));
                 card.appendChild(action);
                 grid.appendChild(card);
             }
@@ -799,6 +817,42 @@ export default class RewardsView {
         }
 
         this._say("Daily reward claimed!", "good");
+        await this.refresh();
+
+    }
+
+    async _equipBoard(design) {
+
+        if (this.busy || !this.rewardsClient ||
+                typeof this.rewardsClient.equipBoard !== "function") {
+            return;
+        }
+
+        this.busy = true;
+        this._render();
+
+        let result = null;
+
+        try {
+            result = await this.rewardsClient.equipBoard(design.id);
+        } catch {
+            result = null;
+        }
+
+        this.busy = false;
+
+        if (!result || result.ok === false) {
+            this._say("Could not use that board skin. " +
+                "Try again.", "bad");
+            await this.refresh();
+            return;
+        }
+
+        this._say(`${design.name} is now your board skin.`,
+            "good");
+        if (typeof this.onBoardEquipped === "function") {
+            this.onBoardEquipped(result.equipped || design.id);
+        }
         await this.refresh();
 
     }

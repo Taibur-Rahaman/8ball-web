@@ -27,6 +27,8 @@ const CSS = `
     flex: none; }
 .p3d-glossy-icon > svg { width: 100%; height: 100%;
     display: block; }
+.p3d-settings-gear > svg { width: 100%; height: 100%;
+    display: block; }
 `;
 
 /** Icon sequence: money -> alerts -> settings -> social -> play. */
@@ -200,6 +202,42 @@ export function paintIcon(element, name) {
     element.setAttribute &&
         element.setAttribute("aria-hidden", "true");
     return true;
+}
+
+/**
+ * Step427B I3: ONE settings gear everywhere - the white
+ * outline gear Sir approved on Home (issue 12), shared by
+ * Home, the subpage HUD, the lobby HUD and the Profile
+ * SETTINGS tile. (The glossy blue gear tile stays in the
+ * icon set for admin-art slots; headers no longer use it.)
+ */
+export const SETTINGS_GEAR_SVG =
+    '<svg viewBox="0 0 24 24" fill="none" ' +
+    'stroke="currentColor" stroke-width="1.8" ' +
+    'stroke-linecap="round" stroke-linejoin="round" ' +
+    'aria-hidden="true">' +
+    '<circle cx="12" cy="12" r="6.4"/><circle cx="12" cy="12" r="2.2"/>' +
+    '<path d="M12 2.8v2.8M12 18.4v2.8M2.8 12h2.8M18.4 12h2.8' +
+    'M5.5 5.5l2 2M16.5 16.5l2 2M18.5 5.5l-2 2M7.5 16.5l-2 2"/></svg>';
+
+/** The shared outline gear as a sized span. */
+export function settingsGearEl(doc, sizePx = 22) {
+    if (!doc || typeof doc.createElement !== "function") {
+        return null;
+    }
+    ensureStyle(doc);
+    const span = doc.createElement("span");
+    span.className = "p3d-settings-gear";
+    span.setAttribute?.("aria-hidden", "true");
+    span.setAttribute?.("data-icon", "settings-gear");
+    if (span.style) {
+        span.style.display = "inline-flex";
+        span.style.width = `${sizePx}px`;
+        span.style.height = `${sizePx}px`;
+        span.style.flex = "none";
+    }
+    span.innerHTML = SETTINGS_GEAR_SVG;
+    return span;
 }
 
 /** A sized glossy-icon span, drop-in for protoIcon boxes. */

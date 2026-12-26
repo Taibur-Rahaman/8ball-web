@@ -288,6 +288,28 @@ class FakeDb {
         }
 
         // ---- boards ----
+        // Step427: equipped board choice in users.preferences.
+        if (q.includes("boardDesign") && q.trimStart().startsWith("SELECT")) {
+            return { rows: [{
+                board_design: this.boardEquipped?.get(params[0]) ?? null
+            }], rowCount: 1 };
+        }
+        if (q.includes("boardDesign") && q.trimStart().startsWith("UPDATE")) {
+            const [userId, designId, isFree] = params;
+            const ownedRow = this.boardPurchases.has(
+                `${userId}|${designId}`);
+            const contestWin = [...this.contestEntries.values()]
+                .some((e) => e.status === "WINNER" &&
+                    `contest-${String(e.id).toLowerCase()
+                        .replace(/[^a-z0-9]/g, "").slice(0, 16)}`
+                        === designId);
+            if (!isFree && !ownedRow && !contestWin) {
+                return { rows: [], rowCount: 0 };
+            }
+            if (!this.boardEquipped) this.boardEquipped = new Map();
+            this.boardEquipped.set(userId, designId);
+            return { rows: [{ id: userId }], rowCount: 1 };
+        }
         if (q.includes("FROM board_design_purchases")) {
             const rows = [...this.boardPurchases.keys()]
                 .filter((key) => key.startsWith(`${params[0]}|`))
@@ -820,6 +842,43 @@ section("G. board designs: permanent purchase, contest, elite gift");
         loser.ok &&
         !afterLoser.designs.some((d) => d.name === "Plain Pine") &&
         afterLoser.designs.filter((d) => d.featured).length === 1);
+
+    // Step427 deep-QA: equip (USE) - owned only, list reflects it.
+    const equipOwned = await BoardDesignService.equip(db, ANN, "walnut");
+    const annBoards = await BoardDesignService.list(db, ANN);
+    check("G15 equip owned board; list marks it equipped",
+        equipOwned.ok && equipOwned.equipped === "walnut" &&
+        annBoards.equipped === "walnut" &&
+        annBoards.designs.find((d) => d.id === "walnut")
+            .equipped === true &&
+        annBoards.designs.filter((d) => d.equipped).length === 1,
+        JSON.stringify(equipOwned));
+    const equipUnowned = await BoardDesignService.equip(
+        db, BOB, "royal-gold-board");
+    check("G16 equip unowned board refused NOT_OWNED, choice stands",
+        !equipUnowned.ok && equipUnowned.error === "NOT_OWNED" &&
+        (await BoardDesignService.list(db, BOB)).equipped ===
+            "classic-green");
+    const equipContest = await BoardDesignService.equip(
+        db, BOB, winner.designId);
+    check("G17 contest winner equippable by every player",
+        equipContest.ok &&
+        (await BoardDesignService.list(db, BOB)).equipped ===
+            winner.designId);
+    const equipUnknown = await BoardDesignService.equip(
+        db, ANN, "contest-nope123");
+    const equipBad = await BoardDesignService.equip(
+        db, ANN, "not-a-board");
+    check("G18 unknown design refused UNKNOWN_DESIGN",
+        !equipUnknown.ok &&
+        equipUnknown.error === "UNKNOWN_DESIGN" &&
+        !equipBad.ok && equipBad.error === "UNKNOWN_DESIGN");
+    const equipFree = await BoardDesignService.equip(
+        db, ANN, "classic-green");
+    check("G19 free board equippable (back to venue table)",
+        equipFree.ok &&
+        (await BoardDesignService.list(db, ANN)).equipped ===
+            "classic-green");
 }
 
 section("H. wiring: migration, routes, client");

@@ -119,7 +119,9 @@ check("C1 unknown keys dropped, bad values null",
         haptics: null, allowWatch: false, leftHanded: null,
         bigBallNumbers: null, shotCelebrations: null,
         clockTick: null, alertChallenges: null,
-        alertKnockout: null
+        alertKnockout: null,
+        // Step427: equipped board design id.
+        boardDesign: null
     }));
 check("C2 non-object normalises to all null",
     normalizePreferences("portrait").orientation === null);

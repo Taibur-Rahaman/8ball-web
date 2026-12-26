@@ -84,7 +84,10 @@ check("15 ENTRY/WINNER GETS/SEATED, big JOIN, MY BRACKET",
     ko.includes("if (!featured) {") &&
     ko.includes("min-height:56px"));
 check("15 4/8/16 size tabs kept",
-    ko.includes("for (const size of [4, 8, 16])"));
+    // Step427B K1: real tablist tabs over [4, 8, 16].
+    ko.includes("const sizes = [4, 8, 16]") &&
+    ko.includes('"role", "tablist"') &&
+    ko.includes('"role", "tab"'));
 
 console.log(`Step420DLaneD: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

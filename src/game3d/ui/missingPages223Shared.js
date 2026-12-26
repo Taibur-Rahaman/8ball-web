@@ -37,7 +37,7 @@ const CSS = `
  clip:rect(0 0 0 0);white-space:nowrap}
 .mp-kicker{font:800 12px "Barlow Condensed",sans-serif;
  letter-spacing:.14em;color:#A6E23A;text-transform:uppercase}
-.mp-title{font:italic 900 34px/1.05 "Barlow Condensed",sans-serif;
+.mp-title{font:italic 800 34px/1.05 "Barlow Condensed",sans-serif;
  letter-spacing:.02em;text-transform:uppercase;margin:2px 0 0}
 .mp-sub{color:#A9B2A2;font-size:15px;line-height:1.45;margin:0}
 .mp-card{background:linear-gradient(180deg,#161F16,#0D120D);
@@ -56,7 +56,7 @@ const CSS = `
 .mp-value--gold{color:#F7D250}
 .mp-btn{min-height:52px;border-radius:12px;border:1px solid #283528;
  background:#0F150F;color:#EEF1E8;cursor:pointer;padding:10px 16px;
- font:900 17px "Barlow Condensed",sans-serif;letter-spacing:.07em;
+ font:800 17px "Barlow Condensed",sans-serif;letter-spacing:.07em;
  text-transform:uppercase;text-align:center}
 .mp-btn--lime{background:linear-gradient(180deg,#D9FF8C,#C6FF5A 45%,#A6E23A);
  color:#0A1205;border-color:#5E8A1C}
@@ -81,7 +81,7 @@ const CSS = `
 .mp-bonus img{width:54px;height:44px;object-fit:contain;flex:none}
 .mp-bonus .mp-bonus-words{flex:1;min-width:0;display:flex;
  flex-direction:column;gap:2px}
-.mp-bonus .mp-bonus-title{font:900 19px "Barlow Condensed",sans-serif;
+.mp-bonus .mp-bonus-title{font:800 19px "Barlow Condensed",sans-serif;
  letter-spacing:.04em;text-transform:uppercase}
 .mp-bonus .mp-btn{min-height:44px;padding:8px 14px;flex:none}
 .mp-hero{width:100%;border-radius:16px;border:1px solid #283528;
@@ -92,8 +92,8 @@ const CSS = `
  font:800 15px "Barlow Condensed",sans-serif;letter-spacing:.05em;
  min-width:0}
 .mp-seat .mp-seat-sub{font-size:11px;letter-spacing:.12em;color:#A9B2A2}
-.mp-vs{font:900 22px "Barlow Condensed",sans-serif;color:#A9B2A2}
-.mp-count{font:900 34px/1 "Barlow Condensed",sans-serif;color:#F7D250}
+.mp-vs{font:800 22px "Barlow Condensed",sans-serif;color:#A9B2A2}
+.mp-count{font:800 34px/1 "Barlow Condensed",sans-serif;color:#F7D250}
 .mp-tips{display:flex;flex-direction:column;gap:8px}
 .mp-tip{display:flex;gap:10px;align-items:baseline;font-size:15px}
 .mp-tip b{color:#C6FF5A;font-family:"Barlow Condensed",sans-serif;
@@ -125,7 +125,7 @@ const CSS = `
 .mp-level--on{border-color:#5E8A1C;background:#16220F}
 .mp-level-words{flex:1;min-width:0;display:flex;
  flex-direction:column;gap:2px}
-.mp-level-name{font:900 19px "Barlow Condensed",sans-serif;
+.mp-level-name{font:800 19px "Barlow Condensed",sans-serif;
  letter-spacing:.04em;text-transform:uppercase}
 .mp-level-dot{font-size:20px;flex:none}
 .mp-switch{width:52px;height:30px;border-radius:999px;flex:none;
@@ -223,7 +223,7 @@ const CSS = `
    the Final L artboards' shape (rounded green cards,
    lime #C6FF5A). Portrait rules above are untouched. */
 .mp-seat-ava{width:64px;height:64px;border-radius:50%;
- display:grid;place-items:center;font:900 24px
+ display:grid;place-items:center;font:800 24px
  "Barlow Condensed",sans-serif;color:#EEF1E8;
  background:radial-gradient(circle at 35% 30%,#2b3a22,#0d120d 72%);
  border:2px solid rgba(198,255,90,.55)}
@@ -350,7 +350,7 @@ const CSS = `
 .mp-btn:active,.mp-level:active,.mp-back:active{transform:scale(.96);transition-duration:.06s}
 .mp-card.mp-spin-hero{background:none;border:0;padding:0;align-items:center;text-align:center}
 .mp-spin-hero .mp-wheel{width:min(248px,64vw)}
-.mp-spin-headline{font:italic 900 28px/1.05 "Barlow Condensed",sans-serif;text-transform:uppercase}
+.mp-spin-headline{font:italic 800 28px/1.05 "Barlow Condensed",sans-serif;text-transform:uppercase}
 .mp-spin-hero .mp-btn{width:100%;min-height:54px;border-radius:14px;font-size:22px}
 .mp-odds-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .mp-odds-link{background:none;border:0;color:#C6FF5A;cursor:pointer;
@@ -359,7 +359,7 @@ const CSS = `
  align-items:center;gap:8px;border-radius:18px}
 .mp-practice-hero .mp-robot{width:min(168px,42vw);margin:0}
 .mp-practice-words{display:flex;flex-direction:column;gap:8px;min-width:0}
-.mp-practice-vs{font:italic 900 40px/.95 "Barlow Condensed",sans-serif;text-transform:uppercase}
+.mp-practice-vs{font:italic 800 40px/.95 "Barlow Condensed",sans-serif;text-transform:uppercase}
 .mp-tag--lime{background:#C6FF5A;color:#0A1205;border-color:#C6FF5A;border-radius:3px;transform:skewX(-8deg)}
 .mp-level-bars{display:flex;align-items:flex-end;gap:3px;flex:none;width:26px}
 .mp-level-bars i{display:block;width:6px;border-radius:2px;background:#3A4A3A}
@@ -542,16 +542,16 @@ const CSS = `
 .mp-count-sub{text-align:center;font-size:13px;color:#A9B2A2;margin-top:-4px}
 .mp-trust{display:flex;flex-direction:column;gap:6px;margin-top:4px}
 .mp-trust-line{display:flex;gap:8px;align-items:flex-start;margin:0;font-size:13px;line-height:1.4;color:#D8DCD2}
-.mp-check{color:#C6FF5A;font-weight:900;flex:none}
+.mp-check{color:#C6FF5A;font-weight:800;flex:none}
 .mp-incoming-actions{position:sticky;bottom:14px;z-index:3;gap:10px}
 .mp-incoming-actions .mp-btn{min-height:54px}
 .mp-incoming-actions .mp-btn--danger{flex:116 1 0}
 .mp-incoming-actions .mp-btn--lime{flex:232 1 0}
 .mp-wrap:has(.mp-incoming-seats){padding-bottom:24px}
 .mp-waiting-hero{align-items:center;text-align:center;gap:6px;padding:20px 16px}
-.mp-waiting-ava{width:72px;height:72px;border-radius:50%;display:grid;place-items:center;font:900 30px "Barlow Condensed",sans-serif;background:radial-gradient(circle at 35% 30%,#2b3a22,#0d120d 72%);border:2px solid rgba(198,255,90,.55)}
+.mp-waiting-ava{width:72px;height:72px;border-radius:50%;display:grid;place-items:center;font:800 30px "Barlow Condensed",sans-serif;background:radial-gradient(circle at 35% 30%,#2b3a22,#0d120d 72%);border:2px solid rgba(198,255,90,.55)}
 .mp-waiting-for{font-size:15px;color:#A9B2A2;margin-top:6px}
-.mp-waiting-who{font:900 30px/1.1 "Barlow Condensed",sans-serif}
+.mp-waiting-who{font:800 30px/1.1 "Barlow Condensed",sans-serif}
 .mp-waiting-count{font-size:64px}
 .mp-waiting-sub{font-size:13px;color:#A9B2A2}
 .mp-waiting-row{display:flex;gap:10px;align-items:flex-start;padding:6px 0}
@@ -840,7 +840,7 @@ button.mp-bal{font:700 15px/1 "Barlow",sans-serif}
 .mp-screen-practice .mp-wrap{padding:14px 16px 24px;gap:10px;
  min-height:0}
 .mp-screen-practice .mp-head{margin-top:0}
-.mp-screen-practice .mp-title{font:italic 900 30px/1.05
+.mp-screen-practice .mp-title{font:italic 800 30px/1.05
  "Barlow Condensed",sans-serif;text-transform:uppercase;
  letter-spacing:.02em}
 .mp-screen-practice .mp-practice-hero{padding:14px}

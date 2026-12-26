@@ -395,8 +395,14 @@ export class LossCareView extends BaseView {
             this.backButton = back;
             head.appendChild(back);
         }
-        head.appendChild(this._el("span", "ms-loss-pill",
-            tier ? `${tier.name} · 1v1` : "1v1"));
+        const lossPill = this._el("span", "ms-loss-pill");
+        if (tier) {
+            lossPill.appendChild(this._el("span", null,
+                `${tier.name} · `));
+        }
+        lossPill.appendChild(
+            this._el("span", "ms-mode", "1v1"));
+        head.appendChild(lossPill);
         head.appendChild(this._el("h1", "ms-title ms-loss-title",
             who ? `${who} won this one` : "That one got away"));
         head.appendChild(this._el("p", "ms-sub ms-loss-sub",

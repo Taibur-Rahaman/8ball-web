@@ -71,7 +71,7 @@ const CSS = `
   border-bottom:1px solid rgba(255,255,255,.08); }
 .p3d-fair__kicker { font:700 11px/1 var(--arena-font-body,system-ui,sans-serif); letter-spacing:.2em;
   color:var(--arena-lime,#C6FF5A); }
-.p3d-fair__title { margin:6px 0 0; font:900 26px/1 var(--arena-font-display,system-ui,sans-serif); letter-spacing:.02em; }
+.p3d-fair__title { margin:6px 0 0; font:800 26px/1 var(--arena-font-display,system-ui,sans-serif); letter-spacing:.02em; }
 .p3d-fair__close { flex:0 0 auto; width:44px; height:44px; border:1px solid rgba(237,239,232,.18);
   background:transparent; color:inherit; font:700 20px/1 system-ui,sans-serif; cursor:pointer;
   clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px); }
@@ -82,10 +82,10 @@ const CSS = `
   clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px); }
 .p3d-fair__shield { flex:0 0 auto; width:52px; height:52px; display:grid; place-items:center;
   border:1px solid rgba(198,255,90,.5); color:var(--arena-lime,#C6FF5A);
-  font:900 24px/1 var(--arena-font-display,system-ui,sans-serif);
+  font:800 24px/1 var(--arena-font-display,system-ui,sans-serif);
   clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px); }
 .p3d-fair__hero-words { display:flex; flex-direction:column; gap:6px; min-width:0; }
-.p3d-fair__hero-h { margin:0; font:900 30px/1.02 var(--arena-font-display,system-ui,sans-serif);
+.p3d-fair__hero-h { margin:0; font:800 30px/1.02 var(--arena-font-display,system-ui,sans-serif);
   letter-spacing:.01em; text-transform:uppercase; }
 .p3d-fair__hero-p { margin:0; font-size:13.5px; line-height:1.5; color:rgba(237,239,232,.78); }
 .p3d-fair__grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:10px; }
@@ -126,7 +126,7 @@ const CSS = `
 .p3d-fair__icon { display:grid; place-items:center;
   width:38px; height:38px; border-radius:12px;
   border:1px solid rgba(198,255,90,.45); color:#c6ff5a;
-  font:900 18px/1 var(--arena-font-display,system-ui,sans-serif);
+  font:800 18px/1 var(--arena-font-display,system-ui,sans-serif);
   margin-bottom:10px; }
 .p3d-fair__sum { border-radius:12px; background:#0d120d; }
 @media (min-width:700px) {

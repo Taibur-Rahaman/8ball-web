@@ -253,7 +253,7 @@ const CSS = `
 .px .p3d-cues .b353-cue-preview { font-size:10.5px;
     letter-spacing:.14em; font-weight:800; opacity:.75; }
 .px .p3d-cues .b353-cue-hero-name { font-size:26px;
-    font-weight:900; font-style:italic; line-height:1.05;
+    font-weight:800; font-style:italic; line-height:1.05;
     text-transform:uppercase; }
 .px .p3d-cues .b353-cue-hero-sub { font-size:12.5px;
     opacity:.85; }
@@ -379,7 +379,7 @@ const CSS = `
 .px .p3d-cues .b355c-cuebuy-note { display:flex; gap:8px;
     font-size:13px; line-height:1.4; color:#d8dcd2; }
 .px .p3d-cues .b355c-cuebuy-note i { color:#c6ff5a;
-    font-style:normal; font-weight:900; flex:none; }
+    font-style:normal; font-weight:800; flex:none; }
 .px .p3d-cues .b355c-cuebuy-buy { min-height:50px;
     border-radius:14px; border:1px solid #f7d250;
     background:linear-gradient(180deg,#ffe27a,#f7d250);
@@ -445,6 +445,25 @@ const CSS = `
 .px .p3d-cues .b353-cue-art--skin{display:flex;align-items:center;background:none}
 .px .p3d-cues .b353-cue-hero-canvas{width:100%;height:auto;display:block}
 
+/* Step427B C1/C2: hero is a real preview door (tap =
+   buy sheet / equip / earned-how, never dead); each row's
+   picture+name is a Preview button feeding the hero. */
+.px .p3d-cues .b353-cue-hero{cursor:pointer}
+.px .p3d-cues .b353-cue-hero:focus-visible,
+.px .p3d-cues .p3d-cue__preview-btn:focus-visible{
+ outline:2px solid #c6ff5a;outline-offset:2px}
+.px .p3d-cues .b353-cue-artwrap{min-height:52px;
+ display:flex;flex-direction:column;justify-content:center}
+.px .p3d-cues .p3d-cue__preview-btn{grid-column:1/span 2;
+ display:grid;grid-template-columns:150px minmax(0,1fr);
+ column-gap:12px;align-items:center;background:none;
+ border:0;padding:0;margin:0;color:inherit;font:inherit;
+ text-align:left;cursor:pointer;min-width:0;min-height:44px}
+.px .p3d-cues .p3d-cue--previewing{
+ border-color:rgba(198,255,90,.65)}
+@media (max-width:560px){
+.px .p3d-cues .p3d-cue__preview-btn{
+ grid-template-columns:118px minmax(0,1fr);column-gap:9px}}
 `;
 
 function ensureStyle(doc) {
@@ -575,6 +594,11 @@ export default class CueShop {
         // Step426D item18: cue tapped in the list previews
         // in the top PREVIEW card (design); null = Doomsday.
         this.topPreviewId = null;
+        // Step427B C2: cue shown in the top preview hero.
+        // Null = design default (Doomsday edition).
+        this.heroSkinId = null;
+        this.heroEl = null;
+        this.previewButtons = {};
 
         /** True while a purchase or a choice is on its way. */
         this.busy = false;
@@ -736,6 +760,7 @@ export default class CueShop {
         if (!this.purchasesEnabled) {
             // Step421D1: preview door - the sheet is
             // viewable, its confirm stays disabled SOON.
+            this.heroSkinId = skin.id;
             this.previewSkin = skin;
             this._say("");
             this._render();
@@ -931,6 +956,7 @@ export default class CueShop {
     /** Step426D item18: tap a cue -> top PREVIEW card. */
     _previewTop(skin) {
         this.topPreviewId = skin ? skin.id : null;
+        this.heroSkinId = this.topPreviewId;
         this._say("");
         this._render();
         try {
@@ -942,6 +968,79 @@ export default class CueShop {
                 hero.scrollIntoView({ block: "nearest" });
             }
         } catch { /* preview already rendered */ }
+    }
+
+    /** The Doomsday edition stub when the server sends none. */
+    _doomStub() {
+        return {
+            id: "doomsday", name: "Doomsday",
+            priceUnits: null, owned: false, earned: null,
+            sub: "Obsidian with lava cracks."
+        };
+    }
+
+    /** Step427B C2: the cue the top hero previews. */
+    _heroSkin(doomSkin) {
+        if (this.heroSkinId) {
+            const picked = this.skins.find(
+                (x) => x.id === this.heroSkinId);
+            if (picked) return picked;
+        }
+        return doomSkin || this._doomStub();
+    }
+
+    /**
+     * Step427B C2: row Preview - update the hero only.
+     * Never equips, never buys, whatever the cue's state.
+     */
+    previewCue(skinId) {
+        const skin = this.skins.find((x) => x.id === skinId);
+        if (!skin) return;
+        this.heroSkinId = skin.id;
+        this.topPreviewId = skin.id;
+        this._say("");
+        this._render();
+        const btn = this.previewButtons[skin.id];
+        if (btn && typeof btn.focus === "function") {
+            btn.focus();
+        }
+    }
+
+    /**
+     * Step427B C1: tapping the hero preview itself.
+     * Unowned -> BUY THIS CUE? sheet (BUY\u00b7SOON disabled
+     * while money is OFF); owned -> equip; equipped ->
+     * state line; earned -> how it is earned. Never dead.
+     */
+    async _heroTap(heroSkin) {
+        if (this.busy) return;
+        if (heroSkin.equipped) {
+            this._say(`Playing with ${heroSkin.name}.`, "good");
+            this._render();
+            return;
+        }
+        if (heroSkin.owned) {
+            await this.press(heroSkin.id);
+            if (this.heroEl &&
+                    typeof this.heroEl.focus === "function") {
+                this.heroEl.focus();
+            }
+            return;
+        }
+        if (heroSkin.earned) {
+            this._say(earnedHow(heroSkin.earned));
+            this._render();
+            return;
+        }
+        const inCatalogue = this.skins.some(
+            (x) => x.id === heroSkin.id);
+        if (!this.purchasesEnabled || !inCatalogue) {
+            this.previewSkin = heroSkin;
+            this._say("");
+            this._render();
+            return;
+        }
+        await this.press(heroSkin.id);
     }
 
     _render() {
@@ -959,6 +1058,7 @@ export default class CueShop {
         }
 
         this.buttons = {};
+        this.previewButtons = {};
 
         if (this.state === "loading" || this.state === "idle" ||
                 this.state === "error") {
@@ -1011,45 +1111,76 @@ export default class CueShop {
         const doomSkin = this.skins.find(
             (x) => x.id === "doomsday") || null;
         const cueArt = slotUrl("cue-sprite-sheet-large");
+        // Step427B C1/C2: hero previews the picked cue
+        // (default Doomsday) and tapping it is the same
+        // preview door as the edition row / action pill.
+        const heroSkin = this._heroSkin(doomSkin);
+        const heroState = heroSkin.equipped ? "in-use"
+            : heroSkin.owned ? "owned"
+            : heroSkin.earned ? "earned" : "shop";
         const hero = el("div", "cut b353-cue-hero");
-        const topSkin = this.topPreviewId
-            ? this.skins.find((x) => x.id === this.topPreviewId)
-            : null;
+        hero.setAttribute("role", "button");
+        hero.setAttribute("tabindex", "0");
+        hero.tabIndex = 0;
+        hero.setAttribute("aria-label",
+            `Preview ${heroSkin.name}`);
+        hero.setAttribute("data-hero-skin", heroSkin.id);
+        hero.setAttribute("data-hero-state", heroState);
+        hero.addEventListener("click",
+            () => this._heroTap(heroSkin));
+        hero.addEventListener("keydown", (event) => {
+            if (event && (event.key === "Enter" ||
+                    event.key === " " ||
+                    event.key === "Spacebar")) {
+                if (typeof event.preventDefault ===
+                        "function") {
+                    event.preventDefault();
+                }
+                this._heroTap(heroSkin);
+            }
+        });
+        this.heroEl = hero;
         const heroTop = el("div", "b353-cue-hero-top");
         const heroHead = el("div", "b353-cue-edition-text");
+        const heroSub = heroSkin.id === "doomsday"
+            ? "Obsidian with lava cracks, carbon shaft"
+            : heroSkin.equipped
+                ? "In use on your table"
+                : heroSkin.owned
+                    ? "Owned - tap the preview to use it"
+                    : heroSkin.earned
+                        ? earnedLabel(heroSkin.earned)
+                        : heroSkin.sub ||
+                            "Looks only, like every cue";
         heroHead.append(
             el("span", "b353-cue-preview", "PREVIEW"),
-            el("span", "b353-cue-hero-name",
-                topSkin ? topSkin.name : "Doomsday"),
-            el("span", "b353-cue-hero-sub",
-                topSkin
-                    ? (topSkin.equipped ? "In use now"
-                        : topSkin.owned ? "Yours - tap USE to equip"
-                        : topSkin.earned
-                            ? earnedHow(topSkin.earned)
-                            : "Looks only - buying opens soon")
-                    : "Obsidian with lava cracks, carbon shaft"));
+            el("span", "b353-cue-hero-name", heroSkin.name),
+            el("span", "b353-cue-hero-sub", heroSub));
         heroTop.appendChild(heroHead);
         heroTop.appendChild(el("span", "b353-cue-soon-pill",
-            topSkin
-                ? (topSkin.equipped ? "IN USE"
-                    : topSkin.owned ? "OWNED"
-                    : topSkin.earned ? "EARNED"
-                    : topSkin.priceUnits !== null
-                        ? `${formatUsdt(topSkin.priceUnits)} \u00b7 SOON`
-                        : "SOON")
-                : (doomSkin && !doomSkin.owned &&
-                    doomSkin.priceUnits !== null
-                    ? formatUsdt(doomSkin.priceUnits) : "SOON")));
+            heroSkin.equipped ? "IN USE"
+                : heroSkin.owned ? "YOURS"
+                : heroSkin.earned ? "LOCKED"
+                : heroSkin.priceUnits !== null &&
+                    heroSkin.priceUnits !== undefined
+                    ? (this.purchasesEnabled
+                        ? formatUsdt(heroSkin.priceUnits)
+                        : `${formatUsdt(heroSkin.priceUnits)} \u00b7 SOON`)
+                    : "SOON"));
         hero.appendChild(heroTop);
-        if (topSkin) {
-            hero.appendChild(this._heroArt(topSkin));
+        if (heroSkin.id !== "doomsday") {
+            hero.appendChild(this._heroArt(heroSkin));
         } else if (cueArt) {
             const art = el("div", "b353-cue-art");
             art.style.backgroundImage =
                 "url(\"" + cueArt + "\")";
             art.setAttribute("aria-hidden", "true");
             hero.appendChild(art);
+        } else {
+            const artWrap = el("div", "b353-cue-artwrap");
+            artWrap.setAttribute("aria-hidden", "true");
+            artWrap.appendChild(this._picture(heroSkin, true));
+            hero.appendChild(artWrap);
         }
         hero.appendChild(el("span", "b353-cue-looks",
             "Looks only. Every cue hits with the same " +
@@ -1112,12 +1243,9 @@ export default class CueShop {
                 soon.setAttribute("aria-label",
                     "Preview buying Doomsday - buying soon");
                 soon.addEventListener("click", () => {
-                    this.previewSkin = doomSkin || {
-                        id: "doomsday", name: "Doomsday",
-                        priceUnits: null, owned: false,
-                        earned: null,
-                        sub: "Obsidian with lava cracks."
-                    };
+                    this.heroSkinId = "doomsday";
+                    this.previewSkin =
+                        doomSkin || this._doomStub();
                     this._say("");
                     this._render();
                 });
@@ -1130,9 +1258,15 @@ export default class CueShop {
                     event.target !== edition &&
                     typeof event.target.closest === "function" &&
                     event.target.closest("button")) return;
-            // Step426D item18: row tap previews Doomsday
-            // in the top card; BUY-SOON button opens sheet.
-            this._previewTop(doomSkin);
+            this.topPreviewId = "doomsday";
+            this.heroSkinId = "doomsday";
+            if (!this.purchasesEnabled &&
+                    !(doomSkin && doomSkin.owned)) {
+                this.previewSkin =
+                    doomSkin || this._doomStub();
+            }
+            this._say("");
+            this._render();
         });
         leftCol.appendChild(edition);
         if (typeof this.onSeeAvatar === "function") {
@@ -1180,13 +1314,32 @@ export default class CueShop {
 
             const premium = skin.priceUnits !== null &&
                 skin.priceUnits >= PREMIUM_FROM_UNITS;
+            const previewing = heroSkin.id === skin.id &&
+                this.heroSkinId === skin.id;
             const card = el("div", "cut pad c p3d-cue" +
                 (skin.equipped ? " on p3d-cue--equipped" : "") +
+                (previewing ? " p3d-cue--previewing" : "") +
                 (premium ? " gd p3d-cue--premium" : ""));
             setVar(card, "--g", ".7em");
             card.style.width = "100%";
 
-            card.appendChild(this._picture(skin));
+            // Step427B C2: picture+name = Preview button
+            // feeding the hero (owned included - previewing
+            // never equips; the pill keeps USE/BUY/HOW).
+            const previewBtn = el("button",
+                "p3d-cue__preview-btn");
+            previewBtn.type = "button";
+            previewBtn.setAttribute("aria-label",
+                `Preview ${skin.name}`);
+            previewBtn.setAttribute("aria-pressed",
+                previewing ? "true" : "false");
+            previewBtn.setAttribute("data-preview-skin",
+                skin.id);
+            previewBtn.addEventListener("click",
+                () => this.previewCue(skin.id));
+            this.previewButtons[skin.id] = previewBtn;
+            previewBtn.appendChild(this._picture(skin));
+            card.appendChild(previewBtn);
 
             // Step353 batch5: design row = art | name+sub
             // | price pill (62.5x44). The pill IS the buy
@@ -1206,7 +1359,7 @@ export default class CueShop {
                 mid.appendChild(el("span",
                     "p3d-cue__sub", subText));
             }
-            card.appendChild(mid);
+            previewBtn.appendChild(mid);
 
             const row = el("span", "r sb p3d-cue__row");
 

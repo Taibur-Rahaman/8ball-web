@@ -113,7 +113,7 @@ const CSS = `
     letter-spacing: 0.08em; color: #A3AC9C;
 }
 .px.p3d-watchresult .p3d-watchresult__title {
-    font: 900 clamp(36px, 6vw, 56px)/0.95
+    font: 800 clamp(36px, 6vw, 56px)/0.95
         "Barlow Condensed", sans-serif;
     font-style: normal; text-transform: uppercase;
     text-shadow: 0 1px 0 #9BE22D, 0 2px 0 #78B81C, 0 3px 0 #4F7D12;

@@ -401,7 +401,7 @@ const CSS = `
 .px .p3d-wallet__filter .sg button { min-height:44px;
   font-size:11px; letter-spacing:.08em; }
 .px .p3d-wallet__total { font-size:56px; line-height:1;
-  font-weight:900; }
+  font-weight:800; }
 .px .p3d-wallet__total-unit { font-size:26px;
   font-weight:800; margin-left:8px; }
 .px .p3d-wallet__limits { min-width:44px; min-height:44px;

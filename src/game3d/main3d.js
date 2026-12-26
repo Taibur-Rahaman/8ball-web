@@ -479,6 +479,33 @@ function syncCueToTurn() {
 
 }
 
+/**
+ * Equipped board design (Step427 deep-QA): the server's word
+ * (rewards/me equippedBoard, ownership-checked there) tints
+ * the table on this player's side. Until it answers the
+ * venue table stands.
+ */
+let equippedBoard = null;
+
+function applyBoardDesign(designId) {
+
+    if (typeof designId !== "string" || !designId) {
+        return;
+    }
+
+    equippedBoard = designId;
+
+    try {
+        if (pool && typeof pool.applyBoardDesign === "function") {
+            pool.applyBoardDesign(designId);
+        }
+    } catch (error) {
+        console.error("[board] skin failed:",
+            error && error.message);
+    }
+
+}
+
 /** Asks the server which cue this player uses. Never throws. */
 function refreshEquippedCue() {
 
@@ -985,6 +1012,13 @@ function applyEffectivePreferences(options = {}) {
     if (gameplay && gameplay.hud &&
         typeof gameplay.hud.setCelebrationMode === "function") {
         gameplay.hud.setCelebrationMode(
+            effectivePreferences.shotCelebrations);
+    }
+    // Step427A: the pocket burst obeys the same setting.
+    if (gameplay && gameplay.pocketFlash &&
+        typeof gameplay.pocketFlash.setCelebrationMode ===
+            "function") {
+        gameplay.pocketFlash.setCelebrationMode(
             effectivePreferences.shotCelebrations);
     }
     if (gameplay &&
@@ -2942,15 +2976,19 @@ async function startEngine(container) {
             // vibration switch drives this same object.
             const haptics = new Haptics();
             gameHaptics = haptics;
-            // Step420C (Sir issue 6, superseding the 2026-12-07
-            // no-ring call): a pot gets a SMALL burst at the pocket
-            // itself (PocketFlash ring 300ms + 12-dot burst 600ms);
-            // the big centre banner is gone for ordinary pots and
-            // kept only for big moments (HudModel level >= 2).
+            // Step420C (Sir issue 6): a pot gets a SMALL burst at
+            // the pocket itself; the big centre banner is gone
+            // for ordinary pots (HudModel level >= 2 kept).
+            // Step427A: the burst hangs off PocketController's
+            // drop-start onPocket (GameplayScene._wire), scratch
+            // included - ImpactListener only heard the drop END
+            // (mesh already hidden, cue ball never in the set),
+            // so it no longer carries the visual.
+            gameplay.pocketFlash =
+                new PocketFlash({ scene: pool.scene });
             gameplay.impacts = new ImpactListener({
                 sound: gameSound,
-                haptics,
-                effects: new PocketFlash({ scene: pool.scene })
+                haptics
             });
 
             // Every button in the lobby and the menus: a soft click
@@ -3867,6 +3905,8 @@ async function boot() {
                     // this repaints the cue and re-reads the balance.
                     cuesClient: CuesClient,
                     onCueEquipped: (skinId) => applyCueSkin(skinId),
+                    onBoardEquipped: (designId) =>
+                        applyBoardDesign(designId),
                     onCuePurchased: () => lobbyView.refreshBalance(),
                     // Rewards (2026-12-12, plan §12/§13): Coins, daily
                     // rewards, temporary skins, board designs. The view
@@ -5003,6 +5043,18 @@ async function boot() {
         // card (same shape as Affiliate). Entry has no
         // refresh() call, so viewState.onChange preloads on
         // VIEW.SETTINGS and the lobby idle-prefetches it.
+        // Step427B S2: masked account email for the
+        // Settings ACCOUNT row (first char + bullets +
+        // domain; raw address never reaches the view).
+        const maskSettingsEmail = (email) => {
+            if (typeof email !== "string") return null;
+            const at = email.indexOf("@");
+            if (at < 1 || at === email.length - 1) {
+                return null;
+            }
+            return email[0] + "\u2022".repeat(5) +
+                email.slice(at);
+        };
         settingsView = createLazyView({
             // Its Back button was visible in the eager build
             // (not in the menu-replaces-back loop), so the
@@ -5012,6 +5064,8 @@ async function boot() {
                 const { default: SettingsView } =
                     await import("./ui/SettingsView.js");
                 return new SettingsView({
+            accountEmailMasked:
+                maskSettingsEmail(knownEmail),
             onChange: (patch) => changePreference(patch),
             onWallet: trustWallet,
             onNotifications: trustNotifications,
@@ -5148,6 +5202,8 @@ async function boot() {
                     rewardsClient: RewardsClient,
                     profileClient: ProfileClient,
                     onCueEquipped: (skinId) => applyCueSkin(skinId),
+                    onBoardEquipped: (designId) =>
+                        applyBoardDesign(designId),
                     onCuePurchased: () => lobbyView.refreshBalance(),
                     onAvatarChanged: (avatar) => { myAvatar = avatar; },
                     // Step 214 (86/87): locked avatar -> SOON buy page.
@@ -5184,6 +5240,9 @@ async function boot() {
         // was opened from, selection kept either way.
         let venuesReturnToChoose = false;
         let venuesActivityTimer = null;
+        // Step427A: sequence guard + has-answer for keep-last.
+        let venuesActivitySeq = 0;
+        let venuesActivityHasAnswer = false;
         const stopVenuesActivity = () => {
             if (venuesActivityTimer) {
                 clearInterval(venuesActivityTimer);
@@ -5192,21 +5251,31 @@ async function boot() {
         };
         const refreshVenuesActivity = () => {
             // Real crowd counts, same server feed the lobby
-            // polls; a failure clears to dash, never a
-            // remembered crowd.
+            // polls. Step427A: sequence-guarded (entry fetch +
+            // interval tick can no longer land out of order)
+            // and a failure KEEPS the last answer instead of
+            // blinking the cards to dash; dash only before the
+            // first answer. (The page's own refreshActivity,
+            // used on mode/filter change, has the same rules.)
+            const seq = ++venuesActivitySeq;
             return LobbyClient.getActivity()
                 .then((r) => {
+                    if (seq !== venuesActivitySeq) return;
                     if (r && r.ok &&
                             Array.isArray(r.tables)) {
+                        venuesActivityHasAnswer = true;
                         venuesView.setActivity(r.tables);
                         protoMatchmaking.setActivity(
                             Number.isInteger(r.online)
                                 ? r.online : null);
-                    } else {
+                    } else if (!venuesActivityHasAnswer) {
                         venuesView.setActivity(null);
                     }
                 }).catch(() => {
-                    venuesView.setActivity(null);
+                    if (seq !== venuesActivitySeq) return;
+                    if (!venuesActivityHasAnswer) {
+                        venuesView.setActivity(null);
+                    }
                 });
         };
         const venuesView = createLazyView({
@@ -6494,6 +6563,11 @@ async function boot() {
                     // Wave 25 COLLECT wheel state, same read.
                     lobbyView.setRewardsState(
                         r && r.ok ? r : null);
+                    // Step427: equipped board skin, same read.
+                    if (r && r.ok &&
+                            typeof r.equippedBoard === "string") {
+                        applyBoardDesign(r.equippedBoard);
+                    }
                 }).catch(() => {});
             ProfileClient.getMyProfile()
                 .then((r) => {
@@ -6563,6 +6637,25 @@ async function boot() {
                         }
                     }
                 }).catch(() => {});
+            // Step427B S2: real muted/blocked count for
+            // Settings, same throttled feed, only once the
+            // settings view exists. Failure keeps unknown
+            // (no invented count).
+            if (settingsView && settingsView.loadedView &&
+                    typeof settingsView.loadedView
+                        .setAccountInfo === "function") {
+                ChatClient.listBlocks()
+                    .then((r) => {
+                        if (r && r.ok &&
+                                Array.isArray(r.blocks)) {
+                            settingsView.loadedView
+                                .setAccountInfo({
+                                    mutedCount:
+                                        r.blocks.length
+                                });
+                        }
+                    }).catch(() => {});
+            }
             // Wave 25 left league panel, same throttled feed.
             LeagueClient.getLeague()
                 .then((r) => {
@@ -7007,6 +7100,14 @@ async function boot() {
                     ? user.email : null;
                 knownEmailVerified = user.emailVerified;
                 walletPanel.setEmailVerified(user.emailVerified);
+                if (settingsView && settingsView.loadedView &&
+                        typeof settingsView.loadedView
+                            .setAccountInfo === "function") {
+                    settingsView.loadedView.setAccountInfo({
+                        accountEmailMasked:
+                            maskSettingsEmail(knownEmail)
+                    });
+                }
             }
         });
 

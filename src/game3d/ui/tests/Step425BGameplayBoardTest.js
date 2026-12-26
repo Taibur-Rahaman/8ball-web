@@ -37,11 +37,13 @@ check("2 EXIT plain label, no arrow glyph",
     !hud.includes("\\u21aa EXIT"));
 check("3 portrait strip below chat bubble row (top126)",
     arena.includes(".p3d-strip{top:calc(126px"));
-check("4 landscape card group label visible, extras hidden",
-    arena.includes(".p3d-player__row{display:flex;position:absolute;right:10px;bottom:5px}") &&
-    arena.includes(".p3d-player__balls,#app .px.p3d-hud .p3d-player__eight{display:none}"));
+// Step427A: row bottom 3 (card h42), chip rack shown,
+// fine-aim left follows budgeted safe-area (env0 = 20px).
+check("4 landscape card group label + chips visible",
+    arena.includes(".p3d-player__row{display:flex;position:absolute;right:10px;bottom:3px}") &&
+    arena.includes(".p3d-player__chips{display:flex!important"));
 check("5 landscape fine-aim clear of phrases (bottom74)",
-    arena.includes(".p3d-fineaim{left:20px;bottom:74px;height:88px}"));
+    arena.includes(".p3d-fineaim{left:calc(20px + min(env(safe-area-inset-left,0px),30px));bottom:74px;height:88px}"));
 check("6 watching portrait cards match small-card height 68",
     arena.includes("#app.p3d-watching .px.p3d-hud .p3d-player{height:68px!important}") &&
     !arena.includes("p3d-watching .px.p3d-hud .p3d-player{height:92px"));

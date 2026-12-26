@@ -42,6 +42,7 @@ const TEXT = "var(--arena-text, #EDEFE8)";
 const DISPLAY = "var(--arena-font-display)";
 const BODY = "var(--arena-font-body)";
 const MONO = "var(--arena-font-mono)";
+import { TYPOGRAPHY_CSS } from "./arenaTypography.js";
 
 export const ARENA_THEME_CSS = `
 /* Step 291 (2026-12-22): board/friends/profile/wallet/tour header + landscape-gate dead rules removed; provably selector-only in production, no dynamic construction. */
@@ -98,7 +99,7 @@ textarea:focus-visible, [role="button"]:focus-visible,
 .p3d-btn--danger:hover { background: rgba(255,122,122,0.12); filter: none; }
 .p3d-hud__exit { background: rgba(7,9,6,0.85); color: ${TEXT}; border: 1px solid rgba(255,255,255,0.14); box-shadow: none; padding: 10px 14px; }
 .p3d-hud__exit:hover { background: rgba(7,9,6,0.95); border-color: rgba(255,122,122,0.5); color: #FF9A9A; }
-.p3d-exit__title { font: 900 22px/1 ${DISPLAY}; letter-spacing: 0.04em; color: ${TEXT}; }
+.p3d-exit__title { font: 800 22px/1 ${DISPLAY}; letter-spacing: 0.04em; color: ${TEXT}; }
 .p3d-exit__stake { color: ${GOLD}; font-family: ${DISPLAY}; }
 
 .p3d-over {
@@ -177,7 +178,7 @@ textarea:focus-visible, [role="button"]:focus-visible,
     width: 40px; height: 40px; padding: 0; border-radius: 50%; font-size: 0;
     display: inline-grid; place-items: center;
 }
-.p3d-lobby__wallet > .p3d-btn::before { content: "+"; font: 900 24px/1 ${DISPLAY}; color: #0B0F05; }
+.p3d-lobby__wallet > .p3d-btn::before { content: "+"; font: 800 24px/1 ${DISPLAY}; color: #0B0F05; }
 /* Deposits off (live sweep 2026-12-15): the disabled button was
    squeezed into the same 40px circle with font-size:0 hiding
    "DEPOSIT SOON" and the "+" painted near-black on the dark
@@ -194,7 +195,7 @@ textarea:focus-visible, [role="button"]:focus-visible,
 
 .p3d-lobby__hero { text-align: center; padding: 12px 0 10px; }
 .p3d-lobby__logo {
-    font: 900 clamp(34px, 5vw, 56px)/0.95 ${DISPLAY}; letter-spacing: 0.02em;
+    font: 800 clamp(34px, 5vw, 56px)/0.95 ${DISPLAY}; letter-spacing: 0.02em;
     color: ${TEXT};
     background: linear-gradient(180deg, #FFFFFF 0%, #B9BDB3 100%);
     -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
@@ -490,7 +491,7 @@ textarea:focus-visible, [role="button"]:focus-visible,
     background: ${CARD1}; border: 1px solid rgba(198,255,90,0.18); border-radius: 18px;
 }
 
-.p3d-wallet__total { font: 900 clamp(36px, 5vw, 48px)/1 ${DISPLAY}; color: ${GOLD}; }
+.p3d-wallet__total { font: 800 clamp(36px, 5vw, 48px)/1 ${DISPLAY}; color: ${GOLD}; }
 .p3d-wallet__actions { display: flex; gap: 10px; }
 .p3d-wallet__action {
     flex: 1 1 0; display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 8px;
@@ -514,7 +515,7 @@ textarea:focus-visible, [role="button"]:focus-visible,
 
 /* deposit view */
 .p3d-deposit { background: ${CARD1}; border-color: rgba(198,255,90,0.18); border-radius: 18px; color: ${TEXT}; }
-.p3d-deposit__title { font: 900 24px/1 ${DISPLAY}; }
+.p3d-deposit__title { font: 800 24px/1 ${DISPLAY}; }
 .p3d-deposit__amount { color: ${GOLD}; font-family: ${DISPLAY}; }
 .p3d-deposit__chip { background: ${CARD2}; border: 1px solid rgba(198,255,90,0.25); color: ${TEXT}; border-radius: 999px; }
 .p3d-deposit__chip[aria-pressed="true"] {
@@ -559,7 +560,7 @@ textarea:focus-visible, [role="button"]:focus-visible,
 /* ============ RESULT ============ */
 .p3d-result { color: ${TEXT}; }
 .p3d-result__eyebrow { color: rgba(237,239,232,0.5); font: 700 11px/1 ${BODY}; letter-spacing: 0.2em; }
-.p3d-result__verdict { font: 900 clamp(40px, 6vw, 64px)/1 ${DISPLAY}; letter-spacing: 0.02em; }
+.p3d-result__verdict { font: 800 clamp(40px, 6vw, 64px)/1 ${DISPLAY}; letter-spacing: 0.02em; }
 .p3d-result__verdict--win { color: ${LIME}; text-shadow: 0 0 30px rgba(198,255,90,0.35); }
 .p3d-result__verdict--loss { color: #FF7A7A; }
 .p3d-result__vs { font: 700 13px/1.3 ${BODY}; color: rgba(237,239,232,0.7); }
@@ -599,7 +600,7 @@ textarea:focus-visible, [role="button"]:focus-visible,
 .p3d-turnclock--urgent { border-color: #FF7A7A; }
 .p3d-turnclock--urgent .p3d-turnclock__value { color: #FF7A7A; }
 .p3d-banner { background: rgba(7, 9, 6, 0.9); border: 1px solid rgba(255,255,255,0.1); border-radius: 14px; backdrop-filter: blur(8px); }
-.p3d-banner__title { font: 900 22px/1 ${DISPLAY}; letter-spacing: 0.04em; }
+.p3d-banner__title { font: 800 22px/1 ${DISPLAY}; letter-spacing: 0.04em; }
 .p3d-banner--good .p3d-banner__title { color: ${LIME}; }
 .p3d-banner--bad .p3d-banner__title { color: #FF7A7A; }
 .p3d-banner__detail { color: rgba(237,239,232,0.7); font: 500 12px/1.3 ${BODY}; }
@@ -767,7 +768,7 @@ textarea:focus-visible, [role="button"]:focus-visible,
         height: 34px; min-height: 34px; padding: 0 11px 0 8px; border-radius: 10px;
         display: inline-flex; align-items: center; gap: 5px;
         border: 1px solid #3a2a2a; background: rgba(14,10,10,0.92); color: #FF7A75;
-        font: italic 900 16px/1 ${DISPLAY}; letter-spacing: 0.02em;
+        font: italic 800 16px/1 ${DISPLAY}; letter-spacing: 0.02em;
     }
     .p3d-hud .p3d-sound {
         top: calc(max(6px, env(safe-area-inset-top)) + 62px); right: 8px;
@@ -916,7 +917,7 @@ textarea:focus-visible, [role="button"]:focus-visible,
         width: 84px; height: 34px; min-height: 34px; padding: 0; border-radius: 10px;
         display: inline-flex; align-items: center; justify-content: center; gap: 5px;
         border: 1px solid #3a2a2a; background: rgba(14,10,10,0.92); color: #FF7A75;
-        font: italic 900 15px/1 ${DISPLAY}; letter-spacing: 0.02em;
+        font: italic 800 15px/1 ${DISPLAY}; letter-spacing: 0.02em;
     }
     .p3d-hud .p3d-sound {
         top: 6px; right: max(6px, env(safe-area-inset-right)); left: auto;
@@ -979,7 +980,7 @@ textarea:focus-visible, [role="button"]:focus-visible,
 
 /* "Create an account" and "Sign in" were 23px tall: a finger needs more. */
 .p3d-login__link { display: inline-block; padding: 10px 6px; margin: -10px -6px; }
-.p3d-over__winner { font: 900 clamp(28px, 4vw, 40px)/1 ${DISPLAY}; color: ${LIME}; text-align: center; letter-spacing: 0.02em; }
+.p3d-over__winner { font: 800 clamp(28px, 4vw, 40px)/1 ${DISPLAY}; color: ${LIME}; text-align: center; letter-spacing: 0.02em; }
 .p3d-login__form { gap: 10px; }
 .p3d-login__form .p3d-btn { width: 100%; min-height: 50px; font-size: 16px; margin-top: 4px; }
 .p3d-over__reason { color: rgba(237,239,232,0.7); }
@@ -1228,13 +1229,13 @@ textarea:focus-visible, [role="button"]:focus-visible,
 .p3d-lobby__mode-count {
     order: 0; position: absolute; top: 9px; left: 10px;
     padding: 3px 8px; border-radius: 999px;
-    font: 900 11px/1.3 ${DISPLAY}; letter-spacing: 0.08em;
+    font: 800 11px/1.3 ${DISPLAY}; letter-spacing: 0.08em;
     color: #0B0F05; background: rgb(var(--mode));
     -webkit-background-clip: border-box; background-clip: border-box; -webkit-text-fill-color: #0B0F05;
 }
 .p3d-lobby__mode-info { order: 2; display: flex; flex-direction: column; gap: 2px; align-items: flex-start; text-align: left; min-width: 0; max-width: 100%; }
 .p3d-lobby__mode-prize {
-    font: 900 clamp(22px, 6.4vw, 30px)/1 ${DISPLAY}; letter-spacing: 0.01em; white-space: nowrap;
+    font: 800 clamp(22px, 6.4vw, 30px)/1 ${DISPLAY}; letter-spacing: 0.01em; white-space: nowrap;
     color: #fff; text-shadow: 0 0 18px rgba(var(--mode), 0.55);
 }
 .p3d-lobby__mode-name { color: rgb(var(--mode)); font: 800 12px/1.15 ${DISPLAY}; letter-spacing: 0.06em; }
@@ -1312,7 +1313,7 @@ textarea:focus-visible, [role="button"]:focus-visible,
 /* the name and its line sit on the picture's dark foot */
 .p3d-lobby__track .p3d-room__name {
     grid-area: preview; align-self: end; z-index: 2; margin: 0 16px 34px;
-    font: 900 clamp(24px, 7vw, 32px)/1 ${DISPLAY}; letter-spacing: 0.04em; color: #fff;
+    font: 800 clamp(24px, 7vw, 32px)/1 ${DISPLAY}; letter-spacing: 0.04em; color: #fff;
     text-shadow: 0 2px 14px rgba(0,0,0,0.9);
 }
 .p3d-lobby__track .p3d-room__subtitle {
@@ -1326,7 +1327,7 @@ textarea:focus-visible, [role="button"]:focus-visible,
 .p3d-lobby__track .p3d-room__prize {
     display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 6px;
     min-height: 64px; padding: 10px 12px; border-radius: 14px; align-self: stretch;
-    font: 900 clamp(20px, 5.6vw, 26px)/1 ${DISPLAY}; white-space: nowrap;
+    font: 800 clamp(20px, 5.6vw, 26px)/1 ${DISPLAY}; white-space: nowrap;
 }
 .p3d-lobby__track .p3d-room__fee {
     grid-area: fee; margin: 0 0 0 14px;
@@ -1640,7 +1641,7 @@ button.p3d-board__tab.p3d-board__tab--current { cursor: default; }
     .ms-page:not(:has(.ms-topbar)) .ms-head::before,
     .mp-page:not(:has(.mp-topbar)) .mp-head::before {
         content: "8BALLX"; flex: 1 0 100%;
-        font: italic 900 24px/1 var(--arena-font-display);
+        font: italic 800 24px/1 var(--arena-font-display);
         letter-spacing: 0.04em; color: #EEF1E8; }
     .ms-wrap, .mp-wrap { padding-top: 14px; }
 }
@@ -1669,7 +1670,7 @@ button.p3d-board__tab.p3d-board__tab--current { cursor: default; }
     .p3d-clubs .pt { flex-wrap: wrap; row-gap: 4px; }
     .p3d-clubs .pt::before {
         content: "8BALLX"; flex: 1 0 100%;
-        font: italic 900 22px/1 var(--arena-font-display);
+        font: italic 800 22px/1 var(--arena-font-display);
         letter-spacing: 0.04em; color: #EEF1E8; }
 }
 /* ============================================================
@@ -2295,9 +2296,12 @@ html,body{background:radial-gradient(90% 34% at 50% -4%,rgba(255,214,140,.11),rg
       into the 84px landscape columns to match hudSafeArea
       insets P{118,24,74,8} L{36,84,4,84}; right portrait
       controls ride over the rail. No space gaps at 420x912 /
-      912x420 (measured in step420C-summary.md). */
+      912x420. Step427A: env() offsets are BUDGETED (top 14,
+      bottom 8, landscape sides 30) matching hudSafeArea
+      DEVICE_INSET_BUDGET, so iPhone insets no longer shrink
+      the table / reopen the gaps. */
 @media (orientation:portrait) and (max-width:700px){
- #app .px.p3d-hud .p3d-hud__players{top:calc(8px + env(safe-area-inset-top,0px))!important;left:8px!important;right:8px!important;gap:6px!important}
+ #app .px.p3d-hud .p3d-hud__players{top:calc(8px + min(env(safe-area-inset-top,0px),14px))!important;left:8px!important;right:8px!important;gap:6px!important}
  #app .px.p3d-hud .p3d-player{height:68px!important;padding:5px 8px!important;grid-template-columns:32px minmax(0,1fr);grid-template-rows:16px 12px 12px 15px;row-gap:1px;column-gap:6px;border-radius:12px!important}
  #app .px.p3d-hud .p3d-player:last-child{grid-template-columns:minmax(0,1fr) 32px}
  #app .px.p3d-hud .p3d-player__avatar{width:32px;height:32px;font-size:11px}
@@ -2305,46 +2309,48 @@ html,body{background:radial-gradient(90% 34% at 50% -4%,rgba(255,214,140,.11),rg
  #app .px.p3d-hud .p3d-player__status{font-size:10px;line-height:12px;margin-top:0}
  #app .px.p3d-hud .p3d-player__group{font-size:10px}
  #app .px.p3d-hud .p3d-chip{width:15px;height:15px;flex:0 0 15px;font-size:7.5px}
- #app .px.p3d-hud button.p3d-btn.p3d-hud__exit{top:calc(82px + env(safe-area-inset-top,0px))!important;left:8px!important;height:38px!important;min-height:38px}
- #app .px.p3d-hud .p3d-hud__rotate{top:calc(82px + env(safe-area-inset-top,0px))!important;right:54px}
- #app .px.p3d-hud .p3d-hud__phrases{top:calc(82px + env(safe-area-inset-top,0px))!important;right:8px!important;width:38px!important;height:38px!important}
- #app .p3d-emote__bubble{top:calc(84px + env(safe-area-inset-top,0px));left:86px;right:100px;height:34px}
- #app .px.p3d-hud .p3d-strip{top:calc(126px + env(safe-area-inset-top,0px));left:86px!important;right:100px!important;height:34px}
- #app .px.p3d-hud .p3d-hud__prize{top:calc(184px + env(safe-area-inset-top,0px));right:6px;width:52px;height:48px}
+ #app .px.p3d-hud button.p3d-btn.p3d-hud__exit{top:calc(82px + min(env(safe-area-inset-top,0px),14px))!important;left:8px!important;height:38px!important;min-height:38px}
+ #app .px.p3d-hud .p3d-hud__rotate{top:calc(82px + min(env(safe-area-inset-top,0px),14px))!important;right:54px}
+ #app .px.p3d-hud .p3d-hud__phrases{top:calc(82px + min(env(safe-area-inset-top,0px),14px))!important;right:8px!important;width:38px!important;height:38px!important}
+ #app .p3d-emote__bubble{top:calc(84px + min(env(safe-area-inset-top,0px),14px));left:86px;right:100px;height:34px}
+ #app .px.p3d-hud .p3d-strip{top:calc(126px + min(env(safe-area-inset-top,0px),14px));left:86px!important;right:100px!important;height:34px}
+ #app .px.p3d-hud .p3d-hud__prize{top:calc(184px + min(env(safe-area-inset-top,0px),14px));right:6px;width:52px;height:48px}
  #app .px.p3d-hud .p3d-practice-tag{display:none}
- #app .px.p3d-hud .p3d-sound{top:auto;bottom:calc(62px + env(safe-area-inset-bottom,0px));left:8px;width:30px;height:30px}
- #app .px.p3d-english{top:calc(242px + env(safe-area-inset-top,0px));right:10px;width:44px;height:44px}
- #app .px.p3d-power__label{top:calc(296px + env(safe-area-inset-top,0px));right:4px;width:52px}
- #app .px.p3d-power{top:calc(316px + env(safe-area-inset-top,0px));right:18px;height:min(240px,calc(100dvh - 560px));min-height:100px}
- #app .p3d-fineaim{right:12px;bottom:calc(150px + env(safe-area-inset-bottom,0px));height:92px}
- #app .px.p3d-shoot{right:64px;bottom:calc(62px + env(safe-area-inset-bottom,0px));width:58px;min-width:58px;height:40px}
- #app .px.p3d-call__called{left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));height:48px}
- #app .px.p3d-english .p3d-english__presets{right:62px;top:calc(242px + env(safe-area-inset-top,0px))}
- #app .p3d-emote{top:calc(126px + env(safe-area-inset-top,0px));right:8px}
+ #app .px.p3d-hud .p3d-sound{top:auto;bottom:calc(62px + min(env(safe-area-inset-bottom,0px),8px));left:8px;width:30px;height:30px}
+ #app .px.p3d-english{top:calc(242px + min(env(safe-area-inset-top,0px),14px));right:10px;width:44px;height:44px}
+ #app .px.p3d-power__label{top:calc(296px + min(env(safe-area-inset-top,0px),14px));right:4px;width:52px}
+ #app .px.p3d-power{top:calc(316px + min(env(safe-area-inset-top,0px),14px));right:18px;height:min(240px,calc(100dvh - 560px));min-height:100px}
+ #app .p3d-fineaim{right:12px;bottom:calc(150px + min(env(safe-area-inset-bottom,0px),8px));height:92px}
+ #app .px.p3d-shoot{right:64px;bottom:calc(62px + min(env(safe-area-inset-bottom,0px),8px));width:58px;min-width:58px;height:40px}
+ #app .px.p3d-call__called{left:8px;right:8px;bottom:calc(8px + min(env(safe-area-inset-bottom,0px),8px));height:48px}
+ #app .px.p3d-english .p3d-english__presets{right:62px;top:calc(242px + min(env(safe-area-inset-top,0px),14px))}
+ #app .p3d-emote{top:calc(126px + min(env(safe-area-inset-top,0px),14px));right:8px}
 }
 @media (orientation:landscape) and (max-height:520px){
- #app .px.p3d-hud .p3d-hud__players{top:6px;left:8px;right:8px}
- #app .px.p3d-hud .p3d-player{height:48px;padding:4px 10px 4px 42px;width:252px;max-width:252px}
- #app .px.p3d-hud .p3d-player__row{display:flex;position:absolute;right:10px;bottom:5px}
+ #app .px.p3d-hud .p3d-hud__players{top:0;left:calc(8px + min(env(safe-area-inset-left,0px),30px));right:calc(8px + min(env(safe-area-inset-right,0px),30px))}
+ /* Step427A: card 48->42 at top:0 ends 42 vs table top 36 -
+    6px over the rail, not 18; chip rack explicitly shown. */
+ #app .px.p3d-hud .p3d-player{height:42px;padding:3px 10px 3px 42px;width:252px;max-width:252px;grid-template-rows:16px 15px;row-gap:1px}
+ #app .px.p3d-hud .p3d-player__row{display:flex;position:absolute;right:10px;bottom:3px}
  #app .px.p3d-hud .p3d-player:last-child .p3d-player__row{right:auto;left:10px}
- #app .px.p3d-hud .p3d-player__balls,#app .px.p3d-hud .p3d-player__eight{display:none}
+ #app .px.p3d-hud .p3d-player__chips{display:flex!important;gap:2px;align-self:center}
  #app .px.p3d-hud .p3d-player__group{font-size:10px;letter-spacing:.04em}
  #app .px.p3d-hud .p3d-player__name{max-width:140px}
  #app .px.p3d-hud .p3d-practice-tag{display:none!important}
  #app .px.p3d-hud .p3d-player:last-child{padding:4px 42px 4px 10px;width:264px;max-width:264px}
- #app .px.p3d-hud .p3d-player__avatar{width:32px;height:32px;left:5px;top:7px;font-size:11px}
+ #app .px.p3d-hud .p3d-player__avatar{width:32px;height:32px;left:5px;top:5px;font-size:11px}
  #app .px.p3d-hud .p3d-player:last-child .p3d-player__avatar{left:auto;right:5px}
  #app .px.p3d-hud .p3d-chip{width:15px;height:15px;flex-basis:15px;font-size:7.5px}
- #app .px.p3d-hud button.p3d-btn.p3d-hud__exit{top:60px!important;left:8px!important;width:68px;height:36px!important;min-height:36px}
- #app .px.p3d-hud .p3d-hud__rotate{top:102px;left:20px!important;width:44px;height:36px}
- #app .px.p3d-english{left:20px;top:144px;width:44px;height:44px}
- #app .p3d-fineaim{left:20px;bottom:74px;height:88px}
- #app .px.p3d-hud .p3d-hud__phrases{left:20px!important;bottom:8px!important;width:44px!important;height:38px!important}
- #app .px.p3d-hud .p3d-hud__prize{top:60px;right:10px;width:60px;height:48px}
- #app .px.p3d-power__label{top:116px;left:auto;right:6px;width:72px}
- #app .px.p3d-power{top:136px;right:26px;width:28px;height:min(190px,calc(100dvh - 230px));min-height:70px}
- #app .px.p3d-shoot{right:10px;bottom:8px;width:64px;min-width:64px;height:42px}
- #app .px.p3d-english .p3d-english__presets{left:72px;top:144px}
+ #app .px.p3d-hud button.p3d-btn.p3d-hud__exit{top:52px!important;left:calc(8px + min(env(safe-area-inset-left,0px),30px))!important;width:68px;height:36px!important;min-height:36px}
+ #app .px.p3d-hud .p3d-hud__rotate{top:94px;left:calc(20px + min(env(safe-area-inset-left,0px),30px))!important;width:44px;height:36px}
+ #app .px.p3d-english{left:calc(20px + min(env(safe-area-inset-left,0px),30px));top:136px;width:44px;height:44px}
+ #app .p3d-fineaim{left:calc(20px + min(env(safe-area-inset-left,0px),30px));bottom:74px;height:88px}
+ #app .px.p3d-hud .p3d-hud__phrases{left:calc(20px + min(env(safe-area-inset-left,0px),30px))!important;bottom:8px!important;width:44px!important;height:38px!important}
+ #app .px.p3d-hud .p3d-hud__prize{top:52px;right:calc(10px + min(env(safe-area-inset-right,0px),30px));width:60px;height:48px}
+ #app .px.p3d-power__label{top:108px;left:auto;right:calc(6px + min(env(safe-area-inset-right,0px),30px));width:72px}
+ #app .px.p3d-power{top:128px;right:calc(26px + min(env(safe-area-inset-right,0px),30px));width:28px;height:min(190px,calc(100dvh - 230px));min-height:70px}
+ #app .px.p3d-shoot{right:calc(10px + min(env(safe-area-inset-right,0px),30px));bottom:8px;width:64px;min-width:64px;height:42px}
+ #app .px.p3d-english .p3d-english__presets{left:calc(72px + min(env(safe-area-inset-left,0px),30px));top:136px}
  #app .px.p3d-hud .p3d-sound{top:8px;left:calc(50% - 17px)}
 }
 /* Step421B1 (FinalWatchingP/L): ball racks stay in the
@@ -2356,9 +2362,9 @@ html,body{background:radial-gradient(90% 34% at 50% -4%,rgba(255,214,140,.11),rg
  #app.p3d-watching .px.p3d-hud .p3d-player__row{display:flex!important}
  #app.p3d-watching .px.p3d-hud .p3d-player__chips{display:flex!important}
  #app.p3d-watching .px.p3d-hud .p3d-hud__players .p3d-turnclock{display:none}
- #app.p3d-watching .px.p3d-hud .p3d-spectator{top:calc(84px + env(safe-area-inset-top,0px));left:10px;right:10px;max-width:none;justify-content:center}
- #app.p3d-watching .px.p3d-hud button.p3d-btn.p3d-hud__exit{top:calc(132px + env(safe-area-inset-top,0px))!important;right:62px;width:76px}
- #app.p3d-watching .px.p3d-hud .p3d-sound{top:calc(132px + env(safe-area-inset-top,0px));left:auto;right:10px;width:44px;height:46px}
+ #app.p3d-watching .px.p3d-hud .p3d-spectator{top:calc(84px + min(env(safe-area-inset-top,0px),14px));left:10px;right:10px;max-width:none;justify-content:center}
+ #app.p3d-watching .px.p3d-hud button.p3d-btn.p3d-hud__exit{top:calc(132px + min(env(safe-area-inset-top,0px),14px))!important;right:62px;width:76px}
+ #app.p3d-watching .px.p3d-hud .p3d-sound{top:calc(132px + min(env(safe-area-inset-top,0px),14px));left:auto;right:10px;width:44px;height:46px}
  #app.p3d-watching .px.p3d-hud .p3d-hud__rotate{display:none!important}
 }
 @media (orientation:landscape) and (max-height:520px){
@@ -2383,6 +2389,7 @@ html,body{background:radial-gradient(90% 34% at 50% -4%,rgba(255,214,140,.11),rg
  #app .px.p3d-power{top:calc(330px + env(safe-area-inset-top,0px));height:min(220px,calc(100dvh - 574px))}
 }
 
+${TYPOGRAPHY_CSS}
 `;
 
 let observed = null;

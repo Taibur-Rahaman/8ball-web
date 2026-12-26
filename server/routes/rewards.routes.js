@@ -9,6 +9,7 @@
 //   POST /api/rewards/skins/:skinId/rent  rent a temp skin w/ Coins
 //   GET  /api/rewards/boards              board catalog + contest
 //   POST /api/rewards/boards/:id/purchase buy a permanent board (USDT)
+//   POST /api/rewards/boards/:id/equip    play with a board you own
 //   POST /api/rewards/boards/contest      submit a contest design
 //   POST /api/rewards/boards/contest/:entryId/vote
 //
@@ -50,6 +51,7 @@ import { mysteryBoxOdds } from "../config/badges.js";
 const STATUS = Object.freeze({
     UNKNOWN_SKIN: 404,
     UNKNOWN_DESIGN: 404,
+    NOT_OWNED: 403,
     UNKNOWN_ENTRY: 404,
     ALREADY_OWNED: 409,
     ALREADY_CLAIMED: 409,
@@ -174,6 +176,7 @@ export function createRewardsRouter({
             lastClaim: daily.lastClaim,
             temporarySkins: temp.ok ? temp.skins : [],
             boards: boards.ok ? boards.designs : [],
+            equippedBoard: boards.ok ? boards.equipped : null,
             bestShotPrize: prize.ok ? prize.prize : null
         };
 
@@ -295,6 +298,12 @@ export function createRewardsRouter({
             db, req.userId, req.params.designId);
 
     }));
+
+    // Step427 deep-QA: equip an owned board design. No money
+    // boundary - ownership is judged in the service, and the
+    // choice is a look only (cloth/rail tints on your side).
+    router.post("/boards/:designId/equip", ...writes, guarded((req) =>
+        BoardDesignService.equip(db, req.userId, req.params.designId)));
 
     // Partner promo purchase (plan §8), as in cues.routes.
     router.post("/boards/:designId/purchase-promo", ...writes, guarded((req) =>

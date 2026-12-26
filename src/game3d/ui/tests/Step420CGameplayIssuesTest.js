@@ -33,7 +33,7 @@ console.log("\nSTEP420C GAMEPLAY ISSUES 6,7,8,9,10,17\n");
         buildShotMessage({ ...base, lastShotPotted: [4, 5] }).level === 2 &&
         buildShotMessage({ ...base, lastShotPotted: [4], lastShotKind: "bank" }).title === "BANK SHOT" &&
         buildShotMessage({ ...base, lastShotPotted: [8], breakAndRun: true }).level === 4);
-    check("6c small burst timing/count", FLASH_MS === 300 && BURST_MS === 600 && BURST_COUNT === 12);
+    check("6c small burst timing/count (Step427A: 450ms)", FLASH_MS === 300 && BURST_MS === 450 && BURST_COUNT === 12);
     const scene = { objects: [], add(o) { this.objects.push(o); }, remove(o) { this.objects = this.objects.filter((x) => x !== o); } };
     let cb = null;
     const flash = new PocketFlash({ scene, raf: (fn) => { cb = fn; }, reducedMotion: () => false });
@@ -44,7 +44,7 @@ console.log("\nSTEP420C GAMEPLAY ISSUES 6,7,8,9,10,17\n");
         Math.abs(made.burst.geometry.attributes.position.getX(0) - hole.x) < 1e-6);
     cb(0); cb(BURST_MS);
     check("6e burst cleans up", scene.objects.length === 0 && flash.active.length === 0);
-    check("6f wired in main3d", /effects: new PocketFlash\(\{ scene: pool\.scene \}\)/.test(read("../../main3d.js")));
+    check("6f wired in main3d (Step427A drop-start, not impacts)", /gameplay\.pocketFlash =\s*new PocketFlash\(\{ scene: pool\.scene \}\)/.test(read("../../main3d.js")) && !/effects: new PocketFlash/.test(read("../../main3d.js")));
 }
 
 // 7: no target ring aiming; called pocket server kept; placing hidden
@@ -64,12 +64,14 @@ console.log("\nSTEP420C GAMEPLAY ISSUES 6,7,8,9,10,17\n");
 
 // 8: bot/MODEL shoots only after 2200ms popup ends
 {
-    check("8a gate maths: 520+hold >= 2200", CALL_PREVIEW_MS === 2200 &&
-        AIM_SWEEP_MS + aimHoldMs(AIM_SWEEP_MS, AIM_HOLD_MS, true) >= 2200 &&
-        aimHoldMs(AIM_SWEEP_MS, AIM_HOLD_MS, true) === 1680);
-    check("8b no preview: old timing kept", aimHoldMs(520, 320, false) === 320);
+    // Step427A: actual sweep elapsed is 512 (33 steps, first
+    // immediate), so hold is 1720 and fire is >=2232 (2200+32 margin) for
+    // preview AND no-preview shots alike.
+    check("8a gate maths: elapsed 512+hold >= 2200", CALL_PREVIEW_MS === 2200 &&
+        aimHoldMs(AIM_SWEEP_MS, AIM_HOLD_MS, true) === 1720);
+    check("8b no preview: same 2232 floor (Step427A+margin)", aimHoldMs(520, 320, false) === 1720);
     check("8c both bot paths gated",
-        read("../../bots/BotMatch.js").includes("aimHoldMs(AIM_SWEEP_MS, AIM_HOLD_MS, previewShown)") &&
+        read("../../bots/BotMatch.js").includes("aimHoldRemainingMs(aimStartedAt, this.now(),") &&
         read("../../practice/PracticeMatch.js").includes("aimHoldMs(sweepMs,"));
 }
 
@@ -103,8 +105,8 @@ function frame(width, height) {
         block.includes("height:68px!important") &&
         block.includes(".p3d-player__avatar{width:32px;height:32px") &&
         block.includes(".p3d-chip{width:15px;height:15px;flex:0 0 15px"));
-    check("9b landscape avatar32 chip15 compact card",
-        block.includes("height:48px") &&
+    check("9b landscape avatar32 chip15 compact card (Step427A h42)",
+        block.includes("height:42px") &&
         (block.match(/width:32px;height:32px/g) || []).length >= 2);
     check("17a insets P/L", PORTRAIT_INSETS.top === 118 && PORTRAIT_INSETS.right === 24 &&
         PORTRAIT_INSETS.bottom === 74 && PORTRAIT_INSETS.left === 8 && LANDSCAPE_COLUMN === 84);

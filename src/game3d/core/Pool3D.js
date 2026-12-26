@@ -37,6 +37,30 @@ import {
 // the rails are not flush against the viewport edge.
 const VIEW_MARGIN = 1.4;
 
+// Step427 deep-QA: equipped board-design tints (catalog ids
+// from server/config/rewards.js BOARD_DESIGNS). Tints multiply
+// the neutral grain/cloth maps, same rule as venue tints.
+// classic-green is the venue table itself (no entry); contest
+// designs have no artwork yet (no entry, venue table stands).
+export const BOARD_DESIGN_TINTS = Object.freeze({
+    walnut: Object.freeze({
+        rail: 0x8a6844, cabinet: 0x75552f,
+        frame: 0x66482a, insert: 0x9a7a52
+    }),
+    mahogany: Object.freeze({
+        rail: 0x7a3428, cabinet: 0x652a20,
+        frame: 0x55231b, insert: 0x8f4636
+    }),
+    "midnight-blue": Object.freeze({
+        cloth: 0x1d4e79, cushion: 0x163d61
+    }),
+    "royal-gold-board": Object.freeze({
+        cloth: 0x14532d, cushion: 0x0f4023,
+        rail: 0x8a6d2f, cabinet: 0x755c28,
+        frame: 0x664f22, insert: 0xa8893f, brass: 0xd4af37
+    })
+});
+
 // The camera-to-table distance the venues' fog numbers were authored
 // at. See _syncFog().
 const FOG_REFERENCE_DISTANCE = 10.5;
@@ -242,6 +266,10 @@ export default class Pool3D {
         this.renderer.setPixelRatio(
             Math.min(window.devicePixelRatio, 1.5)
         );
+
+        // Step427A: cue tail is clipped at the rail limit
+        // (CueController3D clip plane), not axis-scaled.
+        this.renderer.localClippingEnabled = true;
 
         this.renderer.shadowMap.enabled = true;
         this.renderer.shadowMap.type =
@@ -646,6 +674,50 @@ export default class Pool3D {
      * @param {string} environmentId
      * @returns {object} the environment that was applied
      */
+    /**
+     * Equipped board design (Step427 deep-QA): the player's own
+     * cloth/rail tints, applied AFTER the venue environment so
+     * a bought board actually shows on their side of the match
+     * (the shop copy has always promised exactly that). A look
+     * only. classic-green / contest designs carry no tint map
+     * (contest art does not exist yet) and leave the venue's
+     * table as it is - honest, never a fake repaint.
+     */
+    applyBoardDesign(designId) {
+
+        this.boardDesign = typeof designId === "string"
+            ? designId : null;
+        this._applyBoardDesignTints();
+        return this.boardDesign;
+
+    }
+
+    _applyBoardDesignTints() {
+
+        const m = this.table && this.table.materials;
+        const tint = BOARD_DESIGN_TINTS[this.boardDesign];
+
+        if (!m || !tint) {
+            return;
+        }
+
+        const set = (material, hex) => {
+            if (material && hex !== undefined) {
+                material.color.setHex(hex);
+            }
+        };
+
+        set(m.cloth, tint.cloth);
+        set(m.cushion, tint.cushion);
+        set(m.railWood, tint.rail);
+        set(m.cabinetWood, tint.cabinet);
+        set(m.frameWood, tint.frame);
+        set(m.insertWood, tint.insert);
+        set(m.brass, tint.brass);
+        this.markShadowMapDirty();
+
+    }
+
     applyEnvironment(environmentId) {
 
         const env = findEnvironment(environmentId);
@@ -687,6 +759,11 @@ export default class Pool3D {
             this.table.applyRailSkin(env);
 
         }
+
+        // Step427: the player's equipped board design tints
+        // over the venue's, last, so USE in the shop is visible
+        // in the match (venue still owns room/lighting/decor).
+        this._applyBoardDesignTints();
 
         // Decor visibility / materials may have changed under
         // the shadow map; refresh it once on the next frame.

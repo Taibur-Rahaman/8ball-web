@@ -1027,6 +1027,8 @@ export const protoPopupScreens = {
                     // Step420A: player count is shared state,
                     // so All Venues opens in the same mode.
                     this.ctx.setFormat?.(+v);
+                    // Step427A: mode change refetches counts.
+                    this.ctx.refreshActivity?.();
                     this.refresh();
                 }),
         ], { style: { "--g": ".5em" },
@@ -1133,6 +1135,9 @@ export const protoPopupScreens = {
             // a swipe/dot/arrow pick is the lobby selection
             // immediately, not a popup-local copy.
             this.ctx.setVenue?.(target);
+            // Step427A: swipe/dot/arrow refetches counts, so
+            // the venue landed on is not a poll cycle stale.
+            this.ctx.refreshActivity?.();
             entry.local.pendingFocus = focus;
             const track = entry.local.trackEl;
             if (slide && !reduced && track && track.style) {
@@ -3012,7 +3017,6 @@ export const protoPopupScreens = {
             return row;
         };
         const whoSection = this.el("div", "c p3d-nc-who", [
-            this.el("span", "lb", "1 · Who"),
             protoSeg(doc,
                 [["friend", "A friend"], ["anyone", "Anyone"]],
                 local.who,
@@ -3108,7 +3112,6 @@ export const protoPopupScreens = {
             ]),
             whoSection,
             this.el("div", "c p3d-nc-entrywrap", [
-                this.el("span", "lb", "2 · Entry"),
                 this.el("div", "sg p3d-nc-entry", tiers.map(
                     ([name, icon, stake], i) =>
                         this.el("button",
@@ -3145,7 +3148,6 @@ export const protoPopupScreens = {
                         : `${venueName} · USDT`)
             ], { style: { "--g": ".5em" } }),
             this.el("div", "c p3d-nc-type", [
-                this.el("span", "lb", "Type"),
                 protoSeg(doc,
                     ["Duel", "Bracket 4", "Bracket 8",
                         "King of the Table"],

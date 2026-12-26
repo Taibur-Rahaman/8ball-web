@@ -1304,16 +1304,20 @@ section("L. who is at the tables - the server's counts");
     client.answer = { ok: false, reason: "UNAVAILABLE" };
     await lobby.refreshActivity();
 
-    check("L7 a failed answer clears every line - no stale numbers",
-        allLines().every((t) => t === ""), allLines().join("|"));
+    // Step427A: failure keeps last answer, marked stale.
+    check("L7 a failed answer keeps last lines, stale-flagged",
+        lobby._activityStale === true &&
+        modeLine("2x") === "6 playing · 1 waiting",
+        allLines().join("|"));
 
     client.answer = { ok: true, tables: TABLES };
     await lobby.refreshActivity();
     client.answer = new Error("boom");
     await lobby.refreshActivity();
 
-    check("L8 so does a client that throws",
-        allLines().every((t) => t === ""));
+    check("L8 a throwing client also keeps last (Step427A)",
+        lobby._activityStale === true &&
+        modeLine("2x") === "6 playing · 1 waiting");
 
     client.answer = { ok: true, tables: TABLES };
     const before = client.calls;

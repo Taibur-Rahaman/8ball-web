@@ -70,7 +70,7 @@ const CSS = `
   background:linear-gradient(90deg,rgba(247,210,80,.18),rgba(247,210,80,.06));
   clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px); }
 .p3d-withdraw__soon-words { flex:1; min-width:0; display:flex; flex-direction:column; gap:3px; }
-.p3d-withdraw__soon-h { font:900 20px/1 var(--arena-font-display,system-ui,sans-serif);
+.p3d-withdraw__soon-h { font:800 20px/1 var(--arena-font-display,system-ui,sans-serif);
   letter-spacing:.03em; text-transform:uppercase; }
 .p3d-withdraw__locked { display:flex; flex-direction:column; gap:14px;
   opacity:.55; filter:saturate(.6); pointer-events:none; }

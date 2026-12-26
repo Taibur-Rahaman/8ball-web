@@ -47,7 +47,7 @@ const CSS = `
 .p3d-acct__ring { width:96px; height:96px; border-radius:50%; border:2px solid #9BE22D; background:rgba(155,226,45,.08);
   box-shadow:0 0 30px rgba(155,226,45,.32); display:flex; align-items:center; justify-content:center; color:#C6FF5A; }
 .p3d-acct__ring svg { width:44px; height:44px; }
-.p3d-acct__title { margin:6px 0 0 0; font:italic 900 44px/1 ${DISPLAY}; letter-spacing:.005em; }
+.p3d-acct__title { margin:6px 0 0 0; font:italic 800 44px/1 ${DISPLAY}; letter-spacing:.005em; }
 .p3d-acct__hero--left .p3d-acct__title { margin:0; font-size:46px; }
 .p3d-acct__lead { margin:0; font-size:15px; line-height:1.5; color:#C9CEC4; }
 .p3d-acct__lead b { color:#EDEFE8; font-weight:700; }
@@ -76,7 +76,7 @@ const CSS = `
   background:linear-gradient(180deg,#DCFF86 0%,#B3F43F 38%,#8ED124 68%,#6EAB18 100%);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.55), inset 0 -2px 0 rgba(0,0,0,.22), 0 6px 16px rgba(155,226,45,.35),
     0 0 30px rgba(155,226,45,.22);
-  font:italic 900 24px/1 ${DISPLAY}; letter-spacing:.01em; }
+  font:italic 800 24px/1 ${DISPLAY}; letter-spacing:.01em; }
 .p3d-acct__primary:disabled { cursor:default; filter:saturate(.3) brightness(.62); box-shadow:none; }
 .p3d-acct__status { display:flex; gap:10px; align-items:flex-start; padding:12px 14px; border-radius:12px;
   font-size:13px; line-height:1.45; }

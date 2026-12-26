@@ -297,7 +297,7 @@ const CSS = `
   gap:8px;margin-top:12px}
 .p3d-tjoin__note{display:flex;gap:8px;font-size:13px;
   line-height:1.4;color:#d8dcd2}
-.p3d-tjoin__note i{font-style:normal;font-weight:900;
+.p3d-tjoin__note i{font-style:normal;font-weight:800;
   flex:none;color:#c6ff5a}
 .p3d-tjoin__note--flag i{color:#f7d250}
 .p3d-tjoin__buttons{margin-top:14px}

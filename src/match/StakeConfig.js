@@ -372,11 +372,11 @@ export const LOBBY_MODES = Object.freeze([
     Object.freeze({ id: "2x", size: 2, label: "2X", kind: "MATCH",
         title: "1v1 · 2 PLAYERS" }),
     Object.freeze({ id: "4x", size: 4, label: "4X", kind: "KNOCKOUT",
-        title: "1V3 · 4 PLAYERS" }),
+        title: "1v3 · 4 PLAYERS" }),
     Object.freeze({ id: "8x", size: 8, label: "8X", kind: "KNOCKOUT",
-        title: "1V7 · 8 PLAYERS" }),
+        title: "1v7 · 8 PLAYERS" }),
     Object.freeze({ id: "16x", size: 16, label: "16X", kind: "KNOCKOUT",
-        title: "1V15 · 16 PLAYERS" })
+        title: "1v15 · 16 PLAYERS" })
 ]);
 
 export const DEFAULT_MODE_ID = "2x";

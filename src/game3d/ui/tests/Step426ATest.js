@@ -139,9 +139,9 @@ check("rails wired to challenges + bracket",
 
 // ---- 4 fonts / 16 1v1 / lounge back ----
 check("4 ms title italic condensed",
-    /\.ms-title\{font:italic 900/.test(msShared));
+    /\.ms-title\{font:italic 800/.test(msShared));
 check("4 mp title italic condensed",
-    /\.mp-title\{font:italic 900/.test(mpShared));
+    /\.mp-title\{font:italic 800/.test(mpShared));
 check("16 vs chip 1v1 not uppercased",
     /\.p3d-mm\[data-found="1"\] \.pt \.h\{flex:none;text-transform:none/.test(protoVenues));
 check("16 no 1 ON 1 in batch-A surfaces",

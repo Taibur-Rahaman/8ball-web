@@ -91,7 +91,7 @@ const CSS = `
     cursor: pointer;
     opacity: 0.65;
 }
-.p3d-settings__segment button[aria-pressed="true"] {
+.p3d-settings__segment button[aria-checked="true"] {
     background: rgba(198, 255, 90, 0.18);
     color: #C6FF5A;
     opacity: 1;
@@ -148,7 +148,7 @@ const CSS = `
 .px .p3d-settings__segment { border:0; border-radius:0; overflow:visible; gap:.5em; }
 .px .p3d-settings__segment button { --c:.5em; --k:var(--ln); --f:linear-gradient(180deg,#11160F,#0B0E0A); position:relative; isolation:isolate; clip-path:polygon(var(--c) 0,100% 0,100% calc(100% - var(--c)),calc(100% - var(--c)) 100%,0 100%,0 var(--c)); background:var(--k); min-height:3.6em; padding:0 1.2em; font:800 1.45em/1 var(--fc); letter-spacing:.05em; text-transform:uppercase; color:var(--mu); opacity:1; }
 .px .p3d-settings__segment button::before { content:""; position:absolute; inset:1px; z-index:-1; clip-path:inherit; background:var(--f); }
-.px .p3d-settings__segment button[aria-pressed="true"] { --k:var(--li); --f:linear-gradient(180deg,#263a18,#10160c); color:var(--li); background:var(--k); }
+.px .p3d-settings__segment button[aria-checked="true"] { --k:var(--li); --f:linear-gradient(180deg,#263a18,#10160c); color:var(--li); background:var(--k); }
 .px .p3d-settings__switch { width:max(48px,4.8em); height:max(41px,2.6em); min-height:max(41px,2.6em); border-radius:1.3em; background:#1a2017; border:1px solid var(--ln); }
 .px .p3d-settings__switch::after { left:.3em; top:50%; width:1.8em; height:1.8em; transform:translateY(-50%); background:var(--mu); }
 .px .p3d-settings__switch[aria-checked="true"] { background:var(--l4); border-color:var(--li); }
@@ -197,7 +197,7 @@ const CSS = `
   border-radius:12px; min-height:44px; padding:0 14px;
   background:#0d120d; border:1px solid #283528; }
 .px .p3d-settings__segment button::before { display:none; }
-.px .p3d-settings__segment button[aria-pressed="true"] {
+.px .p3d-settings__segment button[aria-checked="true"] {
   background:#c6ff5a; border-color:#c6ff5a; color:#0a1205; }
 .px.p3d-settings .cut { border-radius:16px;
   background:linear-gradient(180deg,#161f16,#0d120d); }
@@ -220,7 +220,7 @@ const CSS = `
 @keyframes p3d341-set-in { from { opacity:0; transform:translateY(8px); } }
 .p3d-settings__row { min-height:56px; animation:p3d341-set-in .22s ease both; }
 .p3d-settings__segment { border-radius:14px; }
-.p3d-settings__segment button[aria-pressed="true"] { background:#c6ff5a; color:#0b0f05; opacity:1; }
+.p3d-settings__segment button[aria-checked="true"] { background:#c6ff5a; color:#0b0f05; opacity:1; }
 @media (prefers-reduced-motion: reduce) { .p3d-settings__row { animation:none !important; } }
 
 /* Step353 batch6 (FinalSettingsP/L): design order, white
@@ -290,8 +290,13 @@ const CSS = `
  padding:0 10px;border:0;border-radius:10px;background:transparent;
  font:700 12.5px "Barlow",sans-serif;text-transform:none;
  letter-spacing:0;color:#d8dcd2}
-.px .p3d-settings__segment button[aria-pressed="true"]{
+.px .p3d-settings__segment button[aria-checked="true"],
+.px .p3d-settings__segment button.on{
  background:#c6ff5a;color:#0a1205}
+.p3d-settings__value{color:#a9b2a2;font-size:13px;flex:none;
+ white-space:nowrap}
+.px .p3d-settings__alerts-note{font-size:12.5px;color:#a9b2a2;
+ line-height:1.4}
 .px .p3d-settings__segment button[disabled]{opacity:.5;
  cursor:not-allowed}
 .px.p3d-settings .p3d-settings__trust{display:flex;align-items:center;
@@ -488,6 +493,15 @@ const TOGGLES = Object.freeze([
     })
 ]);
 
+/** Step427B S2: j\u2022\u2022\u2022\u2022\u2022@gmail.com -
+    first char + bullets + domain; null when unknown. */
+export function maskAccountEmail(email) {
+    if (typeof email !== "string") return null;
+    const at = email.indexOf("@");
+    if (at < 1 || at === email.length - 1) return null;
+    return `${email[0]}${"\u2022".repeat(5)}${email.slice(at)}`;
+}
+
 export default class SettingsView {
 
     /**
@@ -506,6 +520,8 @@ export default class SettingsView {
             onWallet = null,
             onNotifications = null,
             onNavigateTrust = null,
+            accountEmailMasked = null,
+            mutedCount = null,
             document: doc = (typeof document !== "undefined"
                 ? document : null)
         } = options;
@@ -516,6 +532,15 @@ export default class SettingsView {
         this.onWallet = onWallet;
         this.onNotifications = onNotifications;
         this.onNavigateTrust = onNavigateTrust;
+        // Step427B S2: design ACCOUNT right-side values.
+        // Unknown stays null and renders no value - never
+        // the design's example email/count.
+        this.accountEmailMasked =
+            typeof accountEmailMasked === "string" &&
+            accountEmailMasked ? accountEmailMasked : null;
+        this.mutedCount =
+            Number.isInteger(mutedCount) && mutedCount >= 0
+                ? mutedCount : null;
         this.doc = doc;
 
         // Effective preferences as last handed in. Defaults
@@ -642,9 +667,12 @@ export default class SettingsView {
         const segment = this._el(
             "div",
             `sg p3d-settings__segment p3d-settings__${key}`);
-        segment.setAttribute("role", "group");
+        // Step427B S3: design radiogroup/radio, roving
+        // tabindex, arrow/Home/End move + select.
+        segment.setAttribute("role", "radiogroup");
         segment.setAttribute("aria-label", label);
 
+        const buttons = [];
         for (const [value, text, disabled] of values) {
 
             const button = this._el(
@@ -661,9 +689,13 @@ export default class SettingsView {
                 button.setAttribute("aria-label",
                     `${text} (soon)`);
             }
-            button.setAttribute("aria-pressed",
-                this.preferences[key] === value
-                    ? "true" : "false");
+            const selected = this.preferences[key] === value;
+            button.setAttribute("role", "radio");
+            button.setAttribute("aria-checked",
+                selected ? "true" : "false");
+            button.tabIndex = selected && !disabled ? 0 : -1;
+            button.setAttribute("tabindex",
+                button.tabIndex === 0 ? "0" : "-1");
             button.addEventListener("click", () => {
                 if (this.preferences[key] !== value) {
                     this._change({ [key]: value });
@@ -671,9 +703,49 @@ export default class SettingsView {
             });
 
             this._controls[`${key}-${value}`] = button;
+            buttons.push({ button, value, disabled });
             segment.appendChild(button);
 
         }
+        buttons.forEach(({ button }, index) => {
+            button.addEventListener("keydown", (event) => {
+                const k = event && event.key;
+                if (k !== "ArrowRight" && k !== "ArrowLeft" &&
+                        k !== "ArrowDown" && k !== "ArrowUp" &&
+                        k !== "Home" && k !== "End") return;
+                const stops = buttons
+                    .map((b, i) => (b.disabled ? -1 : i))
+                    .filter((i) => i !== -1);
+                if (!stops.length) return;
+                let target;
+                if (k === "Home") target = stops[0];
+                else if (k === "End") {
+                    target = stops[stops.length - 1];
+                } else {
+                    const step = k === "ArrowRight" ||
+                        k === "ArrowDown" ? 1 : -1;
+                    const at = stops.indexOf(index);
+                    target = stops[(at + step + stops.length) %
+                        stops.length];
+                }
+                if (event &&
+                        typeof event.preventDefault ===
+                            "function") {
+                    event.preventDefault();
+                }
+                const next = buttons[target];
+                if (this.preferences[key] !== next.value) {
+                    this._change({ [key]: next.value });
+                }
+                // _change re-rendered; focus the new radio.
+                const fresh =
+                    this._controls[`${key}-${next.value}`];
+                if (fresh &&
+                        typeof fresh.focus === "function") {
+                    fresh.focus();
+                }
+            });
+        });
 
         row.appendChild(segment);
         return row;
@@ -718,6 +790,26 @@ export default class SettingsView {
         this.unread = Number.isInteger(count) && count > 0
             ? count : 0;
         this._render();
+    }
+
+    /** Step427B S2: real masked email + muted/blocked count. */
+    setAccountInfo({ accountEmailMasked, mutedCount } = {}) {
+        let changed = false;
+        if (accountEmailMasked !== undefined) {
+            const next =
+                typeof accountEmailMasked === "string" &&
+                accountEmailMasked ? accountEmailMasked : null;
+            changed = changed || next !== this.accountEmailMasked;
+            this.accountEmailMasked = next;
+        }
+        if (mutedCount !== undefined) {
+            const next =
+                Number.isInteger(mutedCount) && mutedCount >= 0
+                    ? mutedCount : null;
+            changed = changed || next !== this.mutedCount;
+            this.mutedCount = next;
+        }
+        if (changed) this._render();
     }
 
     _card(title, rows, cls = "", badge = null) {
@@ -871,7 +963,12 @@ export default class SettingsView {
 
         body.appendChild(this._card("Phone alerts", [
             this._toggleRow(byKey.alertChallenges),
-            this._toggleRow(byKey.alertKnockout)
+            this._toggleRow(byKey.alertKnockout),
+            // Step427B S1: design note under the toggles.
+            this._el("p",
+                "t sm m p3d-settings__alerts-note",
+                "On iPhone, add 8BallX to your Home " +
+                "Screen first.")
         ], "p3d-settings__sec-alerts"));
 
         // Link sections render only when wired - never
@@ -880,7 +977,8 @@ export default class SettingsView {
         if (typeof this.onNavigateTrust === "function") {
             const trustCard = (title, entries, cls) => {
                 const rows = [];
-                for (const [id, label, hint] of entries) {
+                for (const [id, label, hint, value]
+                        of entries) {
                     const row = this._el("button",
                         "li p3d-settings__trust " +
                         `p3d-settings__trust-${id}`);
@@ -895,9 +993,15 @@ export default class SettingsView {
                             "span", "t sm m p3d-settings__hint",
                             hint));
                     }
-                    row.append(words,
-                        this._el("span",
-                            "p3d-settings__chev", "›"));
+                    row.appendChild(words);
+                    if (value !== null && value !== undefined &&
+                            value !== "") {
+                        row.appendChild(this._el("span",
+                            "p3d-settings__value",
+                            String(value)));
+                    }
+                    row.appendChild(this._el("span",
+                        "p3d-settings__chev", "›"));
                     row.addEventListener("click",
                         () => this.onNavigateTrust(id));
                     this._controls[`trust-${id}`] = row;
@@ -914,9 +1018,13 @@ export default class SettingsView {
             ], "p3d-settings__sec-play"));
             body.appendChild(trustCard("Account", [
                 ["account", "Account",
-                    "Email, password and sign out"],
+                    this.accountEmailMasked
+                        ? "" : "Email, password and sign out",
+                    this.accountEmailMasked],
                 ["muted", "Muted and blocked",
-                    "People you muted or blocked"]
+                    this.mutedCount === null
+                        ? "People you muted or blocked" : "",
+                    this.mutedCount]
             ], "p3d-settings__sec-account"));
             body.appendChild(trustCard("More", [
                 ["blocked", "Play for USDT",

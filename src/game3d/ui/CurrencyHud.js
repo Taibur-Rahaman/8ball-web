@@ -19,7 +19,8 @@ import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
 import {
     ensureProtoExtraCss, protoEl, protoIcon, protoGlyph
 } from "./HomeView.js";
-import { glossyIconEl } from "./glossyIcons.js";
+import { glossyIconEl, settingsGearEl }
+    from "./glossyIcons.js";
 
 const STYLE_ID = "pool3d-currency-hud-style"; // MUST differ from GameplayHUD: same id meant whichever mounted first suppressed the other stylesheet (live B4 blank HUD, 18 Dec)
 
@@ -73,7 +74,7 @@ const CSS = `
  .p3d-chud__brand{display:flex;font:italic 800 24px/1.2 var(--fc);
   color:var(--tx)}
  .p3d-chud__brand-x{color:#c6ff5a}
- .p3d-chud__identity,.p3d-chud__icon-btn:last-child{display:none}
+ .p3d-chud__identity{display:none}
  .p3d-chud .pill{min-height:46px;height:46px;padding:0 8px 0 15px;
   border-radius:22px}
  .p3d-chud .pill .lb,.p3d-chud .pill .i{display:none}
@@ -106,7 +107,8 @@ const CSS = `
  .p3d-chud__amount{font-size:15px!important;white-space:nowrap}
  .p3d-chud .ib{width:46px;height:46px;border-radius:12px}
 }
-@media (max-width:620px){.p3d-chud__icon-btn:last-child{display:none}}
+/* Step427B I1: gear stays visible in portrait (Sir
+   issue 12) - the :last-child hide rules are gone. */
 /* Step397: glossy icons must not be hidden/shrunk by the
    compact rules above (.pill .px-ic display:none, .ib svg
    22px) - wallet was invisible portrait, bell/gear tiny. */
@@ -130,8 +132,7 @@ const CSS = `
    avatar+empty square overflowed 390 and pushed bell off);
    pill/bell at design slots, balance two decimals. */
 @media (max-width:620px){
- .px.p3d-chud .p3d-chud__identity,
- .px.p3d-chud .p3d-chud__icon-btn:last-child{display:none!important}
+ .px.p3d-chud .p3d-chud__identity{display:none!important}
  .px.p3d-chud .pill{margin-left:auto}
  .px.p3d-chud .ib{flex:none;color:#eef1e8}
  .px.p3d-chud .pill>svg,.px.p3d-chud .pill .i,.px.p3d-chud .pill .px-ic{display:none!important}
@@ -142,7 +143,21 @@ const CSS = `
  .px.p3d-chud .p3d-chud__identity{display:none!important}
  .px.p3d-chud .pill{margin-left:auto}
 }
-
+/* Step427B I1/I3: portrait subpages keep the gear
+   (brand + pill + bell + gear fit 390px by shrinking
+   brand/pill/gaps, never by hiding the gear); gear is
+   the shared white outline gear, not the glossy tile. */
+.px.p3d-chud .p3d-chud__settings{color:#eef1e8}
+.px.p3d-chud .p3d-settings-gear>svg{width:100%;
+ height:100%;display:block}
+@media (max-width:620px){
+ .px.p3d-chud{gap:7px;padding:12px 12px 10px}
+ .px.p3d-chud .p3d-chud__brand{font-size:20px;flex:none}
+ .px.p3d-chud .pill{min-height:44px;height:44px;
+  padding:0 6px 0 11px;min-width:0}
+ .px.p3d-chud .p3d-chud__amount{font-size:13.5px!important}
+ .px.p3d-chud .ib{width:44px;height:44px;flex:none}
+}
 `;
 
 function ensureStyle(doc) {
@@ -257,8 +272,8 @@ export default class CurrencyHud {
                 on: { click: go("notifications") }
             });
         this.settingsButton = el("button",
-            "ib cut p3d-chud__icon-btn",
-            [glossyIconEl(doc, "gear", 3.2)], {
+            "ib cut p3d-chud__icon-btn p3d-chud__settings",
+            [settingsGearEl(doc, 22)], {
                 type: "button", ariaLabel: "Settings",
                 on: { click: go("settings") }
             });

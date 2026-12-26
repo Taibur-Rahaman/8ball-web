@@ -142,10 +142,14 @@ function placed(ball, dir, offset = CUE.CUE_STRIKE_DISTANCE) {
             CUE.CUE_STRIKE_DISTANCE +
             CUE.CUE_PULLBACK_DISTANCE)) < 1e-6,
         JSON.stringify({ cb, ct }));
-    check("2i radius unscaled, length scale only",
+    // Step427A: clip, not squash - no axis scale at all.
+    check("2i no squash: group scale 1, clip plane at butt",
         charged.group.scale.x === 1 && charged.group.scale.z === 1 &&
-        Math.abs(charged.group.scale.y -
-            charged.visibleLength / CUE.LENGTH) < 1e-12);
+        charged.group.scale.y === 1 &&
+        Math.abs(charged.clipPlane.distanceToPoint(
+            charged.getButtPosition())) < 1e-9 &&
+        charged.clipPlane.distanceToPoint(
+            charged.getTipPosition()) > 0);
     // Stroke pullback phase keeps the butt on the rail too.
     const stroke = placed([0, 2.4], [0, -1]);
     stroke.startStroke(1);
@@ -218,9 +222,9 @@ for (const [label, w, h] of [["P420x912", 420, 912],
         ball.includes("clearcoatRoughness: 0.03"));
     const theme = read("../arenaTheme.js");
     const block = theme.slice(theme.indexOf("Step420C gameplay issues"));
-    check("I2 player cards small kept (P68/L48, avatar32)",
+    check("I2 player cards small kept (P68/L42 Step427A, avatar32)",
         block.includes("height:68px!important") &&
-        block.includes("height:48px") &&
+        block.includes("height:42px") &&
         block.includes(".p3d-player__avatar{width:32px;height:32px"));
     check("I3 target ring off kept", POCKET_PREVIEW_DEFAULT === false);
     check("I4 bot-after-popup kept (2200ms gate)",

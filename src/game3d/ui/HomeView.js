@@ -30,7 +30,8 @@ import {
 import {
     tabUid, paintTab, wireTabKeys, wireTabPanel
 } from "./tablist.js";
-import { glossyIconEl } from "./glossyIcons.js";
+import { glossyIconEl, SETTINGS_GEAR_SVG }
+    from "./glossyIcons.js";
 import { paintAvatar, isAvatar } from "./avatars.js";
 
 export const POOLHOME_ACTIONS = Object.freeze({
@@ -441,7 +442,7 @@ const PROTO_EXTRA_CSS = `
 .px .px-ic svg{width:100%;height:100%;display:block}
 .px .pill .px-ic{color:var(--go)}
 .px .avw .px-av{display:grid;place-items:center;width:100%;height:100%;
-  font:900 1.9em/1 var(--fc);color:var(--li)}
+  font:800 1.9em/1 var(--fc);color:var(--li)}
 .px .vn{overflow:hidden;background:#0B0E0A}
 .px .vn svg{width:100%;height:100%;display:block}
 .px .px-cue{display:block;width:100%;height:.9em;border-radius:.45em;
@@ -946,6 +947,7 @@ const FH_CSS = `
  border-radius:calc(var(--u)*1.2);border:1px solid #283528;color:#EEF1E8;
  display:flex;align-items:center;justify-content:center}
 .fh .fh-outline-ic{width:calc(var(--u)*2.2);height:calc(var(--u)*2.2);display:block}
+.fh .p3d-settings-gear>svg{width:100%;height:100%;display:block}
 .fh .fh-dot{position:absolute;top:calc(var(--u)*.8);right:calc(var(--u)*.9);width:calc(var(--u)*.9);height:calc(var(--u)*.9);
  border-radius:50%;background:#F7D250}
 /* Step420B issue 12: gear visible in portrait too (was landscape-only). */
@@ -1513,13 +1515,10 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
         dataset: { go: "mail-drawer" },
         on: { click: open("mail-drawer") }
     });
-    // Step426E Sir list 12: Claude gear is a ring +
-    // inner circle + 8 short teeth (FinalHomeL crop),
-    // not the feather cog. Same glyph P+L; portrait
-    // keeps the gear Sir asked for (issue 12) even
-    // though FinalHomeP shows bell only.
-    const gearIcon = outlineIcon(
-        '<circle cx="12" cy="12" r="6.4"/><circle cx="12" cy="12" r="2.2"/><path d="M12 2.8v2.8M12 18.4v2.8M2.8 12h2.8M18.4 12h2.8M5.5 5.5l2 2M16.5 16.5l2 2M18.5 5.5l-2 2M7.5 16.5l-2 2"/>');
+    // Step427B I3: shared outline gear (glossyIcons).
+    const gearIcon = el("span",
+        "fh-ic fh-outline-ic p3d-settings-gear");
+    gearIcon.innerHTML = SETTINGS_GEAR_SVG;
     refs.settingsButton = el("button", "fh-iconbtn fh-gear",
         [gearIcon], {
             type: "button", ariaLabel: "Settings",

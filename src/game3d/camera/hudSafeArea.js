@@ -29,11 +29,23 @@
 // Unchanged: the whole canvas, minus the cards' strip on tall
 // screens.
 //
-// ---- NOTCHES AND THE HOME BAR ----
+// ---- NOTCHES AND THE HOME BAR (Step427A budgeting) ----
 //
-// The HUD's CSS moves its edges in by env(safe-area-inset-*); these
-// move by the same amounts, so the table never slides under the
-// cards in an installed app with a notch above it.
+// Device insets used to ADD on top of the HUD reserves, so on an
+// iPhone (top 59 / bottom 34) the 420x912 band shrank to
+// 388x633 and the table fell to ~352x633 with a 60px right gap -
+// the full-bleed fill only existed at env()=0 in the harness.
+// Now insets are BUDGETED INSIDE the reserves: only the caps in
+// DEVICE_INSET_BUDGET move the table (the HUD CSS caps its env()
+// offsets by the same amounts, arenaTheme Step420C block), the
+// rest of the notch/home-bar zone is full-bleed table under the
+// island / home bar, as in other full-screen games. Caps are
+// sized from the 420x912 / 912x420 slack: portrait band height
+// slack over the 388-wide table is 22px (14 top + 8 bottom);
+// landscape side slack over the 380-tall table is 60px (30 a
+// side) and vertical slack is 0, so the home bar budgets to 0.
+// Result on iPhone insets: P table still 388x698 filling the
+// width, L table still 684x380 filling the height.
 
 /**
  * Portrait, before any notch (ui/arenaTheme.js): the top bar - the
@@ -68,6 +80,15 @@ export const LANDSCAPE_PHONE_HEIGHT = 520;
 export const LANDSCAPE_COLUMN = 84;
 export const LANDSCAPE_TOP = 36;
 
+/** Step427A: how much of each device inset may move the table. */
+export const DEVICE_INSET_BUDGET = Object.freeze({
+    portraitTop: 14,
+    portraitBottom: 8,
+    portraitSide: 8,
+    landscapeSide: 30,
+    landscapeBottom: 0
+});
+
 /** The HUD's own edges before a notch moves them (see the CSS). */
 const HUD_TOP = 6;
 const HUD_RIGHT = 6;
@@ -91,6 +112,20 @@ export function hudSafeArea(width, height, device = {},
     forcedOrientation = null) {
 
     const inset = (side) => Math.max(0, Number(device && device[side]) || 0);
+    // Budgeted extras (Step427A): capped, never the raw inset.
+    const extraTop = Math.min(
+        Math.max(0, inset("top") - HUD_TOP),
+        DEVICE_INSET_BUDGET.portraitTop);
+    const extraBottom = Math.min(inset("bottom"),
+        DEVICE_INSET_BUDGET.portraitBottom);
+    const extraRight = Math.min(
+        Math.max(0, inset("right") - HUD_RIGHT),
+        DEVICE_INSET_BUDGET.portraitSide);
+    const extraLeft = Math.min(inset("left"),
+        DEVICE_INSET_BUDGET.portraitSide);
+    const sideExtra = (side) => Math.min(
+        Math.max(0, inset(side) - 6),
+        DEVICE_INSET_BUDGET.landscapeSide);
 
     // ---- FORCED COMBINATIONS (§2) ----
     //
@@ -104,10 +139,10 @@ export function hudSafeArea(width, height, device = {},
     // presentation CSS (camera/presentationOrientation.js).
     if (forcedOrientation === "landscape" && height > width) {
         return {
-            top: 112 + Math.max(0, inset("top") - HUD_TOP),
-            right: 4 + inset("right"),
-            bottom: 112 + inset("bottom"),
-            left: 4 + inset("left"),
+            top: 112 + extraTop,
+            right: 4 + extraRight,
+            bottom: 112 + extraBottom,
+            left: 4 + extraLeft,
             alignX: 0.5,
             alignY: 0.5,
             tight: true
@@ -122,10 +157,10 @@ export function hudSafeArea(width, height, device = {},
     // the column sits in the middle of the wide screen.
     if (forcedOrientation === "portrait" && width >= height) {
         return {
-            top: PORTRAIT_INSETS.top + Math.max(0, inset("top") - HUD_TOP),
-            right: PORTRAIT_INSETS.right + Math.max(0, inset("right") - HUD_RIGHT),
-            bottom: PORTRAIT_INSETS.bottom + inset("bottom"),
-            left: PORTRAIT_INSETS.left + inset("left"),
+            top: PORTRAIT_INSETS.top + extraTop,
+            right: PORTRAIT_INSETS.right + extraRight,
+            bottom: PORTRAIT_INSETS.bottom + extraBottom,
+            left: PORTRAIT_INSETS.left + extraLeft,
             alignX: 0.5,
             alignY: 0.5
         };
@@ -133,11 +168,14 @@ export function hudSafeArea(width, height, device = {},
 
     if (height > width) {
         return {
-            top: PORTRAIT_INSETS.top + Math.max(0, inset("top") - HUD_TOP),
-            right: PORTRAIT_INSETS.right + Math.max(0, inset("right") - HUD_RIGHT),
-            bottom: PORTRAIT_INSETS.bottom + inset("bottom"),
-            left: PORTRAIT_INSETS.left + inset("left"),
-            alignX: 0,
+            top: PORTRAIT_INSETS.top + extraTop,
+            right: PORTRAIT_INSETS.right + extraRight,
+            bottom: PORTRAIT_INSETS.bottom + extraBottom,
+            left: PORTRAIT_INSETS.left + extraLeft,
+            // With device insets any leftover slack is split
+            // both sides instead of dumped on the right
+            // (Step427A); env()=0 keeps the controls-side room.
+            alignX: inset("top") + inset("bottom") > 0 ? 0.5 : 0,
             alignY: 0.5
         };
     }
@@ -148,9 +186,10 @@ export function hudSafeArea(width, height, device = {},
     if (height <= LANDSCAPE_PHONE_HEIGHT) {
         return {
             top: LANDSCAPE_TOP,
-            right: LANDSCAPE_COLUMN + Math.max(0, inset("right") - 6),
-            bottom: 4 + inset("bottom"),
-            left: LANDSCAPE_COLUMN + Math.max(0, inset("left") - 6),
+            right: LANDSCAPE_COLUMN + sideExtra("right"),
+            bottom: 4 + Math.min(inset("bottom"),
+                DEVICE_INSET_BUDGET.landscapeBottom),
+            left: LANDSCAPE_COLUMN + sideExtra("left"),
             // nothing floats over the table here, so it needs no air
             tight: true
         };

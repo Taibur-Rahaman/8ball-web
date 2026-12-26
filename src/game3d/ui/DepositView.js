@@ -106,7 +106,7 @@ const CSS = `
   background:linear-gradient(90deg,rgba(247,210,80,.18),rgba(247,210,80,.06));
   clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px); }
 .p3d-deposit__soon-words { flex:1; min-width:0; display:flex; flex-direction:column; gap:3px; }
-.p3d-deposit__soon-h { font:900 20px/1 var(--arena-font-display,system-ui,sans-serif);
+.p3d-deposit__soon-h { font:800 20px/1 var(--arena-font-display,system-ui,sans-serif);
   letter-spacing:.03em; text-transform:uppercase; }
 .p3d-deposit__locked { display:flex; flex-direction:column; gap:14px;
   opacity:.55; filter:saturate(.6); pointer-events:none; }
@@ -122,7 +122,7 @@ const CSS = `
 .p3d-deposit__net-sub { font-size:12px; opacity:.7; line-height:1.4; }
 .p3d-deposit__demoqr { width:176px; height:176px; flex:none; display:grid; place-items:center; text-align:center;
   padding:14px; box-sizing:border-box; background:#EDEFE8; color:#B3261E;
-  font:900 19px/1.15 var(--arena-font-display,system-ui,sans-serif); letter-spacing:.04em; }
+  font:800 19px/1.15 var(--arena-font-display,system-ui,sans-serif); letter-spacing:.04em; }
 .p3d-deposit__demo { min-height:48px; padding:0 16px; border:0; cursor:pointer;
   background:linear-gradient(180deg,var(--arena-lime,#C6FF5A),var(--arena-lime-2,#9BE22D)); color:#0B0F05;
   font:800 14px/1 var(--arena-font-display,system-ui,sans-serif); letter-spacing:.05em; text-transform:uppercase;
@@ -211,7 +211,7 @@ const CSS = `
 .px .p3d-deposit__exact-label { font-size:11px;
   letter-spacing:.12em; font-weight:800; opacity:.7; }
 .px .p3d-deposit__exact-amount { font-size:34px;
-  font-weight:900; line-height:1.05; }
+  font-weight:800; line-height:1.05; }
 .px .p3d-deposit__exact-note { font-size:12.5px;
   line-height:1.4; opacity:.85; }
 .px .p3d-deposit__mark { width:28px; height:28px;

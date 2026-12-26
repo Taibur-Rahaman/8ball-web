@@ -61,6 +61,7 @@ import {
     AIM_SWEEP_MS,
     AIM_HOLD_MS,
     aimHoldMs,
+    aimHoldRemainingMs,
     PRACTICE_SHOT_MS
 } from "../practice/PracticeMatch.js";
 import { createAdaptiveBot } from "./adaptiveBot.js";
@@ -787,6 +788,9 @@ export default class BotMatch {
 
         this.lastPlan = { shot };
 
+        // Step427A: 2200ms floor from preview/aim start, all
+        // shot types, timestamp-checked at sweep end.
+        const aimStartedAt = this.now();
         // Show the pocket the bot is calling while it aims.
         // (Only once groups are set: an open table has no calls.)
         let previewShown = false;
@@ -826,7 +830,11 @@ export default class BotMatch {
             if (step < steps) {
                 this._after(AIM_STEP_MS, sweep);
             } else {
-                this._after(aimHoldMs(AIM_SWEEP_MS, AIM_HOLD_MS, previewShown), () => this._shoot(token, shot));
+                this._after(
+                    aimHoldRemainingMs(aimStartedAt, this.now(),
+                        aimHoldMs(AIM_SWEEP_MS, AIM_HOLD_MS,
+                            previewShown)),
+                    () => this._shoot(token, shot));
             }
 
         };

@@ -340,8 +340,13 @@ const EXPECTED = Object.freeze({
     // every physics value are untouched. Presentation only:
     // PHYSICS-CONST and COLLIDER below are unchanged.
     // Step424CTest pins the clamp.
+    // Re-baselined 26 Dec 2026 (Step427A lane A): CueController3D
+    // rail clamp is now clip-not-squash (clip plane + cap disc,
+    // no axis scale); tip/offset/power and every physics value
+    // untouched. Presentation only: PHYSICS-CONST and COLLIDER
+    // below are unchanged. Step427ATest pins the clip.
     physicsText:
-        "9952e314ef2a8f68fb232a2b3a95385969fdcf4e5e9e59d0c506ec6c0e9fbdce",
+        "671f4f653ff5a0b993ed893514920ece23f979706ee43856a222c6c5908ce392",
     physicsConstants:
         "1ec3ef3fa2e7791b74b45fbdf40c2d77cadf3733f1816fc84f6270ec8c913539",
     collider:

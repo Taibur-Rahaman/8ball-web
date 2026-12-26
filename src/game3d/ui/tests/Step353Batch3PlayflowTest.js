@@ -111,8 +111,9 @@ check("A2 default trim unchanged (read-back callers)",
 // F. NewChallenge who-picker, tiers unchanged.
 {
     const s = read("../ProtoPopupScreens.js");
-    check("F1 1 WHO friend/anyone + real friends/search",
-        s.includes('"1 · Who"') &&
+    // Step427A subheading sweep removed the "1 · Who" label.
+    check("F1 WHO friend/anyone + real friends/search, no step label",
+        !s.includes('"1 · Who"') &&
         s.includes("clients.friends.search") &&
         s.includes('"challenge-create": () => this._fetchFriends()'));
     check("F2 entry tiers stay 1/5/25/100 (Sir decision)",

@@ -80,9 +80,11 @@ export const CUE = Object.freeze({
     // 0.5 + frame 0.1 = x 3.0, z 5.4) less a 0.1 inset, so the
     // butt cap (skin radius ~0.072) also stays on the rail and
     // therefore on screen in both presentations - the fitted
-    // table never leaves the safe area. The drawn cue shortens
-    // along its own axis to honour this (see cueRailLength);
-    // the tip, aim and power never move.
+    // table never leaves the safe area. Step427A: the drawn cue
+    // is CLIPPED at that limit (see _applyTransform), never
+    // axis-scaled - sections keep their true lengths/radii and
+    // the tail simply ends at the rail with a cap disc. The
+    // tip, aim and power never move.
     BUTT_LIMIT_X: 2.9,
     BUTT_LIMIT_Z: 5.3,
 
@@ -101,14 +103,16 @@ export const CUE = Object.freeze({
  * reach by cos(ELEVATION), which is accounted for here, so
  * the returned length is along the cue axis itself.
  *
- * Why shortening, not moving: the tip must stay exactly
- * BALL_RADIUS + offset behind the ball or aim/power read
- * wrong, and a fixed shorter cue (Step420C 4.2 -> 3.5) still
- * ran 0.65 past the rail at the break and ~2.9 past it with
- * the ball on a cushion aiming in. Scaling the group along
- * its axis keeps every section in proportion and the tip
- * pinned; only the tail gives way, continuously as the aim
- * swings, so there is no pop.
+ * Why clipping, not moving or scaling: the tip must stay
+ * exactly BALL_RADIUS + offset behind the ball or aim/power
+ * read wrong, and a fixed shorter cue (Step420C 4.2 -> 3.5)
+ * still ran 0.65 past the rail at the break and ~2.9 past it
+ * with the ball on a cushion aiming in. Step424C axis-scaled
+ * the group, which squashed butt/shaft/ferrule/tip to 9-13%
+ * of their lengths at a cushion - a peg, not a cue (Step427A
+ * audit). Clipping at the rail limit keeps the visible
+ * section true-scale; only the tail past the rail is cut,
+ * continuously as the aim swings, so there is no pop.
  */
 export function cueRailLength(tip, aimDir) {
 
@@ -183,6 +187,10 @@ export default class CueController3D {
         this._build();
 
         this.scene.add(this.group);
+        // Cap is a scene sibling, not a group child: CueSkin
+        // hides/restores group children, and the cap must
+        // survive skinning (Step427A).
+        if (this._cap) this.scene.add(this._cap);
 
         this.visible = true;
 
@@ -202,6 +210,13 @@ export default class CueController3D {
         // Step424C: drawn length after the rail clamp; the
         // full LENGTH until the first _applyTransform().
         this.visibleLength = CUE.LENGTH;
+
+        // Step427A: world-space clip plane at the visible butt
+        // (normal = butt->tip axis). Every cue material carries
+        // it; Pool3D enables renderer.localClippingEnabled.
+        this.clipPlane = new THREE.Plane(
+            new THREE.Vector3(0, 0, 1), 1e6);
+        this._clipApplied = false;
 
         this.aimDirection = new THREE.Vector3(0, 0, -1);
         this.ballPosition = new THREE.Vector3();
@@ -372,6 +387,21 @@ export default class CueController3D {
         this.group.add(tip);
         this._track(tipGeometry, tipMaterial);
 
+        // Step427A: cap disc closing the clipped tail. It sits
+        // at the group origin (the visible butt) and is scaled
+        // to the profile radius at the cut; hidden at full
+        // length, where the real butt cap shows.
+        const capGeometry = new THREE.CircleGeometry(1, 20);
+        const capMaterial = new THREE.MeshStandardMaterial({
+            color: 0x2e140c, roughness: 0.5, metalness: 0.06,
+            side: THREE.DoubleSide
+        });
+        this._cap = new THREE.Mesh(capGeometry, capMaterial);
+        this._cap.name = "cue-clip-cap";
+        this._cap.visible = false;
+        this._capWanted = false;
+        this._track(capGeometry, capMaterial);
+
         // The lathe is built along +Y with the tip at the top.
         // Rotate so the cue lies along -Z, then aiming is a
         // single Y rotation.
@@ -387,6 +417,9 @@ export default class CueController3D {
 
         this.visible = visible;
         this.group.visible = visible;
+        if (this._cap) {
+            this._cap.visible = visible && this._capWanted;
+        }
 
     }
 
@@ -486,24 +519,59 @@ export default class CueController3D {
         // ball and out the far side. Measured tip overshoot was
         // 5.17 units.
         //
-        // Step424C: the drawn length is clamped to the rail
-        // rectangle (cueRailLength) and the group is scaled
-        // along its local Y by the same factor, so the tip
-        // lands exactly where it always did - origin +
-        // scale.y * LENGTH along the axis = _tip - while the
-        // butt stops on the rail. Radius (local X/Z) is not
-        // scaled. The skin is a child of this group, so it
-        // shortens with the stick it dresses. Charging and
-        // the stroke only move _tip via offset, so power
-        // telegraphing is unchanged; at the rail limit the
-        // butt simply stays pinned while the tip draws back.
+        // Step427A clip, not squash: group scale stays 1.
+        // Children are shifted down-axis by the cut amount so
+        // the tip lands exactly where it always did (origin +
+        // visibleLength along the axis = _tip) with every
+        // section true-scale, and the clip plane at the origin
+        // removes the tail that would pass the rail. The skin
+        // is a child of this group, so it shifts/clips with the
+        // stick it dresses. Charging and the stroke only move
+        // _tip via offset, so power telegraphing is unchanged;
+        // at the rail limit the butt stays pinned while the
+        // tip draws back.
         this.visibleLength = cueRailLength(_tip, _dir);
+        const cut = CUE.LENGTH - this.visibleLength;
 
-        this.group.scale.set(1, this.visibleLength / CUE.LENGTH, 1);
+        this.group.scale.set(1, 1, 1);
+        for (const child of this.group.children) {
+            if (child.userData.cueBaseY === undefined) {
+                child.userData.cueBaseY = child.position.y;
+            }
+            child.position.y = child.userData.cueBaseY - cut;
+            // Clipped tail must not cast a phantom shadow.
+            if (child.isMesh) child.castShadow = cut <= 1e-9;
+        }
+        if (this._cap) {
+            this._capWanted = cut > 1e-9;
+            this._cap.visible = this.visible && this._capWanted;
+            const v = cut / CUE.LENGTH;
+            const r = (v < 0.3 ? CUE.GRIP_RADIUS
+                : v < 0.54 ? CUE.SHAFT_RADIUS * 1.22
+                : v < 0.96 ? CUE.SHAFT_RADIUS
+                : CUE.FERRULE_RADIUS) * 1.32;
+            this._cap.scale.set(r, r, 1);
+        }
 
         _pos.copy(_tip).addScaledVector(_toTip, -this.visibleLength);
 
         this.group.position.copy(_pos);
+
+        // Clip plane through the visible butt, keeping the
+        // tip side. Attached to every cue material once
+        // (skin material included when it appears).
+        this.clipPlane.normal.copy(_toTip);
+        this.clipPlane.constant = -_toTip.dot(_pos);
+        this.group.traverse((node) => {
+            const m = node.material;
+            if (m && m.clippingPlanes !== undefined &&
+                    (!m.clippingPlanes ||
+                        !m.clippingPlanes.includes(
+                            this.clipPlane))) {
+                m.clippingPlanes = [this.clipPlane];
+                m.clipShadows = true;
+            }
+        });
 
         // ---- 4. orientation ----
         // Map the lathe's local +Y onto the butt->tip axis.
@@ -514,6 +582,13 @@ export default class CueController3D {
             _toTip
         );
 
+        // Cap disc at the visible butt, facing along the axis.
+        if (this._cap) {
+            this._cap.position.copy(_pos);
+            this._cap.quaternion.setFromUnitVectors(
+                new THREE.Vector3(0, 0, 1), _toTip);
+        }
+
     }
 
     /** World-space tip position, for tests and debugging. */
@@ -521,8 +596,10 @@ export default class CueController3D {
 
         this.group.updateMatrixWorld(true);
 
+        // Children shifted by the cut: tip is visibleLength
+        // from the group origin (the visible butt), Step427A.
         return out
-            .set(0, CUE.LENGTH, 0)
+            .set(0, this.visibleLength, 0)
             .applyMatrix4(this.group.matrixWorld);
 
     }
@@ -775,6 +852,7 @@ export default class CueController3D {
     dispose() {
 
         this.scene.remove(this.group);
+        if (this._cap) this.scene.remove(this._cap);
 
         for (const geometry of this._geometries) {
             geometry.dispose();

@@ -1,4 +1,5 @@
 import { modeArtSvg } from "./modeArt.js";
+import { SETTINGS_GEAR_SVG } from "./glossyIcons.js";
 import { formatUsdt } from "../../shared/money.js";
 
 import {
@@ -278,7 +279,8 @@ export const NAV_ICONS = Object.freeze({
     affiliate: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="2.6"/><circle cx="17.5" cy="5.5" r="2.6"/><circle cx="17.5" cy="18.5" r="2.6"/><path d="M8.3 10.8 15.2 6.7M8.3 13.2l6.9 4.1"/></svg>',
     // 2026-12-15: SETTINGS (SettingsView, §2 + §9), same
     // static line drawing as the rest - a gear.
-    settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="6.4"/><circle cx="12" cy="12" r="2.2"/><path d="M12 2.8v2.8M12 18.4v2.8M2.8 12h2.8M18.4 12h2.8M5.5 5.5l2 2M16.5 16.5l2 2M18.5 5.5l-2 2M7.5 16.5l-2 2"/></svg>',
+    // Step427B I3: shared outline gear, same as Home.
+    settings: SETTINGS_GEAR_SVG,
     // Wave 24-B home icons: cues, free rewards, shop, mail,
     // the drawer (more) and play-special.
     cues: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 20 17.5 6.5M14 3.5l6.5 6.5M3 21l2.5-.5L5 18z"/></svg>',
@@ -4598,9 +4600,11 @@ export default class LobbyView {
 
     /**
      * Asks the server how many people are playing and waiting at
-     * each table, then redraws the lines. A failure of any kind
-     * clears them: the lobby shows the server's numbers or none,
-     * never old ones and never a guess. One request at a time.
+     * each table, then redraws the lines. Step427A: a failure
+     * KEEPS the last answer (marked stale) instead of blinking
+     * the counts to dash/none on a flaky connection; no answer
+     * yet still shows dash/none, never a guess. One request at
+     * a time (the pending guard is the race guard here).
      */
     refreshActivity() {
 
@@ -4650,14 +4654,21 @@ export default class LobbyView {
 
             }
 
-            if (!next) {
+            if (next) {
+                this._activity = next;
+                this._activityAt = Date.now();
+                this._activityStale = false;
+            } else if (this._activity) {
+                // Keep last, honestly stale (Step427A).
+                this._activityStale = true;
+            } else {
                 this._online = null;
+                this._activity = null;
             }
 
-            this._activity = next;
             this._renderActivity();
 
-            return next;
+            return this._activity;
 
         })();
 

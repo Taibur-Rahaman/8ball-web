@@ -250,7 +250,7 @@ const CSS = `
     white-space: nowrap;
 }
 .p3d-groupcall__group {
-    font: 900 15px/1.2 system-ui, sans-serif;
+    font: 800 15px/1.2 system-ui, sans-serif;
     letter-spacing: 0.08em;
     color: #C6FF5A;
 }
@@ -273,19 +273,19 @@ const CSS = `
 .px.p3d-hud .p3d-hud__players{left:0;right:0;transform:none;top:10px;padding:0 84px;gap:14px;align-items:center}
 .px.p3d-hud .p3d-player{flex:1 1 0;width:auto;min-width:0;height:76px;padding:8px 14px;border:0;border-radius:0;background:linear-gradient(180deg,#141B11,#0B0E0A);clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);box-shadow:inset 0 0 0 1px rgba(237,239,232,.16)}
 .px.p3d-hud .p3d-player--active{box-shadow:inset 0 0 0 2px #C6FF5A,0 0 22px rgba(198,255,90,.28)}
-.px.p3d-hud .p3d-player__avatar{width:52px;height:52px;border-radius:0;clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);background:#1B2416;border:0;color:#C6FF5A;font:900 18px "Barlow Condensed",sans-serif;position:relative}
+.px.p3d-hud .p3d-player__avatar{width:52px;height:52px;border-radius:0;clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);background:#1B2416;border:0;color:#C6FF5A;font:800 18px "Barlow Condensed",sans-serif;position:relative}
 /* Step 319: dead right:-2px/bottom:-2px pruned (later identical-selector rule sets right:0;bottom:0). */
-.px.p3d-hud .p3d-player__level{position:absolute;background:#C6FF5A;color:#0B0E0A;font:900 10px/1 "Barlow Condensed",sans-serif;padding:2px 4px}
+.px.p3d-hud .p3d-player__level{position:absolute;background:#C6FF5A;color:#0B0E0A;font:800 10px/1 "Barlow Condensed",sans-serif;padding:2px 4px}
 .px.p3d-hud .p3d-player__name{font:800 20px/1 "Barlow Condensed",sans-serif;letter-spacing:.03em;color:#EDEFE8;text-transform:uppercase}
 .px.p3d-hud .p3d-player__group{font:700 11px/1 "Barlow Condensed",sans-serif;letter-spacing:.1em;color:#C6FF5A;text-transform:uppercase}
 .px.p3d-hud .p3d-player__chips{display:flex;gap:4px;margin-top:4px}
 .px.p3d-hud .p3d-player__eight,.px.p3d-hud .p3d-player__balls,.px.p3d-hud .p3d-player__status{display:none}
 .px.p3d-hud .p3d-turnclock{position:relative;top:auto;right:auto;flex:none;width:88px;height:88px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#C6FF5A var(--left,70%),rgba(237,239,232,.14) 0);border:0}
 .px.p3d-hud .p3d-turnclock::before{content:"";position:absolute;inset:7px;border-radius:50%;background:#0B0E0A}
-.px.p3d-hud .p3d-turnclock__value{position:relative;font:900 38px/1 "Barlow Condensed",sans-serif;color:#EDEFE8}
+.px.p3d-hud .p3d-turnclock__value{position:relative;font:800 38px/1 "Barlow Condensed",sans-serif;color:#EDEFE8}
 .px.p3d-hud .p3d-turnclock__label{display:none}
 .px.p3d-hud .p3d-turnclock--urgent{background:conic-gradient(#FF7A7A var(--left,20%),rgba(237,239,232,.14) 0)}
-.px.p3d-hud button.p3d-btn.p3d-hud__exit,.px.p3d-hud .p3d-hud__phrases{position:absolute;top:14px;width:60px;height:60px;display:grid;place-items:center;border:0;border-radius:0;clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);background:linear-gradient(180deg,#141B11,#0B0E0A);color:#EDEFE8;font:900 20px "Barlow Condensed",sans-serif;pointer-events:auto;cursor:pointer;z-index:61}
+.px.p3d-hud button.p3d-btn.p3d-hud__exit,.px.p3d-hud .p3d-hud__phrases{position:absolute;top:14px;width:60px;height:60px;display:grid;place-items:center;border:0;border-radius:0;clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);background:linear-gradient(180deg,#141B11,#0B0E0A);color:#EDEFE8;font:800 20px "Barlow Condensed",sans-serif;pointer-events:auto;cursor:pointer;z-index:61}
 .px.p3d-hud button.p3d-btn.p3d-hud__exit{left:12px}
 .px.p3d-hud .p3d-hud__phrases{right:12px;font-size:24px}
 /* Step 319: dead background/letter-spacing pruned (later grouped rule containing this selector redeclares both). */
@@ -633,7 +633,7 @@ const CSS = `
 .px.p3d-hud .p3d-over--free .p3d-over__card {
   display:flex; flex-direction:column; align-items:stretch; }
 .px.p3d-hud .p3d-over--free .p3d-over__winner {
-  text-align:center; font:italic 900 44px/1
+  text-align:center; font:italic 800 44px/1
   "Barlow Condensed",sans-serif; color:#f7d250;
   text-shadow:0 2px 0 rgba(0,0,0,.45),
   0 14px 28px rgba(247,210,80,.22); }
@@ -1292,7 +1292,7 @@ const CSS = `
 .px.p3d-hud .p3d-strip--bad { color: #FF7A7A; }
 .px.p3d-hud .p3d-hud__prize-amount { color: #F7D250; }
 .px.p3d-hud .p3d-banner__title {
-    font: 900 clamp(20px, 2.4vw, 34px)/1 "Barlow Condensed", sans-serif;
+    font: 800 clamp(20px, 2.4vw, 34px)/1 "Barlow Condensed", sans-serif;
     letter-spacing: 0.03em; text-transform: uppercase;
     text-shadow: 0 1px 0 #9BE22D, 0 2px 0 #78B81C,
         0 10px 22px rgba(0,0,0,0.7);
@@ -1470,7 +1470,7 @@ const CSS = `
 .px.p3d-hud button.p3d-btn.p3d-hud__exit{color:#FF9A9A;font:800 15px/1 "Barlow",system-ui,sans-serif;letter-spacing:.04em}
 .px.p3d-hud .p3d-hud__phrases{color:#EEF1E8;font-size:19px}
 .px.p3d-hud .p3d-strip{clip-path:none;border-radius:14px;background:linear-gradient(180deg,#161f16,#0d120d);border:1px solid rgba(237,239,232,.12)}
-.px.p3d-hud .p3d-banner__title{font:italic 900 clamp(30px,7vw,52px)/1.05 "Barlow Condensed",sans-serif;letter-spacing:.02em;color:#EEF1E8;text-shadow:0 3px 0 rgba(198,255,90,.55),0 10px 28px rgba(0,0,0,.8)}
+.px.p3d-hud .p3d-banner__title{font:italic 800 clamp(30px,7vw,52px)/1.05 "Barlow Condensed",sans-serif;letter-spacing:.02em;color:#EEF1E8;text-shadow:0 3px 0 rgba(198,255,90,.55),0 10px 28px rgba(0,0,0,.8)}
 .px.p3d-hud .p3d-banner__detail{font:800 clamp(11px,2.4vw,15px)/1.2 "Barlow",sans-serif;letter-spacing:.22em;color:#C6FF5A}
 .px.p3d-hud .p3d-hud__prize{clip-path:none;border-radius:14px;background:linear-gradient(180deg,#20291a,#0d120d);border:1px solid rgba(247,210,80,.35)}
 .px.p3d-hud .p3d-practice-tag{clip-path:none;border-radius:999px;border:1px solid rgba(198,255,90,.4)}

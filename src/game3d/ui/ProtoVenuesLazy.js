@@ -18,8 +18,7 @@
 
 import { formatUsdt } from "../../shared/money.js";
 import {
-    STAKE_TIERS, LOBBY_MODES, modePrizeUnits,
-    platformFeePercentText
+    STAKE_TIERS, LOBBY_MODES, modePrizeUnits
 } from "../../match/StakeConfig.js";
 import { slotUrl, guardBrandImage } from "./branding.js";
 import {
@@ -245,6 +244,10 @@ export class ProtoVenues {
         this.onSelect = onSelect;
         this.activityClient = activityClient;
         this._activityPending = null;
+        // Step427A: sequence guard + last-answer stamp/stale.
+        this._activitySeq = 0;
+        this._activityAt = null;
+        this._activityStale = false;
         this.onShortfall = onShortfall;
         this.doc = doc;
         this.balanceUnits = Number.isSafeInteger(balanceUnits)
@@ -330,13 +333,22 @@ export class ProtoVenues {
     /** rows: [{size, entryFeeUnits, playing, waiting}] */
     setActivity(rows) {
         this.activity = Array.isArray(rows) ? rows : null;
+        if (this.activity) {
+            this._activityAt = Date.now();
+            this._activityStale = false;
+        }
         this._render();
     }
 
     /**
-     * Step420A (issue 1): ask the server again. A failure
-     * clears to dash - never a remembered crowd. One
-     * request at a time.
+     * Step420A (issue 1) + Step427A: ask the server again.
+     * Sequence-guarded: only the LATEST request may land, so a
+     * slow older answer (or its failure) can never overwrite a
+     * newer one. A failure KEEPS the last answer, marked stale
+     * ("last known" on the cards) instead of blinking to dash;
+     * dash is only for "no answer yet". Concurrent calls are
+     * allowed precisely so a mode/filter change refetch is not
+     * coalesced into the pre-change request.
      */
     refreshActivity() {
         const client = this.activityClient;
@@ -344,23 +356,36 @@ export class ProtoVenues {
                 typeof client.getActivity !== "function") {
             return Promise.resolve(null);
         }
-        if (this._activityPending) {
-            return this._activityPending;
-        }
-        this._activityPending = (async () => {
+        const seq = ++this._activitySeq;
+        const pending = (async () => {
+            let tables = null;
             try {
                 const r = await client.getActivity();
                 if (r && r.ok && Array.isArray(r.tables)) {
-                    this.setActivity(r.tables);
-                    return r.tables;
+                    tables = r.tables;
                 }
-            } catch { /* fall through to dash */ }
+            } catch { /* keep last below */ }
+            if (seq !== this._activitySeq) {
+                return this.activity; // superseded: never land
+            }
+            if (tables) {
+                this.setActivity(tables);
+                return tables;
+            }
+            if (this.activity) {
+                this._activityStale = true;
+                this._render();
+                return this.activity;
+            }
             this.setActivity(null);
             return null;
         })().finally(() => {
-            this._activityPending = null;
+            if (this._activityPending === pending) {
+                this._activityPending = null;
+            }
         });
-        return this._activityPending;
+        this._activityPending = pending;
+        return pending;
     }
 
     selectTier(tierId) {
@@ -373,8 +398,14 @@ export class ProtoVenues {
 
     setMode(size) {
         if ([2, 4, 8, 16].includes(size)) {
+            const changed = size !== this.modeSize;
             this.modeSize = size;
             this._render();
+            // Step427A: mode change refetches - the newly shown
+            // mode's counts must not sit a poll cycle stale.
+            // (Entry setMode with the same size does not fetch;
+            // main's entry refresh covers it.)
+            if (changed) this.refreshActivity();
         }
     }
 
@@ -427,9 +458,9 @@ export class ProtoVenues {
             b.addEventListener("click", () => this.setMode(m.size));
             sgMode.appendChild(b);
         }
-        left.append(el("span", "lb", "1 · Players"),
-            sgMode, el("span", "t sm m p3d-venues-match",
-            `${titleCase(mode.kind)}: ${titleCase(mode.title)}`));
+        // Step427A subheading sweep: no step label, no mode
+        // caption - the segment row speaks for itself.
+        left.append(sgMode);
         const sgFilter = el("div", "sg p3d-venues-tier");
         for (const id of VENUE_TIERS) {
             const label = id === "all" ? "ALL" : id.toUpperCase();
@@ -437,22 +468,26 @@ export class ProtoVenues {
                 this.filter === id ? "on" : "", label);
             b.type = "button";
             b.addEventListener("click", () => {
-                this.filter = id;
-                this._render();
+                if (this.filter !== id) {
+                    this.filter = id;
+                    this._render();
+                    // Step427A: filter change refetches too.
+                    this.refreshActivity();
+                }
             });
             sgFilter.appendChild(b);
         }
         controls.append(left, sgFilter);
         body.appendChild(controls);
-        body.appendChild(el("p", "t sm m p3d-venues-note",
-            (this.balanceUnits !== null
-                ? (this._moneyLive()
-                    ? `Your balance is ${formatUsdt(this.balanceUnits, { group: true })}. ` +
-                      "Venues above it open once deposits do. "
+        // Step427A: note paragraphs swept; only the balance /
+        // demo-money honesty line stays, one line, when known.
+        if (this.balanceUnits !== null) {
+            body.appendChild(el("p", "t sm m p3d-venues-note",
+                this._moneyLive()
+                    ? `Your balance is ${formatUsdt(this.balanceUnits, { group: true })}.`
                     : `Your demo balance is ${formatUsdt(this.balanceUnits, { group: true })} ` +
-                      "- no cash value, deposits are off. ")
-                : "") +
-            "Entries double from one venue to the next."));
+                      "- no cash value, deposits are off."));
+        }
 
         const grid = el("div", "gd2 p3d-venues-grid");
 
@@ -518,7 +553,9 @@ export class ProtoVenues {
                 el("span", null, counts === null
                     ? "— playing · — waiting"
                     : `${fmtNum(counts.playing)} playing · ` +
-                        `${fmtNum(counts.waiting)} waiting`));
+                        `${fmtNum(counts.waiting)} waiting` +
+                        (this._activityStale
+                            ? " · last known" : "")));
             const roomRow = el("span",
                 "r sb wr t sm p3d-vcard__room");
             setVar(roomRow, "--g", ".5em");
@@ -583,12 +620,6 @@ export class ProtoVenues {
             grid.appendChild(wrap);
         });
         body.appendChild(grid);
-
-        body.appendChild(el("p", "t sm m p3d-venues-note",
-            "Every venue is open to every level. The winner " +
-            "gets the pot minus the " +
-            `${platformFeePercentText()} fee. ` +
-            "Every cue plays the same. Cues only change the look."));
     }
 
 }

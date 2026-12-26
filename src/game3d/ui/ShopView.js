@@ -364,6 +364,7 @@ export default class ShopView {
      * @param {object} [options.profileClient] - getMyProfile/
      *   updateProfile (badges + avatars)
      * @param {Function} [options.onCueEquipped]
+     * @param {Function} [options.onBoardEquipped] - (designId)
      * @param {Function} [options.onCuePurchased]
      * @param {Function} [options.onAvatarChanged]
      * @param {Document} [options.document]
@@ -376,6 +377,7 @@ export default class ShopView {
             rewardsClient = null,
             profileClient = null,
             onCueEquipped = null,
+            onBoardEquipped = null,
             onCuePurchased = null,
             onAvatarChanged = null,
             onBuyAvatar = null,
@@ -387,6 +389,7 @@ export default class ShopView {
         this.rewardsClient = rewardsClient;
         this.profileClient = profileClient;
         this.onAvatarChanged = onAvatarChanged;
+        this.onBoardEquipped = onBoardEquipped;
         // Step 214 (86/87): a locked avatar opens the honest
         // SOON buy page instead of only a status line.
         this.onBuyAvatar = onBuyAvatar;
@@ -663,8 +666,26 @@ export default class ShopView {
             if (design.featured) {
                 card.appendChild(protoTag(this.doc,
                     "Contest winner", "l"));
-            } else if (design.owned) {
-                card.appendChild(protoTag(this.doc, "Owned", "m"));
+            }
+            if (design.owned) {
+                // Step427 deep-QA: owned board skins get a real
+                // USE / IN USE tap wired to the equip API -
+                // before this the card ended at a dead "Owned"
+                // tag and no equip call existed anywhere.
+                const inUse = design.equipped === true ||
+                    (me && me.equippedBoard === design.id);
+                const use = el("button", "b s w",
+                    inUse ? "IN USE" : "USE");
+                use.type = "button";
+                use.disabled = this.busy || inUse;
+                use.setAttribute("aria-label", inUse
+                    ? `${design.name || design.id} is in use`
+                    : `Use ${design.name || design.id} board skin`);
+                use.setAttribute("aria-pressed",
+                    inUse ? "true" : "false");
+                use.addEventListener("click",
+                    () => this._equipBoard(design));
+                card.appendChild(use);
             } else if (Number.isSafeInteger(design.priceUnits)) {
                 const railsOpen = Boolean(this.moneyRails &&
                     this.moneyRails.depositsEnabled);
@@ -716,6 +737,31 @@ export default class ShopView {
                 "No skins yet",
                 "Win matches or claim daily rewards to earn one."));
         }
+    }
+
+    async _equipBoard(design) {
+        if (this.busy || !this.rewardsClient ||
+                typeof this.rewardsClient.equipBoard !== "function") {
+            return;
+        }
+        this.busy = true;
+        let result = null;
+        try {
+            result = await this.rewardsClient.equipBoard(design.id);
+        } catch { result = null; }
+        this.busy = false;
+        if (result && result.ok) {
+            this._say(`${design.name || design.id} is now ` +
+                "your board skin.");
+            if (typeof this.onBoardEquipped === "function") {
+                this.onBoardEquipped(
+                    result.equipped || design.id);
+            }
+        } else {
+            this._say("Couldn't use that board skin. " +
+                "Try again.");
+        }
+        await this.refresh();
     }
 
     async _buyBoard(design) {

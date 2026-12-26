@@ -32,7 +32,7 @@ const CSS = `
  cursor:pointer}
 .ms-kicker{font:800 12px "Barlow Condensed",sans-serif;
  letter-spacing:.14em;color:#A6E23A;text-transform:uppercase}
-.ms-title{font:italic 900 30px/1.05 "Barlow Condensed",sans-serif;
+.ms-title{font:italic 800 30px/1.05 "Barlow Condensed",sans-serif;
  letter-spacing:.02em;text-transform:uppercase;margin:2px 0 0}
 .ms-sub{color:#A9B2A2;font-size:15px;line-height:1.45;margin:0}
 .ms-card{background:linear-gradient(180deg,#121A12,#0C110C);
@@ -47,10 +47,10 @@ const CSS = `
 .ms-value{font:800 17px "Barlow Condensed",sans-serif;
  letter-spacing:.03em;text-align:right}
 .ms-value--red{color:#FF9B8C}
-.ms-big{font:900 54px/1 "Barlow Condensed",sans-serif;color:#C6FF5A}
+.ms-big{font:800 54px/1 "Barlow Condensed",sans-serif;color:#C6FF5A}
 .ms-btn{min-height:52px;border-radius:12px;border:1px solid #283528;
  background:#101810;color:#EEF1E8;cursor:pointer;padding:10px 16px;
- font:900 17px "Barlow Condensed",sans-serif;letter-spacing:.07em;
+ font:800 17px "Barlow Condensed",sans-serif;letter-spacing:.07em;
  text-transform:uppercase;text-align:center}
 .ms-btn--lime{background:linear-gradient(180deg,#E2FFA6,#C6FF5A 45%,#9BE22D);
  color:#0B0F05;border-color:#5E8A1C}
@@ -79,8 +79,8 @@ const CSS = `
  font:800 14px "Barlow Condensed",sans-serif;letter-spacing:.05em}
 .ms-seat .ms-state{font-size:11px;letter-spacing:.12em;color:#A9B2A2}
 .ms-seat .ms-state--ready{color:#C6FF5A}
-.ms-vs{font:900 22px "Barlow Condensed",sans-serif;color:#A9B2A2}
-.ms-count{font:900 34px/1 "Barlow Condensed",sans-serif;color:#F7D250}
+.ms-vs{font:800 22px "Barlow Condensed",sans-serif;color:#A9B2A2}
+.ms-count{font:800 34px/1 "Barlow Condensed",sans-serif;color:#F7D250}
 .ms-avatar-hero{display:flex;justify-content:center;padding:10px 0 2px;
  font-size:22px}
 .ms-note{color:#A9B2A2;font-size:13px;line-height:1.5;margin:0}
@@ -109,7 +109,7 @@ const CSS = `
  pointer-events:auto;min-width:210px;min-height:54px;
  border-radius:14px;border:1px solid #5E8A1C;cursor:pointer;
  background:linear-gradient(180deg,#E2FFA6,#C6FF5A 45%,#9BE22D);
- color:#0B0F05;font:900 19px "Barlow Condensed",sans-serif;
+ color:#0B0F05;font:800 19px "Barlow Condensed",sans-serif;
  letter-spacing:.08em;box-shadow:0 8px 24px rgba(0,0,0,.55)}
 .ms-bih__tip{position:absolute;left:50%;bottom:calc(220px +
  env(safe-area-inset-bottom));transform:translateX(-50%);
@@ -122,7 +122,7 @@ const CSS = `
 .ms-bih__got{min-height:46px;width:100%;border-radius:11px;
  border:1px solid #5E8A1C;cursor:pointer;color:#0B0F05;
  background:linear-gradient(180deg,#E2FFA6,#C6FF5A 45%,#9BE22D);
- font:900 16px "Barlow Condensed",sans-serif;letter-spacing:.08em}
+ font:800 16px "Barlow Condensed",sans-serif;letter-spacing:.08em}
 @media (orientation:landscape) and (max-height:560px){
  .ms-bih__place{bottom:calc(96px + env(safe-area-inset-bottom))}
  .ms-bih__tip{bottom:auto;top:64px;width:min(380px,60vw)}
@@ -185,7 +185,7 @@ const CSS = `
 .ms-page .avw .av{display:block;width:100%;height:100%}
 .ms-page .avw .av svg{display:block;width:100%;height:100%}
 .ms-page .ms-seat .avw .av{display:flex;align-items:center;
- justify-content:center;font:900 16px "Barlow Condensed",sans-serif;
+ justify-content:center;font:800 16px "Barlow Condensed",sans-serif;
  color:#c6ff5a;background:#1e2e12}
 .ms-day{border-radius:12px;max-height:48px}
 .ms-goal{gap:4px}
@@ -427,11 +427,11 @@ button.ms-bal,button.ms-bell{cursor:pointer}
 .ms-screen-lounge .ms-head .ms-back::before{content:none}
 .ms-screen-lounge .ms-head .ms-back{display:grid;
  place-items:center}
-.ms-lounge-ribbon{align-self:center;background:#c6ff5a;color:#0b0f05;border-radius:999px;padding:5px 14px;font:900 11px "Barlow Condensed",sans-serif;letter-spacing:.1em}
+.ms-lounge-ribbon{align-self:center;background:#c6ff5a;color:#0b0f05;border-radius:999px;padding:5px 14px;font:800 11px "Barlow Condensed",sans-serif;letter-spacing:.1em}
 .ms-lounge-waiting{text-align:center;font-size:15px;color:#d8dcd2}
 .ms-lounge-waiting:empty{display:none}
 .ms-lounge-rule{display:flex;gap:8px;margin:0;font-size:13px;line-height:1.4;color:#d8dcd2}
-.ms-check{color:#c6ff5a;font-weight:900;flex:none}
+.ms-check{color:#c6ff5a;font-weight:800;flex:none}
 .ms-lounge-hello{display:flex;flex-direction:column;gap:8px}
 .ms-lounge-hello .ms-kicker{font-size:10.5px}
 .ms-lounge-chips{display:flex;gap:8px;flex-wrap:wrap}
@@ -546,6 +546,8 @@ button.ms-bal,button.ms-bell{cursor:pointer}
 .ms-loss-pill{background:#283528;color:#d7ddd0;transform:skewX(-12deg);
  padding:3px 12px;font:800 13px/1.25 "Barlow Condensed",sans-serif;
  letter-spacing:.03em;text-transform:uppercase}
+/* Step427B V1: 1v1 keeps its small v inside the pill. */
+.ms-loss-pill .ms-mode{text-transform:none}
 .ms-screen-loss .ms-loss-title{font-size:34px;font-style:italic;
  line-height:1;text-align:center;max-width:340px;margin:34px 0 0}
 .ms-loss-sub{font-size:13px;text-align:center}
@@ -801,7 +803,7 @@ body.p3d-placing .p3d-shoot{display:none!important}
 .ms-days{gap:6px}
 .ms-day{width:38px;height:38px;font-size:16px;color:#0A1205}
 .ms-day--played{background:#C6FF5A;border-color:#C6FF5A;
- color:#0A1205;font-weight:900}
+ color:#0A1205;font-weight:800}
 .ms-day--today{outline:none;border:2px dashed #C6FF5A;
  background:transparent;color:#C6FF5A}
 .ms-day--today.ms-day--played{background:#C6FF5A;color:#0A1205}

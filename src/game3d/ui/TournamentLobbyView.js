@@ -7,6 +7,12 @@ import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
 // unchanged for existing importers.
 import { STATUS_DISPLAY, describeStatus }
     from "./tournamentStatus.js";
+import {
+    paintTab, wireTabKeys, wireTabPanel, labelTabPanel
+} from "./tablist.js";
+import {
+    modeWinnerMultiple, platformFeePercentText
+} from "../../match/StakeConfig.js";
 
 export { STATUS_DISPLAY, describeStatus };
 
@@ -561,7 +567,7 @@ const CSS = `
 .b328-ko__step b{color:#eef1e8;font-size:13px}
 .b328-ko__step i{width:26px;height:26px;border-radius:50%;
  background:#c6ff5a;color:#0b0f05;display:grid;place-items:center;
- font:900 14px Barlow,sans-serif;font-style:normal}
+ font:800 14px Barlow,sans-serif;font-style:normal}
 @media (orientation:portrait){
  .b328-ko__steps{grid-template-columns:1fr}
  .b328-ko__step{flex-direction:row;align-items:flex-start;gap:10px}
@@ -732,7 +738,10 @@ export default class TournamentLobbyView {
         this.tournaments = [];
         this.moneyRails = null;
         // Step 328 Batch C carousel state (display only).
-        this._koSize = null;
+        // Step427B K3: design default tab is 4 players,
+        // whatever size the server lists first; the
+        // player's own pick then sticks across refreshes.
+        this._koSize = 4;
         this._koIndex = 0;
         this.state = "idle";
         this.error = null;
@@ -835,7 +844,12 @@ export default class TournamentLobbyView {
 
         this.status = el("div", "p3d-tour__status", "");
         this.status.setAttribute?.("aria-live", "polite");
+        // Step427B K1: real tablist (design geometry),
+        // not three toggle buttons.
         this.koTabsEl = el("div", "b328-ko__tabs");
+        this.koTabsEl.setAttribute?.("role", "tablist");
+        this.koTabsEl.setAttribute?.("aria-label",
+            "Bracket size");
         this.featuredEl = el("div", "b328-ko__carousel");
         this.comingSection = el("div", "sec");
         this.comingSection.appendChild(
@@ -847,11 +861,9 @@ export default class TournamentLobbyView {
         this.koLayoutEl.append(this.featuredEl, koSide);
 
         const body = el("div", "pbd");
+        this.koIntroEl = el("div", "t sm m b328-ko__intro");
         body.append(
-            el("div", "t sm m b328-ko__intro",
-                "Win every round and take the pot. " +
-                "Leave before it starts and your whole " +
-                "entry comes back."),
+            this.koIntroEl,
             this.status, this.koTabsEl, this.koLayoutEl,
             this._buildHow());
         this.card.append(head, body);
@@ -1084,15 +1096,26 @@ export default class TournamentLobbyView {
                 this.tournaments.length > 1 ? "" : "none";
         }
 
-        // Step424A: 4/8/16 options live on this page in
+        // Step424A: 4/8/16 tabs live on this page in
         // every state (loading/error/empty included).
-        if (this._koSize === null) {
-            const first = this.tournaments[0];
-            this._koSize = [4, 8, 16].includes(
-                first && first.maxPlayers)
-                ? first.maxPlayers : 4;
+        if (![4, 8, 16].includes(this._koSize)) {
+            this._koSize = 4;
         }
         this._renderKoTabs();
+        // Step427B K3: size-aware intro (design line):
+        // rounds + winner multiple from the shared fee
+        // maths, never hardcoded per size.
+        if (this.koIntroEl) {
+            const rounds = Math.log2(this._koSize);
+            const multiple = modeWinnerMultiple(this._koSize)
+                .replace("\u00d7", "");
+            this.koIntroEl.textContent =
+                `Win ${rounds} rounds and take the pot: ` +
+                `${multiple} times the entry, after the ` +
+                `${platformFeePercentText()} fee. ` +
+                "Leave before it starts and your whole " +
+                "entry comes back.";
+        }
 
         if (this.state === "loading") {
             this.status.className = "p3d-tour__status";
@@ -1124,8 +1147,9 @@ export default class TournamentLobbyView {
         }
 
         // Step 328 Batch C: size tabs + venue carousel over the
-        // server list. Filtering is display only; every other
-        // tournament stays listed under Coming up.
+        // server list. Step427B K2: the tab filters the WHOLE
+        // panel - Coming up lists only this size (minus the
+        // featured card), so 16 never shows 4/8 cards below.
         const inSize = this.tournaments.filter(
             (t) => t.maxPlayers === this._koSize);
         if (this._koIndex >= inSize.length) this._koIndex = 0;
@@ -1161,7 +1185,7 @@ export default class TournamentLobbyView {
         } else {
             this.featuredEl.appendChild(this._emptyCard());
         }
-        for (const tournament of this.tournaments) {
+        for (const tournament of inSize) {
             if (featured && tournament.id === featured.id) {
                 continue;
             }
@@ -1180,20 +1204,45 @@ export default class TournamentLobbyView {
         if (!this.koTabsEl) return;
         const el = (t, c, x) => this._el(t, c, x);
         this.koTabsEl.replaceChildren();
-        for (const size of [4, 8, 16]) {
+        const sizes = [4, 8, 16];
+        const tabs = [];
+        const select = (size, focus = false) => {
+            this._koSize = size;
+            this._koIndex = 0;
+            this._render();
+            if (focus) {
+                // _render rebuilt the tabs; focus the new
+                // selected one so keyboard users are not
+                // stranded on a detached node.
+                const next = this.koTabsEl.children[
+                    sizes.indexOf(size)];
+                if (next && typeof next.focus === "function") {
+                    next.focus();
+                }
+            }
+        };
+        for (const size of sizes) {
             const tab = el("button",
                 "b328-ko__tab" +
                 (this._koSize === size ? " on" : ""),
                 `${size} players`);
             tab.type = "button";
-            tab.setAttribute?.("aria-pressed",
-                this._koSize === size ? "true" : "false");
-            tab.addEventListener("click", () => {
-                this._koSize = size;
-                this._koIndex = 0;
-                this._render();
-            });
+            tab.id = `b328-ko-tab-${size}`;
+            tab.setAttribute?.("role", "tab");
+            tab.setAttribute?.("aria-controls",
+                "b328-ko-panel");
+            paintTab(tab, this._koSize === size);
+            tab.addEventListener("click", () => select(size));
+            tabs.push(tab);
             this.koTabsEl.appendChild(tab);
+        }
+        wireTabKeys(tabs, (i) => select(sizes[i], true));
+        if (this.koLayoutEl) {
+            const selected =
+                tabs[sizes.indexOf(this._koSize)] || tabs[0];
+            wireTabPanel(this.koLayoutEl, selected,
+                "b328-ko-panel");
+            labelTabPanel(this.koLayoutEl, selected);
         }
         const mine = this.tournaments.find(
             (t) => t.you && t.you.registered);

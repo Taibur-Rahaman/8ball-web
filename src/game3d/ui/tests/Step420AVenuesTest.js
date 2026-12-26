@@ -151,14 +151,17 @@ console.log("\nSTEP420A VENUES + 1v1\n");
         selected[0][0] === "tokyo" &&
         selected[0][2] === 3 && played === 0 &&
         page.selectedId === "tokyo");
-    // Failure clears to dash, never remembered counts.
+    // Step427A: failure keeps the last answer, marked stale;
+    // dash is only for no-answer-yet (checked above).
     page.activityClient = {
         getActivity: async () => ({ ok: false })
     };
     await page.refreshActivity();
-    check("1 failed refresh clears to dash",
+    check("1 failed refresh keeps last counts, last-known",
         allText(page.element)
-            .includes("— playing · — waiting"));
+            .includes("2 playing · 1 waiting · last known") &&
+        !allText(page.element)
+            .includes("— playing"));
 }
 
 // ---- Issue 16 home hero ----

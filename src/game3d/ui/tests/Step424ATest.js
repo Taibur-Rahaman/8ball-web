@@ -132,6 +132,11 @@ check("2 landscape PLAY inside viewport width",
                 registrationClosesAt: null }] }) }
     });
     await v.refresh();
+    // Step427B K3: default tab is 4; the 8 bracket is
+    // one tap away on its real tab.
+    findByClass(v.element, "b328-ko__tab")
+        .find((b) => String(b.textContent).includes("8"))
+        .click();
     const text = allText(v.element);
     check("3 real bracket featured with server winner-gets",
         text.includes("TOKYO") || text.includes("Tokyo"));

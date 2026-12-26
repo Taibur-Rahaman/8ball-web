@@ -181,7 +181,7 @@ function ensureBatchHCss(doc) {
 .px-popups .p3d-nc-radio.on{color:#c6ff5a}
 .px-popups .p3d-nc-search{flex:1 1 auto;min-width:0}
 .px-popups .p3d-nc-entry button{min-height:48px;flex:1 1 0}
-.px-popups .p3d-nc-stake{font:900 20px/1 var(--fc)}
+.px-popups .p3d-nc-stake{font:800 20px/1 var(--fc)}
 .px-popups .px-layer[data-go="challenge-create"] .df .b.l{min-height:54px;font-size:18px}
 @media (orientation:landscape) and (max-height:560px){
  .px-popups .px-layer[data-go="challenge-create"] .db{overflow-y:auto}

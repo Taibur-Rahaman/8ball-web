@@ -251,7 +251,7 @@ const CSS = `
     color: #A3AC9C;
 }
 .p3d-power__label.px .p3d-power__pct {
-    font: 900 24px/1 "Barlow Condensed", sans-serif; color: #EDEFE8;
+    font: 800 24px/1 "Barlow Condensed", sans-serif; color: #EDEFE8;
 }
 
 /* ---- FINAL MATCH RAILS (Batch F, Sir 22 Dec) ----

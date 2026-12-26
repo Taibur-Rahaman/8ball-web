@@ -30,6 +30,7 @@ const admin = src("../ProtoAdminView.js");
 const splash = src("../missingPages223Shared.js");
 const home = src("../HomeView.js");
 const lobby = src("../LobbyView.js");
+const glossy = src("../glossyIcons.js");
 
 // 1 Support geometry: 48px pitch, SEND at portrait foot
 check("1 support rows 48px + card gap 2 (design pitch)",
@@ -133,10 +134,11 @@ check("8 splash bar/connect/legal geometry kept",
 
 // 9 Sir list 11/12: Settings correct; gear icon P+L
 // Claude ring gear, not feather cog, visible both ways.
-check("9 gear ring+inner+teeth in Home and Lobby icons",
-    home.includes('r="6.4"/><circle cx="12" cy="12" r="2.2"') &&
-    lobby.includes('r="6.4"/><circle cx="12" cy="12" r="2.2"') &&
-    !home.includes("M19.4 15a1.65"));
+check("9 gear ring+inner+teeth shared Home+Lobby (step429)",
+    glossy.includes('r="6.4"/><circle cx="12" cy="12" r="2.2"') &&
+    home.includes("SETTINGS_GEAR_SVG") &&
+    lobby.includes("settings: SETTINGS_GEAR_SVG") &&
+    !glossy.includes("M19.4 15a1.65"));
 check("9 gear visible portrait and landscape",
     (home.match(/\.fh \.fh-gear\{display:flex\}/g) || [])
         .length >= 2 &&

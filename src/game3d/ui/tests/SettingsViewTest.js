@@ -78,10 +78,10 @@ check("A3 watch hint says what off means",
 check("A4 portrait is the pressed segment",
     one(view.element,
         "p3d-settings__orientation-portrait")
-        .getAttribute("aria-pressed") === "true" &&
+        .getAttribute("aria-checked") === "true" &&
     one(view.element,
         "p3d-settings__orientation-landscape")
-        .getAttribute("aria-pressed") === "false");
+        .getAttribute("aria-checked") === "false");
 check("A5 switches carry their state",
     one(view.element, "p3d-settings__toggle-sound")
         .getAttribute("aria-checked") === "true" &&
@@ -105,7 +105,7 @@ check("B1 landscape tap reports the orientation patch",
 check("B2 the segment shows the new choice at once",
     one(view.element,
         "p3d-settings__orientation-landscape")
-        .getAttribute("aria-pressed") === "true");
+        .getAttribute("aria-checked") === "true");
 
 const before = patches.length;
 one(view.element, "p3d-settings__orientation-landscape")
@@ -179,23 +179,23 @@ check("C5 main3d routes the settings menu id",
     check("C7 quality renders Auto/High/Low, Auto pressed",
         allText(qv.element).includes("Graphics quality") &&
         one(qv.element, "p3d-settings__quality-auto")
-            .getAttribute("aria-pressed") === "true" &&
+            .getAttribute("aria-checked") === "true" &&
         one(qv.element, "p3d-settings__quality-high")
-            .getAttribute("aria-pressed") === "false");
+            .getAttribute("aria-checked") === "false");
     one(qv.element, "p3d-settings__quality-low").click();
     check("C8 Low tap reports the quality patch at once",
         JSON.stringify(patches[patches.length - 1]) ===
             JSON.stringify({ quality: "low" }) &&
         one(qv.element, "p3d-settings__quality-low")
-            .getAttribute("aria-pressed") === "true");
+            .getAttribute("aria-checked") === "true");
     qv.setPreferences({ quality: "high" });
     check("C9 resolved quality re-renders pressed state",
         one(qv.element, "p3d-settings__quality-high")
-            .getAttribute("aria-pressed") === "true");
+            .getAttribute("aria-checked") === "true");
     qv.setPreferences({ quality: "bogus" });
     check("C10 invalid quality is ignored, not rendered",
         one(qv.element, "p3d-settings__quality-high")
-            .getAttribute("aria-pressed") === "true");
+            .getAttribute("aria-checked") === "true");
 }
 
 check("C6 main3d mounts the settings page",

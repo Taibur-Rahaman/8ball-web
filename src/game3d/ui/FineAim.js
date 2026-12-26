@@ -50,7 +50,7 @@ const CSS = `
     border: 1px solid rgba(198, 255, 90, 0.45);
     background: rgba(7, 9, 6, 0.9);
     color: #C6FF5A;
-    font: 900 20px/1 system-ui, sans-serif;
+    font: 800 20px/1 system-ui, sans-serif;
     cursor: pointer;
     position: relative;
     -webkit-tap-highlight-color: transparent;
