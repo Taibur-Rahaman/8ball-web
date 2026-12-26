@@ -166,10 +166,17 @@ const CSS = `
   background:linear-gradient(180deg,#161f16,#0d120d); }
 /* Step425C (FinalStatsP/L): PRACTICE sits right of the
    worth-practising words, not full-width under them. */
-.px .p3d-trust__worth{display:flex;flex-direction:column}
+/* Step426C deeper: design PRACTICE is a dark quiet
+   90x44 button right of the words (FinalStatsP x271),
+   not a lime 150px block under them. */
+.px .p3d-trust__worth{display:grid;column-gap:14px;
+ grid-template-columns:minmax(0,1fr) auto;
+ align-items:center}
+.px .p3d-trust__worth>*{grid-column:1}
 .px .p3d-trust__worth .p3d-trust__practice{
- align-self:flex-end;width:auto;min-width:150px;
- min-height:48px;padding:0 22px;margin-top:4px}
+ grid-column:2;grid-row:1/span 3;align-self:center;
+ width:auto;min-width:96px;min-height:44px;
+ padding:0 16px;margin-top:0}
 @media (min-width:700px) {
   .px.ly.pg.p3d-trust-add-home > .pbd {
     grid-template-areas:"hero install" "hero notnow"
@@ -429,7 +436,7 @@ const CSS = `
  .p3d-trust__all-matches{grid-column:2;grid-row:4}
  .p3d-trust__window-note{grid-column:2;grid-row:5}
  .px .p3d-trust__worth .p3d-trust__practice{
-  align-self:flex-end;min-height:44px;padding:0 18px}
+  align-self:center;min-height:44px;padding:0 16px}
 }
 /* Install sheet over dimmed backdrop */
 .px.ly.pg.p3d-trust-add-home{background:
@@ -491,7 +498,7 @@ const CSS = `
 .px .p3d-trust__detail .p3d-trust__btn{min-height:40px}
 .px .p3d-trust__detail-actions{position:sticky;bottom:0;
  padding-top:6px;background:linear-gradient(180deg,
- rgba(13,18,13,0),#0d120d 40%)}
+ rgba(13,18,13,0),#0d120d 72%)}
 .px .p3d-trust__reports-toggle{min-height:44px;width:100%;
  color:#a9b2a2}
 .px.ly.pg.p3d-trust-add-home>.pbd{position:relative;overflow:hidden}
@@ -532,6 +539,43 @@ const CSS = `
 .px .p3d-trust__reasons-card::before{display:none}
 .px .p3d-trust__detail{clip-path:none}
 .px .p3d-trust__detail::before{display:none}
+/* Step426E cycle3 (FinalHelpL/History/Report/Install):
+   Help landscape withdrawal row clipped at the fold
+   (bottom 438 at 912x420; design shows it fully) -
+   compact FAQ rows/answer in short landscape only.
+   History/Report titles upright like their boards
+   (Help board title stays italic), Report section
+   heads small grey caps, Install sheet title upright
+   one line in landscape, Not now sentence case. */
+.px.p3d-trust-history .ptitle>.h,
+.px.p3d-trust-report .ptitle>.h{font-style:normal}
+.px.p3d-trust-report .sec .h{font:700 11px/1 "Barlow",
+ sans-serif;letter-spacing:.14em;text-transform:uppercase;
+ color:#a9b2a2;font-style:normal}
+.px.p3d-trust-report .sec::after{display:none}
+.px .h.p3d-trust__sheet-title{font-style:normal}
+.px .p3d-trust__not-now.b{text-transform:none;
+ font:600 14px/1 "Barlow",sans-serif;font-style:normal}
+@media (min-width:700px){
+ .px .h.p3d-trust__sheet-title{font-size:20px;white-space:nowrap}
+}
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-trust-help .p3d-trust__faq .p3d-trust__row,
+ .px.p3d-trust-help .p3d-trust__help-links .p3d-trust__row{
+  min-height:42px;padding:6px 2px}
+ .px.p3d-trust-help .p3d-trust__faq-a{
+  padding:0 2px 8px;font-size:13px;line-height:1.42}
+ .px.ly.pg.p3d-trust-help>.pbd{padding-top:6px;gap:6px 14px}
+}
+
+/* Step426B OppAway landscape: Claude pill is small and
+   top-centre (cards stay visible); ours was 560 wide and
+   covered both player cards. */
+@media (min-width:700px) and (orientation:landscape){
+ .px.p3d-trust-reconnect--opponent .dlg{width:min(320px,40vw);padding:8px 14px 10px}
+ .px.p3d-trust-reconnect--opponent .p3d-trust__countdown{font-size:20px}
+ .px.p3d-trust-reconnect--opponent .p3d-trust__progress{margin-top:5px}
+}
 
 `;
 

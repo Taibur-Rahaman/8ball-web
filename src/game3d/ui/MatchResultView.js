@@ -809,6 +809,72 @@ const CSS = `
  .px.p3d-result .p3d-result__body--void{min-height:calc(100dvh - 36px)}
  .px.p3d-result .p3d-result__body--void .p3d-result__actions{margin-top:auto}
 }
+/* Step426B loss/win fold: the duplicate detail grid +
+   rating + XP bar sat below the fold in both orientations
+   (Claude Loss has no stats grid; figures already in the
+   Result card + tiles). They now live in a collapsed
+   MATCH DETAILS fold whose summary sits inside the fold
+   P+L; opening it is the player's choice. Compact
+   landscape result so summary + today fit 390 high. */
+.p3d-result__detail-fold{border:1px solid #283528;border-radius:14px;background:linear-gradient(180deg,#161f16,#0d120d);padding:0 14px}
+.p3d-result__detail-fold>summary{cursor:pointer;list-style:none;min-height:38px;display:flex;align-items:center;justify-content:space-between;font:800 12px/1 "Barlow Condensed",sans-serif;letter-spacing:.12em;color:#a9b2a2}
+.p3d-result__detail-fold>summary::-webkit-details-marker{display:none}
+.p3d-result__detail-fold>summary::after{content:"\\25be";color:#c6ff5a;font-size:14px}
+.p3d-result__detail-fold[open]>summary::after{content:"\\25b4"}
+.p3d-result__detail-fold[open]{padding-bottom:14px}
+.p3d-result__detail-fold .p3d-result__grid{margin-top:2px}
+@media (min-width:700px){
+ .px.p3d-result .p3d-result__detail-fold{grid-column:1/-1}
+}
+@media (min-width:700px) and (max-height:560px){
+ .px.p3d-result .pn.on{gap:3px 14px}
+ .px.p3d-result .p3d-result__verdict{font-size:32px}
+ .px.p3d-result .p3d-result__youget{padding:6px 14px;gap:1px}
+ .px.p3d-result .p3d-result__amount{font-size:21px}
+ .p3d-result__kv{font-size:11.5px}
+ .px.p3d-result .p3d-result__balance{padding-top:5px}
+ .px.p3d-result .p3d-result__cell{padding:5px 10px}
+ .px.p3d-result .p3d-result__value{font-size:15px}
+ .p3d-result__bestshot{padding:6px 12px}
+ .p3d-result__bestshot-ball{width:36px;height:36px}
+ .px.p3d-result .p3d-result__actions{gap:5px 14px}
+ .px.p3d-result .p3d-result__share-row2 .p3d-btn{min-height:30px}
+ .px.p3d-result .p3d-result__again{min-height:34px}
+ .px.p3d-result .p3d-result__backhome .p3d-btn{min-height:30px}
+ .p3d-result__today{padding:4px 12px}
+ .p3d-result__detail-fold>summary{min-height:32px}
+ .px.p3d-result .p3d-result__body--void{grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr)}
+ .px.p3d-result .p3d-result__body--void .kv .h{white-space:nowrap}
+}
+
+/* Step426B fold fit: empty challenge/report rows and the
+   win SKIP row pushed the fold summary below 844/390.
+   Empty rows collapse; SKIP floats top-right of the card. */
+.px.p3d-result .p3d-result__challenge-status:empty,
+.px.p3d-result .p3d-result__report:empty{display:none}
+.px.p3d-result .p3d-over__card{position:relative}
+.px.p3d-result .p3d-result__skip{position:absolute;top:8px;right:12px;z-index:4;margin:0;min-height:32px;padding:0 12px}
+
+/* Step426B win landscape fold fit: consent line + best-shot
+   sub-line are the rows Claude WinL does not carry. */
+@media (min-width:700px) and (max-height:560px){
+ .px.p3d-result .p3d-result__consent{display:none}
+ .p3d-result__bestshot .p3d-result__cell-sub{display:none}
+ .px.p3d-result .p3d-result__today{padding:2px 12px}
+ .p3d-result__today .p3d-result__limits{min-height:28px}
+}
+
+@media (min-width:700px) and (max-height:560px){
+ .px.p3d-result .p3d-over__card{padding-top:5px}
+ .px.p3d-result .pn.on{gap:2px 14px}
+ .px.p3d-result .p3d-result__verdict{font-size:29px;margin-top:0}
+ .px.p3d-result .p3d-result__vs{font-size:12px}
+ .px.p3d-result .p3d-result__youget{gap:0}
+ .p3d-result__kv{line-height:1.35}
+ .px.p3d-result .p3d-result__balance-amt{font-size:18px}
+ .p3d-result__detail-fold>summary{min-height:29px}
+}
+
 `;
 
 function ensureStyle(doc) {
@@ -1929,8 +1995,12 @@ export default class MatchResultView {
             pane.appendChild(this.skipButton);
         }
 
-        // ---- below the fold: detail grid, rating, XP bar ----
-        pane.appendChild(grid);
+        // ---- Step426B: detail grid, rating, XP bar in a
+        // collapsed fold (summary inside the fold P+L) ----
+        const fold = el("details", "p3d-result__detail-fold");
+        fold.appendChild(el("summary", null, "MATCH DETAILS"));
+        fold.appendChild(grid);
+        pane.appendChild(fold);
 
         if (mine && Number.isFinite(mine.ratingBefore) &&
             Number.isFinite(mine.rating)) {
@@ -1949,7 +2019,7 @@ export default class MatchResultView {
                     `${signed(delta)} RATING`);
                 wrap.appendChild(this.deltaEl);
             }
-            pane.appendChild(wrap);
+            fold.appendChild(wrap);
         }
 
         if (mine && mine.progression) {
@@ -1959,7 +2029,7 @@ export default class MatchResultView {
                 `${Math.round(
                     (mine.progression.progress || 0) * 100)}%`;
             bar.appendChild(this.xpFillEl);
-            pane.appendChild(bar);
+            fold.appendChild(bar);
             const line = el("div", "p3d-result__xpline");
             line.appendChild(el("span", null,
                 `LEVEL ${mine.progression.level}`));
@@ -1968,7 +2038,7 @@ export default class MatchResultView {
                     ? `${mine.progression.intoLevel} / ` +
                       `${mine.progression.levelSpan} XP`
                     : `${mine.progression.xp} XP`));
-            pane.appendChild(line);
+            fold.appendChild(line);
         }
 
         this._startSequence();

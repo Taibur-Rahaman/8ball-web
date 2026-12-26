@@ -513,9 +513,12 @@ const CSS = `
  align-content:center;min-height:64px;height:64px;
  padding:10px 12px;box-sizing:border-box}
 .px .p3d-profile__action img{grid-row:1/3;align-self:center}
-.px .p3d-profile__action .h{font-size:15.5px;
- line-height:1.05;align-self:end;white-space:nowrap}
-.px .p3d-profile__action .t{font-size:11px;
+/* Step426C: pin words to column 2 so a hidden/broken
+   tile icon cannot collapse label+sub onto one row. */
+.px .p3d-profile__action .h{grid-column:2;font-size:15.5px;
+ line-height:1.05;align-self:end;white-space:nowrap;
+ overflow:hidden;text-overflow:ellipsis;min-width:0}
+.px .p3d-profile__action .t{grid-column:2;font-size:11px;
  line-height:1.2;align-self:start;white-space:nowrap;
  overflow:hidden;text-overflow:ellipsis}
 .px [data-profile-section="last-matches"]{

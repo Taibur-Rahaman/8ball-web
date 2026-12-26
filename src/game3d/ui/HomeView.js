@@ -1513,21 +1513,13 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
         dataset: { go: "mail-drawer" },
         on: { click: open("mail-drawer") }
     });
+    // Step426E Sir list 12: Claude gear is a ring +
+    // inner circle + 8 short teeth (FinalHomeL crop),
+    // not the feather cog. Same glyph P+L; portrait
+    // keeps the gear Sir asked for (issue 12) even
+    // though FinalHomeP shows bell only.
     const gearIcon = outlineIcon(
-        '<circle cx="12" cy="12" r="3"/>' +
-        '<path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06' +
-        'a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82' +
-        '-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09' +
-        'A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l' +
-        '-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0' +
-        '.33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09' +
-        'A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06' +
-        '-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82' +
-        '.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65' +
-        ' 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2' +
-        ' 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9' +
-        'a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65' +
-        ' 1.65 0 0 0-1.51 1z"/>');
+        '<circle cx="12" cy="12" r="6.4"/><circle cx="12" cy="12" r="2.2"/><path d="M12 2.8v2.8M12 18.4v2.8M2.8 12h2.8M18.4 12h2.8M5.5 5.5l2 2M16.5 16.5l2 2M18.5 5.5l-2 2M7.5 16.5l-2 2"/>');
     refs.settingsButton = el("button", "fh-iconbtn fh-gear",
         [gearIcon], {
             type: "button", ariaLabel: "Settings",

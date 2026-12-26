@@ -435,6 +435,16 @@ const CSS = `
 .px .p3d-cues .b355c-cuebuy-side{padding-top:36px}
 .px .p3d-cues .b355c-cuebuy-row{min-height:34px}
 }
+/* Step426D cycle3 (FinalCues): catalogue price pill
+   while money OFF = muted gold SOON (was bright lime,
+   read as buyable); IN USE stays lime. Price still
+   only the server catalogue priceUnits. */
+.px .p3d-cues .p3d-cue__action--soon.p3d-btn{background:linear-gradient(180deg,#ffe27a,#f7d250);color:#141005;border:1px solid #f7d250;opacity:.68;filter:saturate(.55);box-shadow:none}
+.px .p3d-cues .p3d-cue--preview{cursor:pointer}
+.px .p3d-cues .p3d-cue--previewing{outline:1.5px solid #C6FF5A;outline-offset:-1.5px}
+.px .p3d-cues .b353-cue-art--skin{display:flex;align-items:center;background:none}
+.px .p3d-cues .b353-cue-hero-canvas{width:100%;height:auto;display:block}
+
 `;
 
 function ensureStyle(doc) {
@@ -562,6 +572,9 @@ export default class CueShop {
         // Step421D1: SOON preview sheet skin (or the
         // Doomsday edition stub); never a purchase arm.
         this.previewSkin = null;
+        // Step426D item18: cue tapped in the list previews
+        // in the top PREVIEW card (design); null = Doomsday.
+        this.topPreviewId = null;
 
         /** True while a purchase or a choice is on its way. */
         this.busy = false;
@@ -884,6 +897,53 @@ export default class CueShop {
 
     }
 
+
+    /** Step426D item18: whole-cue art for the top preview
+     * card, copied from the cached picture (the card's own
+     * canvas node must stay in its row). */
+    _heroArt(skin) {
+        this._picture(skin);
+        const pictures = this._pictures.get(skin.id);
+        const box = this._el("div", "b353-cue-art b353-cue-art--skin");
+        box.setAttribute("aria-hidden", "true");
+        const whole = pictures && pictures.whole;
+        if (whole && typeof whole.getContext === "function" &&
+                this.doc && typeof this.doc.createElement === "function") {
+            try {
+                const copy = this.doc.createElement("canvas");
+                copy.width = whole.width || 1100;
+                copy.height = whole.height || 30;
+                copy.className = "b353-cue-hero-canvas";
+                copy.getContext("2d").drawImage(whole, 0, 0);
+                box.appendChild(copy);
+                return box;
+            } catch { /* fall through to swatch */ }
+        }
+        const palette = cuePalette(skin.id);
+        const swatch = this._el("div", "p3d-cue__swatch");
+        swatch.style.background =
+            `linear-gradient(90deg, ${palette.sleeve} 0 10%, ${palette.wrap} 10% 33%, ` +
+            `${palette.forearm} 33% 52%, ${palette.shaft} 52% 96%, ${palette.tip} 96% 100%)`;
+        box.appendChild(swatch);
+        return box;
+    }
+
+    /** Step426D item18: tap a cue -> top PREVIEW card. */
+    _previewTop(skin) {
+        this.topPreviewId = skin ? skin.id : null;
+        this._say("");
+        this._render();
+        try {
+            const hero = this.element &&
+                typeof this.element.querySelector === "function"
+                ? this.element.querySelector(".b353-cue-hero")
+                : null;
+            if (hero && typeof hero.scrollIntoView === "function") {
+                hero.scrollIntoView({ block: "nearest" });
+            }
+        } catch { /* preview already rendered */ }
+    }
+
     _render() {
 
         if (!this.element) {
@@ -952,20 +1012,39 @@ export default class CueShop {
             (x) => x.id === "doomsday") || null;
         const cueArt = slotUrl("cue-sprite-sheet-large");
         const hero = el("div", "cut b353-cue-hero");
+        const topSkin = this.topPreviewId
+            ? this.skins.find((x) => x.id === this.topPreviewId)
+            : null;
         const heroTop = el("div", "b353-cue-hero-top");
         const heroHead = el("div", "b353-cue-edition-text");
         heroHead.append(
             el("span", "b353-cue-preview", "PREVIEW"),
-            el("span", "b353-cue-hero-name", "Doomsday"),
+            el("span", "b353-cue-hero-name",
+                topSkin ? topSkin.name : "Doomsday"),
             el("span", "b353-cue-hero-sub",
-                "Obsidian with lava cracks, carbon shaft"));
+                topSkin
+                    ? (topSkin.equipped ? "In use now"
+                        : topSkin.owned ? "Yours - tap USE to equip"
+                        : topSkin.earned
+                            ? earnedHow(topSkin.earned)
+                            : "Looks only - buying opens soon")
+                    : "Obsidian with lava cracks, carbon shaft"));
         heroTop.appendChild(heroHead);
         heroTop.appendChild(el("span", "b353-cue-soon-pill",
-            doomSkin && !doomSkin.owned &&
-                doomSkin.priceUnits !== null
-                ? formatUsdt(doomSkin.priceUnits) : "SOON"));
+            topSkin
+                ? (topSkin.equipped ? "IN USE"
+                    : topSkin.owned ? "OWNED"
+                    : topSkin.earned ? "EARNED"
+                    : topSkin.priceUnits !== null
+                        ? `${formatUsdt(topSkin.priceUnits)} \u00b7 SOON`
+                        : "SOON")
+                : (doomSkin && !doomSkin.owned &&
+                    doomSkin.priceUnits !== null
+                    ? formatUsdt(doomSkin.priceUnits) : "SOON")));
         hero.appendChild(heroTop);
-        if (cueArt) {
+        if (topSkin) {
+            hero.appendChild(this._heroArt(topSkin));
+        } else if (cueArt) {
             const art = el("div", "b353-cue-art");
             art.style.backgroundImage =
                 "url(\"" + cueArt + "\")";
@@ -1051,16 +1130,9 @@ export default class CueShop {
                     event.target !== edition &&
                     typeof event.target.closest === "function" &&
                     event.target.closest("button")) return;
-            if (!this.purchasesEnabled &&
-                    !(doomSkin && doomSkin.owned)) {
-                this.previewSkin = doomSkin || {
-                    id: "doomsday", name: "Doomsday",
-                    priceUnits: null, owned: false,
-                    earned: null,
-                    sub: "Obsidian with lava cracks."
-                };
-                this._render();
-            }
+            // Step426D item18: row tap previews Doomsday
+            // in the top card; BUY-SOON button opens sheet.
+            this._previewTop(doomSkin);
         });
         leftCol.appendChild(edition);
         if (typeof this.onSeeAvatar === "function") {
@@ -1196,19 +1268,35 @@ export default class CueShop {
             }
 
             card.appendChild(row);
-            if (!skin.owned && !skin.earned &&
-                    !this.purchasesEnabled) {
-                card.className += " p3d-cue--preview";
-                card.addEventListener("click", (event) => {
-                    if (event && event.target &&
-                            typeof event.target.closest ===
-                                "function" &&
-                            event.target.closest("button")) {
-                        return;
+            // Step426D item18: tapping any cue (yours, shop
+            // or earned) previews it in the top card; the
+            // row button keeps its own job (USE / BUY-SOON
+            // sheet / HOW).
+            card.className += " p3d-cue--preview" +
+                (this.topPreviewId === skin.id
+                    ? " p3d-cue--previewing" : "");
+            card.setAttribute("role", "button");
+            card.setAttribute("tabindex", "0");
+            card.setAttribute("aria-label",
+                `Preview ${skin.name} in the top card`);
+            card.addEventListener("click", (event) => {
+                if (event && event.target &&
+                        typeof event.target.closest ===
+                            "function" &&
+                        event.target.closest("button")) {
+                    return;
+                }
+                this._previewTop(skin);
+            });
+            card.addEventListener("keydown", (event) => {
+                if (event && (event.key === "Enter" ||
+                        event.key === " ")) {
+                    if (typeof event.preventDefault === "function") {
+                        event.preventDefault();
                     }
-                    this.press(skin.id);
-                });
-            }
+                    this._previewTop(skin);
+                }
+            });
             grid.appendChild(card);
 
         }

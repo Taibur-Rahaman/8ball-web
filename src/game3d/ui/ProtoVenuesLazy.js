@@ -172,8 +172,10 @@ const VENUE_CSS = `
  .p3d-vcard__wlab,.p3d-vcard__unit{display:none}
  /* Step420A: counts stay visible in landscape too. */
  .px .p3d-vcard__crowd{display:inline-flex;flex:none;
-  font-size:9.5px;white-space:nowrap}
- .px .p3d-vcard__crowd span{font-size:9.5px}
+  font-size:10.5px;white-space:nowrap;
+  background:rgba(5,8,5,.72);border-radius:999px;
+  padding:2px 5px}
+ .px .p3d-vcard__crowd span{font-size:10px}
  .px .p3d-vcard__room{flex-wrap:nowrap}
  .px .p3d-vcard__room>span:first-child{
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

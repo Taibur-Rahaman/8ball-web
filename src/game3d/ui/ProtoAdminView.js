@@ -257,6 +257,11 @@ const CSS = `
  .px.p3d-admin .p3d-admin__save{min-height:40px;
    margin:4px 0 2px}
 }
+/* Step426E cycle3 (Admin, no Claude board): BACK/SAVE
+   carried the proto .cut notch clip while every card
+   here is rounded 16px - unclip buttons to match. */
+.px.p3d-admin .b{clip-path:none;border-radius:14px}
+.px.p3d-admin .b::before{clip-path:none;border-radius:13px}
 `;
 
 const STYLE_ID = "pool3d-admin-style";

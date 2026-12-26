@@ -5297,6 +5297,11 @@ async function boot() {
                     walletPanel.setMoneyRails(result);
                     shopView.setMoneyRails(result);
                     profileView.setMoneyRails(result);
+                    // Step426A: challenges + bracket pills
+                    // label the demo balance too.
+                    challengesBoard.setMoneyRails?.(result);
+                    tournamentDetailView
+                        .setMoneyRails?.(result);
                 }
             })
             .catch(() => {});

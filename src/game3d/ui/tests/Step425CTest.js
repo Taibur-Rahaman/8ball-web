@@ -21,12 +21,13 @@ const lounge = read("../MissingScreensLazy.js");
 const bracket = read("../TournamentDetailView.js");
 
 console.log("\nSTEP425C\n");
-check("1 stats PRACTICE right-aligned, not full width",
-    /\.p3d-trust__worth \.p3d-trust__practice\{\s*align-self:flex-end;width:auto;min-width:150px/
-        .test(trust));
-check("2 stats landscape PRACTICE also flex-end",
-    (trust.match(/align-self:flex-end/g) || []).length >= 2 &&
-    !/p3d-trust__practice\{\s*align-self:flex-start/.test(trust));
+// Step426C superseded 1-2: deeper geometry pass put
+// PRACTICE right of the words (grid col 2), dark quiet.
+check("1 stats PRACTICE right of words, not under them",
+    /p3d-trust__worth\{display:grid/.test(trust) &&
+    /p3d-trust__practice\{\s*grid-column:2/.test(trust));
+check("2 stats PRACTICE min-width 96 (design 90 scaled)",
+    /min-width:96px;min-height:44px/.test(trust));
 check("3 friends invite linkrow nowrap one row",
     /invite-linkrow\{display:flex;gap:8px;flex-wrap:nowrap\}/
         .test(friends));

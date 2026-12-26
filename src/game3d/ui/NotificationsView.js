@@ -235,7 +235,7 @@ const CSS = `
 .px button:active { transform:scale(.985); }
 .px.p3d-notifications .p3d-notifications__item > .h.go{position:relative}
 .p3d-notifications__unread-dot{position:absolute;top:2px;right:2px;
- width:9px;height:9px;border-radius:50%;background:#c6ff5a;
+ width:9px;height:9px;border-radius:50%;background:#f7d250;
  box-shadow:0 0 0 2px #141b11}
 .px.p3d-notifications .tb button{flex:1 1 0;min-width:0}
 /* Step355B (FinalNotificationsP/L): segmented bar in .pst

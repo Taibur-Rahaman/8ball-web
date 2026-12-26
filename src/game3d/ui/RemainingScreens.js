@@ -161,8 +161,12 @@ const CSS = `
  .px.p3d345-blocked .p3d345-disc{width:36px!important;height:36px!important;font-size:18px!important}
  .px.p3d345-blocked .p3d345-verdict{gap:4px;padding-top:2px}
  .px.p3d345-blocked .p3d345-verdict .h{font-size:20px!important}
- .px.p3d345-blocked .p3d345-actions{gap:6px}
- .px.p3d345-blocked .p3d345-actions>*{min-height:40px}
+ .px.p3d345-blocked .p3d345-actions{gap:6px;
+  flex-direction:column;flex-wrap:nowrap}
+ /* Step426C: design buttons stack full-width; the
+    3-across row wrapped READ TERMS AND PRIVACY. */
+ .px.p3d345-blocked .p3d345-actions>*{min-height:40px;
+  flex:none;width:100%}
 }
 @keyframes p3d345-in { from { opacity:0;
   transform:translateY(8px); } }
@@ -312,14 +316,17 @@ const CSS = `
 @media (orientation:landscape) and (max-height:560px){
  .px.p3d345-blocked .p3d345-blocked-card .p3d345-row{
   min-height:28px}
+ /* Step426C: PRACTICE full-width row, terms+lobby
+    second row (design stacked buttons); 3-across
+    wrapped READ TERMS AND PRIVACY onto two lines. */
  .px.p3d345-blocked .p3d345-actions{grid-column:2;
-  grid-row:2;flex-direction:row;flex-wrap:nowrap;gap:8px}
+  grid-row:2;flex-direction:row;flex-wrap:wrap;gap:8px}
  .px.p3d345-blocked .p3d345-actions>*{flex:1 1 0;
   min-width:0;min-height:46px;padding:4px 6px;
   white-space:normal;text-align:center;font-size:13px;
   line-height:1.15}
  .px.p3d345-blocked .p3d345-actions>.p3d345-practice{
-  flex:1.15 1 0}
+  flex:1 1 100%}
  .px.p3d345-blocked>.pbd>.t.sm.m{grid-column:1;grid-row:2}
 }
 /* Terms landscape: same float, DONE sticky over the
@@ -336,6 +343,40 @@ const CSS = `
   padding:0;background:none}
  .px.p3d345-terms .p3d421-donebar .p3d345-send{
   min-height:44px}
+}
+/* Step426E cycle3 (FinalSupportP/L, FinalTermsP/L):
+   design titles upright (not the italic .h), section
+   heads small grey caps, support category pitch 48px
+   (was 56+10 gap = 66, card 76px taller than design),
+   SEND pinned to the foot in portrait (design lime
+   y785-829/844; live sat 761-808/912 with blank below). */
+.px.p3d345-support .ptitle>.h,
+.px.p3d345-terms .ptitle>.h{font-style:normal}
+.px.p3d345-support .sec .h{font:700 11px/1 "Barlow",
+ sans-serif;letter-spacing:.14em;text-transform:uppercase;
+ color:#a9b2a2;font-style:normal}
+.px.p3d345-support .sec::after{display:none}
+.px.p3d345-support .p3d345-card{gap:2px;padding:12px 16px}
+.px.p3d345-support .p3d345-row{min-height:48px}
+.px.p3d345-support .p3d345-note{display:flex;gap:8px;
+ align-items:flex-start;font-size:12.5px}
+.px.p3d345-support .p3d345-note-icon{flex:none;width:15px;
+ height:17px;margin-top:1px;position:relative;
+ background:#c6ff5a;clip-path:polygon(50% 0,100% 16%,
+ 100% 55%,50% 100%,0 55%,0 16%)}
+.px.p3d345-support .p3d345-note-icon i{position:absolute;
+ inset:2px;background:#070a07;clip-path:polygon(50% 0,
+ 100% 16%,100% 55%,50% 100%,0 55%,0 16%)}
+@media (max-width:699px){
+ .px.p3d345-support .p3d421-cols{flex:1;min-height:0}
+ .px.p3d345-support .p3d345-send{margin-top:auto}
+}
+@media (min-width:700px){
+ .px.p3d345-support .p3d345-row{min-height:44px}
+}
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d345-support .p3d345-card{padding:10px 14px}
+ .px.p3d345-support .p3d345-row{min-height:40px}
 }
 `;
 
@@ -531,7 +572,7 @@ export class AccountView extends RemainingPage {
         const device = this._el("div", "p3d345-card p3d345-device-card");
         device.appendChild(protoSec(this.doc, "This device"));
         const signOut = protoButton(this.doc, "SIGN OUT",
-            "s p3d345-signout", () => {
+            "s q p3d345-signout", () => {
                 if (typeof this.onSignOut === "function") {
                     this.onSignOut();
                 }
@@ -745,9 +786,18 @@ export class SupportView extends RemainingPage {
         this._errorEl.setAttribute("aria-live", "polite");
         side.appendChild(this._errorEl);
 
-        side.appendChild(this._el("p", "t sm m",
+        // Step426E: design shield beside the never-send
+        // note (FinalSupportP/L), CSS clip-path shield -
+        // no emoji glyph (pinned no-markup rule).
+        const note = this._el("p", "t sm m p3d345-note");
+        const shield = this._el("span", "p3d345-note-icon");
+        shield.setAttribute("aria-hidden", "true");
+        shield.appendChild(this._el("i"));
+        note.appendChild(shield);
+        note.appendChild(this._el("span", null,
             "Never send a password or a wallet key. " +
             "We won't ask for one."));
+        side.appendChild(note);
 
         this._statusEl = this._status("");
         side.appendChild(this._statusEl);

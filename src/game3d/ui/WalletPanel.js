@@ -438,6 +438,21 @@ const CSS = `
 .px .p3d-wallet__history{max-height:calc(100dvh - 252px)}
 .px .p3d-wallet__limitrow{min-height:44px}
 }
+/* Step426D cycle3 (FinalWalletP/L): limits row stacked
+   title-over-note with pause icon box (design), chevron
+   centred in a real 44px target (was side-by-side text
+   + comma-clipped chevron at the card edge); balance
+   figure back toward design 56px in portrait. */
+.px .p3d-wallet__limitrow{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;column-gap:12px;row-gap:2px;align-items:center;padding:10px 12px;clip-path:none}
+.px .p3d-wallet__limitrow::before{content:"❚❚";grid-row:1/span 2;width:44px;height:44px;display:grid;place-items:center;border:1px solid #283528;border-radius:12px;background:#0d120d;color:#8fd8ff;font-size:13px;letter-spacing:2px}
+.px .p3d-wallet__limitrow>.c{grid-column:2;min-width:0}
+.px .p3d-wallet__limitrow .p3d-wallet__limits{grid-column:3;grid-row:1/span 2;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;display:grid;place-items:center;clip-path:none;border:0;background:transparent;font-size:30px;line-height:1;color:#a9b2a2}
+.px .p3d-wallet__limitrow .p3d-wallet__limits{font-size:0}
+.px .p3d-wallet__limitrow .p3d-wallet__limits::before{display:none}
+.px .p3d-wallet__limitrow .p3d-wallet__limits::after{content:"";width:10px;height:10px;border-top:2.5px solid #a9b2a2;border-right:2.5px solid #a9b2a2;transform:rotate(45deg)}
+.px .p3d-wallet__limitrow .t.sm{grid-column:2;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (orientation:portrait){.px .p3d-wallet__total{font-size:54px}}
+
 `;
 
 export function ensureStyle(doc) {

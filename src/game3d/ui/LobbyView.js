@@ -278,7 +278,7 @@ export const NAV_ICONS = Object.freeze({
     affiliate: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="2.6"/><circle cx="17.5" cy="5.5" r="2.6"/><circle cx="17.5" cy="18.5" r="2.6"/><path d="M8.3 10.8 15.2 6.7M8.3 13.2l6.9 4.1"/></svg>',
     // 2026-12-15: SETTINGS (SettingsView, §2 + §9), same
     // static line drawing as the rest - a gear.
-    settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg>',
+    settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="6.4"/><circle cx="12" cy="12" r="2.2"/><path d="M12 2.8v2.8M12 18.4v2.8M2.8 12h2.8M18.4 12h2.8M5.5 5.5l2 2M16.5 16.5l2 2M18.5 5.5l-2 2M7.5 16.5l-2 2"/></svg>',
     // Wave 24-B home icons: cues, free rewards, shop, mail,
     // the drawer (more) and play-special.
     cues: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 20 17.5 6.5M14 3.5l6.5 6.5M3 21l2.5-.5L5 18z"/></svg>',
@@ -1788,6 +1788,15 @@ export default class LobbyView {
                 id: tier.id,
                 name: tier.name,
                 short,
+                // Step426A (issue 5): room subheading
+                // ("Downtown") for the Choose card line
+                // "Downtown · Where every legend starts".
+                room: tier.id === "london" ? "Downtown"
+                    : tier.name.replace(
+                        new RegExp(`^${short} `, "i"), "")
+                        .toLowerCase()
+                        .replace(/\b\w/g,
+                            (c) => c.toUpperCase()),
                 subtitle: tier.subtitle || "",
                 entryUnits: tier.entryFeeUnits,
                 entryText: money(tier.entryFeeUnits)

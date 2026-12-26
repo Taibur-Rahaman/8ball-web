@@ -196,6 +196,19 @@ const CSS = `
 .px .p3d-rewards .p3d-rewards__buy-soon,.px .p3d-rewards .p3d-rewards__owned{min-height:40px}
 .p3d-rewards__balance{margin-bottom:8px}
 }
+/* Step426D cycle3 (no artboard, token geometry): SOON
+   buttons right-aligned on both spin/hourly rows (hourly
+   wrapped left), CLAIM beside the daily text, stat
+   chips one nowrap row. */
+.p3d-rewards__soon-btn{margin-left:auto}
+.p3d-rewards__daily{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:14px;align-items:center}
+.p3d-rewards__daily .p3d-rewards__claim{grid-row:1/span 2;grid-column:2}
+.p3d-rewards__balance{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+.p3d-rewards__back{font-size:0!important}
+.p3d-rewards__back::after{content:"";width:10px;height:10px;border-top:2.5px solid #EEF1E8;border-left:2.5px solid #EEF1E8;transform:rotate(-45deg);margin-left:4px}
+.p3d-rewards__balance span{white-space:nowrap;flex:none}
+@media (max-width:480px){.p3d-rewards__daily{grid-template-columns:minmax(0,1fr)}.p3d-rewards__daily .p3d-rewards__claim{grid-row:auto;grid-column:1;width:100%}}
+
 `;
 
 function ensureStyle(doc) {

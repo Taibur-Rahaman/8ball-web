@@ -2369,6 +2369,20 @@ html,body{background:radial-gradient(90% 34% at 50% -4%,rgba(255,214,140,.11),rg
  #app.p3d-watching .px.p3d-hud .p3d-hud__rotate{display:none!important}
 }
 
+/* Step426B: Claude btn.exit / Watching LEAVE are text-only;
+   the legacy door-arrow ::before survived the Step425B
+   plain-label fix. */
+#app .px.p3d-hud button.p3d-btn.p3d-hud__exit::before{display:none;content:none}
+#app .px.p3d-hud button.p3d-btn.p3d-hud__exit{gap:0}
+
+/* Step426B iPhone 420x912: SPIN and POWER labels overlapped
+   in portrait; separate them (Claude spin label ~299,
+   power label 318 at 390 wide). */
+@media (orientation:portrait) and (max-width:700px){
+ #app .px.p3d-power__label{top:calc(310px + env(safe-area-inset-top,0px))}
+ #app .px.p3d-power{top:calc(330px + env(safe-area-inset-top,0px));height:min(220px,calc(100dvh - 574px))}
+}
+
 `;
 
 let observed = null;

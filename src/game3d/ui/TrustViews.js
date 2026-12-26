@@ -935,7 +935,7 @@ export class YourGameView extends TrustPage {
             }
             if (typeof this.onNavigate === "function") {
                 const b = protoButton(this.doc, "PRACTICE",
-                    "l p3d-trust__btn p3d-trust__practice",
+                    "q p3d-trust__btn p3d-trust__practice",
                     () => this.onNavigate("practice"));
                 this.practiceButton = b;
                 card.appendChild(b);

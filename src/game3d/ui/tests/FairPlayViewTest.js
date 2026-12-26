@@ -51,7 +51,7 @@ check("A5 the server settles at the configured fee, defaulting to the same const
     /PLATFORM_FEE_BPS/.test(platformConfig) &&
     /platformFeeBps: PLATFORM_FEE_BPS/.test(platformConfig));
 check("A6 the worked example is the first venue's real prize",
-    by.fee.sum[2].value === formatUsdt(winnerPrizeUnits(STAKE_TIERS[0]), { group: true }));
+    by.fee.sum[2].value === formatUsdt(winnerPrizeUnits(STAKE_TIERS[0]), { group: true, fixed2: true }));
 check("A7 the example adds up: pot less fee is the prize", (() => {
     const n = (t) => Number(t.replace(/[^\d.]/g, ""));
     return Math.abs(n(by.fee.sum[0].value) - n(by.fee.sum[1].value) - n(by.fee.sum[2].value)) < 1e-9;

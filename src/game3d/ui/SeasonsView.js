@@ -197,6 +197,18 @@ const CSS = `
  .px.p3d-seasons .tier .no{padding:5px 4px}
 }
 
+/* Step426D cycle3 (no artboard): tier name bar attached
+   to its card (was detached floating bar), landscape
+   compact so tier cards clear the dock in first fold. */
+.px.p3d-seasons .tier{gap:0}
+.px.p3d-seasons .tier .no{border-radius:12px 12px 0 0}
+.px.p3d-seasons .tier .rw{border-radius:0 0 16px 16px}
+@media (orientation:landscape) and (max-height:560px){
+.px.p3d-seasons .p3d-seasons__card{padding:8px 14px}
+.px.p3d-seasons .rw{min-height:62px}
+.px.p3d-seasons .p3d-seasons__body{gap:6px}
+}
+
 `;
 
 function ensureStyle(doc) {

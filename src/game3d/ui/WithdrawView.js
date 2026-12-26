@@ -279,6 +279,19 @@ const CSS = `
 .px .p3d-withdraw__field--amount{min-height:56px}
 .px .p3d-withdraw__field--amount input.in{font-size:28px!important}
 }
+/* Step426D cycle3 (FinalWithdrawP/L): USDT gold, MAX
+   outlined pill, selected preset lime outline; landscape
+   compact amount/chips so "Available" is not clipped
+   under the chips (was half-hidden in L fold). */
+.px .p3d-withdraw__unit{color:#F7D250;opacity:1;font-weight:800}
+.px .p3d-withdraw .p3d-withdraw__chip--on{background:rgba(198,255,90,.10);border:1.5px solid #C6FF5A;color:#EEF1E8}
+.px .p3d-withdraw__chip[aria-pressed="true"],.px .p3d-withdraw__chips button[aria-pressed="true"]{background:rgba(198,255,90,.10)!important;border:1.5px solid #C6FF5A!important;color:#EEF1E8!important}
+@media (orientation:landscape) and (max-height:560px){
+.px .p3d-withdraw__field--amount{min-height:50px}
+.px .p3d-withdraw__chips button,.px .p3d-withdraw__chip{min-height:38px}
+.px .p3d-withdraw__col{gap:7px}
+}
+
 `;
 
 /** What each server state means to a player. Never "sent" before PAID. */

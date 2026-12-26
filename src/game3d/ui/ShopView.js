@@ -329,6 +329,20 @@ const CSS = `
 .px.b328-shop .b353-av-col .gd2 > .cut{height:92px}
 .px.b328-shop .b353-av-col .gd2 .avw{width:42px;height:42px}
 }
+/* Step426D cycle3: BUY-SOON muted gold everywhere in
+   shop (bright yellow read as live while money OFF);
+   skin tiles get a cloth swatch (below) and two-line
+   names (Mahogany Wood was clipped italic one-line). */
+.px.b328-shop .b353-doom-buy{opacity:.68;filter:saturate(.55)}
+.px.b328-shop .p3d-shop__cloth{width:100%;height:44px;border-radius:10px;border:1px solid rgba(237,239,232,.16);display:grid;place-items:center;flex:none}
+.px.b328-shop .p3d-shop__cloth .i{width:30px;height:30px}
+.px.b328-shop .pn>.gd2>.cut{height:124px;justify-content:flex-start;padding-top:10px}
+.px.b328-shop .pn>.gd2 .h{font-style:normal;font-size:12.5px;line-height:1.15;text-align:center;white-space:normal}
+@media (orientation:landscape) and (max-height:560px){.px.b328-shop .pn>.gd2>.cut{height:118px}.px.b328-shop .p3d-shop__cloth{height:36px}}
+.px.b328-shop .p3d-shop__skin-preview{gap:6px;border-radius:16px;clip-path:none;background:#141b11;border:1px solid rgba(198,255,90,.45);padding:12px}
+.px.b328-shop .p3d-shop__cloth--big{height:84px}
+.px.b328-shop .p3d-shop__tile--previewing{outline:1.5px solid #C6FF5A;outline-offset:-1.5px}
+
 `;
 
 function ensureStyle(doc) {
@@ -385,6 +399,8 @@ export default class ShopView {
         this.profile = null;
         this.message = "";
         this._confirmBoard = null;
+        // Step426D item13/18: tapped skin previews at top.
+        this._skinPreviewId = null;
         this.busy = false;
         this.cueShop = cuesClient && doc
             ? new CueShop({
@@ -583,13 +599,64 @@ export default class ShopView {
             return;
         }
         const boards = Array.isArray(me.boards) ? me.boards : [];
+        const previewBoard = boards.find(
+            (b) => b.id === this._skinPreviewId) || null;
+        if (previewBoard) {
+            const prev = el("div", "cut pad c p3d-shop__skin-preview");
+            const cloth = el("div",
+                "p3d-shop__cloth p3d-shop__cloth--big");
+            const key = String(previewBoard.id ||
+                previewBoard.name || "").toLowerCase();
+            cloth.style.background =
+                key.includes("walnut") ? "linear-gradient(135deg,#6b4a2f,#3d2817)"
+                : key.includes("mahogany") ? "linear-gradient(135deg,#7a3b2e,#451f18)"
+                : key.includes("blue") ? "linear-gradient(135deg,#2456a6,#122c5c)"
+                : key.includes("gold") ? "linear-gradient(135deg,#c9a44a,#7a5c14)"
+                : "linear-gradient(135deg,#1e7a3c,#0d4d24)";
+            cloth.appendChild(protoIcon(this.doc, "ball8", 4));
+            prev.appendChild(el("span", "lb", "PREVIEW"));
+            prev.appendChild(cloth);
+            prev.appendChild(el("span", "h", previewBoard.name ||
+                previewBoard.id));
+            prev.appendChild(el("span", "t m",
+                previewBoard.owned ? "Owned - permanent"
+                : Number.isSafeInteger(previewBoard.priceUnits)
+                    ? `${formatUsdt(previewBoard.priceUnits)} \u00b7 SOON`
+                    : "Price not set yet"));
+            pane.appendChild(prev);
+        }
         const grid = el("div", "gd2");
         setVar(grid, "--m", "15em");
         for (const design of boards) {
             const card = el("div",
-                `cut pad c ce${design.featured ? " on" : ""}`);
+                `cut pad c ce${design.featured ? " on" : ""}` +
+                (this._skinPreviewId === design.id
+                    ? " p3d-shop__tile--previewing" : ""));
+            card.setAttribute("role", "button");
+            card.setAttribute("tabindex", "0");
+            card.setAttribute("aria-label",
+                `Preview ${design.name || design.id}`);
+            card.addEventListener("click", (event) => {
+                if (event && event.target &&
+                        typeof event.target.closest === "function" &&
+                        event.target.closest("button")) return;
+                this._skinPreviewId = design.id;
+                this._renderSkins();
+            });
             setVar(card, "--g", ".6em");
-            card.appendChild(protoIcon(this.doc, "ball8", 6));
+            // Step426D: cloth swatch in the board's own
+            // colour (was identical 8-ball on every tile).
+            const cloth = el("div", "p3d-shop__cloth");
+            const clothKey = String(design.id || design.name || "")
+                .toLowerCase();
+            cloth.style.background =
+                clothKey.includes("walnut") ? "linear-gradient(135deg,#6b4a2f,#3d2817)"
+                : clothKey.includes("mahogany") ? "linear-gradient(135deg,#7a3b2e,#451f18)"
+                : clothKey.includes("blue") ? "linear-gradient(135deg,#2456a6,#122c5c)"
+                : clothKey.includes("gold") ? "linear-gradient(135deg,#c9a44a,#7a5c14)"
+                : "linear-gradient(135deg,#1e7a3c,#0d4d24)";
+            cloth.appendChild(protoIcon(this.doc, "ball8", 3));
+            card.appendChild(cloth);
             const name = el("span", "h", design.name || design.id);
             setVar(name, "--z", "1.5em");
             card.appendChild(name);

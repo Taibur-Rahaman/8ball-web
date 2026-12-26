@@ -379,9 +379,11 @@ export const VENUE_SWIPE_CSS = `
 .px .p3d-table-head .h{font-size:28px;flex:1;min-width:0;
  text-transform:uppercase;letter-spacing:0;white-space:nowrap}
 .px .p3d-table-head .tg{display:none}
-.px .p3d-table-all{flex:none;height:38px;padding:0 10px;
+.px .p3d-table-all{flex:none;height:38px;padding:0 14px;
  font:700 12.5px var(--fb);letter-spacing:.08em;
- color:#C6FF5A;white-space:nowrap}
+ color:#C6FF5A;white-space:nowrap;border:1px solid #283528;
+ border-radius:12px;background:rgba(237,239,232,.04)}
+.px .p3d-table-cue-note{font-size:12px}
 .px .px-layer[data-go="play-setup"] .db{padding:2px 16px 8px;
  overflow-x:hidden;overflow-y:auto;min-height:0;flex:1 1 auto}
 .px .px-layer[data-go="play-setup"] .df{flex:none}

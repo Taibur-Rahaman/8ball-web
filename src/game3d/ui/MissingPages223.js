@@ -457,7 +457,7 @@ export class IncomingChallengeView extends BasePage {
                     f2(model.feeUnits)),
                 this._row("Winner gets",
                     f2(model.winnerUnits),
-                    "mp-value--lime"));
+                    "mp-value--gold"));
         } else {
             money.append(
                 this._row("Entry", "Free practice"),

@@ -1,7 +1,19 @@
 import { formatUsdt, UNITS_PER_USDT } from "../../shared/money.js";
 import {
-    modePrizeUnits, platformFeePercentText
+    modePrizeUnits, platformFeePercentText, STAKE_TIERS
 } from "../../match/StakeConfig.js";
+
+// Step426A (issue 5): design subheadings carry the full
+// venue name ("Downtown London", "Tokyo Lantern Hall"),
+// not the server's short tier word. Entry fee is the key;
+// an unmatched fee keeps the server tier word.
+export function challengeVenueName(challenge) {
+    const tier = STAKE_TIERS.find((t) =>
+        t.entryFeeUnits === challenge?.entryFeeUnits);
+    if (!tier) return challenge?.tier || "";
+    return tier.name.toLowerCase()
+        .replace(/\b\w/g, (c) => c.toUpperCase());
+}
 import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
 import { tabUid, paintTab, wireTabKeys, wireTabPanel } from "./tablist.js";
 
@@ -864,13 +876,29 @@ export default class ChallengesBoard {
         return bar;
     }
 
+    // Step426A: demo balance until BOTH rails open
+    // (same contract as the batch-A pages, Step425A).
+    setMoneyRails(rails) {
+        this.moneyRails = rails && typeof rails === "object"
+            ? { depositsEnabled: rails.depositsEnabled === true,
+                payoutsEnabled: rails.payoutsEnabled === true }
+            : null;
+        this._paintBalance();
+    }
+
     _paintBalance() {
         if (!this.balancePill) return;
         const raw = this.wallet && this.wallet.usdt !== undefined
             ? String(this.wallet.usdt) : null;
-        this.balancePill.textContent = raw
+        const live = this.moneyRails &&
+            this.moneyRails.depositsEnabled &&
+            this.moneyRails.payoutsEnabled;
+        const text = raw
             ? (/USDT$/i.test(raw) ? raw : `${raw} USDT`)
             : "USDT";
+        this.balancePill.textContent = live || !raw ||
+                /^demo\b/i.test(text)
+            ? text : `Demo ${text}`;
     }
 
     /** Real balance from main3d's wallet feed. */
@@ -1576,13 +1604,14 @@ export default class ChallengesBoard {
                             .toLocaleString("en-US")}` : "")
                     : "A friend challenges you"),
                 el("span", "t sm m",
-                    `${challenge.tier} · ` +
+                    `${challengeVenueName(challenge)} · ` +
                     (challenge.entryFeeUnits > 0
                         ? `${formatUsdt(challenge.entryFeeUnits)}` +
                           ` entry · win ${formatUsdt(
                               modePrizeUnits(
                                   challenge.entryFeeUnits,
-                                  challenge.size || 2))
+                                  challenge.size || 2),
+                              { fixed2: true })
                               .replace(/ USDT$/, "")}`
                         : "free practice")));
             head.append(el("span", "p3d-chal__disc",
@@ -1631,7 +1660,7 @@ export default class ChallengesBoard {
                     ? `Waiting for ${who}`
                     : "Waiting for a player"),
                 el("span", "t sm m",
-                    `${challenge.tier}` +
+                    `${challengeVenueName(challenge)}` +
                     (challenge.entryFeeUnits > 0
                         ? ` · your ${formatUsdt(
                             challenge.entryFeeUnits)} is held`
@@ -1813,7 +1842,7 @@ export default class ChallengesBoard {
                 : ""));
 
         const meta = el("div", "t sm m p3d-chal__meta",
-            `${challenge.tier}` +
+            `${challengeVenueName(challenge)}` +
             ` · ${challenge.slotsFilled}/${challenge.size} players` +
             (challenge.status === "OPEN"
                 ? ` · ${timeLeftText(challenge.expiresAt)}`
@@ -1834,7 +1863,7 @@ export default class ChallengesBoard {
             el("span", null, challenge.entryFeeUnits > 0
                 ? `win ${formatUsdt(modePrizeUnits(
                     challenge.entryFeeUnits,
-                    challenge.size || 2))
+                    challenge.size || 2), { fixed2: true })
                     .replace(/ USDT$/, "")}` : "practice"));
         card.append(el("span", "p3d-chal__disc",
             (creator || "?").slice(0, 1).toUpperCase()),

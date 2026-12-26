@@ -840,13 +840,28 @@ export default class TournamentDetailView {
         return bar;
     }
 
+    // Step426A: demo balance until BOTH rails open.
+    setMoneyRails(rails) {
+        this.moneyRails = rails && typeof rails === "object"
+            ? { depositsEnabled: rails.depositsEnabled === true,
+                payoutsEnabled: rails.payoutsEnabled === true }
+            : null;
+        this._paintBalance();
+    }
+
     _paintBalance() {
         if (!this.balancePill) return;
         const raw = this.wallet && this.wallet.usdt !== undefined
             ? String(this.wallet.usdt) : null;
-        this.balancePill.textContent = raw
+        const live = this.moneyRails &&
+            this.moneyRails.depositsEnabled &&
+            this.moneyRails.payoutsEnabled;
+        const text = raw
             ? (/USDT$/i.test(raw) ? raw : `${raw} USDT`)
             : "USDT";
+        this.balancePill.textContent = live || !raw ||
+                /^demo\b/i.test(text)
+            ? text : `Demo ${text}`;
     }
 
     setBalances(balances = {}) {

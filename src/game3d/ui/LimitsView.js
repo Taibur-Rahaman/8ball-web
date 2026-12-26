@@ -233,6 +233,17 @@ const CSS = `
 .px .p3d-limits__amount-row{min-width:0}
 .px .p3d-limits .p3d-limits__save{flex:0 0 64px;width:64px;max-width:64px;min-width:64px;box-sizing:border-box;padding:0;text-align:center}
 .px .p3d-limits__amount input{color:#EEF1E8}
+/* Step426D cycle3 (FinalLimitsP/L): section labels in
+   design colours (deposit lime / time blue / break red),
+   USDT gold, usage bar design thickness, SAVE readable
+   lime even while unchanged-disabled. */
+.px .p3d-limits__card .p3d-limits__label,.px .p3d-limits__card>h3,.px .p3d-limits__card .lb{color:#C6FF5A}
+.px .p3d-limits__unit{color:#F7D250;opacity:1;font-weight:800}
+.px .p3d-limits__bar,.px .p3d-limits__usage-bar{height:7px;border-radius:4px}
+.px .p3d-limits .p3d-limits__save[disabled]{opacity:.85;filter:saturate(.8)}
+.px .p3d-limits__label--time{color:#8fd8ff!important}
+.px .p3d-limits__label--break{color:#ff9a8a!important}
+
 `;
 
 export function ensureStyle(doc) {
@@ -577,7 +588,7 @@ export default class LimitsView {
 
         const check = this._el("section", "p3d-limits__card");
         check.setAttribute("aria-label", "Time check");
-        check.appendChild(this._el("span", "p3d-limits__label", "TIME CHECK"));
+        check.appendChild(this._el("span", "p3d-limits__label p3d-limits__label--time", "TIME CHECK"));
         check.appendChild(this._el("p", "p3d-limits__intro",
             "A reminder of how long you've been playing, " +
             "between matches."));
@@ -631,7 +642,7 @@ export default class LimitsView {
         breakCard.setAttribute("aria-label", "Take a break");
         const breakHead = this._el("div", "p3d-limits__head");
         breakHead.appendChild(this._el("span",
-            "p3d-limits__label", "TAKE A BREAK"));
+            "p3d-limits__label p3d-limits__label--break", "TAKE A BREAK"));
         // Step421F1: no SOON tag contradicting a live button.
         if (!breakWiredEarly) {
             breakHead.appendChild(this._el("span",

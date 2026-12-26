@@ -294,6 +294,16 @@ const CSS = `
 .px .p3d-deposit__foot:has(> .p3d-deposit__ghost) .p3d-deposit__ghost{
  flex:1 1 auto;min-height:38px}
 }
+/* Step426D cycle3 (FinalDepositP/L): amount figure white
+   + USDT gold (design), selected preset = lime outline
+   on dark (design) not pale filled chip; locked block
+   readable (SOON banner carries the honesty, not grey). */
+.px .p3d-deposit__locked{opacity:.88}
+.px .p3d-deposit__amount input{color:#EEF1E8;-webkit-text-fill-color:#EEF1E8;opacity:1}
+.px .p3d-deposit__unit{color:#F7D250;opacity:1;font-size:16px;letter-spacing:.04em}
+.px .p3d-deposit__chip{color:#EEF1E8;font-weight:700}
+.px .p3d-deposit__chips .p3d-deposit__chip.on,.px .p3d-deposit__chip[aria-pressed="true"]{--k:#C6FF5A;--f:rgba(198,255,90,.10);background:rgba(198,255,90,.10);border:1.5px solid #C6FF5A;color:#EEF1E8;clip-path:none;border-radius:12px}
+
 `;
 
 export function ensureStyle(doc) {

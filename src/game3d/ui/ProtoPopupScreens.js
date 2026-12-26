@@ -1197,7 +1197,19 @@ export const protoPopupScreens = {
                 this.el("span", "vs-name", name),
                 kind === "current" && (v?.subtitle || v?.name)
                     ? this.el("span", "vs-sub",
-                        v.subtitle || v.name)
+                        // Step426A (issue 5): design
+                        // subheading is room + tagline.
+                        [v.room || (v.id === "london"
+                                ? "Downtown"
+                                : String(v.name || "")
+                                    .replace(new RegExp(
+                                        `^${v.short || ""} `,
+                                        "i"), "")
+                                    .toLowerCase()
+                                    .replace(/\b\w/g,
+                                        (c) => c.toUpperCase())),
+                            v.subtitle || v.name]
+                            .filter(Boolean).join(" \u00b7 "))
                     : null,
                 this.el("span", "vs-meta", [
                     kind === "current"
@@ -1520,7 +1532,7 @@ export const protoPopupScreens = {
                         this.el("span", "lb",
                             state.demo ? "Winner gets \u00b7 demo"
                                 : "Winner gets"),
-                        this.el("span", "h", moneyPrize(prize),
+                        this.el("span", "h go", moneyPrize(prize),
                             { style: { "--z": "2.4em" } }),
                         this.el("span", "t sm m",
                             `after the ` +
@@ -1537,6 +1549,10 @@ export const protoPopupScreens = {
                     statBox("Shot", "30 s")
                 ], { style: { "--g": ".6em" } }),
             ], { style: { "--g": "1em" } }),
+            // Step426A: design trust line under the stats.
+            this.el("div", "t sm m p3d-table-cue-note",
+                "\u2713 Every cue plays the same. " +
+                "Cues only change the look."),
             short
                 ? this.el("div", "note",
                     `Your balance is ${money(short)} ` +

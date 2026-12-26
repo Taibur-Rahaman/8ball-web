@@ -569,6 +569,23 @@ const CSS = `
 @media (orientation:landscape) and (max-height:560px){
  .px.b328-ko .b328-ko__close{width:42px;height:42px;min-width:42px;min-height:42px}}
 
+/* Step426D cycle3 (FinalKnockoutsP/L): back chevron was
+   doubled (::before + svg) and clipped at the button
+   edge; seated bar visible design thickness with the
+   count right-aligned white; JOIN SOON muted kept. */
+.px.b328-ko .pt .bk{padding:0;place-items:center;clip-path:none}
+.px.b328-ko .pt button.bk.cut::before{content:"";position:static;inset:auto;z-index:auto;background:none;clip-path:none;display:block;justify-self:center;align-self:center;width:11px;height:11px;flex:none;border-top:2.5px solid #EEF1E8;border-left:2.5px solid #EEF1E8;transform:rotate(-45deg);margin-left:4px}
+.px.b328-ko .b328-ko__seated{height:7px;padding:0;margin:4px 15px 0;background:rgba(237,239,232,.16);border:0;border-radius:4px;overflow:hidden}
+.px.b328-ko .b328-ko__seated>i{background:#C6FF5A;border-radius:4px}
+.px.b328-ko .p3d-tour__card--featured .p3d-tour__meta .p3d-tour__cell:nth-child(3) .p3d-tour__value{font-size:18px;color:#EEF1E8;font-weight:800}
+/* Step426D item15: 4/8/16 tabs exact Claude geometry -
+   tray r14 pad5, equal thirds, pill h42 r12 lime, inactive
+   centred muted, 14px/700 Barlow (FinalKnockoutsP/L). */
+.px.b328-ko .b328-ko__tabs{display:flex;gap:0;background:#10160f;border:1px solid rgba(237,239,232,.12);border-radius:14px;padding:5px;box-sizing:border-box}
+.px.b328-ko .b328-ko__tab{flex:1 1 0;min-width:0;height:42px;min-height:42px;padding:0;border:0;border-radius:12px;background:transparent;color:#A9B2A2;font:700 14px/1 Barlow,sans-serif;letter-spacing:normal;text-align:center;cursor:pointer}
+.px.b328-ko .b328-ko__tab.on{background:#C6FF5A;color:#0B0F05}
+@media (orientation:landscape) and (max-height:560px){.px.b328-ko .b328-ko__tabs,.px.b328-ko .b328-ko__intro{width:min(390px,100%)}}
+
 `;
 
 function ensureStyle(doc) {

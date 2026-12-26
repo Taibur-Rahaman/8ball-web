@@ -662,6 +662,13 @@ const CSS = `
   padding:6px 14px calc(10px + env(safe-area-inset-bottom,0px))}
  .px.p3d-board .pbd{padding-bottom:12px}}
 
+/* Step426D cycle3 (FinalRanksP/L): week-card title
+   upright (design), rows design pitch in portrait,
+   own-position label quieter than the bar itself. */
+.px.p3d-board .p3d-board__league .h{font-style:normal}
+@media (orientation:portrait){.px.p3d-board .p3d-board__list .p3d-board__row{min-height:56px}}
+.px.p3d-board .p3d-board__youlabel{color:#a9b2a2}
+
 `;
 
 function ensureStyle(doc) {

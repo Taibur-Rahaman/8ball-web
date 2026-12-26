@@ -173,7 +173,7 @@ const CSS = `
  border:1px solid #283528;background:#0d120d;font-size:26px;
  color:#eef1e8}
 .p3d-fair__title{margin:0;font:800 28px/1.1 "Barlow Condensed",
- sans-serif;font-style:italic;text-transform:uppercase;color:#eef1e8}
+ sans-serif;text-transform:uppercase;color:#eef1e8}
 .p3d-fair__sr{position:absolute;width:1px;height:1px;overflow:hidden;
  clip:rect(0 0 0 0);white-space:nowrap}
 .p3d-fair__body{padding:10px 16px 28px;gap:10px;
@@ -253,7 +253,10 @@ export function fairPlaySections() {
 
     const tier = STAKE_TIERS[0];
     const fee = platformFeePercentText();
-    const money = (units) => formatUsdt(units, { group: true });
+    // Step426E cycle3 (FinalFairPlayP/L): design fee
+    // rows read two decimals (2.00 / 0.20 / 1.80 USDT).
+    const money = (units) =>
+        formatUsdt(units, { group: true, fixed2: true });
 
     return [
         {

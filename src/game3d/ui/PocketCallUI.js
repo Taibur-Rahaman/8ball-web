@@ -418,6 +418,18 @@ const CSS = `
 .px.p3d-call__called{clip-path:none;border-radius:14px;background:linear-gradient(180deg,#20291a,#0d120d);border:1px solid rgba(198,255,90,.35)}
 
 
+
+/* Step426B (Claude at-the-table + Watching/Replay L): the
+   called pocket wears a lime pill beside its ring, about
+   75x22, tick + CALLED. The bottom hint bar is only the
+   uncalled instruction slot; once called it leaves and
+   this chip (projected with the rings) carries the state
+   in both orientations. Opponent preview: gold, matching
+   their ring. */
+.p3d-call__chip{position:absolute;left:-200px;top:-200px;width:75px;height:22px;border-radius:11px;background:#C6FF5A;color:#0A1205;font:800 10.5px/22px "Barlow",system-ui,sans-serif;letter-spacing:.08em;text-align:center;pointer-events:none;z-index:7;display:none;box-shadow:0 2px 8px rgba(0,0,0,.45);white-space:nowrap}
+.p3d-call__chip--show{display:block}
+.p3d-call__chip--theirs{background:#F7D250}
+
 /* Batch F wide: called chip clear of the right-rail power track. */
 @media (min-width:901px){
  .px.p3d-call__called{right:96px}
@@ -640,9 +652,17 @@ export default class PocketCallUI {
         this.calledEl.appendChild(calledBall);
         this.calledEl.appendChild(calledWords);
 
+        this.chipEl = document.createElement("div");
+        this.chipEl.className = "p3d-call__chip";
+        this.chipEl.textContent = "\u2713 CALLED";
+        this.chipEl.setAttribute?.("aria-hidden", "true");
+        this._chipBox = null;
+        this._points = null;
+
         container.appendChild(this.layer);
         container.appendChild(this.root);
         container.appendChild(this.calledEl);
+        container.appendChild(this.chipEl);
 
         this._render();
         this._renderStatus();
@@ -1107,10 +1127,43 @@ export default class PocketCallUI {
 
         }
 
+        this._points = points.map((q) => ({ x: q.x, y: q.y }));
+        this._placeChip(points);
+
         this.placed = true;
 
         return true;
 
+    }
+
+    /** Beside the selected ring, toward the table centre,
+     * clamped inside the overlay. Pure placement: the
+     * pocket identity is still only the index. */
+    _placeChip(points) {
+        if (!this.chipEl || this.selected === null ||
+            !points || !points[this.selected]) {
+            return;
+        }
+        const pt = points[this.selected];
+        const box = this._boxes[this.selected];
+        const size = box ? box.size : 48;
+        const host = this.chipEl.parentNode;
+        const W = (host && host.clientWidth) ||
+            Math.max(...points.map((q) => q.x)) * 1.15;
+        const H = (host && host.clientHeight) ||
+            Math.max(...points.map((q) => q.y)) * 1.15;
+        const left = Math.round(Math.max(4, Math.min(W - 79,
+            pt.x < W / 2 ? pt.x + size / 2 + 6
+                : pt.x - size / 2 - 6 - 75)));
+        const top = Math.round(Math.max(4, Math.min(H - 26,
+            pt.y - 11)));
+        if (this._chipBox && this._chipBox.left === left &&
+            this._chipBox.top === top) {
+            return;
+        }
+        this._chipBox = { left, top };
+        this.chipEl.style.left = `${left}px`;
+        this.chipEl.style.top = `${top}px`;
     }
 
     dispose() {
@@ -1128,6 +1181,7 @@ export default class PocketCallUI {
         this.root.remove();
         this.layer.remove();
         if (this.calledEl) this.calledEl.remove();
+        if (this.chipEl) this.chipEl.remove();
 
         this.onCall = null;
 
@@ -1239,9 +1293,24 @@ export default class PocketCallUI {
             "p3d-call-layer--preview",
             Boolean(this.visible && this.previewing));
         if (this.calledEl) {
+            // Hint bar = uncalled instruction slot only
+            // (Step426B); a made call shows as the on-table
+            // chip instead, in both orientations.
             this.calledEl.classList.toggle(
                 "p3d-call__called--show",
-                shown || this.chipVisible);
+                (shown || this.chipVisible) &&
+                    this.selected === null);
+        }
+        if (this.chipEl) {
+            this.chipEl.classList.toggle(
+                "p3d-call__chip--show",
+                this.selected !== null &&
+                    (shown || this.chipVisible ||
+                        (this.visible && this.previewing)));
+            this.chipEl.classList.toggle(
+                "p3d-call__chip--theirs",
+                Boolean(this.previewing));
+            if (this.placed && this._points) this._placeChip(this._points);
         }
 
     }
@@ -1272,6 +1341,8 @@ export default class PocketCallUI {
 
         this.layer.classList.toggle(
             "p3d-call-layer--chosen", this.selected !== null);
+
+        this._applyShown();
 
     }
 

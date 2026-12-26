@@ -263,7 +263,7 @@ const MM_CSS = `
 .px.p3d-mm .pt{padding:14px 16px 0;align-items:center;gap:10px}
 .px.p3d-mm .pt .h{flex:1;text-align:center}
 .p3d-mm[data-found="1"] .pt{justify-content:center;padding-top:16px}
-.p3d-mm[data-found="1"] .pt .h{flex:none;background:#C6FF5A;color:#0B0F05;
+.p3d-mm[data-found="1"] .pt .h{flex:none;text-transform:none;background:#C6FF5A;color:#0B0F05;
  font:italic 800 14px/1.2 var(--fc);letter-spacing:.04em;
  padding:3px 14px;clip-path:polygon(7px 0,100% 0,calc(100% - 7px) 100%,0 100%)}
 .p3d-mm[data-found="1"] .tg,.p3d-mm[data-found="1"] .pt .r{display:none}

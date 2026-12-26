@@ -123,7 +123,7 @@ const CSS = `
   color:#EEF1E8;font:800 28px/1 system-ui,sans-serif;cursor:pointer}
 .p3d-mb__title{font:italic 800 28px/1.1 var(--arena-font-display,system-ui,sans-serif);
   text-transform:uppercase;letter-spacing:.01em}
-.p3d-mb__body{padding:6px 16px 32px;gap:14px;display:block}
+.p3d-mb__body{padding:6px 16px 32px;gap:14px;display:flex;flex-direction:column;flex:1;min-height:0}
 .p3d-mb__explainer{font-size:13.5px;line-height:1.45;
   color:rgba(237,239,232,.72);max-width:62ch;margin:0 0 16px}
 .p3d-mb__cols{display:flex;flex-direction:column;gap:22px}
@@ -135,7 +135,7 @@ const CSS = `
   color:rgba(237,239,232,.55)}
 .p3d-mb__row{min-height:64px;padding:10px 12px;border-radius:14px}
 .p3d-mb__footer{font-size:12.5px;line-height:1.5;
-  color:rgba(237,239,232,.6);max-width:62ch;margin:22px 0 0}
+  color:rgba(237,239,232,.6);max-width:62ch;margin:auto 0 0;padding-top:22px}
 .p3d-mb__empty{padding:16px}
 @media (orientation:landscape) and (max-height:560px){
  .p3d-mb__titlerow{min-height:48px;padding:0 14px 6px}

@@ -53,6 +53,7 @@ const CSS = `
 .mp-value{font:800 17px "Barlow Condensed",sans-serif;
  letter-spacing:.03em;text-align:right}
 .mp-value--lime{color:#C6FF5A}
+.mp-value--gold{color:#F7D250}
 .mp-btn{min-height:52px;border-radius:12px;border:1px solid #283528;
  background:#0F150F;color:#EEF1E8;cursor:pointer;padding:10px 16px;
  font:900 17px "Barlow Condensed",sans-serif;letter-spacing:.07em;
@@ -943,8 +944,8 @@ button.mp-bal{font:700 15px/1 "Barlow",sans-serif}
 .mp-screen-practice .mp-wrap{gap:8px;padding-top:10px}
 .mp-screen-practice .mp-practice-hero{padding:10px 14px}
 .mp-screen-practice .mp-practice-hero .mp-robot{
- width:min(142px,36vw)}
-.mp-screen-practice .mp-practice-vs{font-size:32px}
+ width:min(150px,38vw);flex:none}
+.mp-screen-practice .mp-practice-vs{font-size:36px}
 .mp-screen-practice .mp-level{min-height:46px}
 .mp-screen-practice .mp-practice-note{font-size:11.5px;
  line-height:1.3}

@@ -32,7 +32,7 @@ const CSS = `
  cursor:pointer}
 .ms-kicker{font:800 12px "Barlow Condensed",sans-serif;
  letter-spacing:.14em;color:#A6E23A;text-transform:uppercase}
-.ms-title{font:900 30px/1.05 "Barlow Condensed",sans-serif;
+.ms-title{font:italic 900 30px/1.05 "Barlow Condensed",sans-serif;
  letter-spacing:.02em;text-transform:uppercase;margin:2px 0 0}
 .ms-sub{color:#A9B2A2;font-size:15px;line-height:1.45;margin:0}
 .ms-card{background:linear-gradient(180deg,#121A12,#0C110C);
@@ -421,6 +421,12 @@ button.ms-bal,button.ms-bell{cursor:pointer}
 .ms-screen-lounge .ms-title{font-size:32px;text-align:center}
 .ms-screen-lounge .ms-head{justify-content:center;position:relative}
 .ms-screen-lounge .ms-head .ms-back{position:absolute;left:0}
+/* Step426A: chevron-only chip (the "Back" word squeezed
+   beside the SVG inside the 46px chip, design FinalLounge). */
+.ms-screen-lounge .ms-head .ms-back span{display:none}
+.ms-screen-lounge .ms-head .ms-back::before{content:none}
+.ms-screen-lounge .ms-head .ms-back{display:grid;
+ place-items:center}
 .ms-lounge-ribbon{align-self:center;background:#c6ff5a;color:#0b0f05;border-radius:999px;padding:5px 14px;font:900 11px "Barlow Condensed",sans-serif;letter-spacing:.1em}
 .ms-lounge-waiting{text-align:center;font-size:15px;color:#d8dcd2}
 .ms-lounge-waiting:empty{display:none}
@@ -865,6 +871,18 @@ body.p3d-placing .p3d-shoot{display:none!important}
  .ms-goal-ic{width:32px;height:32px}
  .ms-screen-goals .ms-actions .ms-btn{min-height:40px}
 }
+/* Step426D cycle3 (FinalAvatarBuy): portrait sheet hugs
+   its content at the foot (design bottom sheet) instead
+   of a full-height panel with an empty void above
+   CANCEL/BUY-SOON; back is the design icon square. */
+@media (orientation:portrait){
+.ms-screen-avatarbuy .ms-avatarbuy-sheet{flex:none;margin-top:auto}
+.ms-screen-avatarbuy .ms-actions{margin-top:4px}
+.ms-screen-avatarbuy .ms-back{width:46px;height:46px;min-height:46px;padding:0;display:grid;place-items:center;font-size:0;border-radius:14px}
+.ms-screen-avatarbuy .ms-back::before{content:none}
+.ms-screen-avatarbuy .ms-back span{display:none}
+}
+
 `;
 
 export function ensureStyle(doc) {

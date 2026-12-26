@@ -1656,8 +1656,13 @@ export default class LoginView {
         if (password.length < PASSWORD_MIN) {
             problems.password = REGISTER_FIELD_ERRORS.password;
         }
-        if (password.length >= PASSWORD_MIN &&
-                (confirm !== password || !confirm)) {
+        // Step426E cycle3 (FinalFormErrors): a typed
+        // confirm that differs is flagged even while the
+        // password itself is too short - design pattern
+        // is one red outline + sentence per wrong box.
+        if ((confirm && confirm !== password) ||
+                (!confirm &&
+                    password.length >= PASSWORD_MIN)) {
             problems.confirm = confirm
                 ? REGISTER_FIELD_ERRORS.confirm
                 : REGISTER_FIELD_ERRORS.confirmEmpty;
@@ -2068,7 +2073,11 @@ export default class LoginView {
 
         if (password.length < PASSWORD_MIN) {
             problems.password = REGISTER_FIELD_ERRORS.password;
-        } else if (password !== confirm) {
+        }
+        // Step426E: same per-box rule as _registerProblems.
+        if ((confirm && confirm !== password) ||
+                (!confirm &&
+                    password.length >= PASSWORD_MIN)) {
             problems.confirm = confirm
                 ? REGISTER_FIELD_ERRORS.confirm
                 : REGISTER_FIELD_ERRORS.confirmEmpty;

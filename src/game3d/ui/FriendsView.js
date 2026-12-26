@@ -1334,7 +1334,7 @@ export default class FriendsView {
                 sub: "In a match now",
                 actions: typeof this.onWatch === "function"
                     ? [this._button("WATCH",
-                        () => this.onWatch(f), false,
+                        () => this.onWatch(f), true,
                         "p3d-friends__live")]
                     : []
             }));
@@ -1381,7 +1381,7 @@ export default class FriendsView {
                         this._expandedId = expanded
                             ? "__none__" : f.id;
                         this._renderBody();
-                    })]
+                    }, true)]
                     : [
                         ...(typeof this.onMessage === "function"
                             ? [this._button("MESSAGE",
@@ -1483,7 +1483,7 @@ export default class FriendsView {
                             () => this.onChallenge({
                                 id: g.opponentId,
                                 username: g.opponent
-                            }), true)]
+                            }), g.won === true)]
                         : []
                 });
             const nameEl = row.children &&
