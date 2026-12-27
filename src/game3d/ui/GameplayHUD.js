@@ -1687,6 +1687,97 @@ const CSS = `
  #app .px.px.p3d-hud .p3d-hud__prize{top:196px;height:42px}
 }
 
+
+/* ---- Step448 (Sir 27 Dec 23:12): back to Claude FinalMatch.
+   No invented heading, design cards/row2, slim 52px portrait rail
+   and 56px landscape columns hugging the table, board maximum in
+   the remaining band, panel never overlaps. Reserves mirror
+   hudSafeArea: P top156 bottom58 left8 right58 (short P 140/54);
+   L top56 bottom6 sides62. */
+:root{--s448-rail:52px;--s448-col:56px;--s448-tablew:min(calc(100dvw - 124px),calc((100dvh - 62px)*1.8));--s448-colx:max(6px,calc((100dvw - var(--s448-tablew))/2 - 62px))}
+@media (orientation:portrait){
+ #app .px.px.p3d-hud .p3d-hud__match-line{display:none!important}
+ #app .px.px.p3d-hud .p3d-hud__players{top:8px!important;left:8px!important;right:8px!important;padding:0!important;gap:6px!important}
+ #app .px.px.p3d-hud .p3d-player{display:grid!important;height:94px!important;border-radius:14px!important;padding:9px 10px!important;background:#0F150F!important;border:1px solid #283528!important;box-shadow:none!important}
+ #app .px.px.p3d-hud .p3d-player--active{background:#101A0C!important;border-color:#C6FF5A!important}
+ #app .px.px.p3d-hud .p3d-player__avatar{position:relative!important;width:40px!important;height:40px!important}
+ #app .px.px.p3d-hud .p3d-player__name{font:700 13.5px/1.15 Barlow,sans-serif!important;letter-spacing:0!important;text-transform:none!important}
+ #app .px.px.p3d-hud .p3d-player__status{font:700 10px/1.2 Barlow,sans-serif!important;letter-spacing:.6px!important}
+ #app .px.px.p3d-hud .p3d-player__group{font:700 10px/1.2 Barlow,sans-serif!important;letter-spacing:1px!important;color:#A9B2A2!important}
+ #app .px.px.p3d-hud .p3d-player__chips{gap:3px!important;margin-top:5px!important}
+ #app .px.px.p3d-hud .p3d-chip{width:19px!important;height:19px!important;flex-basis:19px!important}
+ #app .px.px.p3d-hud button.p3d-btn.p3d-hud__exit{top:108px!important;bottom:auto!important;left:8px!important;width:70px!important;min-width:70px!important;height:40px!important;min-height:40px!important;border-radius:12px!important}
+ #app .px.px.p3d-hud .p3d-hud__rotate{top:108px!important;bottom:auto!important;left:auto!important;right:54px!important;width:40px!important;height:40px!important;border-radius:12px!important}
+ #app .px.px.p3d-hud .p3d-hud__phrases{top:108px!important;bottom:auto!important;left:auto!important;right:8px!important;width:40px!important;height:40px!important;border-radius:12px!important}
+ #app .px.px.p3d-hud .p3d-hud__prize{top:156px!important;bottom:auto!important;left:auto!important;right:6px!important;width:52px!important;height:50px!important;padding:5px 2px!important;border-radius:12px!important;background:#1A1608!important;border:1px solid #5A4C16!important}
+ #app .px.px.p3d-hud .p3d-strip{top:auto!important;bottom:8px!important;left:8px!important;right:68px!important;width:auto!important;height:48px!important;border-radius:14px!important}
+ #app .px.px.p3d-hud .p3d-spectator{left:8px!important;right:68px!important;bottom:8px!important;top:auto!important}
+}
+@media (orientation:portrait) and (max-height:700px){
+ #app .px.px.p3d-hud .p3d-hud__players{top:6px!important}
+ #app .px.px.p3d-hud .p3d-player{height:84px!important;padding:7px 9px!important}
+ #app .px.px.p3d-hud button.p3d-btn.p3d-hud__exit{top:96px!important;height:36px!important;min-height:36px!important}
+ #app .px.px.p3d-hud .p3d-hud__rotate,#app .px.px.p3d-hud .p3d-hud__phrases{top:96px!important;width:36px!important;height:36px!important}
+ #app .px.px.p3d-hud .p3d-hud__rotate{right:50px!important}
+ #app .px.px.p3d-hud .p3d-hud__prize{top:140px!important;height:44px!important}
+ #app .px.px.p3d-hud .p3d-strip{bottom:6px!important;height:44px!important}
+}
+@media (orientation:landscape) and (max-height:700px){
+ #app .px.px.p3d-hud .p3d-hud__match-line{display:none!important}
+ #app .px.px.p3d-hud .p3d-hud__players{top:6px!important;left:8px!important;right:8px!important;padding:0!important;gap:8px!important}
+ #app .px.px.p3d-hud .p3d-player{display:grid!important;flex:0 1 264px!important;width:auto!important;max-width:264px!important;height:44px!important;border-radius:24px!important;padding:5px 12px!important;background:#0F150F!important;border:1px solid #283528!important;box-shadow:none!important}
+ #app .px.px.p3d-hud .p3d-player--active{background:#101A0C!important;border-color:#C6FF5A!important}
+ #app .px.px.p3d-hud .p3d-player__avatar{position:relative!important;width:34px!important;height:34px!important}
+ #app .px.px.p3d-hud .p3d-player__name{font:700 13px/1.1 Barlow,sans-serif!important;letter-spacing:0!important;text-transform:none!important}
+ #app .px.px.p3d-hud .p3d-player__status{font:700 9.5px/1.1 Barlow,sans-serif!important;letter-spacing:.76px!important}
+ #app .px.px.p3d-hud .p3d-player__group{font:700 9.5px/1.1 Barlow,sans-serif!important;letter-spacing:.76px!important;color:#A9B2A2!important}
+ #app .px.px.p3d-hud .p3d-chip{width:15px!important;height:15px!important;flex:0 1 15px!important;min-width:0!important}
+ #app .px.px.p3d-hud button.p3d-btn.p3d-hud__exit{top:56px!important;bottom:auto!important;left:var(--s448-colx)!important;width:56px!important;min-width:56px!important;height:38px!important;min-height:38px!important;border-radius:11px!important}
+ #app .px.px.p3d-hud .p3d-hud__rotate{top:100px!important;bottom:auto!important;left:calc(var(--s448-colx) + 6px)!important;right:auto!important;width:44px!important;height:38px!important;border-radius:11px!important}
+ #app .px.px.p3d-hud .p3d-hud__phrases{top:auto!important;bottom:6px!important;left:calc(var(--s448-colx) + 6px)!important;right:auto!important;width:44px!important;height:38px!important;border-radius:11px!important}
+ #app .px.px.p3d-hud .p3d-hud__prize{top:56px!important;bottom:auto!important;left:auto!important;right:var(--s448-colx)!important;width:56px!important;height:50px!important;padding:5px 2px!important;border-radius:12px!important;background:#1A1608!important;border:1px solid #5A4C16!important}
+ #app .px.px.p3d-hud .p3d-strip{display:none!important}
+ #app .px.px.p3d-hud .p3d-strip--show{display:flex!important;top:52px!important;bottom:auto!important;left:50%!important;right:auto!important;transform:translateX(-50%)!important;width:min(420px,60dvw)!important;height:34px!important}
+ #app .px.px.p3d-hud .p3d-spectator{top:12px!important;left:50%!important;right:auto!important;transform:translateX(-50%)!important}
+}
+@media (orientation:landscape) and (max-height:700px) and (max-width:800px){
+ #app .px.px.p3d-hud .p3d-player{flex-basis:248px!important;max-width:248px!important}
+}
+@media (orientation:landscape) and (max-height:700px) and (max-width:640px){
+ #app .px.px.p3d-hud .p3d-player{flex-basis:212px!important;max-width:212px!important;padding:5px 8px!important}
+ #app .px.px.p3d-hud .p3d-player__group{display:none!important}
+ #app .px.px.p3d-hud .p3d-chip{width:12px!important;height:12px!important;flex-basis:12px!important}
+}
+
+/* Step448 card-internal alignment (design rows, no overlap). */
+@media (orientation:portrait){
+ #app .px.px.p3d-hud .p3d-player{grid-template-rows:19px 15px 15px 24px!important;align-content:start!important;row-gap:1px!important}
+ #app .px.px.p3d-hud .p3d-player__name{align-self:center!important;min-width:0!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important}
+ #app .px.px.p3d-hud .p3d-player__status{align-self:center!important;margin:0!important}
+ #app .px.px.p3d-hud .p3d-player__row{align-self:center!important;margin:0!important}
+ #app .px.px.p3d-hud .p3d-player__chips{align-self:end!important;margin:0!important}
+ #app .px.px.p3d-hud .p3d-player:last-child .p3d-player__row{justify-content:flex-end!important}
+}
+@media (orientation:landscape) and (max-height:700px){
+ #app .px.px.p3d-hud .p3d-player{grid-template-rows:20px 18px!important;align-content:center!important;row-gap:2px!important}
+ #app .px.px.p3d-hud .p3d-player__name{position:static!important;display:block!important;min-width:0!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important;align-self:center!important}
+ #app .px.px.p3d-hud .p3d-player__status{position:static!important;margin:0!important;align-self:center!important;white-space:nowrap!important}
+ #app .px.px.p3d-hud .p3d-player__chips{position:static!important;margin:0!important;align-self:center!important;flex-wrap:nowrap!important}
+ #app .px.px.p3d-hud .p3d-player__row{position:static!important;margin:0!important;align-self:center!important}
+}
+
+@media (orientation:landscape) and (max-height:700px){
+ #app .px.px.p3d-hud .p3d-player{grid-template-columns:36px minmax(0,1fr) auto!important}
+ #app .px.px.p3d-hud .p3d-player:last-child{grid-template-columns:auto minmax(0,1fr) 36px!important}
+ #app .px.px.p3d-hud .p3d-player__avatar{grid-column:1!important;grid-row:1/3!important}
+ #app .px.px.p3d-hud .p3d-player:last-child .p3d-player__avatar{grid-column:3!important}
+ #app .px.px.p3d-hud .p3d-player__name{grid-column:2!important;grid-row:1!important}
+ #app .px.px.p3d-hud .p3d-player__status{grid-column:3!important;grid-row:1!important}
+ #app .px.px.p3d-hud .p3d-player:last-child .p3d-player__status{grid-column:1!important}
+ #app .px.px.p3d-hud .p3d-player__chips{grid-column:2!important;grid-row:2!important}
+ #app .px.px.p3d-hud .p3d-player__row{grid-column:3!important;grid-row:2!important}
+ #app .px.px.p3d-hud .p3d-player:last-child .p3d-player__row{grid-column:1!important}
+}
 `;
 
 // How long a shot banner stays up.

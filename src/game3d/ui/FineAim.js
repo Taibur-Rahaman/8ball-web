@@ -120,6 +120,20 @@ const CSS = `
  #app .p3d-fineaim.p3d-fineaim::before{top:-16px;left:50%;transform:translateX(-50%)}
 }
 
+
+/* Step448: fine aim foot of slim rail / left column (design). */
+@media (orientation:portrait){
+ #app .p3d-fineaim.p3d-fineaim{display:flex;flex-direction:column;top:auto;bottom:64px;left:auto;right:10px;width:44px;height:92px}
+ #app .p3d-fineaim.p3d-fineaim::before{top:-16px;bottom:auto}
+}
+@media (orientation:portrait) and (max-height:700px){
+ #app .p3d-fineaim.p3d-fineaim{bottom:58px;height:84px}
+}
+@media (orientation:landscape) and (max-height:700px){
+ #app .p3d-fineaim.p3d-fineaim{display:flex;flex-direction:column;top:auto;bottom:64px;left:calc(var(--s448-colx,6px) + 6px);right:auto;width:44px;height:84px}
+ #app .p3d-fineaim.p3d-fineaim .p3d-fineaim__btn{width:44px;flex:1 1 0;min-height:0}
+ #app .p3d-fineaim.p3d-fineaim::before{top:auto;bottom:-16px;left:50%;transform:translateX(-50%)}
+}
 `;
 
 function ensureStyle(doc) {

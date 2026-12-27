@@ -69,7 +69,7 @@ check("14b small landscape power clear of SHOOT (447B)",
     power.includes("max-width:640px") &&
     power.includes("width:calc(100dvw - 484px)"));
 check("15 board reserve matches panel (hudSafeArea)",
-    safe.includes("top: 108") && safe.includes("top: 54"));
+    safe.includes("Step448") && safe.includes("LANDSCAPE_COLUMN = 62"));
 check("15b small landscape cards shrink + heading slot (447B)",
     hud.includes("max-width:210px") && hud.includes("left:224px;right:264px") &&
     arena.includes("Step447B: sound sits"));

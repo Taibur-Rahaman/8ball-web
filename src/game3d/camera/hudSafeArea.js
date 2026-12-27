@@ -69,8 +69,11 @@
 // Step446D: heading y4 + cards to ~100, bottom EXIT/strip bar 42,
 // right rail clamp(54px,15dvw,64px) never overlaps board (Sir 13-15).
 // right here is the 420px nominal; hudSafeArea computes it per width.
-export const PORTRAIT_INSETS = Object.freeze({ top: 108, right: 69, bottom: 42, left: 4 });
-export const portraitRailReserve = (width) => Math.min(64, Math.max(54, 0.15 * width)) + 6;
+// Step448 (Sir 27 Dec 23:12, Claude FinalMatch exact): design
+// cards 94 + row2 40 above, hint/SHOOT strip 48 below, slim
+// 52px rail right. Short portrait compresses cards/row.
+export const PORTRAIT_INSETS = Object.freeze({ top: 156, right: 58, bottom: 58, left: 8 });
+export const portraitRailReserve = (width) => 58;
 
 /**
  * Sideways on a phone: the screen is this tall or less (the same
@@ -83,9 +86,12 @@ export const LANDSCAPE_PHONE_HEIGHT = 520;
 // the 44-48px cards). 912x420: table 684x380 (was 641x356).
 // Step446D landscape: horizontal bottom panel 60, heading/cards top 54,
 // sides 6 - panel never overlaps board (Sir 13-15).
-export const LANDSCAPE_COLUMN = 6;
-export const LANDSCAPE_TOP = 54;
-export const LANDSCAPE_BOTTOM = 60;
+// Step448: slim 56px side columns hugging the table (design
+// columns, compressed), cards row above, no bottom panel eating
+// board height - table maximum, gutters only what aspect leaves.
+export const LANDSCAPE_COLUMN = 62;
+export const LANDSCAPE_TOP = 56;
+export const LANDSCAPE_BOTTOM = 6;
 
 /** Step427A: how much of each device inset may move the table. */
 export const DEVICE_INSET_BUDGET = Object.freeze({
@@ -146,10 +152,10 @@ export function hudSafeArea(width, height, device = {},
     // presentation CSS (camera/presentationOrientation.js).
     if (forcedOrientation === "landscape" && height > width) {
         return {
-            top: 54 + extraTop,
-            right: 6 + extraRight,
-            bottom: 60 + extraBottom,
-            left: 6 + extraLeft,
+            top: 56 + extraTop,
+            right: 62 + extraRight,
+            bottom: 6 + extraBottom,
+            left: 62 + extraLeft,
             alignX: 0.5,
             alignY: 0.5,
             tight: true
@@ -174,10 +180,11 @@ export function hudSafeArea(width, height, device = {},
     }
 
     if (height > width) {
+        const short = height <= 700;
         return {
-            top: PORTRAIT_INSETS.top + extraTop,
+            top: (short ? 140 : PORTRAIT_INSETS.top) + extraTop,
             right: portraitRailReserve(width) + extraRight,
-            bottom: PORTRAIT_INSETS.bottom + extraBottom,
+            bottom: (short ? 54 : PORTRAIT_INSETS.bottom) + extraBottom,
             left: PORTRAIT_INSETS.left + extraLeft,
             // With device insets any leftover slack is split
             // both sides instead of dumped on the right

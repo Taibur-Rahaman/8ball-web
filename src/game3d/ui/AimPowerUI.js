@@ -304,6 +304,23 @@ const CSS = `
  #app .px.px.p3d-power__label{left:392px;width:calc(100dvw - 484px);min-width:64px}
 }
 
+
+/* Step448: power vertical in slim rail/column (design), stretches. */
+@media (orientation:portrait){
+ #app .px.px.p3d-power{top:296px;bottom:auto;left:auto;right:18px;width:28px;height:calc(100dvh - 476px);min-height:90px;border-radius:14px}
+ #app .px.px.p3d-power__label{top:278px;bottom:auto;left:auto;right:6px;width:52px;min-width:0;text-align:center;align-items:center}
+}
+@media (orientation:portrait) and (max-height:700px){
+ #app .px.px.p3d-power{top:258px;height:calc(100dvh - 418px);min-height:56px}
+ #app .px.px.p3d-power__label{top:240px}
+}
+@media (orientation:landscape) and (max-height:700px){
+ #app .px.px.p3d-power{top:130px;bottom:auto;left:auto;right:calc(var(--s448-colx,6px) + 14px);width:28px;min-width:28px;height:calc(100dvh - 186px);min-height:80px;border-radius:15px}
+ #app .px.px.p3d-power .p3d-power__track{inset:3px;border-radius:12px;background:repeating-linear-gradient(180deg,rgba(238,241,232,.10) 0,rgba(238,241,232,.10) 1px,transparent 1px,transparent 20%)}
+ #app .px.px.p3d-power .p3d-power__fill{width:100%!important;height:calc(var(--p,0)*100%);background:linear-gradient(to top,#78B81C,#C6FF5A 55%,#F7D250 85%,#FF7A7A)}
+ #app .px.px.p3d-power .p3d-power__grip{left:50%;right:auto;top:auto;bottom:calc(var(--p,0)*(100% - 12px) + 1px);width:38px;height:10px;margin:0 0 0 -19px;border-radius:5px}
+ #app .px.px.p3d-power__label{top:112px;bottom:auto;left:auto;right:var(--s448-colx,6px);width:56px;min-width:0;text-align:center;align-items:center}
+}
 `;
 
 function ensureStyle() {

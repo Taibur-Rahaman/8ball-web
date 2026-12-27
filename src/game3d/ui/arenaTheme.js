@@ -2415,6 +2415,23 @@ html,body{background:radial-gradient(90% 34% at 50% -4%,rgba(255,214,140,.11),rg
  /* Step447B: sound sits between heading slot and shrunk card2 */
  #app .px.px.p3d-hud .p3d-sound{right:224px}
 }
+
+/* Step448: sound in row2 gap portrait / beside bubble landscape;
+   CALLED chip in bottom hint slot, clear of board. */
+@media (orientation:portrait) and (max-width:700px){
+ #app .px.px.p3d-call__called{left:8px;right:68px;bottom:8px;height:48px;width:auto}
+ #app .px.px.p3d-hud .p3d-sound{top:111px;bottom:auto;left:auto;right:100px;width:34px;height:34px}
+}
+@media (orientation:portrait) and (max-width:700px) and (max-height:700px){
+ #app .px.px.p3d-hud .p3d-sound{top:97px;right:92px}
+ #app .px.px.p3d-call__called{bottom:6px;height:44px}
+}
+@media (orientation:landscape) and (max-height:700px){
+ #app .px.px.p3d-hud .p3d-sound{top:11px;left:calc(50% + 82px);right:auto;width:30px;height:30px}
+}
+@media (orientation:landscape) and (max-height:700px) and (max-width:640px){
+ #app .px.px.p3d-hud .p3d-sound{left:calc(50% + 58px)}
+}
 ${TYPOGRAPHY_CSS}
 `;
 

@@ -153,6 +153,18 @@ const CSS = `
  #app .px.px.p3d-shoot{width:76px;min-width:76px}
 }
 
+
+/* Step448: SHOOT bottom strip end portrait / right column foot
+   landscape, never over board. */
+@media (orientation:portrait){
+ #app .px.px.p3d-shoot{top:auto;bottom:8px;left:auto;right:8px;transform:none;width:52px;min-width:52px;height:48px;min-height:48px;font-size:14px;padding:0 2px}
+}
+@media (orientation:portrait) and (max-height:700px){
+ #app .px.px.p3d-shoot{bottom:6px;height:44px;min-height:44px}
+}
+@media (orientation:landscape) and (max-height:700px){
+ #app .px.px.p3d-shoot{top:auto;bottom:6px;left:auto;right:var(--s448-colx,6px);transform:none;width:56px;min-width:56px;height:42px;min-height:42px;font-size:14px;padding:0 2px}
+}
 `;
 
 function ensureStyle(doc) {

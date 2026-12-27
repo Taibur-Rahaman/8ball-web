@@ -214,6 +214,25 @@ const CSS = `
  #app .p3d-emote__bubble.p3d-emote__bubble{left:262px;right:262px}
 }
 
+
+/* Step448: chat bubble in design row2/centre slot; list transient. */
+@media (orientation:portrait){
+ #app .p3d-emote.p3d-emote{top:108px;right:8px;left:auto;width:40px;height:40px;opacity:0;pointer-events:none}
+ #app .p3d-emote.p3d-emote .p3d-emote__list{top:44px;right:0;left:auto;width:min(320px,calc(100dvw - 24px));max-height:calc(100dvh - 170px);overflow-y:auto}
+ #app .p3d-emote__bubble.p3d-emote__bubble{top:111px;bottom:auto;left:86px;right:146px;height:34px;transform:none;max-width:none;border-radius:14px}
+}
+@media (orientation:portrait) and (max-height:700px){
+ #app .p3d-emote.p3d-emote{top:96px;width:36px;height:36px}
+ #app .p3d-emote__bubble.p3d-emote__bubble{top:97px;left:84px;right:132px;height:34px}
+}
+@media (orientation:landscape) and (max-height:700px){
+ #app .p3d-emote.p3d-emote{top:auto;bottom:6px;left:calc(var(--s448-colx,6px) + 6px);right:auto;width:44px;height:38px;opacity:0;pointer-events:none}
+ #app .p3d-emote.p3d-emote .p3d-emote__list{top:auto;bottom:0;left:52px;right:auto;width:min(340px,calc(100dvw - 130px));max-height:calc(100dvh - 70px);overflow-y:auto}
+ #app .p3d-emote__bubble.p3d-emote__bubble{top:13px;bottom:auto;left:50%;right:auto;transform:translateX(-50%);width:150px;height:30px;max-width:150px;border-radius:14px}
+}
+@media (orientation:landscape) and (max-height:700px) and (max-width:640px){
+ #app .p3d-emote__bubble.p3d-emote__bubble{width:104px;max-width:104px}
+}
 `;
 
 const SVG = "http://www.w3.org/2000/svg";

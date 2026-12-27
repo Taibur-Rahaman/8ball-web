@@ -37,6 +37,12 @@ import {
 // the rails are not flush against the viewport edge.
 const VIEW_MARGIN = 1.4;
 
+// Step448 (Sir 27 Dec 23:12): table border/rails read as thick
+// pale timber against the Claude design's dark rails. Venue wood
+// tints are darkened toward the design's green-black rail while
+// keeping each venue's hue/grain (physics rail width untouched).
+export const RAIL_DARKEN = 0.55;
+
 // Step427 deep-QA: equipped board-design tints (catalog ids
 // from server/config/rewards.js BOARD_DESIGNS). Tints multiply
 // the neutral grain/cloth maps, same rule as venue tints.
@@ -843,10 +849,16 @@ export default class Pool3D {
             m.cloth.roughness = env.cloth.roughness;
         }
 
-        tint(m.railWood, env.wood.rail);
-        tint(m.cabinetWood, env.wood.cabinet);
-        tint(m.frameWood, env.wood.frame);
-        tint(m.insertWood, env.wood.insert);
+        const tintWood = (material, hex) => {
+            tint(material, hex);
+            if (material && hex !== undefined) {
+                material.color.multiplyScalar(RAIL_DARKEN);
+            }
+        };
+        tintWood(m.railWood, env.wood.rail);
+        tintWood(m.cabinetWood, env.wood.cabinet);
+        tintWood(m.frameWood, env.wood.frame);
+        tintWood(m.insertWood, env.wood.insert);
 
         for (const key of ["railWood", "cabinetWood",
             "frameWood", "insertWood"]) {

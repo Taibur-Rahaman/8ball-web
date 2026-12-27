@@ -303,6 +303,21 @@ const CSS = `
  #app .px.px.p3d-english .p3d-english__presets{top:auto;bottom:66px;left:222px;right:auto}
 }
 
+
+/* Step448: spin in slim rail/column beside table (design). */
+@media (orientation:portrait){
+ #app .px.px.p3d-english{top:214px;bottom:auto;left:auto;right:9px;width:46px;height:46px}
+ #app .px.px.p3d-english .p3d-english__presets{top:214px;bottom:auto;left:auto;right:66px}
+}
+@media (orientation:portrait) and (max-height:700px){
+ #app .px.px.p3d-english{top:192px;width:42px;height:42px;right:11px}
+ #app .px.px.p3d-english .p3d-english__presets{top:192px}
+}
+@media (orientation:landscape) and (max-height:700px){
+ #app .px.px.p3d-english{top:146px;bottom:auto;left:calc(var(--s448-colx,6px) + 5px);right:auto;width:46px;height:46px}
+ #app .px.px.p3d-english::before{top:auto;bottom:-16px}
+ #app .px.px.p3d-english .p3d-english__presets{top:146px;bottom:auto;left:calc(var(--s448-colx,6px) + 62px);right:auto}
+}
 `;
 
 function ensureStyle() {

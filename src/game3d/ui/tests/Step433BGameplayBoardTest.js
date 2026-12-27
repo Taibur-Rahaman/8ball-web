@@ -89,15 +89,15 @@ check("13 cue butt clamp constants kept",
     typeof cueRailLength === "function" && CUE &&
     JSON.stringify(CUE).length > 2 &&
     read("../../gameplay/CueController3D.js").includes("BUTT_LIMIT_X"));
-check("14 Step446 hud safe-area insets exact P108/69/42/4 L54/60/6",
-    PORTRAIT_INSETS.top === 108 && PORTRAIT_INSETS.right === 69 &&
-    PORTRAIT_INSETS.bottom === 42 && PORTRAIT_INSETS.left === 4 &&
-    LANDSCAPE_COLUMN === 6 &&
-    hudSafeArea(420, 912).right === 69 && hudSafeArea(390, 844).right === 64.5 &&
-    hudSafeArea(360, 800).right === 60 &&
-    hudSafeArea(912, 420).top === 54 && hudSafeArea(912, 420).bottom === 60 &&
-    hudSafeArea(912, 420).left === 6 && hudSafeArea(912, 420).right === 6 &&
-    hudSafeArea(1920, 1080, {}, "portrait").right === 70);
+check("14 Step448 hud safe-area insets exact P156/58/58/8 L56/6/62",
+    PORTRAIT_INSETS.top === 156 && PORTRAIT_INSETS.right === 58 &&
+    PORTRAIT_INSETS.bottom === 58 && PORTRAIT_INSETS.left === 8 &&
+    LANDSCAPE_COLUMN === 62 &&
+    hudSafeArea(420, 912).right === 58 && hudSafeArea(390, 844).right === 58 &&
+    hudSafeArea(360, 800).right === 58 &&
+    hudSafeArea(912, 420).top === 56 && hudSafeArea(912, 420).bottom === 6 &&
+    hudSafeArea(912, 420).left === 62 && hudSafeArea(912, 420).right === 62 &&
+    hudSafeArea(1920, 1080, {}, "portrait").right === 58);
 check("15 masking first3+###",
     maskUsername("Rafiqul") === "Raf###");
 check("16 Step446 COMPUTER + Easy/Medium/Hard, no MODEL, never human",
