@@ -14,9 +14,14 @@ check("venues manual refresh button wired to refreshActivity",
     venues.includes("p3d-venues-refresh") &&
     venues.includes('"Refresh venue counts"') &&
     venues.includes("this.refreshActivity()"));
-check("venues L money row fits Entry128 + DEPOSIT SOON",
-    venues.includes(".p3d-vcard__money{font-size:11px!important;gap:3px") &&
-    venues.includes(".px .p3d-vcard__crowd,.px .p3d-vcard__crowd span{font-size:10px"));
+// Step438 (2026-12-27): Step436A superseded the 431A sizes
+// (11px money squeezed the gap out of "Entry4,096" beside
+// DEPOSIT SOON at 912 L). Pin the 436A fit exactly.
+check("venues L money row fits Entry128 + DEPOSIT SOON (Step436A)",
+    venues.includes(
+        ".px .p3d-vcard__money{font-size:9.5px;gap:2px;flex-wrap:nowrap}") &&
+    venues.includes(
+        ".px .p3d-vcard__crowd,.px .p3d-vcard__crowd span{font-size:9px}"));
 check("venues counts text kept (playing/waiting, last known)",
     venues.includes("playing · ") &&
     venues.includes("last known"));

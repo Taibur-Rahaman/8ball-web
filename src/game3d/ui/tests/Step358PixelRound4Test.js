@@ -36,9 +36,14 @@ console.log("\nSTEP 358 PIXEL ROUND4\n");
 }
 {
     const br = read("../TournamentDetailView.js");
+    // Step438 (2026-12-27): selectors gained the .px.p3d-tdet
+    // scope and the compact prize row is a 2-col grid now;
+    // heading-hidden intent unchanged.
     check("B1 prize block one compact row, heading hidden",
-        br.includes(".b328-prize-sec{display:none}") &&
-        br.includes(".pbd>.cut.pad.c{display:flex"));
+        br.includes(".px.p3d-tdet .b328-prize-sec{display:none}") &&
+        br.includes(
+            ".px.p3d-tdet .pbd>.cut.pad.c{display:grid;" +
+            "grid-template-columns:1fr 1fr"));
     check("B2 L list spans both columns, SF beside ready",
         br.includes('grid-template-areas:"hero hero" "you you" "list list"') &&
         br.includes(".p3d-tdet__list{margin-top:-88px}"));

@@ -24,8 +24,13 @@ console.log("\nSTEP 355A PLAYFLOW ROUND2\n");
     check("A1 Waiting/Incoming own design top bar",
         shared.includes(".mp-topbar{") &&
         pages.includes("this._topbar("));
+    // Step438 (2026-12-27): source spells the middot as a
+    // literal \u00b7 escape; the old pin's single backslash
+    // was itself decoded by JS and never matched. Pin the
+    // unknown-balance branch of _balLabel exactly.
     check("A2 balance SOON when unknown, never invented (Step421A1)",
-        shared.includes('"USDT \u00b7 SOON"') || shared.includes("USDT · SOON"));
+        shared.includes(
+            'if (!balanceText) return "USDT \\u00b7 SOON";'));
     // Step421P0 re-baseline: TURN ON = real browser
     // permission request, push-not-open copy kept.
     check("A3 TURN ON real permission, no push fake",

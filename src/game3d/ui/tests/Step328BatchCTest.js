@@ -86,18 +86,33 @@ const row = (overrides = {}) => ({
     check("B1 size tabs render 4/8/16",
         ["4 players", "8 players", "16 players"]
             .every((t) => text.includes(t)));
-    check("B2 every tournament still listed (filter is display)",
-        ["Tokyo Lantern Hall", "Sydney Harbour", "Sunday Open",
-            "Downtown London"].every((t) => text.includes(t)));
+    // Step438 (2026-12-27): Step427B K2 made the size tab
+    // filter the WHOLE panel (default 4), superseding the
+    // display-only list. Only the 4-player card shows first;
+    // other sizes appear on their tab (B7/B9 below).
+    check("B2 size tab filters whole panel (Step427B K2)",
+        text.includes("Sunday Open") &&
+        !text.includes("Tokyo Lantern Hall") &&
+        !text.includes("Downtown London"));
     check("B3 MY BRACKET pill for an entered tournament",
         text.includes("MY BRACKET"));
     check("B4 featured JOIN carries the server entry fee",
         findByClass(view.element, "p3d-tour__join")
-            .some((b) => b.textContent === "JOIN · 8 USDT"));
+            .some((b) => b.textContent === "JOIN · 2 USDT"));
     check("B5 venue art carries its branding slot",
         findByClass(view.element, "b328-ko__img").length === 1);
+    // One 4-player knockout: no carousel arrows yet; the
+    // 8-player tab (two same-size) must show both arrows.
     check("B6 carousel arrows for two same-size knockouts",
-        findByClass(view.element, "b328-ko__arrow").length === 2);
+        findByClass(view.element, "b328-ko__arrow").length === 0);
+    findByClass(view.element, "b328-ko__tab")
+        .find((b) => b.textContent === "8 players").click();
+    check("B6b 8-player tab: both 8s listed, arrows shown",
+        allText(view.element).includes("Tokyo Lantern Hall") &&
+        allText(view.element).includes("Sydney Harbour") &&
+        findByClass(view.element, "b328-ko__arrow").length === 2 &&
+        findByClass(view.element, "p3d-tour__join")
+            .some((b) => b.textContent === "JOIN · 8 USDT"));
 
     // Switch to 4 players: featured becomes Sunday Open, the
     // rest stay listed, and JOIN still asks for confirmation.
@@ -107,7 +122,8 @@ const row = (overrides = {}) => ({
     const joins = findByClass(view.element, "p3d-tour__join");
     check("B7 size tab re-features that size",
         joins[0].textContent === "JOIN · 2 USDT" &&
-        allText(view.element).includes("Tokyo Lantern Hall"));
+        allText(view.element).includes("Sunday Open") &&
+        !allText(view.element).includes("Tokyo Lantern Hall"));
     joins[0].click();
     check("B8 JOIN still goes through confirmation only",
         asked.length === 1 && asked[0].id === "t-4");
@@ -133,10 +149,14 @@ const row = (overrides = {}) => ({
     const tab4 = findByClass(view.element, "b328-ko__tab")
         .find((b) => b.textContent === "4 players");
     tab4.click();
-    check("C1 empty size says so honestly, list stays",
+    // Step424A empty card (re-baselined Step438): honest
+    // no-knockouts card for the chosen size, deposits-off
+    // copy kept; the 8-player card is filtered out (K2).
+    check("C1 empty size says so honestly (Step424A card)",
+        allText(view.element).includes("No knockouts open yet") &&
         allText(view.element)
-            .includes("No 4-player knockouts are open") &&
-        allText(view.element).includes("Tokyo Lantern Hall"));
+            .includes("Deposits are off right now") &&
+        !allText(view.element).includes("Tokyo Lantern Hall"));
 }
 
 // Density hooks: the CSS each Batch C screen scopes to.

@@ -35,14 +35,17 @@ check("terms masking 120s facts kept",
     remaining.includes("120 seconds") &&
     remaining.includes("Deposits and payouts are off"));
 
-// Blocked landscape: actions right column under rows,
-// three across, above the dock; money-OFF copy kept.
-check("blocked L actions right column three across",
+// Blocked landscape: Step426C (re-baselined Step438,
+// 2026-12-27) stacked the actions full-width - the
+// 3-across row wrapped READ TERMS AND PRIVACY. Pin the
+// stacked column; money-OFF copy kept below.
+check("blocked L actions stacked full-width (Step426C)",
     remaining.includes(
-        ".px.p3d345-blocked .p3d345-actions{grid-column:2;") &&
-    remaining.includes("flex-wrap:nowrap;gap:8px}") &&
+        ".px.p3d345-blocked .p3d345-actions{gap:6px;") &&
+    remaining.includes("flex-direction:column;flex-wrap:nowrap}") &&
     remaining.includes(
-        ".px.p3d345-blocked>.pbd>.t.sm.m{grid-column:1;grid-row:2}"));
+        ".px.p3d345-blocked .p3d345-actions>*{min-height:40px;") &&
+    remaining.includes("flex:none;width:100%}"));
 check("blocked money OFF copy kept",
     remaining.includes("PAID PLAY IS PAUSED") &&
     remaining.includes("deposits and payouts ") &&

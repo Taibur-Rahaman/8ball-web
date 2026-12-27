@@ -139,9 +139,13 @@ console.log("\nSTEP395 ICON/BADGE/FRAME SEQUENCE\n");
     check("D1 seasons paints frame art, sorted by rank",
         seasons.includes("paintFrame(art, frame.frameId)") &&
         seasons.includes("frameRank(a.frame.frameId)"));
-    check("D2 hud glossy wallet/bell/gear same em boxes",
+    // Step438 (2026-12-27): Step427B replaced the glossy
+    // gear tile with the one shared outline gear (22px);
+    // wallet/bell glossy boxes unchanged.
+    check("D2 hud glossy wallet/bell + shared gear",
         hud.includes('glossyIconEl(doc, "bell", 3.2)') &&
-        hud.includes('glossyIconEl(doc, "gear", 3.2)') &&
+        hud.includes("settingsGearEl(doc, 22)") &&
+        !hud.includes('glossyIconEl(doc, "gear"') &&
         hud.includes('"USDT balance, open wallet", "wallet")') &&
         hud.includes("glossyIconEl(doc, glossy, 2.8)"));
     check("D3 profile shelf sorted by catalogue sequence",

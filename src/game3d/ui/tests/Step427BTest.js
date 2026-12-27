@@ -333,9 +333,11 @@ console.log("\nSTEP427B\n");
         chud.includes("@media (max-width:620px)") &&
         chud.includes("settingsGearEl(doc, 22)"));
     const profile = read("../ProfileView.js");
+    // Step438 (2026-12-27): tile gear resized 42 -> 24 in a
+    // later profile round; shared-gear intent unchanged.
     check("I2 profile SETTINGS tile is gear, not robot slot",
         !profile.includes('settings: "robot-practice-cpu"') &&
-        profile.includes("settingsGearEl(this.doc, 42)"));
+        profile.includes("settingsGearEl(this.doc, 24)"));
     const home = read("../HomeView.js");
     const lobby = read("../LobbyView.js");
     check("I3 one shared gear: Home + Lobby + HUD + Profile",

@@ -140,28 +140,50 @@ section("A. the lobby renders what the server sent");
     check("A1 the list was fetched from the server",
         client.calls.some((c) => c[0] === "list"));
 
-    check("A2 both tournament names are shown",
+    // Step438 (2026-12-27): Step427B K2 - the size tab
+    // filters the WHOLE panel (default 4), so the 8-player
+    // Midnight Cup appears on its own tab, not beside the
+    // 4-player Sunday Open. Every server figure below is
+    // still asserted, each on its size's panel.
+    check("A2 4-player name shown, 8-player filtered out",
         text.includes("Sunday Open") &&
-        text.includes("Midnight Cup"));
+        !text.includes("Midnight Cup"));
 
     check("A3 the entry fee is shown as the server valued it",
-        text.includes("2") && text.includes("10"));
+        text.includes("2 USDT"));
 
-    check("A4 the prize pool is shown",
-        text.includes("80"), text.slice(0, 200));
-
-    check("A5 the player count and capacity are shown",
-        text.includes("2 of 4") && text.includes("8 of 8"),
-        text.slice(0, 300));
+    check("A5a 4-player count and capacity shown",
+        text.includes("2 of 4"), text.slice(0, 300));
 
     check("A6 an open tournament reads OPEN",
         text.includes("OPEN"));
 
-    check("A7 a running tournament reads LIVE",
-        text.includes("LIVE"));
+    check("A8 one card on the 4-player panel",
+        findByClass(view.element, "p3d-tour__card").length === 1);
 
-    check("A8 one card per tournament",
-        findByClass(view.element, "p3d-tour__card").length === 2);
+    findByClass(view.element, "b328-ko__tab")
+        .find((b) => b.textContent === "8 players").click();
+    const text8 = allText(view.element);
+
+    check("A2b 8-player tab shows Midnight Cup only",
+        text8.includes("Midnight Cup") &&
+        !text8.includes("Sunday Open"));
+
+    check("A3b 8-player entry fee as the server valued it",
+        text8.includes("10 USDT"));
+
+    check("A4 the prize pool is shown",
+        text8.includes("80"), text8.slice(0, 200));
+
+    check("A5 the player count and capacity are shown",
+        text8.includes("8 of 8"),
+        text8.slice(0, 300));
+
+    check("A7 a running tournament reads LIVE",
+        text8.includes("LIVE"));
+
+    check("A8b one card on the 8-player panel",
+        findByClass(view.element, "p3d-tour__card").length === 1);
 }
 
 // ============================================================

@@ -46,10 +46,16 @@ check("5a step labels removed",
     !screens.includes("2 \u00b7 Venue / table"));
 check("5b one design subheading",
     screens.includes("Mode picked. Now swipe to choose your"));
-check("5c swipe pill + extra notes removed",
+// Step438 (2026-12-27): Step426A deliberately added the
+// cue trust line to the TABLE screen (p3d-table-cue-note),
+// not the play-setup notes issue 5 removed. Pin that scope:
+// no swipe pill, no setup note, trust line only as 426A's.
+check("5c swipe pill + setup notes removed, 426A trust line kept",
     !screens.includes('"vs-hint"') &&
-    !screens.includes("Every cue plays the same") &&
-    !screens.includes("Mode and players picked"));
+    !screens.includes("Mode and players picked") &&
+    screens.includes("p3d-table-cue-note") &&
+    (screens.match(/Every cue plays the same/g) || [])
+        .length === 1);
 
 // 11: preferences vocabulary + design defaults.
 const eff = resolvePreferences({});
