@@ -1657,8 +1657,27 @@ export default class LoginView {
     }
 
     _setBusy(busy) {
+        // Step451A: disabling the focused submit dropped
+        // focus to <body>; a failed attempt handed the
+        // button back but not the focus (probe P+L).
+        if (busy && this.doc) {
+            const active = this.doc.activeElement;
+            this._busyFocus = active &&
+                (active === this.submitButton ||
+                    active === this.registerButton)
+                ? active : null;
+        }
         this.busy = busy;
         this._refreshSubmitState();
+        if (!busy && this._busyFocus) {
+            const back = this._busyFocus;
+            this._busyFocus = null;
+            if (!back.disabled &&
+                    typeof back.focus === "function") {
+                try { back.focus({ preventScroll: true }); }
+                catch { back.focus(); }
+            }
+        }
     }
 
     /** Step421F1: submit stays disabled until the form is

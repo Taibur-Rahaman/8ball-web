@@ -153,8 +153,29 @@ class TrustPage {
     }
 
     _retryButton(label, onClick) {
+        // Step451C cycle19: Retry focus restored on re-fail
+        // (Your game/Stats probe: loading render drops it
+        // to BODY), like every sibling scope page. The
+        // rebuilt button refocuses once it is in the page.
         const b = protoButton(this.doc, label,
-            "s l p3d-trust__btn", onClick);
+            "s l p3d-trust__btn", () => {
+                this._retryFocus = true;
+                if (typeof onClick === "function") onClick();
+            });
+        if (this._retryFocus) {
+            this._retryFocus = false;
+            const focus = () => {
+                if (b.isConnected !== false &&
+                        typeof b.focus === "function") {
+                    b.focus();
+                }
+            };
+            if (typeof queueMicrotask === "function") {
+                queueMicrotask(focus);
+            } else {
+                focus();
+            }
+        }
         return b;
     }
 

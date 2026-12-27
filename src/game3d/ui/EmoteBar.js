@@ -253,6 +253,13 @@ const CSS = `
    pointer-events:none from the hidden emote anchor (probe:
    #app intercepted phrase clicks, presets unclickable). */
 #app .p3d-emote--open .p3d-emote__list{pointer-events:auto!important;z-index:70!important}
+/* Step451B: the open list was INVISIBLE (real-game probe P+L,
+   also step450B chatopen): Step448 set opacity:0 on the emote
+   anchor to hide its own button, opacity inherits to the list,
+   and Step450B restored only pointer-events. The anchor's own
+   button is display:none, so restoring anchor opacity while
+   open draws the list and nothing twice. */
+#app .p3d-emote.p3d-emote--open{opacity:1!important}
 #app .p3d-emote__phrase{pointer-events:auto!important}
 /* Step450B cycle18 chat presets+emoji only, no typing; bubble
    transient over row2 centre, list clear of board edge. */

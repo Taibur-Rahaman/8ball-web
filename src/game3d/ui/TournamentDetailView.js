@@ -1876,6 +1876,7 @@ export default class TournamentDetailView {
         this._startClock();
 
         const fee = t.entryFeeUnits ? formatUsdt(t.entryFeeUnits) : null;
+        this._leaveFeeText = fee;
 
         const leave = el("button", "b s d p3d-btn p3d-tdet__leave",
             fee ? `LEAVE · GET ${fee} BACK` : "LEAVE");
@@ -1894,8 +1895,11 @@ export default class TournamentDetailView {
         this.leaveButton = leave;
         room.appendChild(leave);
 
+        this._leaveErrorEl = null;
         if (this.leaveError) {
-            room.appendChild(el("div", "p3d-tdet__leave-error", this.leaveError));
+            this._leaveErrorEl = el("div",
+                "p3d-tdet__leave-error", this.leaveError);
+            room.appendChild(this._leaveErrorEl);
         }
 
         this.youEl.appendChild(room);
@@ -1915,31 +1919,50 @@ export default class TournamentDetailView {
             ? Date.parse(this.tournament.registrationClosesAt)
             : NaN;
 
-        this.clockEl.replaceChildren();
-        this.clockEl.textContent = "";
+        // Step451A: the 1s tick paints the time text only.
+        // replaceChildren rebuilt all three nodes every
+        // second (same glitch class as the verify tick).
+        const plain = (text) => {
+            this._clockTimeEl = null;
+            if (this.clockEl.textContent !== text ||
+                    this.clockEl.children.length) {
+                this.clockEl.replaceChildren();
+                this.clockEl.textContent = text;
+            }
+        };
 
         if (!Number.isFinite(closes)) {
-            this.clockEl.textContent = "Open until the last seat fills.";
+            plain("Open until the last seat fills.");
             return;
         }
 
         const left = Math.max(0, Math.trunc((closes - this.now()) / 1000));
 
         if (left === 0) {
-            this.clockEl.textContent =
+            plain(
                 "Time's up. If it didn't fill, it's cancelled and every " +
-                "entry comes back within a few minutes.";
+                "entry comes back within a few minutes.");
             return;
         }
 
         const mm = Math.trunc(left / 60);
         const ss = String(left % 60).padStart(2, "0");
 
+        if (this._clockTimeEl &&
+                this.clockEl.children[1] ===
+                    this._clockTimeEl) {
+            this._clockTimeEl.textContent = `${mm}:${ss}`;
+            return;
+        }
+
         // Three elements rather than a template string, so the time
         // can be styled without ever going through innerHTML.
+        this._clockTimeEl = this._el("b", null, `${mm}:${ss}`);
+        this.clockEl.replaceChildren();
+        this.clockEl.textContent = "";
         this.clockEl.append(
             this._el("span", null, "Closes in "),
-            this._el("b", null, `${mm}:${ss}`),
+            this._clockTimeEl,
             this._el("span", null,
                 ". If it isn't full by then, it's cancelled and every " +
                 "entry comes back.")
@@ -1991,7 +2014,10 @@ export default class TournamentDetailView {
             this._stopDisarm = this.ticker.after(4000, () => {
                 this._stopDisarm = null;
                 this._leaveArmed = false;
-                this._render();
+                // Step451A: disarm paints the button back
+                // in place - a full _render rebuilt the
+                // bracket and dropped focus 4s after tap.
+                this._paintLeaveButton();
             });
 
             return false;
@@ -2016,13 +2042,62 @@ export default class TournamentDetailView {
 
     }
 
+    /** Step451A: leave button state, painted in place. */
+    _paintLeaveButton() {
+
+        const leave = this.leaveButton;
+        if (!leave) return false;
+        if (this.leaving) {
+            leave.disabled = true;
+            leave.textContent = "LEAVING\u2026";
+            leave.className =
+                "b s d p3d-btn p3d-tdet__leave";
+        } else if (this._leaveArmed) {
+            leave.disabled = false;
+            leave.className = "b s d p3d-btn " +
+                "p3d-tdet__leave p3d-tdet__leave--armed";
+            leave.textContent = "TAP AGAIN TO LEAVE";
+        } else {
+            leave.disabled = false;
+            leave.className =
+                "b s d p3d-btn p3d-tdet__leave";
+            leave.textContent = this._leaveFeeText
+                ? `LEAVE \u00b7 GET ${this._leaveFeeText} BACK`
+                : "LEAVE";
+        }
+        return true;
+
+    }
+
     /** main3d reports a refused leave: say why, give the button back. */
     setLeaveError(reason) {
 
         this.leaving = false;
         this.leaveError = LEAVE_ERROR_TEXT[reason] ||
             "Couldn't leave right now. Try again.";
-        this._render();
+        // Step451A: paint in place when the waiting room
+        // is up; full render only as the fallback.
+        if (this.leaveButton && this._paintLeaveButton()) {
+            if (this._leaveErrorEl) {
+                this._leaveErrorEl.textContent =
+                    this.leaveError;
+            } else if (this.leaveButton.parentNode) {
+                this._leaveErrorEl = this._el("div",
+                    "p3d-tdet__leave-error",
+                    this.leaveError);
+                this.leaveButton.parentNode.appendChild(
+                    this._leaveErrorEl);
+            }
+            if (typeof this.leaveButton.focus ===
+                    "function") {
+                try {
+                    this.leaveButton.focus(
+                        { preventScroll: true });
+                } catch { this.leaveButton.focus(); }
+            }
+        } else {
+            this._render();
+        }
 
         return this.leaveError;
 

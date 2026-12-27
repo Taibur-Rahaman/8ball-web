@@ -500,12 +500,27 @@ export default class VerifyEmailView extends AccountScreen {
         }
         const left = (this.resendAt - this.now()) / 1000;
         if (left > 0) {
-            this.waitEl.replaceChildren(this._el("span", null, "Send a new code in "),
-                this._el("b", null, clockText(left)));
+            // Step451A: 1s tick paints the clock text only;
+            // replaceChildren rebuilt both nodes every
+            // second (probe P+L childSame=false).
+            if (!this._waitClockEl ||
+                    this.waitEl.children[1] !==
+                        this._waitClockEl) {
+                this._waitClockEl =
+                    this._el("b", null, clockText(left));
+                this.waitEl.replaceChildren(
+                    this._el("span", null,
+                        "Send a new code in "),
+                    this._waitClockEl);
+            } else {
+                this._waitClockEl.textContent =
+                    clockText(left);
+            }
             this.waitEl.style.display = "";
             this.resendButton.style.display = "none";
             this.resendButton.disabled = true;
         } else {
+            this._waitClockEl = null;
             this._stopTicking();
             this.waitEl.replaceChildren();
             this.waitEl.style.display = "none";

@@ -609,7 +609,10 @@ export class ChallengeSentView extends BasePage {
         if (this._notifyBusy ||
                 notificationState(api) !== "default") return;
         this._notifyBusy = true;
-        this._render();
+        // Step451A: paint in place - a full _render
+        // rebuilt the whole waiting page (cancel node
+        // included) on TURN ON (probe P+L).
+        this._paintNotify();
         try {
             await api.requestPermission();
         } catch {
@@ -617,7 +620,45 @@ export class ChallengeSentView extends BasePage {
             // below stays whatever the browser reports.
         }
         this._notifyBusy = false;
-        this._render();
+        if (!this._paintNotify()) this._render();
+    }
+
+    /** Notify card state on the existing nodes. */
+    _paintNotify() {
+        const btn = this._turnOnBtn;
+        if (!btn) return false;
+        const state = notificationState(
+            this._notificationApi());
+        btn.disabled = this._notifyBusy;
+        btn.textContent = state === "granted"
+            ? "ON" : "TURN ON";
+        btn.setAttribute?.("aria-pressed",
+            String(state === "granted"));
+        if (state === "granted") {
+            btn.setAttribute?.("aria-disabled", "true");
+            if (btn.style) {
+                btn.style.opacity = ".65";
+                btn.style.cursor = "default";
+            }
+        }
+        const note = this._notifyNoteEl;
+        if (note) {
+            note.textContent = state === "granted"
+                ? "Allowed on this phone. Push is not " +
+                  "open yet, so also check Challenges " +
+                  "for the answer."
+                : state === "denied"
+                ? "Blocked in your browser settings. " +
+                  "Check Challenges for the answer."
+                : state === "unsupported"
+                ? "Notifications are not available " +
+                  "on this phone/browser yet \u2014 check " +
+                  "Challenges for the answer."
+                : "Allow notifications on this phone. " +
+                  "Push is not open yet, so also check " +
+                  "Challenges for the answer.";
+        }
+        return true;
     }
 
     show(challenge, inviteeName = null, extra = {}) {
@@ -664,7 +705,9 @@ export class ChallengeSentView extends BasePage {
             typeof this.options.onCancel !== "function" ||
             !this.challenge) return;
         this._acting = true;
-        this._render();
+        // Step451A: busy/failure paint in place, no
+        // whole-page rebuild (probe: cancel node lost).
+        if (this._cancelBtn) this._cancelBtn.disabled = true;
         let result = null;
         try {
             result = await this.options.onCancel(this.challenge);
@@ -675,7 +718,14 @@ export class ChallengeSentView extends BasePage {
         if (result && result.ok === false) {
             this._statusText =
                 "Could not cancel. Try again from Challenges.";
-            this._render();
+            if (this._cancelBtn) {
+                this._cancelBtn.disabled = false;
+            }
+            if (this.statusEl) {
+                this.statusEl.textContent = this._statusText;
+            } else {
+                this._render();
+            }
             return;
         }
         this.stop();
@@ -755,10 +805,7 @@ export class ChallengeSentView extends BasePage {
             this._notificationApi());
         const notifyWords = this._el("span",
             "mp-waiting-notify-words");
-        notifyWords.append(
-            this._el("b", null,
-                "Notifications on this phone"),
-            this._el("span", "mp-note",
+        this._notifyNoteEl = this._el("span", "mp-note",
                 notifyState === "granted"
                     ? "Allowed on this phone. Push is not " +
                       "open yet, so also check Challenges " +
@@ -772,7 +819,11 @@ export class ChallengeSentView extends BasePage {
                       "Challenges for the answer."
                     : "Allow notifications on this phone. " +
                       "Push is not open yet, so also check " +
-                      "Challenges for the answer."));
+                      "Challenges for the answer.");
+        notifyWords.append(
+            this._el("b", null,
+                "Notifications on this phone"),
+            this._notifyNoteEl);
         const bellIcon = this._el("span",
             "mp-waiting-bell");
         bellIcon.setAttribute?.("aria-hidden", "true");
@@ -786,6 +837,7 @@ export class ChallengeSentView extends BasePage {
                 "<path d=\"M10 20a2 2 0 0 0 4 0\"/></svg>";
         } catch { /* fake DOMs */ }
         note.append(bellIcon, notifyWords);
+        this._turnOnBtn = null;
         if (notifyState === "default" ||
                 notifyState === "granted") {
             const turnOn = this._button(
@@ -816,6 +868,7 @@ export class ChallengeSentView extends BasePage {
                 String(notifyState === "granted"));
             turnOn.setAttribute?.("data-surface",
                 "waiting-turn-on");
+            this._turnOnBtn = turnOn;
             note.appendChild(turnOn);
         }
         this.wrap.appendChild(note);
@@ -832,10 +885,12 @@ export class ChallengeSentView extends BasePage {
 
         const actions = this._el("div",
             "mp-actions mp-waiting-actions");
+        this._cancelBtn = null;
         if (model.canCancel) {
             const cancel = this._button(model.cancelLabel,
                 "mp-btn--danger", () => this._cancel());
             cancel.disabled = this._acting;
+            this._cancelBtn = cancel;
             actions.appendChild(cancel);
         }
         this.wrap.appendChild(actions);

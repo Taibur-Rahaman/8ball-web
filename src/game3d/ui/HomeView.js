@@ -1990,8 +1990,20 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
         typeof name === "string" && name.trim()
             ? name.trim().slice(0, 1).toUpperCase() : "?";
 
+    // Step451A: _syncProtoHome passes friends/live on
+    // EVERY sync (activity poll, balance, mode), so a
+    // same-data sync rebuilt these rows and dropped
+    // focus/scroll (probe P+L btnSame=false). Signature
+    // guard: same data keeps every node.
+    let friendsSig = null, liveSig = null;
     function renderFriends(state) {
         const rows = refs.friendsRowsEl;
+        let sig = null;
+        try { sig = JSON.stringify(state ?? null); }
+        catch { sig = null; }
+        if (sig !== null && sig === friendsSig &&
+                rows.children && rows.children.length) return;
+        friendsSig = sig;
         if (typeof rows.replaceChildren === "function") {
             rows.replaceChildren();
         } else {
@@ -2095,6 +2107,12 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
 
     function renderLive(matches) {
         const railEl = refs.liveRailEl;
+        let sig = null;
+        try { sig = JSON.stringify(matches ?? null); }
+        catch { sig = null; }
+        if (sig !== null && sig === liveSig &&
+                railEl.children && railEl.children.length) return;
+        liveSig = sig;
         if (typeof railEl.replaceChildren === "function") {
             railEl.replaceChildren();
         } else {

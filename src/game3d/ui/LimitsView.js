@@ -109,7 +109,7 @@ const CSS = `
 /* Step328 BatchE: capped, two-column landscape/wide like
    FinalLimitsL (limit left, time/break right); rounded
    green cards, lime SAVE. */
-.px .p3d-limits { width:100%; max-width:1060px; margin:0 auto;
+.px .p3d-limits, .px.p3d-limits { width:100%; max-width:1060px; margin:0 auto;
   gap:12px; }
 .px .p3d-limits__card { clip-path:none; border-radius:16px;
   background:linear-gradient(180deg,#161f16,#0d120d);
@@ -128,7 +128,7 @@ const CSS = `
 .px .p3d-limits__label { font-size:11px; letter-spacing:.12em; }
 .px .p3d-limits__period { min-height:44px; }
 .px .p3d-limits__amount { min-height:56px; }
-.px .p3d-limits { animation:p3d-limits-in .28s ease-out; }
+.px .p3d-limits, .px.p3d-limits { animation:p3d-limits-in .28s ease-out; }
 @keyframes p3d-limits-in { from { opacity:0;
   transform:translateY(8px); } }
 .px .p3d-limits__period:active,
@@ -137,23 +137,23 @@ const CSS = `
 .px .p3d-limits__period, .px .p3d-limits__primary,
 .px .p3d-limits__ghost { transition:transform .14s ease-out; }
 @media (prefers-reduced-motion: reduce) {
-  .px .p3d-limits { animation:none; }
+  .px .p3d-limits, .px.p3d-limits { animation:none; }
   .px .p3d-limits__period, .px .p3d-limits__primary,
   .px .p3d-limits__ghost { transition:none; } }
 @media (min-width:700px) {
-  .px .p3d-limits { display:grid; align-items:start;
+  .px .p3d-limits, .px.p3d-limits { display:grid; align-items:start;
     grid-template-columns:minmax(0,1fr) minmax(0,1fr);
     column-gap:18px; row-gap:12px; }
-  .px .p3d-limits > .p3d-limits__title,
-  .px .p3d-limits > .p3d-limits__intro,
-  .px .p3d-limits > .p3d-limits__message { grid-column:1 / -1; }
+  .px .p3d-limits > .p3d-limits__title, .px.p3d-limits > .p3d-limits__title,
+  .px .p3d-limits > .p3d-limits__intro, .px.p3d-limits > .p3d-limits__intro,
+  .px .p3d-limits > .p3d-limits__message, .px.p3d-limits > .p3d-limits__message { grid-column:1 / -1; }
 }
 
 /* Step353 batch5 (FinalLimitsP/L): inset 16, thirds
    104x44 font14, SAVE 53x44 beside amount (timing line
    under), time-check + break thirds, L columns
    deposit/time left, break right. */
-.px .p3d-limits { max-width:none; padding:2px 2px 12px;
+.px .p3d-limits, .px.p3d-limits { max-width:none; padding:2px 2px 12px;
   display:block; }
 .px .p3d-limits__cols { display:flex;
   flex-direction:column; gap:12px; }
@@ -176,7 +176,7 @@ const CSS = `
   color:#ff9a8a; border-color:rgba(255,138,133,.4); }
 .px .p3d-limits__save[disabled] { opacity:.65; }
 @media (min-width:700px) {
-  .px .p3d-limits { display:block; }
+  .px .p3d-limits, .px.p3d-limits { display:block; }
   .px .p3d-limits__cols { display:grid;
     grid-template-columns:minmax(0,1fr) minmax(0,1fr);
     column-gap:18px; align-items:start; }
@@ -220,7 +220,7 @@ const CSS = `
 .px .p3d-limits__sheet .p3d-sheet__confirm[disabled]{opacity:.62;filter:saturate(.55);cursor:not-allowed}
 .px .p3d-limits__sheet .p3d-sheet__back{min-height:52px;width:100%;border-radius:14px;border:1px solid #3a4a3a;background:#141b11;color:#EEF1E8;font:800 17px/1 "Barlow Condensed",sans-serif;letter-spacing:.05em;text-transform:uppercase;text-align:center;cursor:pointer}
 @media (orientation:landscape) and (max-height:560px){
-.px .p3d-limits{gap:8px}
+.px .p3d-limits, .px.p3d-limits{gap:8px}
 .px .p3d-limits__col{gap:8px}
 .px .p3d-limits__card{padding:10px 12px;gap:7px}
 .px .p3d-limits__period{min-height:38px;height:38px}
@@ -246,6 +246,10 @@ const CSS = `
 .px .p3d-limits .p3d-limits__save[disabled]{opacity:.85;filter:saturate(.8)}
 .px .p3d-limits__label--time{color:#8fd8ff!important}
 .px .p3d-limits__label--break{color:#ff9a8a!important}
+/* Step451E: root carries px itself (like Affiliate/Admin/
+   MutedBlocked) so SAVE/Remove stay styled on any mount,
+   not only inside a .px ancestor; root rules twinned
+   .px.p3d-limits above. */
 
 `;
 
@@ -301,7 +305,7 @@ export default class LimitsView {
 
     mount(parent) {
         ensureStyle(this.doc);
-        this.element = this._el("section", "p3d-limits");
+        this.element = this._el("section", "px p3d-limits");
         this.element.setAttribute("aria-label", "Limits");
         if (parent) parent.appendChild(this.element);
         this.renderLoading();

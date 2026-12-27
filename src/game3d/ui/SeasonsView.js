@@ -746,10 +746,18 @@ export default class SeasonsView {
                 "b s l p3d-btn p3d-seasons__retry", "RETRY");
             this.retryButton.type = "button";
             this.retryButton.addEventListener("click", () => {
+                // Step451C cycle19: RETRY focus restored on
+                // re-fail (loading render drops it to BODY),
+                // like every sibling scope page.
+                this._retryFocus = true;
                 this.refresh();
             });
             emp.appendChild(this.retryButton);
             this.bodyEl.appendChild(emp);
+            if (this._retryFocus) {
+                this._retryFocus = false;
+                this.retryButton.focus?.();
+            }
             this._restoreFrameFocus(focusLabel);
             return;
         }

@@ -575,6 +575,34 @@ export default class WalletPanel {
             this.render({
                 balance: this._balance, history: this._history
             });
+            return;
+        }
+        // Step451D cycle19: an OPEN deposit/withdraw form was
+        // built from the rails word at open time and kept its
+        // client, so rails closing (or going unknown) left a
+        // live GET ADDRESS / withdraw form enabled under a
+        // closed rail - measured createDeposit firing after
+        // the flip. Rebuild the open sub-view whenever its
+        // designOnly state no longer matches the server word:
+        // closing swaps in the locked SOON screen with no
+        // client, opening swaps in the live form. A matching
+        // word leaves the form untouched (no refresh/glitch).
+        if (this._deposit && this._body &&
+                Boolean(this._deposit.designOnly) ===
+                    this._railOpen("depositsEnabled")) {
+            this.openDeposit();
+        } else if (this._withdraw && this._body &&
+                Boolean(this._withdraw.designOnly) ===
+                    this._railOpen("payoutsEnabled")) {
+            this.openWithdraw();
+        } else if (this._limits && this._body &&
+                this._limits.depositsEnabled !==
+                    (this.moneyRails
+                        ? this.moneyRails.depositsEnabled
+                        : null)) {
+            // Limits copy ("Deposits are off now...") is
+            // painted from the word at open time too.
+            this.openLimits();
         }
     }
 

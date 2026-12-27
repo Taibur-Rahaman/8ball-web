@@ -227,7 +227,7 @@ const VENUE_CSS = `
  border-radius:12px;border:1px solid #283528;background:#10160f;
  color:#C6FF5A;font-size:19px;line-height:1;cursor:pointer;
  display:grid;place-items:center}
-.p3d-venues-refresh[disabled]{opacity:.45;cursor:wait}
+.p3d-venues-refresh[disabled],.p3d-venues-refresh[aria-busy="true"]{opacity:.45;cursor:wait}
 @media (orientation:landscape) and (max-height:560px){
  .p3d-venues-refresh{width:36px;height:36px;min-width:36px}
  .px .p3d-vcard{padding:10px}
@@ -754,15 +754,21 @@ export class ProtoVenues {
         refreshBtn.setAttribute("aria-label",
             "Refresh venue counts");
         refreshBtn.title = "Refresh venue counts";
+        // Step451A: busy via aria-busy, never disabled -
+        // disabling the focused button dropped focus to
+        // <body> for the whole fetch (probe P+L).
+        let refreshBusy = false;
         refreshBtn.addEventListener("click", () => {
-            if (refreshBtn.disabled) return;
-            refreshBtn.disabled = true;
+            if (refreshBusy) return;
+            refreshBusy = true;
             refreshBtn.setAttribute("aria-busy", "true");
+            refreshBtn.setAttribute("aria-disabled", "true");
             Promise.resolve(this.refreshActivity())
                 .catch(() => {})
                 .finally(() => {
-                    refreshBtn.disabled = false;
+                    refreshBusy = false;
                     refreshBtn.removeAttribute("aria-busy");
+                    refreshBtn.removeAttribute("aria-disabled");
                 });
         });
         left.append(sgMode, refreshBtn);

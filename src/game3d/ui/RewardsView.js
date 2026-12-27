@@ -591,7 +591,36 @@ export default class RewardsView {
                 a.getAttribute("aria-label")) ||
                 (a.textContent || "").trim() || null;
         }
+        // Step451C cycle19: rebuild collapsed this section
+        // and the page scroller clamped to the top on every
+        // refresh/CLAIM (probe scroll 119->0). Preserve the
+        // nearest scrollable ancestor across the rebuild.
+        let scroller = null;
+        let scrollTop = 0;
+        if (this.element && doc &&
+                typeof doc.defaultView?.getComputedStyle ===
+                    "function") {
+            let node = this.element.parentElement;
+            while (node && node !== doc.body) {
+                const oy = doc.defaultView
+                    .getComputedStyle(node).overflowY;
+                if ((oy === "auto" || oy === "scroll") &&
+                        node.scrollHeight > node.clientHeight) {
+                    scroller = node;
+                    scrollTop = node.scrollTop;
+                    break;
+                }
+                node = node.parentElement;
+            }
+        }
         this._renderInner();
+        const restoreScroll = () => {
+            if (scroller && scrollTop > 0 &&
+                    scroller.scrollTop !== scrollTop) {
+                scroller.scrollTop = scrollTop;
+            }
+        };
+        restoreScroll();
         if (!focusKey || !doc ||
                 (doc.activeElement &&
                     doc.activeElement !== doc.body) ||
@@ -626,7 +655,15 @@ export default class RewardsView {
         }
         if (target && typeof target.focus ===
                 "function") {
-            target.focus();
+            // preventScroll: refocusing the rebuilt control
+            // must not yank the page back to it (probe:
+            // back-button refocus scrolled 119->0).
+            try {
+                target.focus({ preventScroll: true });
+            } catch {
+                target.focus();
+            }
+            restoreScroll();
         }
     }
 

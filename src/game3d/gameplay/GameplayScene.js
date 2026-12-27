@@ -4317,6 +4317,18 @@ export default class GameplayScene {
 
         this.englishUI.reset();
 
+        // Step451B: re-arm means VISIBLE again. PracticeMatch
+        // stop() hides the shot controls, and start() for the
+        // next level runs resetGame() while the view is already
+        // MATCH, so main3d's view-change sync never re-shows
+        // spin - the disc stayed gone for the whole next game
+        // (real-game probe P+L: power/shoot returned, spin did
+        // not). stop() hides AFTER its resetGame(), so leaving
+        // the table still hides it.
+        if (typeof this.englishUI.setVisible === "function") {
+            this.englishUI.setVisible(true);
+        }
+
     }
 
     /**
