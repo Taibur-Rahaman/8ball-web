@@ -329,7 +329,7 @@ window.openPlayer = async (id) => {
         <select id="adjBucket" aria-label="Bucket"><option value="cash">Cash (withdrawable)</option><option value="bonus">Bonus (not withdrawable)</option></select>
         <input id="adjAmt" aria-label="Adjustment amount in USDT" type="number" step="0.01" placeholder="+/- USDT e.g. 5 or -5" style="width:180px">
         <input id="adjReason" aria-label="Reason (required, audited)" placeholder="Reason (required, audited)" style="flex:1;min-width:200px">
-        <button class="btn sm" onclick="adjustBalance('${p.id}')">Apply adjustment</button></div></div>
+        <button class="btn sm" onclick="adjustBalance('${p.id}',this)">Apply adjustment</button></div></div>
       <div class="card"><h3>Wallet ledger (last 50)</h3>${table([
         {h:"When", f:t=>when(t.created_at)}, {h:"Type", f:t=>tag(t.type)}, {h:"Amount", r:1, f:t=>amt(t.amount)},
         {h:"Balance after", r:1, f:t=>`<span class="usdt">${usdt(t.balanceAfter)}</span>`}, {h:"Ref", f:t=>short(t.reference_id)}, {h:"Note", f:t=>esc(t.description||"")}
@@ -1056,6 +1056,14 @@ async function brandUpload(key, btn){
   const status = document.getElementById(`brandStatus-${key}`);
   const file = input && input.files && input.files[0];
   if (!file) { status.textContent = "Choose a PNG, JPG or WebP file first."; status.className = "cfg-status bad"; return; }
+  // Step442E: accept="" is only a picker hint - an empty
+  // file or a renamed non-image (all-files view) was sent
+  // as-is and failed with a generic server error.
+  if (!file.size) { status.textContent = "That file is empty. Choose a PNG, JPG or WebP image."; status.className = "cfg-status bad"; return; }
+  if (!["image/png","image/jpeg","image/webp"].includes(file.type) &&
+      !/\.(png|jpe?g|webp)$/i.test(file.name || "")) {
+    status.textContent = "That is not a PNG, JPG or WebP image. Nothing was uploaded.";
+    status.className = "cfg-status bad"; return; }
   if (file.size > 5 * 1024 * 1024) { status.textContent = "That file is over 5 MB."; status.className = "cfg-status bad"; return; }
   btn.disabled = true; status.textContent = "Uploading…"; status.className = "cfg-status";
   try {
@@ -1130,16 +1138,21 @@ bootInitial().catch((err) =>
   showLoginError(`Could not start the admin page (${err && err.message ? err.message : err}). Sign in below.`));
 
 // ---- Step414 launch ops ----
-window.adjustBalance = async (id) => {
+window.adjustBalance = async (id, btn) => {
+  // Step442E: each click minted a fresh idempotency key,
+  // so a double-click applied the adjustment twice.
+  if (btn && btn.disabled) return;
   const amt = Number($("#adjAmt").value), reason = $("#adjReason").value.trim();
   const bucket = $("#adjBucket") ? $("#adjBucket").value : "cash";
   if (!amt || Math.abs(amt) > 100) return toast("Amount must be within ±100 USDT.");
   if (reason.length < 8) return toast("Reason required (min 8 chars).");
   if (!confirm(`Adjust ${bucket} balance by ${amt} USDT? Audited.${bucket==="bonus" ? " Bonus cannot be withdrawn." : ""}`)) return;
+  if (btn) btn.disabled = true;
   try { await api(`/admin/players/${id}/balance-adjust`, { method:"POST",
     body: JSON.stringify({ bucket, amountUnits: Math.round(amt*U), reason,
       idempotencyKey: "adj-" + Date.now() + "-" + Math.random().toString(36).slice(2,10) }) });
-    toast("Adjustment applied."); openPlayer(id); } catch(e){ toast(e.message); }
+    toast("Adjustment applied."); openPlayer(id); }
+  catch(e){ toast(e.message); if (btn) btn.disabled = false; }
 };
 window.voidMatch = async (id) => {
   const reason = prompt("Reason for voiding this stuck match (entries refunded, audited):");
@@ -1178,7 +1191,7 @@ views.announce = async () => {
     <input id="anTitle" aria-label="Announcement title" placeholder="Title (max 120)">
     <input id="anBody" aria-label="Announcement body" placeholder="Body (max 1000)">
     <select id="anSev" aria-label="Announcement severity"><option>INFO</option><option>WARNING</option><option>MAINTENANCE</option></select>
-    <button class="btn sm" onclick="createAnnouncement()">Publish announcement</button></div></div>
+    <button class="btn sm" onclick="createAnnouncement(this)">Publish announcement</button></div></div>
   <div class="card"><h3>All announcements</h3>${table([
     {h:"Created", f:x=>when(x.createdAt)}, {h:"Severity", f:x=>tag(x.severity)},
     {h:"Title", f:x=>esc(x.title)}, {h:"Body", f:x=>esc(x.body)},
@@ -1186,10 +1199,17 @@ views.announce = async () => {
     {h:"", r:1, f:x=>x.active?`<button class="btn danger sm" onclick="deactivateAnnouncement('${x.id}')">Deactivate</button>`:""}
   ], a.announcements, "No announcements yet.")}</div>`;
 };
-window.createAnnouncement = async () => {
+window.createAnnouncement = async (btn) => {
+  // Step442E: empty/overlong announcements were POSTed
+  // as-is, and a double-click published twice.
+  const title = $("#anTitle").value.trim(), body = $("#anBody").value.trim();
+  if (!title || title.length > 120) return toast("Title is required (max 120 characters). Nothing was published.");
+  if (!body || body.length > 1000) return toast("Body is required (max 1000 characters). Nothing was published.");
+  if (btn) btn.disabled = true;
   try { await api(`/admin/announcements`, { method:"POST", body: JSON.stringify({
-    title: $("#anTitle").value, body: $("#anBody").value, severity: $("#anSev").value }) });
-    toast("Announcement published."); render(true); } catch(e){ toast(e.message); }
+    title, body, severity: $("#anSev").value }) });
+    toast("Announcement published."); render(true); }
+  catch(e){ toast(e.message); if (btn) btn.disabled = false; }
 };
 window.deactivateAnnouncement = async (id) => {
   if (!confirm("Deactivate this announcement?")) return;

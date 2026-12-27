@@ -690,6 +690,26 @@ const CSS = `
  .px.p3d-board .p3d-board__list .p3d-board__row{height:42px;min-height:42px}
 }
 
+/* Step442C cycle13 (FinalRanksL): 4 rows vs design 5.
+   Compact L row/tab/footer pitch so the 5th row shows
+   whole above YOUR POSITION (footer kept pinned). */
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-board .pbd{gap:4px;padding-top:4px}
+ .px.p3d-board .ptitle{min-height:30px}
+ .px.p3d-board .tb button{min-height:36px}
+ .px.p3d-board .p3d-board__list .p3d-board__row{
+  height:38px;min-height:38px;padding:3px 14px}
+ .px.p3d-board .p3d-board__you{min-height:36px}
+ .px.p3d-board .p3d-board__youslot{padding-top:4px;
+  padding-bottom:4px}
+}
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-board .p3d-board__list .p3d-board__row{
+  height:36px;min-height:36px}
+ .px.p3d-board .tb button{min-height:34px}
+ .px.p3d-board .p3d-board__you{min-height:34px}
+ .px.p3d-board .pbd{gap:2px}
+}
 `;
 
 function ensureStyle(doc) {

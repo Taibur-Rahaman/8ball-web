@@ -1111,7 +1111,7 @@ const FH_CSS = `
  overflow:hidden;text-overflow:ellipsis}
 .fh .fh-fstatus{font-size:calc(var(--u)*1.25);color:#A9B2A2;white-space:nowrap;
  overflow:hidden;text-overflow:ellipsis}
-.fh .fh-fact{flex:none;min-height:calc(var(--u)*4);padding:0 calc(var(--u)*1.4);border-radius:calc(var(--u)*1.2);
+.fh .fh-fact{flex:none;min-height:max(44px,calc(var(--u)*4));padding:0 calc(var(--u)*1.4);border-radius:calc(var(--u)*1.2);
  font-size:calc(var(--u)*1.6);gap:calc(var(--u)*.8)}
 .fh .fh-fact.watch{padding:0 calc(var(--u)*1.6)}
 .fh .fh-allfriends{display:none}
@@ -1207,7 +1207,7 @@ const FH_CSS = `
 .fh .fh-fava .fh-pres{width:calc(var(--u)*.9);height:calc(var(--u)*.9)}
 .fh .fh-fname{font-size:calc(var(--u)*1.35)}
 .fh .fh-fstatus{font-size:calc(var(--u)*1.1)}
-.fh .fh-fact{min-height:calc(var(--u)*3.6);/* Step434A: L tap height 34.5->38.8px */padding:0 calc(var(--u)*.9);border-radius:calc(var(--u)*1);
+.fh .fh-fact{min-height:max(44px,calc(var(--u)*3.6));/* Step442A: L tap 38.8->44px */padding:0 calc(var(--u)*.9);border-radius:calc(var(--u)*1);
  font-size:calc(var(--u)*1.25);letter-spacing:calc(var(--u)*.04);gap:calc(var(--u)*.4)}
 .fh .fh-allfriends{display:flex;margin-top:auto;
  border-radius:calc(var(--u)*1.1);font-size:calc(var(--u)*1.4);gap:calc(var(--u)*.8);width:100%}
@@ -1290,10 +1290,10 @@ const FH_CSS = `
    40px on phones (brand 21px, tabs 30px, pill 39px measured
    at 360px portrait / 844px landscape). max() keeps the
    design size wherever it is already >= 40px (PC). */
-.fh .fh-brand{min-height:41px}
+.fh .fh-brand{min-height:44px}/* Step442A tap */
 .fh .fh-pill-bal,.fh .fh-rank,.fh .fh-tab{min-height:max(41px,calc(var(--u)*4.4))}
 .fh .fh-pill-plus,.fh .fh-iconbtn{width:max(41px,calc(var(--u)*4.4));height:max(41px,calc(var(--u)*4.4))}
-.fh .fh-ftab,.fh .fh-all,.fh .fh-allfriends{min-height:max(41px,calc(var(--u)*3.4));min-width:41px}
+.fh .fh-ftab,.fh .fh-all,.fh .fh-allfriends{min-height:max(44px,calc(var(--u)*3.4));min-width:44px}/* Step442A tap 41->44 */
 /* Step 353 batch 1 wide: --u was width-led, so at
    1366x768 the bottom row (week/promo/live) overflowed
    under the tab bar (PLAY overlapped CUES & AVATARS).

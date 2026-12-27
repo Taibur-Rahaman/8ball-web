@@ -17,10 +17,8 @@ export function challengeVenueName(challenge) {
 import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
 import { tabUid, paintTab, wireTabKeys, wireTabPanel } from "./tablist.js";
 
-// ============================================================
-// CHALLENGES BOARD
-// ============================================================
-//
+// =====================================================// CHALLENGES BOARD
+// =====================================================//
 // The lobby's challenge board (plan §3): open challenges with
 // creator, tier, entry, slots filled, time left and a Join
 // button; a throw-a-challenge form; and MY CHALLENGES, where a
@@ -517,7 +515,57 @@ const CSS = `
  .px.b328-chal .pbd{gap:4px}
  .px.b328-chal .pn.on{gap:3px}
 }
+/* Step442A cycle13: L stake summary peeked out from under
+   fixed NEW CHALLENGE ("New challenge. S" + rest covered).
+   Summary stays in portrait; L form + CTA carry the stake. */
+@media (orientation:landscape) and (max-height:560px){
+ .px.b328-chal .p3d-chal__summary{display:none}}
 
+/* Step442C cycle13: L board meta ellipsised the time
+   left (\"4:11...\") and fixed NEW CHALLENGE painted over
+   the practice note (full) / King card (empty) at first
+   paint. Narrow disc/money/PLAY columns so meta fits
+   whole; compact L form/King pitch so note + King clear
+   the CTA. Money gates unchanged. */
+@media (orientation:landscape) and (max-height:560px){
+ .px.b328-chal .p3d-chal__card{
+  grid-template-columns:32px minmax(0,1fr) auto auto;
+  column-gap:6px}
+ .px.b328-chal .p3d-chal__meta{font-size:10.5px}
+ .px.b328-chal .p3d-chal__card .p3d-chal__row .b.l{
+  min-width:50px;padding:0 8px}
+ .px.b328-chal .p3d-chal__form{padding:6px 10px;gap:6px}
+ .px.b328-chal .p3d-chal__form select,
+ .px.b328-chal .p3d-chal__form input{height:36px}
+ .px.b328-chal .p3d-chal__form .b{min-height:36px}
+ .px.b328-chal .p3d-chal__summary{font-size:10.5px}
+}
+@media (orientation:landscape) and (max-height:560px){
+ .px.b328-chal .p3d-chal__meta{font-size:10px}
+ .px.b328-chal .p3d-chal__card{padding:3px 8px}
+ .px.b328-chal .p3d-chal__money b{font-size:13px}
+ .px.b328-chal .p3d-chal__money span{font-size:10.5px}
+ .px.b328-chal .p3d-chal__summary{white-space:normal;
+  overflow:visible;text-overflow:clip;line-height:1.25}
+ .px.b328-chal .p3d-chal__form select,
+ .px.b328-chal .p3d-chal__form input{height:32px}
+ .px.b328-chal .p3d-chal__form .b{min-height:32px}
+ .px.b328-chal .p3d-chal__king{padding:7px 11px;gap:8px}
+ .px.b328-chal .p3d-chal__king .b{min-height:34px}
+ .px.b328-chal .p3d-chal__new{bottom:58px;min-height:34px}
+}
+@media (orientation:landscape) and (max-height:560px){
+ .px.b328-chal .p3d-chal__meta{letter-spacing:-.02em}
+ .px.b328-chal .p3d-chal__card{min-height:42px}
+ .px.b328-chal .p3d-chal__grid{gap:4px}
+ .px.b328-chal .pn.on{gap:2px}
+ .px.b328-chal .emp{padding:6px 10px;gap:2px}
+ .px.b328-chal .p3d-chal__form{padding:5px 10px}
+ .px.b328-chal .p3d-chal__summary{line-height:1.15}
+ .px.b328-chal .p3d-chal__king{padding:5px 11px}
+ .px.b328-chal .p3d-chal__king .t{font-size:11px;
+  line-height:1.25}
+}
 `;
 
 function ensureStyle(doc) {
@@ -1155,7 +1203,7 @@ export default class ChallengesBoard {
         this.friendNote = el("div", "note k p3d-chal__meta", "");
         this.friendNote.style.display = "none";
 
-        this.kingEl = el("div", "cut gd pad r wr");
+        this.kingEl = el("div", "cut gd pad r wr p3d-chal__king"); /* Step442C */
         this.tiersEl = el("div", "gd2");
         this.tiersEl.style = this.tiersEl.style || {};
         this.tiersEl.style["--m"] = "12em";

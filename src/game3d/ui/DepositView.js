@@ -115,7 +115,8 @@ const CSS = `
 .p3d-deposit .p3d-deposit__net { display:flex; flex-direction:column; gap:4px; align-items:flex-start; text-align:left;
   padding:12px 14px; box-sizing:border-box; width:100%; min-width:0; overflow:visible; border:1px solid rgba(255,255,255,.14); background:linear-gradient(180deg,#11160F,#0B0E0A);
   color:inherit; font:inherit; clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px); }
-.p3d-deposit__net-name { font-weight:800; padding-left:2px; }
+/* Step442D: landscape scale shrank this to 9.8px. */
+.p3d-deposit__net-name { font-weight:800; font-size:15px; padding-left:2px; }
 .p3d-deposit .p3d-deposit__chip { padding:0 14px; }
 .p3d-deposit__row > span { min-width:0; overflow-wrap:anywhere; }
 .p3d-deposit__row > span:first-child { padding-left:2px; }

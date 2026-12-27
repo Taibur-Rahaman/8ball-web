@@ -43,7 +43,7 @@ const ball = (fill, number, stripe) =>
     `<circle cx="32" cy="32" r="21" fill="${stripe ? "#f6f2e6" : fill}"/>` +
     (stripe ? `<path d="M12.5 24h39a21 21 0 0 1 0 16h-39a21 21 0 0 1 0-16z" fill="${fill}"/>` : "") +
     `<circle cx="32" cy="32" r="10" fill="#f6f2e6"/>` +
-    `<text x="32" y="38" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="800" font-size="16" fill="#111">${number}</text>` +
+    `<text x="32" y="38" text-anchor="middle" font-family="'Barlow Condensed',sans-serif" font-style="normal" font-weight="800" font-size="16" fill="#111">${number}</text>` +
     `<ellipse cx="24" cy="20" rx="6" ry="3.4" fill="#fff" opacity="0.45" transform="rotate(-30 24 20)"/>`;
 
 /** id -> drawing. The ids are what the server stores. */
@@ -108,7 +108,7 @@ const DRAWINGS = Object.freeze({
         `<path d="M20 50c-6-8-7-20-2-32l5 3c-4 10-3 19 2 26z" fill="#d9b24a"/>` +
         `<path d="M44 50c6-8 7-20 2-32l-5 3c4 10 3 19-2 26z" fill="#d9b24a"/>` +
         `<circle cx="32" cy="34" r="11" fill="#111"/><circle cx="32" cy="34" r="6" fill="#f6f2e6"/>` +
-        `<text x="32" y="38.5" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="800" font-size="10" fill="#111">8</text>`),
+        `<text x="32" y="38.5" text-anchor="middle" font-family="'Barlow Condensed',sans-serif" font-style="normal" font-weight="800" font-size="10" fill="#111">8</text>`),
 
     // ---- mystery / weekly box ----
     "box-phoenix": badge("box-phoenix", "#4d1414", "#1c0606",

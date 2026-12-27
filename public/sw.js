@@ -186,9 +186,19 @@ self.addEventListener("install", (event) => {
 
     event.waitUntil(
         caches.open(PAGE_CACHE)
-            .then((cache) => cache.addAll(
-                [OFFLINE_URL, ...LEGAL_URLS].map(
-                    (url) => new Request(url, { cache: "reload" }))))
+            .then(async (cache) => {
+                // Step442E: addAll is all-or-nothing - one
+                // legal page failing (partial deploy) killed
+                // the whole worker install, offline page and
+                // installability included. Offline is the
+                // must-have; legal copies are best-effort
+                // (refreshed on each online view anyway).
+                await cache.add(new Request(OFFLINE_URL,
+                    { cache: "reload" }));
+                await Promise.allSettled(LEGAL_URLS.map(
+                    (url) => cache.add(new Request(url,
+                        { cache: "reload" }))));
+            })
             .then(() => self.skipWaiting())
     );
 

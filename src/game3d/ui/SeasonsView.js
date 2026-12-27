@@ -224,7 +224,18 @@ const CSS = `
    pills scaled to 8.3px, floor at 11px. */
 .p3d-seasons .p3d-seasons__straight{font:800 var(--z,1.8em)/1 var(--fc,'Barlow Condensed',sans-serif);font-style:normal;text-transform:uppercase;letter-spacing:.03em}
 .p3d-seasons .tg{font-size:max(11px,1.05em);height:auto;min-height:20px}
+/* Step442D: pass line scaled to 9.1px in landscape;
+   done-tier bar white-on-#4F7D12 was 4.30:1 at 12px. */
+.p3d-seasons .p3d-seasons__pass{font-size:max(11px,1.15em)}
+.px.p3d-seasons .tier.done .no{background:#3d6310}
 
+/* Step442C cycle13 (no artboard): portrait EARN XP
+   first row sat half under the PLAY dock. Compact P
+   tier-card pitch so the row shows whole above it. */
+@media (orientation:portrait){
+ .px .p3d-seasons .rw{min-height:104px}
+ .px .p3d-seasons__body{gap:8px}
+}
 `;
 
 function ensureStyle(doc) {
@@ -610,7 +621,7 @@ export default class SeasonsView {
         // ---- pass row: no pass exists, say what does ----
         const passRow = el("div", "r sb wr");
         setVar(passRow, "--g", ".6em");
-        passRow.appendChild(el("span", "lb",
+        passRow.appendChild(el("span", "lb p3d-seasons__pass",
             "Season Pass · SOON — no pass to buy. " +
             "Tier rewards are free; finish in a tier to earn it."));
         if (me && !this.meError) {

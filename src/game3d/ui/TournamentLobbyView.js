@@ -509,6 +509,11 @@ const CSS = `
 .px.b328-ko .p3d-tour__join:active{transform:scale(.96);transition-duration:.06s}
 /* Step425D: JOIN SOON muted while deposits off. */
 .px.b328-ko .p3d-tour__join--soon{background:linear-gradient(180deg,#8fae6b,#6f8f4e);box-shadow:none;filter:saturate(.55)}
+/* Step442D cycle13: landscape layout pulls the featured
+   card up (-108px) over the 4/8/16 tabs; its transparent
+   box ate tab clicks (hit-test centre = card). Tabs and
+   intro sit above the card. */
+.px.b328-ko .b328-ko__tabs,.px.b328-ko .b328-ko__intro{position:relative;z-index:3}
 .px.b328-ko .b328-ko__tab{font:700 13.5px Barlow,sans-serif;letter-spacing:normal}
 .px.b328-ko .p3d-tour__value{font-size:28px;font-weight:800;letter-spacing:normal}
 
@@ -661,6 +666,20 @@ const CSS = `
  .px.b328-ko .b328-ko__seated{margin-top:2px}
  .px.b328-ko .b328-ko__seatedline{padding-top:1px;padding-bottom:1px}
  .px.b328-ko .p3d-tour__card--featured .p3d-tour__actions .p3d-tour__join{min-height:40px}}
+/* Step442A cycle13: featured venue name is display type
+   (design LONDON italic) but computed straight; Coming up /
+   How knockouts work are subheadings and computed italic.
+   Swap both. L back/mine/close/arrows 38-42 -> 44 tap. */
+#app .px.b328-ko .b328-ko__artname .p3d-tour__name{font-style:italic!important}
+.px.b328-ko .b328-ko__peek span{font-style:italic}
+#app .px.b328-ko .sec>.h,#app .px.b328-ko .b328-ko__how .h{font-style:normal!important}
+.px.b328-ko .b328-ko__mine{min-height:44px}
+.px.b328-ko .b328-ko__arrow{width:44px;height:44px}
+@media (orientation:landscape) and (max-height:560px){
+ .px.b328-ko .pt .bk{width:44px;height:44px;min-width:44px;min-height:44px}
+ .px.b328-ko .b328-ko__mine{min-height:44px}
+ .px.b328-ko .b328-ko__close{width:44px;height:44px;min-width:44px;min-height:44px}
+ .px.b328-ko .b328-ko__arrow{width:44px;height:44px}}
 `;
 
 function ensureStyle(doc) {

@@ -917,8 +917,6 @@ export class SupportView extends RemainingPage {
                 "Try again in a moment.", "bad");
             return false;
         }
-        this._busy = true;
-        this._paintSend();
         // Step441E: rows sharing a backend id carry their
         // label in the message, like Report's reason line,
         // so staff see "shop" vs "something else".
@@ -927,6 +925,24 @@ export class SupportView extends RemainingPage {
                 SUPPORT_CATEGORIES.filter(
                     (c) => c.id === entry.id).length > 1
             ? `${entry.label}\n${message}` : message;
+        // Step442E: the label prefix rides inside the
+        // server's 1000-char bound, so a 990-char shop
+        // message composed to 1015 and was rejected with a
+        // generic failure. Name the real limit here, send
+        // nothing, keep the draft.
+        if (composed.length > SUPPORT_MESSAGE_MAX) {
+            const over = composed.length - SUPPORT_MESSAGE_MAX;
+            this._errorEl.textContent =
+                `That is ${over} character${over === 1 ? "" : "s"} ` +
+                `too long for this topic - shorten it a little.`;
+            if (this._message) {
+                this._message.setAttribute("aria-invalid",
+                    "true");
+            }
+            return false;
+        }
+        this._busy = true;
+        this._paintSend();
         try {
             const result = await this.supportClient
                 .reportProblem({ category: this.category,

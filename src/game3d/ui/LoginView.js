@@ -264,7 +264,7 @@ const CSS = `
     top: 50%;
     transform: translateY(-50%);
     min-width: 60px;
-    min-height: 36px;
+    min-height: 44px; /* Step442A tap (input 50/40: hit box) */
     padding: 0 10px;
     border: 0;
     border-radius: 6px;
@@ -911,7 +911,10 @@ const CSS = `
     .px.p3d-login.p3d-login--register
         .p3d-login__wordmark { bottom: 220px; }
     .px.p3d-login.p3d-login--register .p3d-login__card {
-        row-gap: 6px; padding-top: 4px; }
+        /* Step442A: divider sat at y4, clipped by viewport
+           top in L create; 14px top pad, switch link still
+           ends ~355 < 420. */
+        row-gap: 6px; padding-top: 14px; }
     .px.p3d-login.p3d-login--register .p3d-login__input {
         height: 40px; min-height: 40px; }
     .px.p3d-login.p3d-login--register

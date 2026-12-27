@@ -1180,6 +1180,59 @@ export default class MatchResultView {
 
     _clearBody() {
 
+        // Step442B: the async detail reads (applyResultDetail /
+        // applyVoidDetail) re-render the whole card after it is
+        // already on screen, so a player who had Tabbed to
+        // REMATCH / MATCH HISTORY lost focus to BODY when the
+        // detail landed (probe-measured win + void). Remember
+        // the focused control and restore focus to its rebuilt
+        // twin once the synchronous render finishes - only when
+        // focus was actually lost, never steal it from elsewhere
+        // (same pattern as ReplaysView Step436B).
+        try {
+            const doc = this.doc ||
+                (typeof document !== "undefined"
+                    ? document : null);
+            const active = doc?.activeElement;
+            if (active && this.bodyEl?.contains?.(active) &&
+                (active.tagName === "BUTTON" ||
+                    active.tagName === "INPUT" ||
+                    active.getAttribute?.("role") === "tab")) {
+                const key = {
+                    cls: String(active.className || ""),
+                    label: active.getAttribute?.("aria-label"),
+                    text: (active.textContent || "")
+                        .replace(/\s+/g, " ").trim()
+                };
+                const restore = () => {
+                    try {
+                        const now = doc.activeElement;
+                        if (now && now !== doc.body) return;
+                        const cands = [...this.bodyEl
+                            .querySelectorAll(
+                                "button,input,[role='tab']")];
+                        const twin = cands.find((c) =>
+                            String(c.className || "") ===
+                                key.cls &&
+                            (key.label
+                                ? c.getAttribute?.(
+                                    "aria-label") === key.label
+                                : (c.textContent || "")
+                                    .replace(/\s+/g, " ")
+                                    .trim() === key.text));
+                        if (twin && !twin.disabled) {
+                            twin.focus?.();
+                        }
+                    } catch { /* stub */ }
+                };
+                if (typeof queueMicrotask === "function") {
+                    queueMicrotask(restore);
+                } else if (typeof setTimeout === "function") {
+                    setTimeout(restore, 0);
+                }
+            }
+        } catch { /* stub */ }
+
         this._stopCoins();
         for (const id of this._sequenceTimers) {
             if (this._clearDelay) this._clearDelay(id);

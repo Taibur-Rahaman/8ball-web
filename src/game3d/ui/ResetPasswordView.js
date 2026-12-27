@@ -143,7 +143,7 @@ ${S} .p3d-acct__field:focus-within { border-color:#C6FF5A;
     box-shadow:inset 0 2px 6px rgba(0,0,0,.55), 0 0 0 1px rgba(198,255,90,.55); }
 ${S} .p3d-acct__input { font:400 15px/1.2 ${BODY}; color:#EEF1E8; }
 ${S} .p3d-acct__input::placeholder { color:#7F887A; letter-spacing:0; }
-${S} .p3d-acct__eye { width:40px; height:40px; color:#A9B2A2; }
+${S} .p3d-acct__eye { width:44px; height:44px; /* Step442A tap */ color:#A9B2A2; }
 ${S} .p3d-acct__meter { margin-top:-4px; }
 ${S} .p3d-acct__rules { gap:5px; font-size:13px; margin-top:-2px; }
 ${S} .p3d-acct__primary { border:0; flex:none; height:52px; min-height:52px; border-radius:14px;
@@ -188,7 +188,7 @@ ${S} .p3d-acct__hero .p3d-acct__lead { margin:0; }
         column-gap:14px; row-gap:0; justify-content:stretch; }
     ${S} .p3d-acct__col::before { content:none; }
     ${S} .p3d-acct__head { grid-column:1 / -1; grid-row:1; min-height:38px; gap:10px; }
-    ${S} .p3d-acct__back { width:38px; min-width:38px; height:38px; min-height:38px; }
+    ${S} .p3d-acct__back { width:44px; min-width:44px; height:44px; min-height:44px; /* Step442A tap */ }
     ${S} .p3d-acct__title { font-size:24px; }
     ${S} .p3d-acct__lead { grid-column:1; grid-row:2 / span 2; align-self:start; margin-top:10px; max-width:none; }
     ${S} .p3d-acct__col > .p3d-acct__form,

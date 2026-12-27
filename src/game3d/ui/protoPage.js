@@ -441,7 +441,7 @@ const ICON_SVG = Object.freeze({
         '<circle cx="12" cy="12" r="10" fill="#101410"/>' +
         '<circle cx="12" cy="10.6" r="5" fill="#EDEFE8"/>' +
         '<text x="12" y="13.4" text-anchor="middle" ' +
-        'font-size="7.5" font-weight="800" fill="#0B0F05">8</text>' +
+        'font-family="\'Barlow Condensed\',sans-serif" font-style="normal" font-size="7.5" font-weight="800" fill="#0B0F05">8</text>' +
         '</svg>',
     cueball: '<svg viewBox="0 0 24 24" aria-hidden="true">' +
         '<circle cx="12" cy="12" r="10" fill="#EDEFE8"/>' +

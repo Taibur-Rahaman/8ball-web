@@ -342,14 +342,22 @@ export default class ProtoAdminView {
     async load() {
         this.state = "loading";
         this._render();
-        const client = await this._client();
-        const [config, overview, audit] = await Promise.all([
-            client.getConfig(),
-            client.getOverview
-                ? client.getOverview()
-                : { ok: false },
-            client.getAudit ? client.getAudit() : { ok: false }
-        ]);
+        let config, overview, audit;
+        try {
+            const client = await this._client();
+            [config, overview, audit] = await Promise.all([
+                client.getConfig(),
+                client.getOverview
+                    ? client.getOverview()
+                    : { ok: false },
+                client.getAudit ? client.getAudit() : { ok: false }
+            ]);
+        } catch {
+            // Step442E: a rejected fetch (network down)
+            // escaped load() and left "Loading admin
+            // config..." on screen forever.
+            config = null; overview = null; audit = null;
+        }
         if (!config || !config.ok) {
             this.state = "error";
             this.status = config &&
@@ -372,6 +380,18 @@ export default class ProtoAdminView {
     }
 
     async _save(change, label) {
+        // Step442E: double-tap fired two PUTs racing each
+        // other; one save at a time.
+        if (this._saving) return false;
+        this._saving = true;
+        try {
+            return await this._saveOnce(change, label);
+        } finally {
+            this._saving = false;
+        }
+    }
+
+    async _saveOnce(change, label) {
         // Step436E: save re-render dropped focus to BODY.
         const saveKey = this.doc && this.feeSaveButton &&
                 this.doc.activeElement === this.feeSaveButton
@@ -379,8 +399,15 @@ export default class ProtoAdminView {
             : this.doc && this.capSaveButton &&
                 this.doc.activeElement === this.capSaveButton
                 ? "capSaveButton" : null;
-        const client = await this._client();
-        const result = await client.putConfig(change);
+        let result = null;
+        try {
+            const client = await this._client();
+            result = await client.putConfig(change);
+        } catch {
+            // Step442E: a rejected PUT escaped as an
+            // unhandled rejection with no word to the admin.
+            result = null;
+        }
         if (!result || !result.ok) {
             this.status = `${label} could not be saved: ` +
                 `${(result && result.reason) || "error"}`;
@@ -493,25 +520,42 @@ export default class ProtoAdminView {
         money.appendChild(el("div", "sec", "Money"));
         const feeBps = Number.isFinite(this.config.platformFeeBps)
             ? this.config.platformFeeBps : 1000;
-        const feePct = Math.round(feeBps / 100);
+        // Step442E: 1050 bps displayed as 11% and an
+        // untouched Save rewrote it to 1100; 2500 bps
+        // clamped the slider to 20 and Save rewrote it to
+        // 2000. Show the exact fee; when the whole-percent
+        // 0-20 slider cannot represent it, Save stays off
+        // until the admin actually moves the slider.
+        const feePct = feeBps / 100;
+        const feeExact = Number.isInteger(feePct)
+            ? String(feePct) : String(feePct).replace(/0+$/, "")
+                .replace(/\.$/, "");
+        const feeOnSlider = Number.isInteger(feePct) &&
+            feePct >= 0 && feePct <= 20;
         const feeRow = el("div", "r");
         feeRow.append(
             el("span", "h", "Platform fee"),
-            el("span", "h", `${feePct}%`));
+            el("span", "h", `${feeExact}%`));
         money.appendChild(feeRow);
         const feeSlider = el("input", "p3d-admin__slider");
         feeSlider.type = "range";
         feeSlider.min = "0";
         feeSlider.max = "20";
         feeSlider.step = "1";
-        feeSlider.value = String(Math.min(20, feePct));
+        feeSlider.value = String(Math.max(0,
+            Math.min(20, Math.round(feePct))));
         feeSlider.setAttribute?.("aria-label", "Platform fee %");
         feeSlider.setAttribute?.("aria-valuetext",
             `${feeSlider.value} percent`);
         money.appendChild(feeSlider);
         const feeNote = el("p", "t m", feeExample(feePct));
         money.appendChild(feeNote);
+        let feeMoved = false;
         feeSlider.addEventListener?.("input", () => {
+            feeMoved = true;
+            if (this.feeSaveButton) {
+                this.feeSaveButton.disabled = false;
+            }
             feeSlider.setAttribute?.("aria-valuetext",
                 `${feeSlider.value} percent`);
             feeNote.textContent =
@@ -519,11 +563,22 @@ export default class ProtoAdminView {
             feeRow.children[1].textContent =
                 `${feeSlider.value}%`;
         });
+        if (!feeOnSlider) {
+            feeNote.textContent =
+                `Current fee is ${feeExact}%, set outside ` +
+                "this whole-percent slider. Move the slider " +
+                "to change it - saving untouched would " +
+                "rewrite it. " + feeExample(feePct);
+        }
         const feeSave = el("button", "b l p3d-admin__save", "Save fee");
         feeSave.type = "button";
-        feeSave.addEventListener("click", () => this._save(
-            { platformFeeBps: Number(feeSlider.value) * 100 },
-            "Platform fee"));
+        feeSave.disabled = !feeOnSlider;
+        feeSave.addEventListener("click", () => {
+            if (!feeOnSlider && !feeMoved) return;
+            this._save(
+                { platformFeeBps: Number(feeSlider.value) * 100 },
+                "Platform fee");
+        });
         money.appendChild(feeSave);
         this.feeSaveButton = feeSave;
         this.feeSlider = feeSlider;
@@ -563,7 +618,15 @@ export default class ProtoAdminView {
         capSlider.setAttribute?.("aria-valuetext",
             `${capSlider.value} percent`);
         gameplay.appendChild(capSlider);
+        // Step442E: cap 87% on a step-5 slider snaps to
+        // 85 in the browser; untouched Save rewrote it.
+        const capOnSlider = cap !== null && cap % 5 === 0;
+        let capMoved = false;
         capSlider.addEventListener?.("input", () => {
+            capMoved = true;
+            if (this.capSaveButton && cap !== null) {
+                this.capSaveButton.disabled = false;
+            }
             capSlider.setAttribute?.("aria-valuetext",
                 `${capSlider.value} percent`);
             capRow.children[1].textContent =
@@ -571,8 +634,9 @@ export default class ProtoAdminView {
         });
         const capSave = el("button", "b l p3d-admin__save", "Save AI cap");
         capSave.type = "button";
-        capSave.disabled = cap === null;
+        capSave.disabled = cap === null || !capOnSlider;
         capSave.addEventListener("click", () => {
+            if (!capOnSlider && !capMoved) return;
             const next = bandsWithAiCap(
                 bands, Number(capSlider.value));
             if (!next) {

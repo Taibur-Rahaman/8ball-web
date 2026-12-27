@@ -354,6 +354,9 @@ export class ReconnectOverlay {
         const seconds = Math.max(0,
             Math.ceil((this.deadline - this.now()) / 1000));
         this.countdownEl.textContent = `${seconds} s`;
+        // Step442E: at 0 the 500ms timer kept ticking
+        // forever until hide() - nothing left to count.
+        if (seconds === 0) this._stopTimer();
         if (this.progressFillEl) {
             const share = Math.max(0, Math.min(1,
                 seconds / RECONNECT_WINDOW_SECONDS));

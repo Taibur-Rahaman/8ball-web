@@ -117,9 +117,14 @@ function crown(tier) {
         `l-1.6-3.4L81 31l3.4-1.6z" fill="#ffffff" opacity="0.9"/>`;
 }
 
+let frameSeq = 0;
 function frameSvg(id) {
     const tier = TIERS[id];
-    const gid = `fr-${tier.name.toLowerCase()}`;
+    // Step442D: same frame shown twice (tier track +
+    // owned frames) duplicated gradient ids; unique per
+    // instance so url(#) never resolves to another copy.
+    frameSeq += 1;
+    const gid = `fr-${tier.name.toLowerCase()}-${frameSeq}`;
     const band = 7 + tier.rank * 1.6;
     return `<svg viewBox="0 0 100 100" ` +
         `xmlns="http://www.w3.org/2000/svg" aria-hidden="true">` +

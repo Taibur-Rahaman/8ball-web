@@ -74,24 +74,26 @@ const CSS = `
   border-radius:12px; padding:0 12px; background:rgba(0,0,0,.35); }
 .p3d-limits__amount input { flex:1; min-width:0; background:transparent; border:0; color:var(--arena-gold,#F7D250);
   font:800 26px/1 var(--arena-font-display,system-ui,sans-serif); padding:12px 0; outline:none; }
-.p3d-limits__unit { font-weight:700; color:rgba(237,239,232,.6); }
+/* Step442D: landscape proto scale shrank unit/remove/
+   break text to 9.8px; floors keep them readable. */
+.p3d-limits__unit { font-weight:700; font-size:15px; color:rgba(237,239,232,.6); }
 .p3d-limits__used { font-size:13px; color:rgba(237,239,232,.8); }
 .p3d-limits__bar { height:6px; border-radius:3px; background:rgba(255,255,255,.08); overflow:hidden; }
 .p3d-limits__fill { height:100%; background:var(--arena-lime,#C6FF5A); border-radius:3px; }
 .p3d-limits__fill--full { background:#FF8A85; }
 .p3d-limits__pending { display:flex; flex-direction:column; gap:8px; padding:10px 12px; border-radius:12px;
   background:rgba(90,176,255,.08); border:1px solid rgba(90,176,255,.35); font-size:13px; line-height:1.45; }
-.p3d-limits__primary { min-height:52px; border-radius:12px; border:1px solid rgba(198,255,90,.55);
+.px .p3d-limits__primary { min-height:52px; border-radius:12px; border:1px solid rgba(198,255,90,.55);
   background:linear-gradient(180deg,var(--arena-lime,#C6FF5A) 0%,var(--arena-lime-2,#9BE22D) 100%); color:#0B0F05;
-  font:800 15px/1 var(--arena-font-display,system-ui,sans-serif); letter-spacing:.08em; cursor:pointer; }
+  font:800 16px/1 var(--arena-font-display,system-ui,sans-serif); letter-spacing:.08em; cursor:pointer; }
 .p3d-limits__primary[disabled] { opacity:.5; cursor:default; }
 /* Step385D disabled SOON: token muted, radius-bar. */
 .px .p3d-limits__primary[disabled] { opacity:.55; filter:saturate(.35); border-radius:14px; }
 .p3d-limits__ghost { min-height:44px; border-radius:12px; border:1px solid rgba(237,239,232,.18); background:transparent;
   color:inherit; font:700 14px/1 var(--arena-font-display,system-ui,sans-serif); letter-spacing:.08em; cursor:pointer; }
 /* Step441D: remove-limit link was a 14px-tall tap target */
-.p3d-limits__link { align-self:flex-start; background:none; border:0; padding:10px 0; min-height:44px; display:inline-flex; align-items:center; color:rgba(237,239,232,.6);
-  font-size:13px; text-decoration:underline; cursor:pointer; }
+.px .p3d-limits__link { align-self:flex-start; background:none; border:0; padding:10px 0; min-height:44px; display:inline-flex; align-items:center; color:rgba(237,239,232,.6);
+  font-size:15px; text-decoration:underline; cursor:pointer; }
 .p3d-limits__message { margin:0; font-size:13px; line-height:1.45; }
 .p3d-limits__message--ok { color:var(--arena-lime,#C6FF5A); }
 .p3d-limits__message--bad { color:#FF8A85; }

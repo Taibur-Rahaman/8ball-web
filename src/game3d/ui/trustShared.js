@@ -595,6 +595,14 @@ const CSS = `
 .px .p3d-trust__stat .lb{white-space:nowrap;
  letter-spacing:.07em;font-size:11px}
 
+/* Step442C cycle13 (FinalStatsL): window-note second
+   line clipped at the fold. Compact L stat pitch so
+   the footnote shows whole. */
+@media (orientation:landscape) and (max-height:560px){
+ .px.ly.pg.p3d-trust-your-game>.pbd{gap:8px 14px}
+ .px .p3d-trust__stat{padding:9px 12px}
+ .px .p3d-trust__all-matches{min-height:44px}
+}
 `;
 
 export function ensureTrustStyle(doc) {

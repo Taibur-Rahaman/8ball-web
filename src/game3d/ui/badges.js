@@ -80,7 +80,7 @@ const GLYPHS = Object.freeze({
     eight: (ink) =>
         `<circle cx="32" cy="32" r="19" fill="#111116"/>` +
         `<circle cx="32" cy="32" r="10" fill="${ink}"/>` +
-        `<text x="32" y="38" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="800" font-size="16" fill="#111">8</text>` +
+        `<text x="32" y="38" text-anchor="middle" font-family="'Barlow Condensed',sans-serif" font-style="normal" font-weight="800" font-size="16" fill="#111">8</text>` +
         `<ellipse cx="25" cy="21" rx="5.4" ry="3" fill="#fff" opacity="0.45" transform="rotate(-30 25 21)"/>`
 
 });

@@ -158,6 +158,12 @@ export default class RealityCheck {
         }
 
         if (user !== this.user) {
+            // Step442E: account switched while the card
+            // was open - it kept showing the previous
+            // player's time/figures (and LOG OUT) to the
+            // new account. Close it; the new session's
+            // own check comes at its interval.
+            if (this.element) this.close();
             this.user = user;
             this.startedAt = this._readStart(user) ?? this.now();
             this._writeStart(user, this.startedAt);

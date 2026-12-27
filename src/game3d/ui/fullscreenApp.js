@@ -39,8 +39,14 @@ export function isStandaloneApp(win, nav) {
     try {
         if (nav && nav.standalone === true) { return true; }
         if (win && typeof win.matchMedia === "function") {
-            return win.matchMedia("(display-mode: fullscreen)").matches ||
-                win.matchMedia("(display-mode: standalone)").matches;
+            // Step442E: minimal-ui / window-controls-overlay
+            // installs are installed apps too (InstallPrompt
+            // already counts them) - first tap must not
+            // fullscreen inside the installed app.
+            return ["fullscreen", "standalone", "minimal-ui",
+                "window-controls-overlay"].some((mode) =>
+                win.matchMedia(
+                    `(display-mode: ${mode})`).matches);
         }
     } catch { /* fall through */ }
     return false;
@@ -149,6 +155,7 @@ export function armFirstTapFullscreen(options = {}) {
             if (win && typeof win.removeEventListener === "function") {
                 win.removeEventListener("click", onTap, true);
                 win.removeEventListener("touchend", onTap, true);
+                win.removeEventListener("touchstart", onTap, true);
             }
             if (doc && typeof doc.removeEventListener === "function") {
                 doc.removeEventListener("fullscreenchange", onChange);
@@ -171,9 +178,38 @@ export function armFirstTapFullscreen(options = {}) {
     let armed = true;
     let wasFullscreen = Boolean(fullscreenElement(doc));
     let lastTouchAttemptAt = 0;
+    let touchStart = null;
 
     async function onTap(event) {
+        // Step442E: record where the touch began so a
+        // scroll / pinch ending is not mistaken for the
+        // arming tap (touchend fires for those too).
+        if (event && event.type === "touchstart") {
+            const t = event.touches && event.touches[0];
+            touchStart = t ? { x: t.clientX, y: t.clientY,
+                at: Date.now(),
+                multi: event.touches.length > 1 } : null;
+            return;
+        }
         if (!armed || fullscreenElement(doc)) { return; }
+        if (event && event.type === "touchend") {
+            if (event.touches && event.touches.length > 0) {
+                return; // pinch: fingers still down
+            }
+            const end = event.changedTouches &&
+                event.changedTouches[0];
+            if (touchStart && end) {
+                const moved = Math.hypot(
+                    end.clientX - touchStart.x,
+                    end.clientY - touchStart.y);
+                if (touchStart.multi || moved > 24 ||
+                        Date.now() - touchStart.at > 800) {
+                    touchStart = null;
+                    return; // scroll / long-press, not a tap
+                }
+            }
+            touchStart = null;
+        }
         // Step441E: right/middle click is not the arming tap,
         // and a real link tap is leaving (legal/external/new
         // tab) - fullscreening the page being left is wrong;
@@ -258,6 +294,7 @@ export function armFirstTapFullscreen(options = {}) {
     // the tap still does its own job.
     win.addEventListener("click", onTap, true);
     win.addEventListener("touchend", onTap, true);
+    win.addEventListener("touchstart", onTap, true);
     doc.addEventListener("fullscreenchange", onChange);
     doc.addEventListener("webkitfullscreenchange", onChange);
 

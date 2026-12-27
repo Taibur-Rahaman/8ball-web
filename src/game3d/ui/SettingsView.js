@@ -699,10 +699,27 @@ export default class SettingsView {
         // Optimistic: the switch the player just touched
         // shows its new state at once; main3d re-renders with
         // the resolved truth after persistence.
+        const before = { ...this.preferences };
         this.setPreferences({ ...this.preferences, ...patch });
 
         if (typeof this.onChange === "function") {
-            this.onChange(patch);
+            // Step442E: a throwing/rejecting persistence
+            // handler escaped the click and left the switch
+            // showing a value that was never saved.
+            const revert = () => {
+                this.setPreferences(before);
+                this.setStatus(
+                    "Could not save that just now. " +
+                    "It is back to how it was.");
+            };
+            try {
+                const result = this.onChange(patch);
+                if (result && typeof result.catch === "function") {
+                    result.catch(revert);
+                }
+            } catch {
+                revert();
+            }
         }
 
     }

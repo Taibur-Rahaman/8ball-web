@@ -177,6 +177,7 @@ export default class InstallPrompt {
         this.element = null;
         this.started = false;
         this._snoozedSession = false;
+        this._installedSession = false;
 
     }
 
@@ -205,6 +206,7 @@ export default class InstallPrompt {
         });
 
         this.win.addEventListener("appinstalled", () => {
+            this._installedSession = true;
             safeSet(this.storage, INSTALLED_KEY, "1");
             this.deferred = null;
             this.mode = null;
@@ -228,7 +230,8 @@ export default class InstallPrompt {
     /** Whether the card should be on screen now. */
     get visible() {
 
-        if (!this.mode || safeGet(this.storage, INSTALLED_KEY) === "1") {
+        if (!this.mode || this._installedSession ||
+                safeGet(this.storage, INSTALLED_KEY) === "1") {
             return false;
         }
 
@@ -357,9 +360,16 @@ export default class InstallPrompt {
         try {
             await offer.prompt();
             const choice = offer.userChoice ? await offer.userChoice : null;
+            // Step442E: with storage dead (quota/private
+            // mode) the writes below are lost, so a
+            // dismissed card returned on the next browser
+            // offer and an accepted install still read as
+            // not installed. Session flags carry it.
             if (choice && choice.outcome === "accepted") {
+                this._installedSession = true;
                 safeSet(this.storage, INSTALLED_KEY, "1");
             } else {
+                this._snoozedSession = true;
                 safeSet(this.storage, SNOOZE_KEY, String(this.now()));
             }
             this.mode = null;
@@ -381,6 +391,7 @@ export default class InstallPrompt {
      */
     get installed() {
         return runningAsApp(this.win, this.nav) ||
+            this._installedSession ||
             safeGet(this.storage, INSTALLED_KEY) === "1";
     }
 

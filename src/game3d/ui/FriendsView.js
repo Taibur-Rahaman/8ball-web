@@ -498,6 +498,21 @@ const CSS = `
 }
 .px.p3d-friends .ptitle .bk::before{content:"‹";
   font:800 28px/1 system-ui,sans-serif;color:#EEF1E8}
+/* Step442C cycle13 (FinalFriendsL): FRIENDLY / FOR USDT
+   split row sat clipped under the tab bar at first paint
+   (design shows it whole + next friend). Compact L
+   middle-column pitch: rows, split, tabs. */
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-friends .pbd{padding-top:2px}
+ .px.p3d-friends .p3d-friends__col{gap:6px}
+ .px.p3d-friends .p3d-friends__row{min-height:46px;
+  padding:5px 10px;margin-bottom:0}
+ .px.p3d-friends .p3d-friends__ava{width:34px;height:34px}
+ .px.p3d-friends .p3d-friends__sub{line-height:1.2}
+ .px.p3d-friends .p3d-friends__split{margin-bottom:0}
+ .px.p3d-friends .p3d-friends__split-btn{min-height:40px}
+ .px.p3d-friends .tb button{height:38px}
+}
 `;
 
 function ensureStyle(doc) {

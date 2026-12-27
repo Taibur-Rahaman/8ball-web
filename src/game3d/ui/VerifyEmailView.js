@@ -65,7 +65,7 @@ ${V} .p3d-acct__step {
 ${V} .p3d-acct__hero { padding-top: 18px; gap: 6px; }
 ${V} .p3d-acct__title {
     margin: 0; align-self: stretch;
-    font: italic 800 30px/36px var(--fc, 'Barlow Condensed', sans-serif);
+    font: italic 800 28px/34px /* Step442A title 28P */ var(--fc, 'Barlow Condensed', sans-serif);
     letter-spacing: 0.02em; color: #eef1e8;
 }
 ${V} .p3d-acct__lead {
@@ -136,7 +136,7 @@ ${V} .p3d-verify__footline {
     gap: 2px;
 }
 ${V} .p3d-verify__footline .p3d-verify__later {
-    order: -1; align-self: flex-end; min-height: 36px;
+    order: -1; align-self: flex-end; min-height: 44px; /* Step442A tap */
 }
 ${V} .p3d-verify__spam {
     margin: 0; font-size: 12.5px; line-height: 17.5px; color: #a9b2a2;
@@ -185,9 +185,10 @@ ${V} .p3d-verify__footline { animation-delay: 0.42s; }
     }
     ${V} .p3d-acct__head { min-height: 38px; gap: 10px; }
     ${V} .p3d-acct__back {
-        width: 38px; min-width: 38px; height: 38px; min-height: 38px;
+        width: 44px; min-width: 44px; height: 44px; min-height: 44px;
     }
     ${V} .p3d-acct__step { font-size: 24px; line-height: 24px; }
+    ${V} .p3d-acct__title { font-size: 24px; line-height: 28px; }
     ${V} .p3d-acct__title { margin-top: 18px; }
     ${V} .p3d-acct__lead { margin-top: 6px; max-width: none; }
     ${V} .p3d-acct__otp, ${V} .p3d-acct__label { margin-top: 10px; }
@@ -207,7 +208,7 @@ ${V} .p3d-verify__footline { animation-delay: 0.42s; }
         justify-content: space-between; gap: 12px;
     }
     ${V} .p3d-verify__footline .p3d-verify__later {
-        order: 0; align-self: auto; min-height: 40px; margin-top: -11px;
+        order: 0; align-self: auto; min-height: 44px; margin-top: -11px;
     }
     ${V} .p3d-acct__form > .p3d-acct__link {
         grid-column: 2; grid-row: 5; justify-self: start; margin-top: 10px;

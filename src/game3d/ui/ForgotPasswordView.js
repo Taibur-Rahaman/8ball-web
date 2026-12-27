@@ -96,7 +96,7 @@ ${S} .p3d-acct__sent b { font-weight:700; }
         column-gap:14px; row-gap:0; justify-content:stretch; }
     ${S} .p3d-acct__col::before { content:none; }
     ${S} .p3d-acct__head { grid-column:1 / -1; grid-row:1; min-height:38px; gap:10px; }
-    ${S} .p3d-acct__back { width:38px; min-width:38px; height:38px; min-height:38px; }
+    ${S} .p3d-acct__back { width:44px; min-width:44px; height:44px; min-height:44px; /* Step442A tap */ }
     ${S} .p3d-acct__title { font-size:24px; }
     ${S} .p3d-acct__lead { grid-column:1; grid-row:2; margin-top:10px; max-width:none; }
     ${S} .p3d-acct__form { display:contents; }

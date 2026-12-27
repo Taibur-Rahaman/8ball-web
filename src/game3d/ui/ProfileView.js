@@ -725,6 +725,21 @@ const CSS = `
  .px .p3d-history__row{min-height:44px;padding:7px 12px}
 }
 
+/* Step442C cycle13 (FinalProfileP/L): UID copy row was
+   the only sub-28px target in batch C (h20 P+L). Pad the
+   hit area to 32px, negative margin keeps identity pitch. */
+.px .p3d-profile__uid{min-height:32px;padding:6px 4px;
+ margin:-6px -4px;box-sizing:border-box;align-items:center}
+@media (orientation:landscape) and (max-height:560px){
+ .px .p3d-profile__uid{width:100%}
+ .px .p3d-profile__uid-text{max-width:none}
+}
+@media (orientation:landscape) and (max-height:560px){
+ #app .px .p3d-profile__uid{width:100%!important;
+  justify-content:center}
+ #app .px .p3d-profile__uid-text{flex:none;
+  max-width:none!important}
+}
 `;
 
 function ensureStyle(doc) {

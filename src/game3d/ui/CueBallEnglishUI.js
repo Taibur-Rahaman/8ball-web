@@ -445,6 +445,37 @@ export default class CueBallEnglishUI {
         this._onDown = this._onDown.bind(this);
         this._onKey = this._onKey.bind(this);
         this.root.addEventListener("keydown", this._onKey);
+        // Step442B: Escape only closed the preset popup when
+        // focus sat inside this root (probe-measured P+L:
+        // focus on the power slider + presets open + Escape
+        // stacked the Leave sheet with the popup still open
+        // behind it). Same capture-phase document guard the
+        // quick-chat bar got in Step433B: Escape closes the
+        // popup wherever focus sits, and never reaches the
+        // HUD Escape -> Leave listener. Focus is only handed
+        // back to the spin ball when it was inside the popup.
+        this._onEscape = (event) => {
+            if (!event || event.key !== "Escape" ||
+                !this._usable ||
+                !this.root.classList.contains(
+                    "p3d-english--presets-open")) {
+                return;
+            }
+            event.preventDefault?.();
+            event.stopPropagation?.();
+            const focusInside = typeof document !==
+                "undefined" && this.root.contains?.(
+                    document.activeElement);
+            this._setPresetsOpen(false);
+            if (focusInside) {
+                this.root.focus?.();
+            }
+        };
+        if (typeof document !== "undefined" &&
+            typeof document.addEventListener === "function") {
+            document.addEventListener(
+                "keydown", this._onEscape, true);
+        }
         this._onMove = this._onMove.bind(this);
         this._onUp = this._onUp.bind(this);
 
@@ -957,6 +988,12 @@ export default class CueBallEnglishUI {
 
         this.root.removeEventListener("pointerdown", this._onDown);
         this.root.removeEventListener("keydown", this._onKey);
+        if (typeof document !== "undefined" &&
+            typeof document.removeEventListener === "function" &&
+            this._onEscape) {
+            document.removeEventListener(
+                "keydown", this._onEscape, true);
+        }
 
         if (typeof window !== "undefined") {
             window.removeEventListener("pointermove", this._onMove);
