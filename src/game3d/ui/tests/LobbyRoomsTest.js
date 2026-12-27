@@ -1305,9 +1305,10 @@ section("L. who is at the tables - the server's counts");
     await lobby.refreshActivity();
 
     // Step427A: failure keeps last answer, marked stale.
+    // Step437 (2026-12-27): label is user-visible "last known".
     check("L7 a failed answer keeps last lines, stale-flagged",
         lobby._activityStale === true &&
-        modeLine("2x") === "6 playing · 1 waiting",
+        modeLine("2x") === "6 playing · 1 waiting · last known",
         allLines().join("|"));
 
     client.answer = { ok: true, tables: TABLES };
@@ -1317,7 +1318,7 @@ section("L. who is at the tables - the server's counts");
 
     check("L8 a throwing client also keeps last (Step427A)",
         lobby._activityStale === true &&
-        modeLine("2x") === "6 playing · 1 waiting");
+        modeLine("2x") === "6 playing · 1 waiting · last known");
 
     client.answer = { ok: true, tables: TABLES };
     const before = client.calls;

@@ -440,10 +440,16 @@ const makeLobby = (extra = {}) => new LobbyView({
 
     next = { ok: false, reason: "NETWORK" };
     await lobby.refreshActivity();
-    check("E10 no answer: LIVE NOW hides, keeping no old numbers",
-        lobby.pulseEl.className.includes("p3d-lobby__pulse--off") &&
+    // RE-BASELINED Step437 (2026-12-27): Step427A deliberately
+    // keeps the last answer on failure; the defect was showing
+    // it as live. Kept numbers must read "last known" (venues
+    // contract), stale flag set, no online number invented.
+    check("E10 no answer: kept numbers labelled last known, not live",
+        !lobby.pulseEl.className.includes("p3d-lobby__pulse--off") &&
+        lobby._activityStale === true &&
         lobby.pulseOnlineEl.textContent === "" &&
-        lobby.pulsePlayingEl.textContent === "");
+        lobby.pulsePlayingEl.textContent ===
+            "4 in matches \u00b7 last known");
 
     next = { ok: true, online: 0, tables: [] };
     await lobby.refreshActivity();

@@ -57,8 +57,12 @@ console.log("\nSTEP 353 BATCH 4 SOCIAL/CHAT\n");
     check("B1 gate row nowrap (stray BLOCKED chip root cause)",
         g.includes(".p3d-chat__gate{flex-wrap:nowrap") &&
         g.includes("p3d-chat__blocked-btn"));
+    // RE-BASELINED Step437 (2026-12-27): disc size is set via
+    // style.setProperty("--s","32px") and pinned 32px in CSS;
+    // the old bracket-assignment source pin was stale.
     check("B2 compact rows: 32px disc, 14.5px body, no row actions",
-        g.includes('av.style["--s"] = "32px"') &&
+        g.includes('av.style.setProperty?.("--s", "32px")') &&
+        g.includes(".p3d-chat__msg .avw{width:32px!important") &&
         g.includes("font-size:14.5px") &&
         !g.includes('mini("Report"') &&
         !g.includes('mini("Block"'));

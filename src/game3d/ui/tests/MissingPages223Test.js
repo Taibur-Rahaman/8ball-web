@@ -80,12 +80,13 @@ console.log("A. daily spin is honest SOON, hourly/win-box inside");
         allText(b).includes("SOON"));
     check("A4 every SOON action disabled",
         soon.length === 3 && soon.every((b) => b.disabled));
-    // RE-BASELINED Step357b: balance row uses formatUsdt
-    // default trim (12.4 USDT; fixed2 is opt-in design
-    // rows only) - still the server figure, labelled.
+    // RE-BASELINED Step437 (2026-12-27): Step431D moved the
+    // spin balance to formatUsdt fixed2 (12.40 USDT, design
+    // rows); the Step357b trim pin (12.4) was stale. Still
+    // the server figure, demo-labelled while money is OFF.
     check("A5 real balance shown",
         text.includes("Your demo balance") && // Step425A money OFF
-        text.includes("12.4 USDT") &&
+        text.includes("12.40 USDT") &&
         view.balanceUnits === 12_400_000, text.slice(0, 300));
     check("A6 branding slotUrl images",
         slots(view.element).includes("spin-wheel-face") &&

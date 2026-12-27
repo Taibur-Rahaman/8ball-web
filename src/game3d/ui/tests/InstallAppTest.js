@@ -498,9 +498,21 @@ section("H. registering the service worker");
 section("I. the manifest, the icons and the page head");
 // ============================================================
 
-/** Width and height from a PNG's header. */
+/** Width and height from a PNG's header. Step437
+ * (2026-12-27): launch icons ship as base64 text
+ * (public/icons-b64/*.png.b64, Step417) decoded into
+ * public/icons/ before build/dev; in a bare tree the
+ * decoded PNG is absent (gitignored), so fall back to
+ * decoding the committed source in memory - the exact
+ * bytes the build ships. Guard unchanged: real PNG,
+ * exact claimed size. */
 function pngSize(file) {
-    const b = fs.readFileSync(file);
+    const b64 = file.replace("/icons/", "/icons-b64/") + ".b64";
+    const b = fs.existsSync(file) ? fs.readFileSync(file)
+        : fs.existsSync(b64)
+            ? Buffer.from(fs.readFileSync(b64, "utf8").trim(),
+                "base64")
+            : Buffer.alloc(0);
     const isPng = b.length > 24 && b.readUInt32BE(0) === 0x89504e47 && b.toString("ascii", 12, 16) === "IHDR";
     return isPng ? { w: b.readUInt32BE(16), h: b.readUInt32BE(20) } : null;
 }
@@ -522,7 +534,7 @@ function pngSize(file) {
     const icons = manifest.icons.map((icon) => {
         const [w, h] = icon.sizes.split("x").map(Number);
         const file = path.join(ROOT, "public", icon.src);
-        const size = fs.existsSync(file) ? pngSize(file) : null;
+        const size = pngSize(file);
         return { ...icon, w, h, ok: Boolean(size) && size.w === w && size.h === h };
     });
 

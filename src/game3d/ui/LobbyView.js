@@ -4803,9 +4803,15 @@ export default class LobbyView {
                 }
             }
 
+            // Step437: kept-after-failure counts are labelled
+            // "last known" (venues already did, Step427A); the
+            // lobby lines must not present stale as live.
             line.textContent = join(
                 playing > 0 && `${playing} playing`,
-                waiting > 0 && `${waiting} waiting`);
+                waiting > 0 && `${waiting} waiting`,
+                this._activityStale &&
+                    (playing > 0 || waiting > 0) &&
+                    "last known");
 
         }
 
@@ -4830,10 +4836,12 @@ export default class LobbyView {
             // would enter, which is the number a player cares about.
             room.liveEl.textContent = mode.kind === "MATCH"
                 ? join(row.playing > 0 && `${row.playing} playing`,
-                    row.waiting > 0 && `${row.waiting} waiting`)
+                    row.waiting > 0 && `${row.waiting} waiting`,
+                    this._activityStale && "last known")
                 : join(row.waiting > 0 &&
                         `${row.waiting} of ${mode.size} seated`,
-                    row.playing > 0 && `${row.playing} playing`);
+                    row.playing > 0 && `${row.playing} playing`,
+                    this._activityStale && "last known");
 
         }
 
@@ -4854,7 +4862,8 @@ export default class LobbyView {
      * The LIVE NOW line: players online and players in matches,
      * both the server's numbers from the activity answer. With no
      * answer, or nothing to report, the line is hidden - never a
-     * made-up or remembered number.
+     * made-up number. A kept-after-failure answer (Step427A) is
+     * shown only labelled "last known" (Step437).
      */
     _renderPulse() {
 
@@ -4883,6 +4892,14 @@ export default class LobbyView {
             : waiting > 0
                 ? `${waiting} waiting for a match`
                 : "";
+
+        if (this._activityStale &&
+            (this.pulsePlayingEl.textContent ||
+                this.pulseOnlineEl.textContent)) {
+            const host = this.pulsePlayingEl.textContent
+                ? this.pulsePlayingEl : this.pulseOnlineEl;
+            host.textContent += " \u00b7 last known";
+        }
 
         const any = Boolean(this.pulseOnlineEl.textContent ||
             this.pulsePlayingEl.textContent);

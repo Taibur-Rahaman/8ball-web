@@ -168,10 +168,13 @@ section("B. Loss: dark care cards, footer, no solid lime");
     check("B1 masked title + venue pill",
         text.includes("Rah### won this one") &&
         text.includes("SYDNEY HARBOUR LOUNGE"));
+    // RE-BASELINED Step437 (2026-12-27): money is fixed2 and
+    // ratings grouped (later design rounds, e.g. Step430B
+    // 1,246\u21921,234 / 12.40); old trim pins were stale.
     check("B2 facts rows keep pinned formats",
-        text.includes("2 USDT, not returned") &&
-        text.includes("1390 → 1372 (-18)") &&
-        text.includes("42 USDT"), text.slice(0,300));
+        text.includes("2.00 USDT, not returned") &&
+        text.includes("1,390 \u2192 1,372 (-18)") &&
+        text.includes("42.00 USDT"), text.slice(0,300));
     check("B3 care options dark, MODEL labelled, no best shot",
         /free practice/i.test(text) &&
         text.includes("MODEL") &&

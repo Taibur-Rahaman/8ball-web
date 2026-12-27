@@ -53,8 +53,11 @@ console.log("\nSTEP 353 BATCH 1 SYSTEMIC + WIDE\n");
     page.backButton.click();
     check("A5 back tap still works", backs === 1);
     page.setBalances({ usdt: "12.40 USDT" });
-    check("A6 balance pill shows caller figure",
-        page.usdtText.textContent === "12.40 USDT");
+    // RE-BASELINED Step437 (2026-12-27): Step425A pill reads
+    // "Demo 12.40 USDT" until BOTH rails open (money OFF);
+    // caller figure still shown verbatim after the label.
+    check("A6 balance pill shows caller figure, demo-labelled",
+        page.usdtText.textContent === "Demo 12.40 USDT");
 
     const bare = protoPage(makeDocument(), {
         title: "Terms and privacy", topBar: false,
