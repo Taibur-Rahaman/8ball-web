@@ -967,7 +967,7 @@ const FH_CSS = `
  flex-direction:column;align-items:flex-start}
 .fh .fh-tag{display:inline-flex;align-items:center;gap:calc(var(--u)*.5);
  padding:calc(var(--u)*.55) calc(var(--u)*1.4) calc(var(--u)*.55) calc(var(--u)*.9);background:#C6FF5A;color:#0A1205;
- font-family:'Barlow Condensed',sans-serif;font-style:italic;
+ font-family:'Barlow Condensed',sans-serif;font-style:normal;/* Step447A: label straight */
  font-weight:800;font-size:calc(var(--u)*1.4);letter-spacing:calc(var(--u)*.03);line-height:1;
  clip-path:polygon(calc(var(--u)*.7) 0,100% 0,calc(100% - calc(var(--u)*.7)) 100%,0 100%)}
 /* Step421: no uppercase transform on the hero heading —
@@ -1084,7 +1084,7 @@ const FH_CSS = `
 /* friends */
 .fh .fh-friends{flex:none;padding:calc(var(--u)*.8) calc(var(--u)*1.2) calc(var(--u)*.4)}
 .fh .fh-ftabs{display:flex;align-items:center;gap:calc(var(--u)*1.4)}
-.fh .fh-ftab{font-family:'Barlow Condensed',sans-serif;font-style:italic;text-transform:uppercase;
+.fh .fh-ftab{font-family:'Barlow Condensed',sans-serif;font-style:normal;text-transform:uppercase;/* Step447A: tabs straight */
  font-weight:800;font-size:calc(var(--u)*1.8);color:#A9B2A2;
  display:flex;align-items:center}
 .fh .fh-ftab.on{color:#C6FF5A;border-bottom:2px solid #C6FF5A}

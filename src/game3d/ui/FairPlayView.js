@@ -185,7 +185,7 @@ const CSS = `
 .p3d-fair__icon{width:24px;height:24px;border:0;margin:0;flex:none;
  color:#c6ff5a;font-size:18px;background:transparent}
 .p3d-fair__words{min-width:0;flex:1}
-.p3d-fair__h{font:700 14.5px/1.25 "Barlow",sans-serif;
+.p3d-fair__h{font:700 14.5px/1.25 "Barlow",sans-serif;font-style:normal;
  text-transform:none;letter-spacing:0;margin:0 0 3px}
 .p3d-fair__p{font-size:13px;line-height:1.45;color:#a9b2a2}
 .p3d-fair__sum{margin-top:10px;padding:10px 12px;border-radius:12px;

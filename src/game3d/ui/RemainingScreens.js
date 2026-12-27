@@ -98,7 +98,11 @@ const CSS = `
   border:0; background:transparent; color:#eef1e8;
   font:inherit; font-weight:700; cursor:pointer; }
 .px .p3d345-tab.on { background:#c6ff5a; color:#10160c; }
-.px .p3d345-legal h2 { margin:0; font-size:15px; }
+.px .p3d345-legal h2 { margin:0; font-size:15px;
+  /* Step447E font rule: section subheadings straight
+     Barlow, not italic display (was .px .h italic). */
+  font-family:Barlow,system-ui,sans-serif; font-style:normal;
+  font-weight:700; text-transform:none; letter-spacing:0; }
 /* Step435E: scrollable legal panel took Tab focus with
    only the UA 1px auto outline. */
 .px .p3d345-legal:focus-visible{outline:2px solid #c6ff5a;

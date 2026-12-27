@@ -68,6 +68,13 @@ export const TYPOGRAPHY_CSS = `
 #app .p3d-chal__title,#app .p3d-tour__title,
 #app .p3d-affiliate__title,#app .p3d-admin-reports__title{
  font-size:var(--type-title-size)!important;line-height:1!important}
+/* Step447E: legal section heads + fair-play card heads are
+   subheadings, not display - straight Barlow (the #app h2
+   display rule above made them italic condensed). */
+#app .p3d345-legal h2,#app .p3d-fair__h{
+ font-family:var(--type-body)!important;
+ font-style:normal!important;font-weight:700!important;
+ letter-spacing:0;text-transform:none}
 /* SUBHEADING / CARD TITLE: straight condensed 800 */
 #app [class*="__subtitle"],#app [class*="__subheading"],
 #app .p3d-section__title{

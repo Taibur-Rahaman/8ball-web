@@ -392,8 +392,8 @@ export function rewardText(reward) {
     }
     if (reward.frame) {
         // The frame is persisted at rollover (migration 073)
-        // and owned frames are named in YOUR FRAMES below;
-        // there is no equip UI yet (Sir's design). Its human
+        // and owned frames are named in YOUR FRAMES below,
+        // where each can be equipped (Step445A). Its human
         // name is shown so the player knows which frame the
         // tier earns - never the raw id.
         const label = FRAME_LABELS[reward.frame] ||
@@ -601,6 +601,9 @@ export default class SeasonsView {
             typeof this.ws5Client.equipFrame !== "function") {
             return { ok: false, reason: "NO_CLIENT" };
         }
+        const prevEquipped = this.me &&
+            typeof this.me.equippedFrame === "string"
+            ? this.me.equippedFrame : null;
         this._frameBusy = true;
         this._render();
         let result = null;
@@ -618,6 +621,14 @@ export default class SeasonsView {
                 : `Could not change your frame: ${reason}`,
             "bad");
             this._render();
+            const failedId = frameId || prevEquipped;
+            const failed = failedId && this.bodyEl
+                ? this.bodyEl.querySelector?.(
+                    `[data-frame-id="${failedId}"]`)
+                : null;
+            if (failed && typeof failed.focus === "function") {
+                failed.focus();
+            }
             return { ok: false, reason };
         }
         if (this.me) {
@@ -629,13 +640,90 @@ export default class SeasonsView {
               "avatar."
             : "Frame removed from your profile avatar.", "");
         this._render();
+        // Step447C cycle16: _render() rebuilt the row, so
+        // focus fell to BODY. Land it on the same frame's
+        // new REMOVE/EQUIP control (keyboard/switch users
+        // keep their place; scroll follows focus).
+        const focusId = frameId || prevEquipped;
+        const target = focusId && this.bodyEl
+            ? this.bodyEl.querySelector?.(
+                `[data-frame-id="${focusId}"]`)
+            : null;
+        if (target && typeof target.focus === "function") {
+            target.focus();
+        }
         return { ok: true, equipped: frameId };
+    }
+
+    // Step447D cycle16: EQUIP/REMOVE (Step445A) rebuilt
+    // the whole body on every render - busy, success,
+    // refusal and refresh alike - so focus fell to <body>
+    // and a keyboard player lost their place in YOUR
+    // FRAMES. Capture the focused frame button's label,
+    // restore its rebuilt equivalent (Equip X becomes
+    // Remove X and back); while the busy render disables
+    // it, keep the label pending for the final render.
+    _captureFrameFocus() {
+        const doc = this.doc;
+        const a = doc && doc.activeElement;
+        if (!a || a === doc.body || !this.bodyEl ||
+                typeof this.bodyEl.contains !== "function" ||
+                !this.bodyEl.contains(a) ||
+                typeof a.getAttribute !== "function") {
+            return this._pendingFocusLabel || null;
+        }
+        return a.getAttribute("aria-label") ||
+            this._pendingFocusLabel || null;
+    }
+
+    _restoreFrameFocus(label) {
+        if (!label || !this.bodyEl ||
+                typeof this.bodyEl.querySelectorAll !==
+                    "function") {
+            return;
+        }
+        const doc = this.doc;
+        if (doc && doc.activeElement &&
+                doc.activeElement !== doc.body &&
+                this.bodyEl.contains(doc.activeElement)) {
+            this._pendingFocusLabel = null;
+            return;
+        }
+        const swapped = label.startsWith("Equip ")
+            ? label.replace(/^Equip (.+) on your avatar$/,
+                "Remove $1 from your avatar")
+            : label.replace(/^Remove (.+) from your avatar$/,
+                "Equip $1 on your avatar");
+        const buttons = [...this.bodyEl.querySelectorAll(
+            ".p3d-seasons__frame-btn")];
+        const target = buttons.find((b) =>
+            b.getAttribute("aria-label") === label ||
+            b.getAttribute("aria-label") === swapped) || null;
+        if (target && !target.disabled &&
+                typeof target.focus === "function") {
+            this._pendingFocusLabel = null;
+            target.focus();
+        } else if (target) {
+            // Busy render: button exists but disabled.
+            this._pendingFocusLabel = label;
+        } else if (this.state !== "loading" &&
+                this.statusEl &&
+                typeof this.statusEl.focus === "function") {
+            // Frame row gone (refresh dropped it): land on
+            // the status line, never silently on <body>.
+            this._pendingFocusLabel = null;
+            this.statusEl.setAttribute?.("tabindex", "-1");
+            this.statusEl.focus();
+        } else {
+            this._pendingFocusLabel = label;
+        }
     }
 
     _render() {
         if (!this.bodyEl) {
             return;
         }
+        const focusLabel = this._captureFrameFocus();
         const el = (t, c, x) => this._el(t, c, x);
         clearNode(this.bodyEl);
 
@@ -643,13 +731,26 @@ export default class SeasonsView {
             this.bodyEl.appendChild(
                 el("div", "emp p3d-seasons__line",
                     "Loading the season…"));
+            this._restoreFrameFocus(focusLabel);
             return;
         }
 
         if (this.state === "error" || !this.season) {
-            this.bodyEl.appendChild(protoEmpty(this.doc, "crest",
+            // Step447C cycle16: retry in place, like every
+            // sibling scope page - "try again from the lobby"
+            // sent the player away with no way back here.
+            const emp = protoEmpty(this.doc, "crest",
                 "The season could not be loaded.",
-                "Try again from the lobby."));
+                "Check your connection and try again.");
+            this.retryButton = el("button",
+                "b s l p3d-btn p3d-seasons__retry", "RETRY");
+            this.retryButton.type = "button";
+            this.retryButton.addEventListener("click", () => {
+                this.refresh();
+            });
+            emp.appendChild(this.retryButton);
+            this.bodyEl.appendChild(emp);
+            this._restoreFrameFocus(focusLabel);
             return;
         }
 
@@ -901,6 +1002,8 @@ export default class SeasonsView {
                             !canEquip;
                         remove.setAttribute?.("aria-label",
                             `Remove ${line} from your avatar`);
+                        remove.setAttribute?.("data-frame-id",
+                            frame.frameId);
                         remove.addEventListener("click",
                             () => this._equipFrame(null));
                         row.appendChild(remove);
@@ -914,6 +1017,8 @@ export default class SeasonsView {
                             !canEquip;
                         equip.setAttribute?.("aria-label",
                             `Equip ${line} on your avatar`);
+                        equip.setAttribute?.("data-frame-id",
+                            frame.frameId);
                         equip.addEventListener("click",
                             () => this._equipFrame(
                                 frame.frameId));
@@ -926,6 +1031,7 @@ export default class SeasonsView {
         }
         two.appendChild(right);
         this.bodyEl.appendChild(two);
+        this._restoreFrameFocus(focusLabel);
     }
 
 

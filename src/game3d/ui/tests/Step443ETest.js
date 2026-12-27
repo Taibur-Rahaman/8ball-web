@@ -317,7 +317,7 @@ const tick = (ms = 10) => new Promise((r) => setTimeout(r, ms));
         !read("public/privacy.html").includes("[Sir/legal fill:") &&
         /beta demo/.test(read("public/terms.html")) &&
         /120 seconds/.test(read("public/terms.html")) &&
-        /MODEL/.test(read("public/terms.html")) &&
+        /labelled computer opponent/.test(read("public/terms.html")) /* 447 re-baseline: Sir 27Dec MODEL word removed, disclosed computer */ &&
         /first 3 characters plus ###/
             .test(read("public/privacy.html")));
     const files = ["src/game3d/ui/SettingsView.js",

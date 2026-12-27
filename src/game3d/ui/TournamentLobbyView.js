@@ -671,7 +671,9 @@ const CSS = `
    How knockouts work are subheadings and computed italic.
    Swap both. L back/mine/close/arrows 38-42 -> 44 tap. */
 #app .px.b328-ko .b328-ko__artname .p3d-tour__name{font-style:italic!important}
-.px.b328-ko .b328-ko__peek span{font-style:italic}
+/* Step447A font rule: peek venue name is a label/name -
+   straight, not display italic (supersedes Step442A). */
+.px.b328-ko .b328-ko__peek span{font-style:normal}
 #app .px.b328-ko .sec>.h,#app .px.b328-ko .b328-ko__how .h{font-style:normal!important}
 .px.b328-ko .b328-ko__mine{min-height:44px}
 .px.b328-ko .b328-ko__arrow{width:44px;height:44px}

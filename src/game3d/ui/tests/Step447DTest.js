@@ -1,0 +1,306 @@
+// Step447D cycle16 batch D shop/money pin.
+// Carried Step442D checks 1-48 unchanged; 49+ are
+// cycle14: re-render focus retention (cue/skin/avatar/
+// badge/rewards/knockout/affiliate), duplicate cue-card
+// tab stop, locked-badge how-to, copy feedback visible.
+// Wallet cash/bonus Deposit Withdraw Limits Cues (tap
+// top preview) Skins (tap preview) Badges Avatars
+// Affiliate Spin Rewards Knockouts 4/8/16 + detail/join.
+// Money OFF hard: allowlists empty, bonus
+// non-withdrawable, no fake prices/counters/odds.
+// Carried Step435D: bracket detail paid JOIN SOON.
+// Step436D fix: the four modal money sheets (CueBuy,
+// WithdrawConfirm, Limits break, KnockoutJoin) claimed
+// aria-modal (join: no dialog semantics at all) but
+// focus never entered, Tab escaped to the page behind,
+// Escape did nothing, focus never returned. Now: safe
+// button focused, Tab trapped, Escape = cancel, focus
+// returns to opener; join card role/aria-modal/label.
+// Run: node src/game3d/ui/tests/Step447DTest.js
+import { readFileSync } from "node:fs";
+let passed = 0, failed = 0;
+const check = (name, cond, detail = "") => {
+    if (cond) { passed += 1; console.log(`  PASS  ${name}`); }
+    else { failed += 1; console.log(`  FAIL  ${name}${detail ? "  " + detail : ""}`); }
+};
+const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
+const shop = read("../ShopView.js");
+const cue = read("../CueShop.js");
+const wallet = read("../WalletPanel.js");
+const affiliate = read("../AffiliateView.js");
+const rewards = read("../RewardsView.js");
+const spin = read("../MissingPages223Lazy.js");
+const typo = read("../arenaTypography.js");
+const deposit = read("../DepositView.js");
+const withdraw = read("../WithdrawView.js");
+const limits = read("../LimitsView.js");
+const lobby = read("../TournamentLobbyView.js");
+const detail = read("../TournamentDetailView.js");
+const join = read("../TournamentJoinDialog.js");
+const main = read("../../main3d.js");
+const badges = read("../badges.js");
+const seasons = read("../SeasonsView.js");
+const spinShared = read("../missingPages223Shared.js");
+const depositsCfg = read("../../../../server/config/deposits.js");
+const payoutCfg = read("../../../../server/payments/PayoutProviderContract.js");
+
+console.log("\nSTEP447D (carried 444D 1-63)\n");
+check("1 deposit allowlist empty",
+    depositsCfg.includes("SUPPORTED_DEPOSIT_NETWORKS = Object.freeze([])"));
+check("2 payout allowlist empty",
+    payoutCfg.includes("SUPPORTED_PAYOUT_NETWORKS = Object.freeze([])"));
+check("3 spin SOON, no odds printed",
+    spin.includes("live: false") &&
+    spin.includes('spinLabel: "SPIN · SOON"') &&
+    spin.includes("oddsPrinted: false"));
+check("4 spin/hourly/winbox disabled",
+    (spin.match(/Btn\.disabled = true/g) || []).length >= 3);
+check("5 rewards spin+hourly SOON disabled",
+    rewards.includes('"Daily spin"') && rewards.includes("btn.disabled = true"));
+check("6 affiliate rewards-not-live",
+    /not live yet/i.test(affiliate));
+check("7 bonus cannot withdraw",
+    /cannot withdraw/i.test(wallet) && /can never be/i.test(wallet));
+check("8 buy-soon + price-not-set",
+    /BUY · SOON|BUY.SOON/.test(cue + shop) &&
+    /Not set yet|not set yet/.test(cue + shop + wallet));
+check("9 tabular straight numbers",
+    typo.includes("tabular-nums") &&
+    typo.includes('font-style:normal!important'));
+const scope = shop + cue + wallet + affiliate + rewards +
+    spin + lobby + detail + join;
+check("10 no font-weight 900 in scope",
+    !/font-weight:\s*900|fontWeight:\s*900/.test(scope));
+check("11 cue + skin tap preview wiring",
+    /PREVIEW/.test(cue + shop) && /preview/i.test(shop));
+check("12 deposit design-only",
+    deposit.includes("Design only. Real deposits are off"));
+check("13 withdraw design-only + cannot confirm",
+    withdraw.includes("Design only. Real payouts are off") &&
+    withdraw.includes("cannot be confirmed"));
+check("14 limits present, no 900 money views",
+    limits.length > 500 &&
+    !/font-weight:\s*900/.test(deposit + withdraw + limits));
+check("15 knockout sizes 4/8/16 + lobby JOIN SOON",
+    lobby.includes("const sizes = [4, 8, 16]") &&
+    lobby.includes("joinSoon") &&
+    /JOIN · \$\{formatUsdt\(/.test(lobby) &&
+    lobby.includes('" · SOON"'));
+check("16 join winner = winnerGetsUnits first",
+    join.includes("t.winnerGetsUnits") &&
+    join.indexOf("t.winnerGetsUnits") <
+        join.indexOf("t.prizePoolUnits"));
+check("17 join confirm SOON disabled money-off",
+    join.includes("get entrySoon()") &&
+    join.includes('"JOIN · SOON"') &&
+    join.includes("this.submitting || this.entrySoon"));
+// Step436D fix: detail JOIN gated like lobby/dialog
+check("18 detail entrySoon gate (paid + deposits off)",
+    detail.includes("get entrySoon()") &&
+    detail.includes("this.tournament.entryFeeUnits") &&
+    detail.includes("this.moneyRails.depositsEnabled !== true"));
+check("19 detail JOIN SOON label + disabled + click guard",
+    detail.includes('"JOIN KNOCKOUT \\u00b7 SOON"') &&
+    detail.includes("join.disabled = this.entrySoon") &&
+    detail.includes("if (this.entrySoon) return;"));
+check("20 detail no-entry copy + muted soon class",
+    detail.includes("no entry can be taken") &&
+    detail.includes("p3d-tdet__join--soon"));
+check("21 detail setMoneyRails repaints join",
+    /setMoneyRails\(rails\)[\s\S]{0,600}this\._render\(\)/.test(detail));
+check("22 main3d feeds rails to detail + join dialog",
+    main.includes("tournamentDetailView") &&
+    main.includes(".setMoneyRails?.(result)") &&
+    main.includes("tournamentJoinDialog.setMoneyRails"));
+check("23 shop/rewards buys disabled while rails off",
+    shop.includes("buy.disabled = this.busy || !railsOpen") &&
+    rewards.includes("!design.owned && !this.purchasesEnabled"));
+
+
+// Step436D modal focus/Escape
+check("24 cuebuy aria-modal + Escape=cancel + trap",
+    cue.includes('sheet.setAttribute("aria-modal", "true")') &&
+    cue.includes("Step436D: Escape = CANCEL") &&
+    cue.includes("_cueSheetReturnLabel"));
+check("25 cuebuy safe CANCEL focused + focus return",
+    cue.includes("Safe button first: CANCEL, never BUY") &&
+    cue.includes("cancel.focus()") &&
+    cue.includes("sheet just closed - return focus"));
+check("26 withdraw sheet Escape=Go back + trap + return",
+    withdraw.includes("Escape = Go back") &&
+    withdraw.includes("closeSheet") &&
+    withdraw.includes("back.focus()"));
+check("27 limits break Escape=Not now + trap + return",
+    limits.includes("Escape = Not now") &&
+    limits.includes("closeSheet") &&
+    limits.includes("back.focus()"));
+check("28 join dialog semantics",
+    join.includes('this.card.setAttribute("role", "dialog")') &&
+    join.includes('this.card.setAttribute("aria-modal", "true")') &&
+    join.includes('"Join this knockout?"'));
+check("29 join Escape=NOT NOW + Tab trap",
+    join.includes("Escape = NOT NOW (never JOIN)") &&
+    join.includes("this.handleKeydown(event)"));
+check("30 join safe focus + preserve across re-render",
+    join.includes('_pendingFocusAction = "cancel"') &&
+    join.includes("_focusDialogAction()") &&
+    join.includes('"data-action"'));
+check("31 join focus returns / no hidden focus",
+    join.includes("focus returns to the opener") &&
+    join.includes("do not leave focus"));
+
+// Step440D: badge milestone numbers were SVG
+// font-weight 900 system-ui (pin 10 missed badges.js
+// and the attribute form); limits remove was one tap
+// to server; Every-30 button had no handler.
+check("32 badge milestone straight 800, no 900/system-ui",
+    badges.includes("font-weight=\"800\"") &&
+    badges.includes("Barlow Condensed") &&
+    !/font-weight="900"/.test(badges));
+check("33 no SVG 900 in D scope incl badges/seasons",
+    !/font-weight="900"|font-weight:\s*900/.test(
+        scope + badges + seasons + deposit +
+        withdraw + limits));
+check("34 seasons pass SOON, no buy button",
+    /Season Pass · SOON/.test(seasons) &&
+    !/BUY/.test(seasons));
+check("35 limits remove opens confirm, not submit",
+    limits.includes("_openRemoveSheet(limit)") &&
+    !limits.includes(
+        'remove.addEventListener("click", () => this.submit(null))'));
+check("36 remove sheet safe focus/trap/Escape=keep",
+    limits.includes('"Keep my limit"') &&
+    limits.includes('"Remove my limit"') &&
+    limits.includes("limit-remove-confirm") &&
+    /_openRemoveSheet[\s\S]{0,4000}back\.focus\(\)/.test(limits));
+check("37 every-30 time check tap answers",
+    limits.includes("Time check is on: a "));
+
+// Step442D cycle13: tap targets + seasons italic numbers.
+check("38 limits remove link 44px tap target",
+    /\.p3d-limits__link \{[^}]*min-height:44px/.test(limits));
+check("39 skins USE 40px tap target",
+    shop.includes(".pn > .gd2 .b.s { min-height:40px"));
+check("40 spin Fair play 40px tap target",
+    /\.mp-odds-link\{[^}]*min-height:40px/.test(spinShared));
+check("41 seasons numbers straight (id/ends/XP/reward)",
+    (seasons.match(/p3d-seasons__straight/g) || []).length >= 5 &&
+    seasons.includes(
+        ".p3d-seasons .p3d-seasons__straight{font:800 var(--z,1.8em)/1"));
+check("42 seasons tier pill 11px floor",
+    seasons.includes(".p3d-seasons .tg{font-size:max(11px,1.05em)"));
+
+
+// Step442D cycle13: knockout L tabs occluded by featured
+// card box; frame gradient dup ids; ball-8 system-ui;
+// landscape tiny text (limits/deposit/seasons pass).
+const frames = read("../frames.js");
+const avatars = read("../avatars.js");
+const protoPage = read("../protoPage.js");
+check("43 knockout tabs above featured card (L hit-test)",
+    lobby.includes(".px.b328-ko .b328-ko__tabs,.px.b328-ko .b328-ko__intro{position:relative;z-index:3}"));
+check("44 frame gradient ids unique per instance",
+    frames.includes("frameSeq += 1") &&
+    frames.includes("fr-${tier.name.toLowerCase()}-${frameSeq}"));
+check("45 ball-8 Barlow Condensed straight, no system-ui",
+    !/system-ui/.test(badges.replace(/never 900\/system-ui/,"")) &&
+    !/system-ui/.test(avatars) &&
+    protoPage.includes('font-style="normal" font-size="7.5"'));
+check("46 limits unit/link/primary text floors",
+    limits.includes(".px .p3d-limits__link") &&
+    limits.includes("font-size:15px; text-decoration:underline") &&
+    limits.includes(".p3d-limits__unit { font-weight:700; font-size:15px;"));
+check("47 seasons pass floor + done-tier contrast",
+    seasons.includes(".p3d-seasons .p3d-seasons__pass{font-size:max(11px,1.15em)}") &&
+    seasons.includes(".px.p3d-seasons .tier.done .no{background:#3d6310}"));
+check("48 deposit net-name floor",
+    deposit.includes(".p3d-deposit__net-name { font-weight:800; font-size:15px;"));
+
+// Step443D cycle14: focus fell to <body> after every
+// re-render tap (cue preview/USE, skin preview/USE,
+// avatar choose, rewards CLAIM, knockout tab click,
+// affiliate Copy); affiliate copy message rendered
+// below the fold with no live region; cue card was a
+// duplicate nested role=button tab stop; locked badges
+// were disabled so how-to-earn was unreachable.
+check("49 cue render focus retention + preview fallback",
+    cue.includes("Step443D: generic focus retention") &&
+    cue.includes("focusLabel") &&
+    cue.includes("hadFocus"));
+check("50 cue card not nested role=button tab stop",
+    !cue.includes('card.setAttribute("role", "button")') &&
+    !cue.includes('card.setAttribute("tabindex", "0")') &&
+    cue.includes("Preview ${skin.name}"));
+check("51 shop pane focus capture/restore wired x3",
+    (shop.match(/_capturePaneFocus\(pane\)/g) || []).length >= 3 &&
+    (shop.match(/_restorePaneFocus\(pane, focusLabel\)/g) || []).length >= 3);
+check("52 skin tile role=group (nested USE valid)",
+    shop.includes('card.setAttribute("role", "group")'));
+check("53 locked badge tappable how-to-earn",
+    shop.includes("card.disabled = this.busy;") &&
+    shop.includes("Earn this badge by playing."));
+check("54 affiliate copy focus return + visible status",
+    affiliate.includes("_copyLink(sourceClass") &&
+    affiliate.includes('msg.setAttribute?.("role", "status")') &&
+    affiliate.includes("p3d-affiliate__copy-link"));
+check("55 knockout tab/arrow/peek click refocus",
+    lobby.includes("select(size, true)") &&
+    lobby.includes("Step443D: refocus the rebuilt arrow") &&
+    lobby.includes("b328-ko__peek"));
+check("56 rewards render focus retention + status",
+    rewards.includes("_renderInner()") &&
+    rewards.includes('message.setAttribute?.("role", "status")'));
+
+// Step444D cycle15: knockout close clipped off-frame at
+// narrow/short sizes; Limits re-render dropped focus and
+// Number() accepted 1e5/0x10 caps; affiliate clipboard
+// refusal was silent; badge featured had no toggle state;
+// design deposit/withdraw inputs lacked inputmode/label.
+check("57 knockout header narrow/short close in frame",
+    lobby.includes("@media (max-width:380px)") &&
+    lobby.includes("Step444D cycle15: narrow portrait") &&
+    lobby.includes("max-width:840px"));
+check("58 limits strict decimal amount (no 1e5/0x10)",
+    limits.includes(String.raw`/^\d+(\.\d{1,6})?$/`) &&
+    limits.includes("Step444D: plain decimal only"));
+check("59 limits render focus capture/restore",
+    limits.includes("_captureFocus()") &&
+    limits.includes("_restoreFocus(focusKey)") &&
+    limits.includes("this.messageEl = messageEl"));
+check("60 affiliate clipboard refusal shows link",
+    affiliate.includes("copyAttempted") &&
+    affiliate.includes("Couldn't copy automatically"));
+check("61 owned badge aria-pressed toggle",
+    shop.includes('card.setAttribute("aria-pressed"') &&
+    shop.includes("String(isFeatured)"));
+check("62 design money inputs inputmode + address label",
+    deposit.includes('amountInput.inputMode = "decimal"') &&
+    withdraw.includes('amtInput.inputMode = "decimal"') &&
+    withdraw.includes('"Your wallet address"'));
+check("63 money OFF still hard (join/buy/spin SOON)",
+    lobby.includes("joinSoon") &&
+    join.includes("entrySoon") &&
+    spin.includes("live: false"));
+
+
+check("64 seasons frame focus capture/restore wired",
+    seasons.includes("_captureFrameFocus()") &&
+    seasons.includes("_restoreFrameFocus(focusLabel)") &&
+    seasons.includes("Step447D cycle16"));
+check("65 seasons equip/remove label swap restore",
+    seasons.includes('label.startsWith("Equip ")') &&
+    seasons.includes("from your avatar") &&
+    seasons.includes("_pendingFocusLabel"));
+check("66 seasons busy-disabled keeps pending focus",
+    seasons.includes("Busy render: button exists but disabled") &&
+    seasons.includes("target && !target.disabled"));
+check("67 seasons frame-gone lands on status, not body",
+    seasons.includes('this.statusEl.setAttribute?.("tabindex", "-1")') &&
+    seasons.includes("never silently on <body>"));
+check("68 money OFF still hard (allowlists/spin/buy SOON)",
+    depositsCfg.includes("SUPPORTED_DEPOSIT_NETWORKS = Object.freeze([])") &&
+    payoutCfg.includes("SUPPORTED_PAYOUT_NETWORKS = Object.freeze([])") &&
+    spin.includes("live: false") &&
+    shop.includes("buy.disabled = this.busy || !railsOpen"));
+console.log(`\nSTEP447D ${passed}/${passed + failed}\n`);
+process.exit(failed ? 1 : 0);

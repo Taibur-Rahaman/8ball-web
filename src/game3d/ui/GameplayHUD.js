@@ -1656,23 +1656,35 @@ const CSS = `
  #app .px.px.p3d-hud .p3d-hud__players{top:5px!important;left:8px!important;right:8px!important;padding:0!important}
  #app .px.px.p3d-hud .p3d-player{height:42px!important}
  #app .px.px.p3d-hud .p3d-hud__match{position:absolute;inset:0;pointer-events:none}
- #app .px.px.p3d-hud .p3d-hud__match-line{position:absolute;top:5px;left:272px;right:272px;height:42px;display:flex!important;align-items:center;justify-content:center;text-align:center;font:italic 800 18px/1.1 "Barlow Condensed",sans-serif;letter-spacing:.06em;color:#EEF1E8;text-transform:uppercase;overflow:hidden}
+ #app .px.px.p3d-hud .p3d-hud__match-line{position:absolute;top:5px;left:272px;right:316px;height:42px;display:flex!important;align-items:center;justify-content:center;text-align:center;font:italic 800 18px/1.1 "Barlow Condensed",sans-serif;letter-spacing:.06em;color:#EEF1E8;text-transform:uppercase;overflow:hidden}
  #app .px.px.p3d-hud .p3d-hud__match-turn--mine{color:#C6FF5A}
  #app .px.px.p3d-hud .p3d-hud__match-turn--bad{color:#FF7A75}
  #app .px.px.p3d-hud .p3d-hud__match-hint{display:none}
- #app .px.px.p3d-hud .p3d-strip{top:5px!important;bottom:auto;left:272px!important;right:272px!important;width:auto!important;max-width:none;height:42px;transform:none;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2px 8px;overflow:hidden}
+ #app .px.px.p3d-hud .p3d-strip{top:5px!important;bottom:auto;left:272px!important;right:316px!important;width:auto!important;max-width:none;height:42px;transform:none;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2px 8px;overflow:hidden}
  #app .px.px.p3d-hud .p3d-strip:not(.p3d-strip--show){display:none}
  #app .px.px.p3d-hud button.p3d-btn.p3d-hud__exit{top:auto!important;bottom:4px!important;left:8px!important;width:60px;min-width:60px;height:42px!important;min-height:42px}
  #app .px.px.p3d-hud .p3d-hud__rotate{top:auto!important;bottom:4px!important;left:74px!important;right:auto!important;width:36px;height:42px}
  #app .px.px.p3d-hud .p3d-hud__phrases{top:auto!important;bottom:4px!important;left:116px!important;right:auto!important;width:40px!important;height:42px!important}
  #app .px.px.p3d-hud .p3d-hud__prize{position:fixed;top:auto;bottom:4px;left:162px;right:auto;width:54px;height:42px;padding:3px 2px}
- #app .px.px.p3d-hud .p3d-spectator{position:absolute;top:5px;left:272px;right:272px;bottom:auto;justify-content:center}
+ #app .px.px.p3d-hud .p3d-spectator{position:absolute;top:5px;left:272px;right:316px;bottom:auto;justify-content:center}
  #app .px.px.p3d-hud .p3d-practice-tag{display:none!important}
 }
 @media (orientation:landscape) and (max-height:700px) and (max-width:800px){
- #app .px.px.p3d-hud .p3d-hud__match-line{left:262px;right:262px;font-size:16px}
- #app .px.px.p3d-hud .p3d-strip{left:262px!important;right:262px!important}
- #app .px.px.p3d-hud .p3d-spectator{left:262px;right:262px}
+ /* Step447B small landscape: cards shrink, heading slot ends
+    before the sound button so nothing overlaps (was heading~
+    card2 + sound~card2 at 740/568). */
+ #app .px.px.p3d-hud .p3d-player{width:210px!important;max-width:210px;flex:0 1 210px!important;min-width:0}
+ #app .px.px.p3d-hud .p3d-hud__match-line{left:224px;right:264px;font-size:15px}
+ #app .px.px.p3d-hud .p3d-strip{left:224px!important;right:264px!important}
+ #app .px.px.p3d-hud .p3d-spectator{left:224px;right:264px}
+}
+@media (orientation:portrait) and (max-height:700px){
+ /* Step447B short portrait: rail compresses (controls shrink
+    small, Sir item 15) so power never rides over fine aim
+    (was power~fine 2240px2 at 320x568). */
+ #app .px.px.p3d-hud .p3d-hud__phrases{top:108px!important;height:40px!important}
+ #app .px.px.p3d-hud .p3d-hud__rotate{top:152px!important;height:40px}
+ #app .px.px.p3d-hud .p3d-hud__prize{top:196px;height:42px}
 }
 
 `;

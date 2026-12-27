@@ -293,6 +293,10 @@ const CSS = `
  #app .px.px.p3d-english{top:272px;bottom:auto;left:auto;right:calc((var(--s446-rail,clamp(54px,15dvw,64px)) - 40px)/2);width:46px;height:46px}
  #app .px.px.p3d-english .p3d-english__presets{top:272px;bottom:auto;left:auto;right:calc(var(--s446-rail,clamp(54px,15dvw,64px)) + 12px)}
 }
+@media (orientation:portrait) and (max-height:700px){
+ #app .px.px.p3d-english{top:242px}
+ #app .px.px.p3d-english .p3d-english__presets{top:242px}
+}
 @media (orientation:landscape) and (max-height:700px){
  #app .px.px.p3d-english{top:auto;bottom:4px;left:222px;right:auto;width:42px;height:42px}
  #app .px.px.p3d-english::before{top:-16px;bottom:auto}

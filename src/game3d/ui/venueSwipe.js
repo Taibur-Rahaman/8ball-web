@@ -598,7 +598,7 @@ export const VENUE_SWIPE_CSS = `
  font-size:0;transition:background .18s ease,color .18s ease,
  transform .16s cubic-bezier(.3,1.6,.5,1)}
 .px .px-layer[data-go="play-setup"] .p3d-table-players .sg button::after{
- font:italic 800 15px/1 var(--fc);letter-spacing:.04em;
+ font:800 15px/1 var(--fc);letter-spacing:.04em;
  text-transform:none;white-space:nowrap}
 .px .px-layer[data-go="play-setup"] .p3d-table-players .sg button.on{
  animation:vs-seg-pop .22s cubic-bezier(.3,1.6,.5,1)}
@@ -620,7 +620,7 @@ export const VENUE_SWIPE_CSS = `
 .px .px-layer[data-go="play-setup"]:has(.p3d-table-players:not([data-format-size="2"]))
  .p3d-table-head .h{font-size:0}
 .px .px-layer[data-go="play-setup"] .p3d-table-head .h::after{
- font:italic 800 26px/1 var(--fc);letter-spacing:0;
+ font:italic 800 28px/1 var(--fc);letter-spacing:0;
  text-transform:none;white-space:nowrap}
 .px .px-layer[data-go="play-setup"]:has(.p3d-table-players[data-format-size="2"])
  .p3d-table-head .h::after{content:"1v1 · CHOOSE TABLE"}
@@ -682,7 +682,7 @@ export const VENUE_SWIPE_CSS = `
  .px .px-layer[data-go="play-setup"] .p3d-table-players .sg button::after{
   font-size:13.5px}
  .px .px-layer[data-go="play-setup"] .p3d-table-head .h::after{
-  font-size:22px}
+  font-size:24px}
  .px .px-layer[data-go="play-setup"] .df .b.l.xl::after{
   font-size:21px}
  /* Arrows sit below the viewport on the track row; the

@@ -298,8 +298,19 @@ const VENUE_CSS = `
 .px .p3d-vcard__money.p3d-venues-money-in{
  animation:p3d-venues-money-in .22s ease-out}
 @keyframes p3d-venues-money-in{from{opacity:.3;transform:translateY(3px)}}
+/* Step447A: category filter selects in place - surviving
+   card nodes stay, grid eases in (no rebuild flash). */
+.px .p3d-venues-grid.p3d-venues-grid-in{
+ animation:p3d-venues-grid-in .22s ease-out}
+@keyframes p3d-venues-grid-in{from{opacity:.35;transform:translateY(4px)}}
+.px .p3d-venues-tier button{transition:background .18s ease,
+ color .18s ease,transform .16s cubic-bezier(.3,1.6,.5,1)}
+.px .p3d-venues-tier button.on{
+ animation:p3d-venues-seg-pop .22s cubic-bezier(.3,1.6,.5,1)}
 @media (prefers-reduced-motion:reduce){
  .px .p3d-venues-left .sg button,
+ .px .p3d-venues-tier button,
+ .px .p3d-venues-grid.p3d-venues-grid-in,
  .px .p3d-vcard__money.p3d-venues-money-in{
   animation:none!important;transition:none!important}}
 `;
@@ -560,6 +571,32 @@ export class ProtoVenues {
         }
     }
 
+    /** Step447A: category filter in place. Every card is
+     * rendered once; filtering only toggles wrap display
+     * and paints the segment .on - surviving card nodes,
+     * scroll and art stay put (no _render rebuild flash). */
+    _applyFilter(animate = false) {
+        for (const b of this._filterButtons || []) {
+            const on = b._venueFilter === this.filter;
+            b.className = on ? "on" : "";
+            b.setAttribute?.("aria-pressed", String(on));
+        }
+        for (const ref of this._cardRefs || []) {
+            const show = this.filter === "all" ||
+                venueTier(ref.index) === this.filter;
+            if (ref.wrap && ref.wrap.style) {
+                ref.wrap.style.display = show ? "" : "none";
+            }
+        }
+        if (animate && this._gridEl && this._gridEl.classList) {
+            this._gridEl.classList.remove(
+                "p3d-venues-grid-in");
+            void this._gridEl.offsetWidth;
+            this._gridEl.classList.add(
+                "p3d-venues-grid-in");
+        }
+    }
+
     /** Crowd + winner + chip + aria for one card, in place. */
     _paintCard(ref, animate = false) {
         const { tier, card, crowdDot, crowdText,
@@ -697,20 +734,26 @@ export class ProtoVenues {
         });
         left.append(sgMode, refreshBtn);
         const sgFilter = el("div", "sg p3d-venues-tier");
+        this._filterButtons = [];
         for (const id of VENUE_TIERS) {
             const label = id === "all" ? "ALL" : id.toUpperCase();
             const b = el("button",
                 this.filter === id ? "on" : "", label);
             b.type = "button";
+            b._venueFilter = id;
+            b.setAttribute?.("aria-pressed",
+                String(this.filter === id));
             b.addEventListener("click", () => {
                 if (this.filter !== id) {
                     this.filter = id;
-                    this._render();
+                    // Step447A: in place, no rebuild.
+                    this._applyFilter(true);
                     // Step427A: filter change refetches too.
                     this.refreshActivity();
                 }
             });
             sgFilter.appendChild(b);
+            this._filterButtons.push(b);
         }
         controls.append(left, sgFilter);
         body.appendChild(controls);
@@ -725,11 +768,10 @@ export class ProtoVenues {
         }
 
         const grid = el("div", "gd2 p3d-venues-grid");
+        this._gridEl = grid;
 
         STAKE_TIERS.forEach((tier, i) => {
             const need = this._need(tier);
-            if (this.filter !== "all" &&
-                    venueTier(i) !== this.filter) return;
             const wrap = el("div", "vcardw");
             const card = el("button",
                 `vcard cut p3d-vcard${tier.id === this.selectedId ? " on" : ""}`);
@@ -819,7 +861,7 @@ export class ProtoVenues {
                     "Winner gets"),
                 winAmt, chip);
             card.appendChild(moneyRow);
-            const ref = { tier, index: i, card, crowdDot,
+            const ref = { tier, index: i, card, wrap, crowdDot,
                 crowdText, winAmt, winText, chip, moneyRow };
             this._cardRefs.push(ref);
             this._paintCard(ref);
@@ -854,6 +896,7 @@ export class ProtoVenues {
             grid.appendChild(wrap);
         });
         body.appendChild(grid);
+        this._applyFilter(false);
     }
 
 }

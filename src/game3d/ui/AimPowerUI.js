@@ -287,12 +287,21 @@ const CSS = `
  #app .px.px.p3d-power{top:352px;bottom:auto;left:auto;right:calc((var(--s446-rail,clamp(54px,15dvw,64px)) - 22px)/2);width:28px;height:min(300px,calc(100dvh - 550px));min-height:110px}
  #app .px.px.p3d-power__label{top:332px;bottom:auto;left:auto;right:calc((var(--s446-rail,clamp(54px,15dvw,64px)) - 46px)/2);width:52px;min-width:0}
 }
+@media (orientation:portrait) and (max-height:700px){
+ #app .px.px.p3d-power{top:310px;height:calc(100dvh - 502px);min-height:56px}
+ #app .px.px.p3d-power__label{top:292px}
+}
 @media (orientation:landscape) and (max-height:700px){
  #app .px.px.p3d-power{top:auto;bottom:12px;left:396px;right:auto;width:calc(100dvw - 496px);min-width:90px;height:26px;min-height:26px;border-radius:13px}
  #app .px.px.p3d-power .p3d-power__track{inset:3px;border-radius:10px;background:repeating-linear-gradient(90deg,rgba(238,241,232,.10) 0,rgba(238,241,232,.10) 1px,transparent 1px,transparent 20%)}
  #app .px.px.p3d-power .p3d-power__fill{height:100%!important;width:calc(var(--p,0)*100%);background:linear-gradient(to right,#78B81C,#C6FF5A 55%,#F7D250 85%,#FF7A7A)}
  #app .px.px.p3d-power .p3d-power__grip{left:calc(var(--p,0)*(100% - 12px) + 1px);right:auto;top:50%;width:10px;height:34px;margin:-17px 0 0 0;border-radius:5px}
  #app .px.px.p3d-power__label{top:auto;bottom:44px;left:396px;right:auto;width:calc(100dvw - 496px);min-width:90px;text-align:left}
+}
+@media (orientation:landscape) and (max-height:700px) and (max-width:640px){
+ /* Step447B: meter shrinks clear of SHOOT (was power~shoot at 568) */
+ #app .px.px.p3d-power{left:392px;width:calc(100dvw - 484px);min-width:64px}
+ #app .px.px.p3d-power__label{left:392px;width:calc(100dvw - 484px);min-width:64px}
 }
 
 `;

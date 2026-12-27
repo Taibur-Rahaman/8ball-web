@@ -2412,7 +2412,8 @@ html,body{background:radial-gradient(90% 34% at 50% -4%,rgba(255,214,140,.11),rg
  #app .px.px.p3d-hud .p3d-sound{top:9px;left:auto;right:276px;width:34px;height:34px}
 }
 @media (orientation:landscape) and (max-height:700px) and (max-width:800px){
- #app .px.px.p3d-hud .p3d-sound{right:262px}
+ /* Step447B: sound sits between heading slot and shrunk card2 */
+ #app .px.px.p3d-hud .p3d-sound{right:224px}
 }
 ${TYPOGRAPHY_CSS}
 `;

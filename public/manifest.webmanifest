@@ -2,7 +2,7 @@
   "id": "/",
   "name": "8BALLX",
   "short_name": "8BALLX",
-  "description": "8BALLX public beta demo: real-player 1v1 8-ball pool, called pocket, and free practice against labelled MODEL opponents. Money play launching soon - deposits and payouts are off, demo balances have no cash value.",
+  "description": "8BALLX public beta demo: real-player 1v1 8-ball pool, called pocket, and free practice against the computer (Easy, Medium, Hard). Money play launching soon - deposits and payouts are off, demo balances have no cash value.",
   "lang": "en",
   "dir": "ltr",
   "start_url": "/?source=app",

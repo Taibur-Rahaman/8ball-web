@@ -872,21 +872,64 @@ export default class NotificationsView {
             return this._pending;
         }
         if (!this.client || typeof this.client.list !== "function") {
-            this._status("Couldn't reach the server. Try again.", "bad");
+            this._renderLoadError();
             return Promise.resolve({ ok: false });
         }
+        // Step447C cycle16: loading + error states like every
+        // sibling scope page (profile/friends/ranks/seasons).
+        // Before: a blank list while loading, and on error a
+        // status line with no RETRY and Mark-all-read still
+        // enabled over an empty list.
+        if (!this.notifications.length && this.listEl) {
+            this.listEl.replaceChildren(this._el(
+                "div", "emp p3d-notifications__empty",
+                "Loading notifications\u2026"));
+            this._renderDetail(null);
+        }
         this._pending = (async () => {
-            const result = await this.client.list();
-            if (!result || !result.ok) {
-                this._status("Couldn't reach the server. Try again.", "bad");
-                return result;
+            let result = null;
+            try {
+                result = await this.client.list();
+            } catch {
+                result = null;
             }
+            if (!result || !result.ok) {
+                this._renderLoadError();
+                return result || { ok: false };
+            }
+            this._status("", "");
             this._renderNotifications(result.notifications || []);
             return result;
         })().finally(() => {
             this._pending = null;
         });
         return this._pending;
+    }
+
+    _renderLoadError() {
+        this._status("Couldn't reach the server. Try again.", "bad");
+        if (this.markAllButton) {
+            this.markAllButton.disabled = true;
+        }
+        if (!this.listEl) {
+            return;
+        }
+        const emp = this._el("div", "emp");
+        this.retryButton = this._el(
+            "button", "b s l p3d-btn p3d-notifications__retry",
+            "RETRY");
+        this.retryButton.type = "button";
+        this.retryButton.addEventListener("click", () => {
+            this.refresh();
+        });
+        emp.append(
+            this._el("div", "h", "Couldn't load notifications"),
+            this._el("div",
+                "t m p3d-notifications__empty",
+                "Check your connection and try again."),
+            this.retryButton);
+        this.listEl.replaceChildren(emp);
+        this._renderDetail(null);
     }
 
     /** Mark one notification read. Tapping an unread row does this. */
