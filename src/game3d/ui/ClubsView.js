@@ -504,6 +504,17 @@ const CSS = `
   height:32px}
  .px.p3d-clubs .p3d-clubs__member-row .c{min-width:64px}
 }
+/* Step432C cycle6 (FinalClubsL): home cards compact in
+   landscape - MEMBERS was clipped at the card bottom,
+   member rows taller than design pitch. */
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-clubs .p3d-clubs__home-card,
+ .px.p3d-clubs .p3d-clubs__clash,
+ .px.p3d-clubs .p3d-clubs__members-card{padding:10px 12px;gap:7px}
+ .px.p3d-clubs .p3d-clubs__home-card .b{min-height:40px!important}
+ .px.p3d-clubs .p3d-clubs__members-card .p3d-clubs__member-row{min-height:46px;padding:4px 0}
+ .px.p3d-clubs .p3d-clubs__member-act{min-height:36px}
+}
 `;
 
 function ensureStyle(doc) {

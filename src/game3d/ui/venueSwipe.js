@@ -509,8 +509,11 @@ export const VENUE_SWIPE_CSS = `
  .px .px-layer[data-go="play-setup"] .vs-info{
   padding:44px 17px 12px;gap:2px}
  .px .px-layer[data-go="play-setup"] .vs-name{font-size:31px}
+ /* Step432A: 13px ellipsised "Downtown · Where every
+    legend star…" in the 216px landscape card; 11px fits
+    the full subtitle as drawn. */
  .px .px-layer[data-go="play-setup"] .vs-sub{
-  display:block;font-size:13px}
+  display:block;font-size:11px}
  .px .px-layer[data-go="play-setup"] .vs-arrow{bottom:auto;
   top:50%;transform:translateY(-50%);
   width:40px;min-width:40px;height:40px;min-height:40px}

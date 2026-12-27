@@ -398,6 +398,10 @@ const CSS = `
 .px.p3d-friends .p3d-friends__invite-link{flex:1 1 0;min-width:0;height:42px; /* Step431C: basis auto clipped SHARE */
  padding:0 12px;border-radius:11px;border:1px solid var(--ln);
  background:#070907;color:var(--tx);font-size:13px}
+/* Step432C FinalFriends art: crossed cues top-right */
+.px.p3d-friends .p3d-friends__invite{position:relative}
+.px.p3d-friends .p3d-friends__invite-art{position:absolute;top:10px;right:12px;line-height:0;pointer-events:none}
+.px.p3d-friends .p3d-friends__invite-words{padding-right:58px}
 .px.p3d-friends .p3d-friends__split{display:grid;grid-template-columns:1fr 1fr;
  gap:8px;margin:-2px 0 8px 48px}
 .px.p3d-friends .p3d-friends__split-btn{min-height:46px;border-radius:11px;
@@ -1261,7 +1265,39 @@ export default class FriendsView {
             el("span", "lb", "Invite a friend"),
             el("span", "t sm m",
                 "Your link brings friends straight into the app \u2014 joins count for you."));
-        invite.appendChild(inviteWords);
+        // Step432C (FinalFriendsP/L): crossed-cues + 8-ball
+        // art top-right of the invite card (was missing).
+        const inviteArt = el("span", "p3d-friends__invite-art");
+        inviteArt.setAttribute?.("aria-hidden", "true");
+        {
+            const ns = "http://www.w3.org/2000/svg";
+            const mk = (tag, attrs, text) => {
+                const node = this.doc.createElementNS
+                    ? this.doc.createElementNS(ns, tag)
+                    : el(tag, null, text);
+                for (const [k, v] of Object.entries(attrs)) {
+                    node.setAttribute?.(k, v);
+                }
+                if (text) node.textContent = text;
+                return node;
+            };
+            const svg = mk("svg", { viewBox: "0 0 64 64",
+                width: "52", height: "52", fill: "none" });
+            svg.append(
+                mk("path", { d: "M8 8 L52 52 M56 8 L12 52",
+                    stroke: "#C9A86A", "stroke-width": "3",
+                    "stroke-linecap": "round" }),
+                mk("circle", { cx: "32", cy: "32", r: "13",
+                    fill: "#101410", stroke: "#3A4A38",
+                    "stroke-width": "2" }),
+                mk("circle", { cx: "32", cy: "32", r: "7.5",
+                    fill: "#EEF1E8" }),
+                mk("text", { x: "32", y: "36",
+                    "text-anchor": "middle", "font-size": "10",
+                    "font-weight": "800", fill: "#101410" }, "8"));
+            inviteArt.appendChild(svg);
+        }
+        invite.append(inviteWords, inviteArt);
         const linkRow = el("div",
             "p3d-friends__invite-linkrow");
         {

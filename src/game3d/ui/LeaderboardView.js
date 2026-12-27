@@ -670,7 +670,15 @@ const CSS = `
 /* Step431C FinalRanksP/L: tabs sentence case as design (labels already are) */
 #app .px.p3d-board .tb button,#app .px.p3d-board .sg button{text-transform:none;letter-spacing:.01em}
 .px.p3d-board .p3d-board__youlabel{color:#a9b2a2}
-
+/* Step432C cycle6 (FinalRanksL): YOUR POSITION footer
+   compact in landscape (label inline left of the bar)
+   so more list rows show above it (was 3). */
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-board .p3d-board__youslot{display:flex;align-items:center;gap:12px;padding-top:4px;padding-bottom:6px}
+ .px.p3d-board .p3d-board__youlabel{margin:0;padding:0;flex:none}
+ .px.p3d-board .p3d-board__you{flex:1 1 auto;min-height:44px}
+ .px.p3d-board .p3d-board__league{padding:8px 14px}
+}
 `;
 
 function ensureStyle(doc) {

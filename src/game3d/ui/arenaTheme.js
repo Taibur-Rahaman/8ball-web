@@ -1967,8 +1967,8 @@ html,body{background:radial-gradient(90% 34% at 50% -4%,rgba(255,214,140,.11),rg
  #app .p3d-emote .p3d-emote__list{top:auto;bottom:0;left:0;right:auto}
 }
 /* ---- Claude spec 334: table rects, presets popup, SHOOT off table ---- */
-#app .px.p3d-english .p3d-english__presets{width:272px;max-width:calc(100vw - 24px);padding:6px;border-radius:14px;border:1px solid #283528;background:rgba(15,21,15,.96);box-shadow:0 14px 34px rgba(0,0,0,.55);opacity:0;pointer-events:none;transform:translateY(8px) scale(.97);transition:opacity .18s ease,transform .18s ease;z-index:70}
-#app .px.p3d-english--presets-open .p3d-english__presets{opacity:1;pointer-events:auto;transform:none}
+#app .px.p3d-english .p3d-english__presets{width:272px;max-width:calc(100vw - 24px);padding:6px;border-radius:14px;border:1px solid #283528;background:rgba(15,21,15,.96);box-shadow:0 14px 34px rgba(0,0,0,.55);opacity:0;visibility:hidden;pointer-events:none;transform:translateY(8px) scale(.97);transition:opacity .18s ease,transform .18s ease,visibility .18s;z-index:70}
+#app .px.p3d-english--presets-open .p3d-english__presets{opacity:1;visibility:visible;pointer-events:auto;transform:none}
 @media (orientation:portrait) and (max-width:700px){
  #app .px.p3d-hud .p3d-player{height:97px!important;row-gap:4px}
  #app .px.p3d-hud button.p3d-btn.p3d-hud__exit{top:calc(113px + env(safe-area-inset-top,0px))!important}

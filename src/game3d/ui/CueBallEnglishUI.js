@@ -334,6 +334,16 @@ export default class CueBallEnglishUI {
 
         this.root = document.createElement("div");
         this.root.className = "px p3d-english";
+        // Step432B cycle6 (Claude At-the-table a11y): spin is in
+        // the focus order with label "Cue ball spin". The disc
+        // had no role/label/tabindex, so keyboard focus fell
+        // through to the invisible preset buttons and Enter
+        // fired FOLLOW unseen. Button semantics + expanded
+        // state for the preset popup it toggles.
+        this.root.setAttribute?.("role", "button");
+        this.root.setAttribute?.("aria-label", "Cue ball spin");
+        this.root.setAttribute?.("aria-expanded", "false");
+        this.root.tabIndex = 0;
 
         this.ring = document.createElement("div");
         this.ring.className = "p3d-english__ring";
@@ -390,7 +400,7 @@ export default class CueBallEnglishUI {
                 }
 
                 this.setPreset(x, y);
-                this.root.classList.remove("p3d-english--presets-open");
+                this._setPresetsOpen(false);
 
             });
 
@@ -423,6 +433,8 @@ export default class CueBallEnglishUI {
         this.pointerId = null;
 
         this._onDown = this._onDown.bind(this);
+        this._onKey = this._onKey.bind(this);
+        this.root.addEventListener("keydown", this._onKey);
         this._onMove = this._onMove.bind(this);
         this._onUp = this._onUp.bind(this);
 
@@ -517,9 +529,45 @@ export default class CueBallEnglishUI {
         }
 
         this.root.classList.remove("p3d-english--active");
+        this._setPresetsOpen(false);
 
         this._render();
 
+    }
+
+    _setPresetsOpen(open) {
+        this.root.classList.toggle(
+            "p3d-english--presets-open", Boolean(open));
+        this.root.setAttribute?.(
+            "aria-expanded", open ? "true" : "false");
+    }
+
+    // Keyboard path (Step432B): Enter/Space toggles presets,
+    // arrows nudge the tip a quarter-disc (same clamp/emit as
+    // drag via setPreset), Escape closes presets without
+    // reaching the HUD Escape -> exit-sheet listener.
+    _onKey(event) {
+        if (!this._usable || !event) return;
+        const key = event.key;
+        const step = 0.25;
+        const moves = {
+            ArrowUp: [0, step], ArrowDown: [0, -step],
+            ArrowLeft: [-step, 0], ArrowRight: [step, 0]
+        };
+        if (key === "Enter" || key === " ") {
+            event.preventDefault?.();
+            this._setPresetsOpen(!this.root.classList.contains(
+                "p3d-english--presets-open"));
+        } else if (moves[key]) {
+            event.preventDefault?.();
+            const [dx, dy] = moves[key];
+            this.setPreset(this.x + dx, this.y + dy);
+        } else if (key === "Escape" && this.root.classList.contains(
+            "p3d-english--presets-open")) {
+            event.preventDefault?.();
+            event.stopPropagation?.();
+            this._setPresetsOpen(false);
+        }
     }
 
     /**
@@ -790,7 +838,8 @@ export default class CueBallEnglishUI {
         if (event && typeof event.clientX === "number" &&
             Math.hypot(event.clientX - (this._downX ?? event.clientX),
                 event.clientY - (this._downY ?? event.clientY)) < 6) {
-            this.root.classList.toggle("p3d-english--presets-open");
+            this._setPresetsOpen(!this.root.classList.contains(
+                "p3d-english--presets-open"));
         }
 
         // The offset stays where it was put. Letting go of the tip
@@ -806,6 +855,7 @@ export default class CueBallEnglishUI {
         }
 
         this.root.removeEventListener("pointerdown", this._onDown);
+        this.root.removeEventListener("keydown", this._onKey);
 
         if (typeof window !== "undefined") {
             window.removeEventListener("pointermove", this._onMove);

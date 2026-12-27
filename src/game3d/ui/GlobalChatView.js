@@ -385,7 +385,16 @@ button.p3d-chat__name {
 .px.p3d-chat .p3d-chat__gate{padding:2px 2px 0}
 .px.p3d-chat .p3d-chat__compose{align-items:center;gap:10px}
 .px.p3d-chat .p3d-chat__input{border-radius:14px}
-
+/* Step432C cycle6 (FinalChatL): plane centred in the
+   round send; landscape strip+gate compact so 2+
+   messages show above the composer (was ~1). */
+.px.p3d-chat .p3d-chat__send-plane{display:grid;place-items:center;line-height:0}
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-chat .p3d-chat__strip{padding:8px 12px}
+ .px.p3d-chat .p3d-chat__gate{padding-top:0}
+ .px.p3d-chat .p3d-chat__list{gap:8px}
+ .px.p3d-chat .p3d-chat__hint{padding-top:0}
+}
 `;
 
 function ensureStyle(doc) {
@@ -709,7 +718,30 @@ export default class GlobalChatView {
         });
         this.sendButton = el("button",
             "b l p3d-btn p3d-chat__send");
-        this.sendButton.append(el("span", null, "\u27A4"),
+        // Step432C (FinalChatP/L): paper-plane SVG; the
+        // U+27A4 glyph rendered as a plain triangle.
+        const plane = el("span", "p3d-chat__send-plane");
+        {
+            const ns = "http://www.w3.org/2000/svg";
+            const mk = (tag, attrs) => {
+                const node = this.doc.createElementNS
+                    ? this.doc.createElementNS(ns, tag)
+                    : el(tag, null);
+                for (const [k, v] of Object.entries(attrs)) {
+                    node.setAttribute?.(k, v);
+                }
+                return node;
+            };
+            const svg = mk("svg", { viewBox: "0 0 24 24",
+                width: "20", height: "20", fill: "none",
+                stroke: "currentColor", "stroke-width": "2",
+                "stroke-linejoin": "round",
+                "aria-hidden": "true" });
+            svg.append(mk("path", { d: "M21 3L10 14" }),
+                mk("path", { d: "M21 3l-7 18-4-7-7-4z" }));
+            plane.appendChild(svg);
+        }
+        this.sendButton.append(plane,
             el("span", "p3d-chat__send-sr", "SEND"));
         this.sendButton.type = "button";
         this.sendButton.setAttribute?.("aria-label", "Send");

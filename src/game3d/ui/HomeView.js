@@ -1217,7 +1217,9 @@ const FH_CSS = `
  clip-path:polygon(calc(var(--u)*.6) 0,100% 0,calc(100% - calc(var(--u)*.6)) 100%,0 100%)}
 .fh .fh-h1{margin:calc(var(--u)*.7) 0 calc(var(--u)*.4);font-size:calc(var(--u)*3.6)}
 .fh .fh-entry{font-size:calc(var(--u)*1.2);gap:calc(var(--u)*.5)}
-.fh .fh-entry .fh-elab{font-size:calc(var(--u)*.83)}
+/* Step432A: landscape ENTRY FROM computed 8.9px, below
+   the 10.5-11px label token; 1.0u lands ~10.8px. */
+.fh .fh-entry .fh-elab{font-size:calc(var(--u)*1.0)}
 .fh .fh-entry .fh-eamt{font-size:calc(var(--u)*1.5)}
 .fh .fh-hero-sub{margin-top:calc(var(--u)*.2);font-size:calc(var(--u)*1.15);max-width:calc(var(--u)*13.9)}
 .fh .fh-playnow{width:calc(var(--u)*19.6);align-self:flex-start;min-height:calc(var(--u)*4.4);

@@ -224,10 +224,11 @@ const CSS = `
         grid-column:1 / -1; }
 }
 @media (orientation:landscape) and (max-height:560px) {
-    /* Step421C1: 3 columns so ANSWER/ACCEPT rows are
-       never clipped under the tab bar. */
+    /* Step432C cycle6 (FinalNotificationsL): design is
+       TWO columns; the list scrolls clear of the dock
+       (Step421C1 padding), so 3-col squeeze is gone. */
     .px.p3d-notifications .p3d-notifications__list {
-        grid-template-columns:repeat(3,minmax(0,1fr)); }
+        grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
 /* Step341 Notifications: task page (no tab bar in main3d),
    r16 rows, entrance + press, reduced-motion off. */

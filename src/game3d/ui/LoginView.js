@@ -571,6 +571,12 @@ const CSS = `
     letter-spacing: 0;
     color: #a9b2a2;
 }
+/* Step432A: Claude auth labels are sentence case
+   ("Username · shown to other players"), not the uppercase
+   eyebrow token; uppercase also ellipsised the username
+   label in landscape. Straight, ls 0, both orientations. */
+#app .px.p3d-login .p3d-field__label {
+    text-transform: none; letter-spacing: 0; }
 .px.p3d-login .p3d-field__control { position: relative; display: flex; }
 .px.p3d-login .p3d-login__input {
     width: 100%;
@@ -835,8 +841,8 @@ const CSS = `
     }
     .px.p3d-login.p3d-login--register .p3d-field { gap: 4px; }
     .px.p3d-login.p3d-login--register .p3d-field__label {
-        font-size: 12px; white-space: nowrap;
-        overflow: hidden; text-overflow: ellipsis; }
+        font-size: 12px; white-space: normal;
+        overflow: visible; text-overflow: clip; }
     .px.p3d-login.p3d-login--register .p3d-login__input {
         height: 42px; min-height: 42px; }
     .px.p3d-login.p3d-login--register
