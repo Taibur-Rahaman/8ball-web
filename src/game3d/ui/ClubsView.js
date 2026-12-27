@@ -1859,12 +1859,27 @@ export default class ClubsView {
         }
 
         if (this.state === "error" || !this.ws5Client) {
+            // Step449C cycle17: retry in place, like every
+            // sibling scope page (Seasons Step447C) - "try
+            // again from the lobby" was a dead end here.
             const emp = el("div", "emp");
             emp.append(el("div", "h", "Clubs unavailable"),
                 el("div", "t m p3d-clubs__line",
-                    "Clubs could not be loaded. Try again " +
-                    "from the lobby."));
+                    "Clubs could not be loaded. " +
+                    "Check your connection and try again."));
+            this.retryButton = el("button",
+                "b s l p3d-btn p3d-clubs__retry", "RETRY");
+            this.retryButton.type = "button";
+            this.retryButton.addEventListener("click", () => {
+                this._retryFocus = true;
+                this.refresh();
+            });
+            emp.appendChild(this.retryButton);
             this.bodyEl.appendChild(emp);
+            if (this._retryFocus) {
+                this._retryFocus = false;
+                this.retryButton.focus?.();
+            }
             return;
         }
 

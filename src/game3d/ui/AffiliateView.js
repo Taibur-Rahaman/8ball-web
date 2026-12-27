@@ -150,10 +150,22 @@ const CSS = `
 .px.p3d-affiliate .p3d-affiliate__row {
     border-bottom: 1px solid rgba(237,239,232,0.16);
 }
+/* Step449E cycle17: subheadings straight Barlow per font
+   rule (was condensed display 22/800, like a second title). */
 .px.p3d-affiliate .p3d-affiliate__subtitle {
-    font: 800 22px/1 "Barlow Condensed", sans-serif;
-    text-transform: uppercase; letter-spacing: 0.03em;
+    font: 700 15px/1.2 "Barlow", sans-serif; font-style: normal;
+    text-transform: uppercase; letter-spacing: 0.04em;
+    margin: 14px 0 8px;
 }
+/* Step449E: back row - affiliate was the only docked page
+   with no back/exit (Sir 27 Dec missing-back QA). */
+.p3d-affiliate__head { display:flex; align-items:center; gap:12px; }
+.px.p3d-affiliate .p3d-affiliate__back { flex:0 0 auto;
+    width:44px; height:44px; min-width:44px; min-height:44px;
+    border-radius:12px; border:1px solid rgba(237,239,232,0.28);
+    background:rgba(237,239,232,0.08); color:#EDEFE8;
+    font:700 26px/1 "Barlow", sans-serif; cursor:pointer;
+    display:grid; place-items:center; padding:0 0 3px; }
 `;
 
 function ensureStyle(doc) {
@@ -198,13 +210,15 @@ export default class AffiliateView {
             origin = (typeof window !== "undefined" &&
                 window.location ? window.location.origin : ""),
             navigator: nav = (typeof navigator !== "undefined"
-                ? navigator : null)
+                ? navigator : null),
+            onBack = null
         } = options;
 
         this.affiliateClient = affiliateClient;
         this.doc = doc;
         this.origin = origin;
         this.nav = nav;
+        this.onBack = onBack;
         this.stats = null;
         this.state = "idle";
         this.message = "";
@@ -342,8 +356,18 @@ export default class AffiliateView {
         }
 
         this.element.replaceChildren();
-        this.element.appendChild(
+        const head = this._el("div", "p3d-affiliate__head");
+        if (typeof this.onBack === "function") {
+            const back = this._el(
+                "button", "p3d-affiliate__back", "\u2039");
+            back.type = "button";
+            back.setAttribute?.("aria-label", "Back");
+            back.addEventListener("click", () => this.onBack());
+            head.appendChild(back);
+        }
+        head.appendChild(
             this._el("h3", "p3d-affiliate__title", "Invite friends"));
+        this.element.appendChild(head);
         this.element.appendChild(this._el(
             "p", "p3d-affiliate__note",
             "Share your code or link. Friends who join with it " +

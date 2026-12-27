@@ -872,10 +872,15 @@ export default class TournamentDetailView {
      * the lobby/dialog.
      */
     get entrySoon() {
+        // Step449D cycle17: fail closed - unknown rails
+        // (null, boot read pending/failed) are deposits
+        // OFF, like the lobby (Step444A). Was: null rails
+        // rendered bright JOIN KNOCKOUT enabled, opening
+        // the equally ungated join dialog.
         return Boolean(this.tournament &&
             this.tournament.entryFeeUnits) &&
-            Boolean(this.moneyRails) &&
-            this.moneyRails.depositsEnabled !== true;
+            !(this.moneyRails &&
+            this.moneyRails.depositsEnabled === true);
     }
 
     _paintBalance() {

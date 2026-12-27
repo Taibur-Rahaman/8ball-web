@@ -1778,6 +1778,71 @@ const CSS = `
  #app .px.px.p3d-hud .p3d-player__row{grid-column:3!important;grid-row:2!important}
  #app .px.px.p3d-hud .p3d-player:last-child .p3d-player__row{grid-column:1!important}
 }
+
+/* ---- Step449B cycle17 BOARD DESIGN EXACT: Sir still saw divided
+   design, empty sides, big sidebars, shrunk table, cards under
+   header misaligned. No app chrome (spec: no header); whose-move
+   heading restored top-centre on the SAME baseline as aligned
+   compact cards; reserves P138/56/52/6 L52/4/56 so board is
+   maximum; sidebar surfaces fill the aspect gutter to the edge
+   (controls centred in them, never over board). */
+:root{--s448-rail:50px;--s448-col:50px;--s448-tablew:min(calc(100dvw - 112px),calc((100dvh - 56px)*1.8));--s448-colx:max(0px,calc((100dvw - var(--s448-tablew))/2 - 56px))}
+@media (orientation:portrait){
+ #app .px.px.p3d-hud .p3d-hud__players{top:6px!important;left:6px!important;right:6px!important}
+ #app .px.px.p3d-hud .p3d-player{height:84px!important;padding:7px 10px!important;grid-template-rows:18px 14px 14px 21px!important}
+ #app .px.px.p3d-hud .p3d-player__avatar{width:38px!important;height:38px!important}
+ #app .px.px.p3d-hud .p3d-chip{width:18px!important;height:18px!important;flex-basis:18px!important}
+ #app .px.px.p3d-hud .p3d-hud__match-line{display:flex!important;position:absolute;top:98px;left:84px;right:134px;height:34px;align-items:center;justify-content:center;text-align:center;font:italic 800 16px/1.05 "Barlow Condensed",sans-serif;letter-spacing:.05em;color:#EEF1E8;text-transform:uppercase;white-space:nowrap;overflow:hidden}
+ #app .px.px.p3d-hud button.p3d-btn.p3d-hud__exit{top:96px!important;left:6px!important;width:70px!important;min-width:70px!important;height:38px!important;min-height:38px!important}
+ #app .px.px.p3d-hud .p3d-hud__rotate{top:96px!important;right:50px!important;width:38px!important;height:38px!important}
+ #app .px.px.p3d-hud .p3d-hud__phrases{top:96px!important;right:6px!important;width:38px!important;height:38px!important}
+ #app .px.px.p3d-hud .p3d-hud__prize{top:138px!important;right:3px!important;width:50px!important;height:46px!important}
+ #app .px.px.p3d-hud .p3d-strip{bottom:6px!important;left:6px!important;right:62px!important;height:44px!important}
+ #app .px.px.p3d-hud .p3d-spectator{left:6px!important;right:62px!important;bottom:6px!important}
+ #app .px.px.p3d-hud::after{content:"";position:absolute;top:138px;bottom:0;right:0;width:56px;background:linear-gradient(180deg,rgba(22,31,22,.72),rgba(13,18,13,.72));border-left:1px solid #283528;pointer-events:none;z-index:0}
+}
+@media (orientation:portrait) and (max-height:700px){
+ #app .px.px.p3d-hud .p3d-player{height:76px!important}
+ #app .px.px.p3d-hud .p3d-hud__match-line{top:88px;left:80px;right:124px;height:32px;font-size:14px}
+ #app .px.px.p3d-hud button.p3d-btn.p3d-hud__exit{top:86px!important;height:34px!important;min-height:34px!important}
+ #app .px.px.p3d-hud .p3d-hud__rotate,#app .px.px.p3d-hud .p3d-hud__phrases{top:86px!important;width:34px!important;height:34px!important}
+ #app .px.px.p3d-hud .p3d-hud__rotate{right:46px!important}
+ #app .px.px.p3d-hud .p3d-hud__prize{top:124px!important;height:42px!important}
+ #app .px.px.p3d-hud .p3d-strip{height:40px!important}
+ #app .px.px.p3d-hud::after{top:124px}
+}
+@media (orientation:landscape) and (max-height:700px){
+ #app .px.px.p3d-hud .p3d-hud__players{top:5px!important;left:6px!important;right:6px!important}
+ #app .px.px.p3d-hud .p3d-player{flex:0 1 248px!important;max-width:248px!important;height:42px!important}
+ #app .px.px.p3d-hud .p3d-hud__match-line{display:flex!important;position:absolute;top:5px;left:262px;right:262px;height:42px;align-items:center;justify-content:center;text-align:center;font:italic 800 17px/1.05 "Barlow Condensed",sans-serif;letter-spacing:.05em;color:#EEF1E8;text-transform:uppercase;white-space:nowrap;overflow:hidden}
+ #app .px.px.p3d-hud button.p3d-btn.p3d-hud__exit{top:52px!important;left:calc(var(--s448-colx) + 3px)!important;width:50px!important;min-width:50px!important;height:36px!important;min-height:36px!important}
+ #app .px.px.p3d-hud .p3d-hud__rotate{top:94px!important;left:calc(var(--s448-colx) + 6px)!important;width:44px!important;height:36px!important}
+ #app .px.px.p3d-hud .p3d-hud__phrases{bottom:4px!important;left:calc(var(--s448-colx) + 6px)!important;width:44px!important;height:36px!important}
+ #app .px.px.p3d-hud .p3d-hud__prize{top:52px!important;right:calc(var(--s448-colx) + 3px)!important;width:50px!important;height:46px!important}
+ #app .px.px.p3d-hud::before,#app .px.px.p3d-hud::after{content:"";position:absolute;top:52px;bottom:0;width:calc(var(--s448-colx) + 56px);background:linear-gradient(180deg,rgba(22,31,22,.72),rgba(13,18,13,.72));pointer-events:none;z-index:0}
+ #app .px.px.p3d-hud::before{left:0;border-right:1px solid #283528}
+ #app .px.px.p3d-hud::after{right:0;border-left:1px solid #283528}
+}
+@media (orientation:landscape) and (max-height:700px) and (max-width:800px){
+ #app .px.px.p3d-hud .p3d-player{flex-basis:232px!important;max-width:232px!important}
+ #app .px.px.p3d-hud .p3d-hud__match-line{left:246px;right:246px;font-size:15px}
+}
+@media (orientation:landscape) and (max-height:700px) and (max-width:640px){
+ #app .px.px.p3d-hud .p3d-player{flex-basis:196px!important;max-width:196px!important}
+ #app .px.px.p3d-hud .p3d-hud__match-line{left:206px;right:206px;font-size:13px}
+}
+
+
+/* Step449B portrait strip sits 6px under the board (no dead gap). */
+@media (orientation:portrait){
+ :root{--s449-bh:min(calc((100dvw - 62px)*1.8),calc(100dvh - 190px))}
+ #app .px.px.p3d-hud .p3d-strip{top:calc(138px + (100dvh - 190px - var(--s449-bh))/2 + var(--s449-bh) + 6px)!important;bottom:auto!important}
+}
+@media (orientation:portrait) and (max-height:700px){
+ :root{--s449-bh:min(calc((100dvw - 62px)*1.8),calc(100dvh - 172px))}
+ #app .px.px.p3d-hud .p3d-strip{top:calc(124px + (100dvh - 172px - var(--s449-bh))/2 + var(--s449-bh) + 6px)!important}
+}
+
 `;
 
 // How long a shot banner stays up.

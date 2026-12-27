@@ -17,17 +17,16 @@ const hud = read("../GameplayHUD.js"), power = read("../AimPowerUI.js"),
     shoot = read("../ShootButton.js"), emote = read("../EmoteBar.js"),
     arena = read("../arenaTheme.js"), pool = read("../../core/Pool3D.js");
 
-check("portrait insets design", PORTRAIT_INSETS.top === 156 &&
-    PORTRAIT_INSETS.right === 58 && PORTRAIT_INSETS.bottom === 58 &&
-    PORTRAIT_INSETS.left === 8);
-check("landscape slim columns", LANDSCAPE_COLUMN === 62 &&
-    LANDSCAPE_TOP === 56 && LANDSCAPE_BOTTOM === 6);
+check("portrait insets design", PORTRAIT_INSETS.top === 138 &&
+    PORTRAIT_INSETS.right === 56 && PORTRAIT_INSETS.bottom === 52 &&
+    PORTRAIT_INSETS.left === 6);
+check("landscape slim columns", LANDSCAPE_COLUMN === 56 &&
+    LANDSCAPE_TOP === 52 && LANDSCAPE_BOTTOM === 4);
 check("short portrait compresses",
-    hudSafeArea(360, 700).top === 140 &&
-    hudSafeArea(360, 700).bottom === 54);
-check("heading removed P+L",
-    (hud.match(/p3d-hud__match-line\{display:none!important\}/g) || [])
-        .length >= 2);
+    hudSafeArea(360, 700).top === 124 &&
+    hudSafeArea(360, 700).bottom === 48);
+check("heading whose-move top P+L (Step449B)",
+    hud.includes("Step449B cycle17") && hud.includes("top:98px;left:84px") && hud.includes("top:5px;left:262px"));
 check("design cards P94 L44 radius14/24",
     hud.includes("height:94px!important") &&
     hud.includes("height:44px!important") &&
@@ -68,36 +67,36 @@ const overlap = (a, b) => Math.max(0,
 for (const [w, h] of [[420, 912], [390, 844], [360, 740], [320, 568]]) {
     const b = board(w, h), short = h <= 700;
     const items = {
-        cards: rect(8, short ? 6 : 8, w - 16, short ? 84 : 94),
-        row2: rect(8, short ? 96 : 108, w - 16, short ? 36 : 40),
-        prize: rect(w - 58, short ? 140 : 156, 52, 50),
-        spin: rect(w - 55, short ? 192 : 214, 46, 46),
-        power: rect(w - 46, short ? 258 : 296, 28,
-            Math.max(56, h - (short ? 418 : 476))),
-        fine: rect(w - 54, h - (short ? 58 : 64) - (short ? 84 : 92),
-            44, short ? 84 : 92),
-        strip: rect(8, h - (short ? 50 : 56), w - 76, short ? 44 : 48),
-        shoot: rect(w - 60, h - (short ? 50 : 56), 52, short ? 44 : 48)
+        cards: rect(6, 6, w - 12, short ? 76 : 84),
+        row2: rect(6, short ? 86 : 96, w - 12, short ? 34 : 38),
+        prize: rect(w - 53, short ? 124 : 138, 50, short ? 42 : 46),
+        spin: rect(w - 51, short ? 172 : 190, 46, 46),
+        power: rect(w - 42, short ? 246 : 272, 28,
+            Math.max(56, h - (short ? 402 : 434))),
+        fine: rect(w - 50, h - (short ? 52 : 58) - (short ? 80 : 88),
+            44, short ? 80 : 88),
+        strip: rect(6, b.bottom + 6, w - 68, short ? 40 : 44),
+        shoot: rect(w - 56, b.bottom + 6, 50, short ? 40 : 44)
     };
     const bad = Object.entries(items)
         .filter(([, r]) => overlap(r, b) > 0).map(([k]) => k);
     check(`P${w}x${h} board ${Math.round(b.w)}x${Math.round(b.h)} ` +
-        `no overlap, rail52`, bad.length === 0, bad.join(","));
+        `no overlap, rail50`, bad.length === 0, bad.join(","));
     check(`P${w} board fills band limiting axis`,
         Math.abs(b.w - b.fw) < 1 || Math.abs(b.h - b.fh) < 1);
 }
 for (const [w, h] of [[912, 420], [844, 390], [740, 360], [568, 320]]) {
     const b = board(w, h);
-    const colx = Math.max(6, (w - Math.min(w - 124, (h - 62) * 1.8)) / 2 - 62);
+    const colx = Math.max(0, (w - Math.min(w - 112, (h - 56) * 1.8)) / 2 - 56);
     const items = {
-        cards: rect(8, 6, w - 16, 44),
-        exit: rect(colx, 56, 56, 38), rotate: rect(colx + 6, 100, 44, 38),
-        spin: rect(colx + 5, 146, 46, 46),
-        fine: rect(colx + 6, h - 148, 44, 84),
-        chat: rect(colx + 6, h - 44, 44, 38),
-        prize: rect(w - colx - 56, 56, 56, 50),
-        power: rect(w - colx - 42, 130, 28, h - 186),
-        shoot: rect(w - colx - 56, h - 48, 56, 42)
+        cards: rect(6, 5, w - 12, 42),
+        exit: rect(colx + 3, 52, 50, 36), rotate: rect(colx + 6, 94, 44, 36),
+        spin: rect(colx + 5, 136, 46, 46),
+        fine: rect(colx + 6, h - 132, 44, 80),
+        chat: rect(colx + 6, h - 40, 44, 36),
+        prize: rect(w - colx - 53, 52, 50, 46),
+        power: rect(w - colx - 42, 120, 28, h - 172),
+        shoot: rect(w - colx - 53, h - 44, 50, 40)
     };
     const bad = Object.entries(items)
         .filter(([, r]) => overlap(r, b) > 0).map(([k]) => k);

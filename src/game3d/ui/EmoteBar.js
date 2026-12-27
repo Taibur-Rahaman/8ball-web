@@ -233,6 +233,22 @@ const CSS = `
 @media (orientation:landscape) and (max-height:700px) and (max-width:640px){
  #app .p3d-emote__bubble.p3d-emote__bubble{width:104px;max-width:104px}
 }
+
+/* Step449B chat: presets+emoji only, no typing; bubble transient
+   over heading slot, list clear of board edge. */
+@media (orientation:portrait){
+ #app .p3d-emote.p3d-emote{top:96px;right:6px;width:38px;height:38px}
+ #app .p3d-emote__bubble.p3d-emote__bubble{top:98px;left:84px;right:134px;height:34px}
+}
+@media (orientation:portrait) and (max-height:700px){
+ #app .p3d-emote.p3d-emote{top:86px;width:34px;height:34px}
+ #app .p3d-emote__bubble.p3d-emote__bubble{top:87px;left:80px;right:124px}
+}
+@media (orientation:landscape) and (max-height:700px){
+ #app .p3d-emote.p3d-emote{bottom:4px;left:calc(var(--s448-colx,6px) + 6px);width:44px;height:36px}
+ #app .p3d-emote__bubble.p3d-emote__bubble{top:11px}
+}
+
 `;
 
 const SVG = "http://www.w3.org/2000/svg";

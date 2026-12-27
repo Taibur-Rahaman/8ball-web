@@ -134,6 +134,24 @@ const CSS = `
  #app .p3d-fineaim.p3d-fineaim .p3d-fineaim__btn{width:44px;flex:1 1 0;min-height:0}
  #app .p3d-fineaim.p3d-fineaim::before{top:auto;bottom:-16px;left:50%;transform:translateX(-50%)}
 }
+
+/* Step449B fine aim foot of rail/column, clear of strip/chat. */
+@media (orientation:portrait){
+ #app .p3d-fineaim.p3d-fineaim{bottom:58px;right:6px;width:44px;height:88px}
+}
+@media (orientation:portrait) and (max-height:700px){
+ #app .p3d-fineaim.p3d-fineaim{bottom:52px;height:80px}
+}
+@media (orientation:landscape) and (max-height:700px){
+ #app .p3d-fineaim.p3d-fineaim{bottom:46px;left:calc(var(--s448-colx,6px) + 6px);height:80px}
+}
+
+
+@media (orientation:landscape) and (max-height:700px){
+ #app .p3d-fineaim.p3d-fineaim{bottom:52px}
+ #app .p3d-fineaim.p3d-fineaim::before{top:-16px;bottom:auto}
+}
+
 `;
 
 function ensureStyle(doc) {

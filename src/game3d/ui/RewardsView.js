@@ -665,9 +665,28 @@ export default class RewardsView {
         }
 
         if (this.state === "error" || !this.me) {
+            // Step449C cycle17: retry in place, like every
+            // sibling scope page (Seasons Step447C) - "try
+            // again from your profile" was a dead end here.
+            // _retryFocus restores RETRY focus when the
+            // reload fails again (loading render in between
+            // drops it to BODY - probe-verified).
             this.element.appendChild(this._el(
                 "p", "p3d-rewards__empty",
-                "Rewards could not be loaded. Try again from your profile."));
+                "Rewards could not be loaded. " +
+                "Check your connection and try again."));
+            this.retryButton = this._el("button",
+                "b s l p3d-btn p3d-rewards__retry", "RETRY");
+            this.retryButton.type = "button";
+            this.retryButton.addEventListener("click", () => {
+                this._retryFocus = true;
+                this.refresh();
+            });
+            this.element.appendChild(this.retryButton);
+            if (this._retryFocus) {
+                this._retryFocus = false;
+                this.retryButton.focus?.();
+            }
             return;
         }
 

@@ -698,6 +698,22 @@ export const VENUE_SWIPE_CSS = `
  .px .px-layer[data-go="play-setup"] .vs-arrow--next{
   left:calc(50% + 118px);right:auto}
 }
+/* Step449A cycle17: landscape head is a fixed 318px column;
+   back42+gap12+KNOCKOUT title190+ALL VENUES97 overflowed it,
+   so the title's last letter painted under ALL VENUES (1v1
+   title only just fit). Compact the row, keep title 24px
+   italic BC800. Dots tap height 24 -> 36, arrows re-centred
+   on the track (bottom -60 -> -54). */
+@media (orientation:landscape) and (max-height:560px){
+ .px .px-layer[data-go="play-setup"] .p3d-table-head{gap:8px}
+ .px .px-layer[data-go="play-setup"] .p3d-table-back{
+  width:38px;height:38px;min-width:38px;min-height:38px}
+ .px .px-layer[data-go="play-setup"] .p3d-table-head .h::after{
+  letter-spacing:-.01em}
+ .px .px-layer[data-go="play-setup"] .p3d-table-all{
+  height:36px;padding:0 8px;font-size:11px;letter-spacing:.03em}
+ .px .px-layer[data-go="play-setup"] .vs-dot{height:36px}
+ .px .px-layer[data-go="play-setup"] .vs-arrow{bottom:-54px}}
 @media (prefers-reduced-motion:reduce){
  .px .px-layer[data-go="play-setup"] .p3d-table-players .sg button,
  .px .px-layer[data-go="play-setup"] .p3d-table-mode,

@@ -1143,7 +1143,7 @@ export default class SettingsView {
                     this.mutedCount]
             ], "p3d-settings__sec-account"));
             body.appendChild(trustCard("More", [
-                ["blocked", "Play for USDT",
+                ["blocked", "Paid play paused",
                     "Why paid play is paused"],
                 ["streak-goals", "Streak and goals",
                     "Day streak and this week's goals"],

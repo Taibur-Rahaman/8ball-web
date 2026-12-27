@@ -72,8 +72,10 @@
 // Step448 (Sir 27 Dec 23:12, Claude FinalMatch exact): design
 // cards 94 + row2 40 above, hint/SHOOT strip 48 below, slim
 // 52px rail right. Short portrait compresses cards/row.
-export const PORTRAIT_INSETS = Object.freeze({ top: 156, right: 58, bottom: 58, left: 8 });
-export const portraitRailReserve = (width) => 58;
+// Step449B (cycle17, Sir: divided/empty sides, table shrunk):
+// compact aligned cards + heading in row2, 50px rail, board max.
+export const PORTRAIT_INSETS = Object.freeze({ top: 138, right: 56, bottom: 52, left: 6 });
+export const portraitRailReserve = (width) => 56;
 
 /**
  * Sideways on a phone: the screen is this tall or less (the same
@@ -89,9 +91,9 @@ export const LANDSCAPE_PHONE_HEIGHT = 520;
 // Step448: slim 56px side columns hugging the table (design
 // columns, compressed), cards row above, no bottom panel eating
 // board height - table maximum, gutters only what aspect leaves.
-export const LANDSCAPE_COLUMN = 62;
-export const LANDSCAPE_TOP = 56;
-export const LANDSCAPE_BOTTOM = 6;
+export const LANDSCAPE_COLUMN = 56;
+export const LANDSCAPE_TOP = 52;
+export const LANDSCAPE_BOTTOM = 4;
 
 /** Step427A: how much of each device inset may move the table. */
 export const DEVICE_INSET_BUDGET = Object.freeze({
@@ -152,10 +154,10 @@ export function hudSafeArea(width, height, device = {},
     // presentation CSS (camera/presentationOrientation.js).
     if (forcedOrientation === "landscape" && height > width) {
         return {
-            top: 56 + extraTop,
-            right: 62 + extraRight,
-            bottom: 6 + extraBottom,
-            left: 62 + extraLeft,
+            top: 52 + extraTop,
+            right: 56 + extraRight,
+            bottom: 4 + extraBottom,
+            left: 56 + extraLeft,
             alignX: 0.5,
             alignY: 0.5,
             tight: true
@@ -182,9 +184,9 @@ export function hudSafeArea(width, height, device = {},
     if (height > width) {
         const short = height <= 700;
         return {
-            top: (short ? 140 : PORTRAIT_INSETS.top) + extraTop,
+            top: (short ? 124 : PORTRAIT_INSETS.top) + extraTop,
             right: portraitRailReserve(width) + extraRight,
-            bottom: (short ? 54 : PORTRAIT_INSETS.bottom) + extraBottom,
+            bottom: (short ? 48 : PORTRAIT_INSETS.bottom) + extraBottom,
             left: PORTRAIT_INSETS.left + extraLeft,
             // With device insets any leftover slack is split
             // both sides instead of dumped on the right

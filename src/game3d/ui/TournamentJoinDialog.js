@@ -580,8 +580,14 @@ export default class TournamentJoinDialog {
      * unknown rails (not read yet) mirror the lobby.
      */
     get entrySoon() {
-        return this.feeUnits > 0 && this.moneyRails &&
-            this.moneyRails.depositsEnabled !== true;
+        // Step449D cycle17: fail closed - unknown rails
+        // (null, boot read pending/failed) are deposits
+        // OFF, like the lobby (Step444A). Was: null rails
+        // rendered bright JOIN \u00b7 HOLD enabled and
+        // confirm() registered the paid entry.
+        return this.feeUnits > 0 &&
+            !(this.moneyRails &&
+            this.moneyRails.depositsEnabled === true);
     }
 
     /** The entry fee in smallest units, as the server stated it. */
@@ -1154,7 +1160,11 @@ export default class TournamentJoinDialog {
                     ? " p3d-tjoin__btn--disabled" : ""),
             this.submitting ? "JOINING…"
                 : this.entrySoon ? "JOIN · SOON"
-                : `JOIN · HOLD ${formatUsdt(this.feeUnits)}`
+                : this.feeUnits > 0
+                    ? `JOIN · HOLD ${formatUsdt(this.feeUnits)}`
+                    // Step449D: free bracket holds nothing -
+                    // lobby reads JOIN \u00b7 FREE, not HOLD 0.
+                    : "JOIN · FREE"
         );
 
         this.confirmButton.type = "button";

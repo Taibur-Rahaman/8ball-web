@@ -591,7 +591,8 @@ const CSS = `
 .px.b328-chal .p3d-chal__bal{gap:8px;padding:0 8px 0 15px}
 .px.b328-chal .p3d-chal__bal-main{display:flex;align-items:center;
  min-height:44px;padding:0;color:inherit;font:inherit;cursor:pointer}
-.px.b328-chal .p3d-chal__deposit{width:30px;height:30px;flex:none;
+/* Step449A: deposit tap 30 -> 36px (plus stays grid-centred). */
+.px.b328-chal .p3d-chal__deposit{width:36px;height:36px;flex:none;
  display:grid;place-items:center;border:1.5px solid #8a7428;
  border-radius:50%;background:none;color:#f7d250;cursor:pointer;
  padding:0;transition:transform .15s ease,background .15s ease}

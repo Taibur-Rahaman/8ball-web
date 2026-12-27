@@ -1301,6 +1301,9 @@ section("O. the detail screen is a real entry point");
         onJoin: (t) => asked.push(t)
     });
 
+    // Step449D: unknown rails fail closed (JOIN SOON);
+    // this section exercises the paid-join entry point.
+    view.setMoneyRails({ depositsEnabled: true });
     await view.open(TID);
 
     const text = allText(view.element);

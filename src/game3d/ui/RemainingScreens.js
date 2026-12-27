@@ -1092,7 +1092,10 @@ export const BLOCKED_ROWS = Object.freeze([
 export class BlockedView extends RemainingPage {
 
     constructor(options = {}) {
-        super({ doc: options.doc, title: "Play for USDT",
+        // Step449E cycle17: title said "Play for USDT" while
+        // money is OFF and the page itself says paid play is
+        // paused - honest-beta heading now matches the body.
+        super({ doc: options.doc, title: "Paid play paused",
             onBack: options.onBack, onWallet: options.onWallet,
             onNotifications: options.onNotifications });
         if (this.element) this.element.className += " p3d345-blocked";

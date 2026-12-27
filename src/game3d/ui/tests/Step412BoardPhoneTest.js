@@ -48,17 +48,17 @@ console.log("\nSTEP412 BOARD/PHONE\n");
 // Step446 P390x844: band 321.5x694 (left4 rail64.5 top108
 // bottom42), width-limited max board, spare height split.
 const P = frame(390, 844);
-check("A1 P Step448 table x8 w324 exact", near(P.x, 8, 0.5) && near(P.w, 324, 0.5), JSON.stringify(P));
-check("A2 P Step448 centred y179.4 h583.2, clear cards/strip",
-    near(P.y, 179.4, 0.5) && near(P.h, 583.2, 0.5) &&
-    P.y >= 156 && P.y + P.h <= 844 - 58, JSON.stringify(P));
+check("A1 P Step449B table x6 w328 exact", near(P.x, 6, 0.5) && near(P.w, 328, 0.5), JSON.stringify(P));
+check("A2 P Step449B centred y169.8 h590.4, clear cards/strip",
+    near(P.y, 169.8, 0.5) && near(P.h, 590.4, 0.5) &&
+    P.y >= 138 && P.y + P.h <= 844 - 52, JSON.stringify(P));
 // Step446 L844x390: band 832x276 (sides6 top54 bottom60),
 // height-limited max board above the horizontal panel.
 const L = frame(844, 390);
-check("A3 L Step448 table y56 h328 exact, columns zero overlap",
-    near(L.y, 56, 0.5) && near(L.h, 328, 0.5) && near(L.y + L.h, 390 - 6, 0.5), JSON.stringify(L));
-check("A4 L Step448 centred x126.8 w590.4",
-    near(L.x, 126.8, 0.5) && near(L.w, 590.4, 0.5), JSON.stringify(L));
+check("A3 L Step449B table y52 h334 exact, columns zero overlap",
+    near(L.y, 52, 0.5) && near(L.h, 334, 0.5) && near(L.y + L.h, 390 - 4, 0.5), JSON.stringify(L));
+check("A4 L Step449B centred x121.4 w601.2",
+    near(L.x, 121.4, 0.5) && near(L.w, 601.2, 0.5), JSON.stringify(L));
 const W = frame(1920, 1080);
 check("A5 wide table fills insets (was dy-35 dw-57)",
     near(W.y, 72) && near(W.h, 936) && near(W.w, 1684.8), JSON.stringify(W));

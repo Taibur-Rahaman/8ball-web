@@ -5015,7 +5015,9 @@ async function boot() {
                         import("../network/AffiliateClient.js")
                     ]);
                 return new AffiliateView({
-                    affiliateClient: AffiliateClient
+                    affiliateClient: AffiliateClient,
+                    // Step449E: back/exit like every page.
+                    onBack: () => viewState.show(VIEW.LOBBY)
                 });
             }
         });

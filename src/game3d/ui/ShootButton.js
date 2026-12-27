@@ -165,6 +165,26 @@ const CSS = `
 @media (orientation:landscape) and (max-height:700px){
  #app .px.px.p3d-shoot{top:auto;bottom:6px;left:auto;right:var(--s448-colx,6px);transform:none;width:56px;min-width:56px;height:42px;min-height:42px;font-size:14px;padding:0 2px}
 }
+
+/* Step449B SHOOT strip-end P / column foot L. */
+@media (orientation:portrait){
+ #app .px.px.p3d-shoot{bottom:6px;right:6px;width:50px;min-width:50px;height:44px;min-height:44px}
+}
+@media (orientation:portrait) and (max-height:700px){
+ #app .px.px.p3d-shoot{height:40px;min-height:40px}
+}
+@media (orientation:landscape) and (max-height:700px){
+ #app .px.px.p3d-shoot{bottom:4px;right:calc(var(--s448-colx,6px) + 3px);width:50px;min-width:50px;height:40px;min-height:40px}
+}
+
+
+@media (orientation:portrait){
+ #app .px.px.p3d-shoot{top:calc(138px + (100dvh - 190px - var(--s449-bh,600px))/2 + var(--s449-bh,600px) + 6px);bottom:auto}
+}
+@media (orientation:portrait) and (max-height:700px){
+ #app .px.px.p3d-shoot{top:calc(124px + (100dvh - 172px - var(--s449-bh,400px))/2 + var(--s449-bh,400px) + 6px)}
+}
+
 `;
 
 function ensureStyle(doc) {

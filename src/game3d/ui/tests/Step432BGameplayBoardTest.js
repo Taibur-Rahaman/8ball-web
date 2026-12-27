@@ -130,17 +130,17 @@ check("20 glossy ball clearcoat, number rotates with body",
     ball.includes("MeshPhysicalMaterial") &&
     ball.includes("clearcoat: qualityClearcoat()") &&
     ball.includes("this.mesh.quaternion.set(r.x, r.y, r.z, r.w)"));
-check("21 Step448 iPhone insets exact budgeted inside reserves",
-    PORTRAIT_INSETS.top === 156 && PORTRAIT_INSETS.right === 58 &&
-    PORTRAIT_INSETS.bottom === 58 && PORTRAIT_INSETS.left === 8 &&
-    LANDSCAPE_COLUMN === 62 &&
-    hudSafeArea(420, 912, { top: 59, bottom: 34 }).top === 170 &&
-    hudSafeArea(420, 912, { top: 59, bottom: 34 }).bottom === 66 &&
-    hudSafeArea(420, 912, { top: 59, bottom: 34 }).right === 58 &&
-    hudSafeArea(912, 420, { left: 59, right: 59, bottom: 21 }).top === 56 &&
-    hudSafeArea(912, 420, { left: 59, right: 59, bottom: 21 }).bottom === 6 &&
-    hudSafeArea(912, 420, { left: 59, right: 59, bottom: 21 }).left === 92 &&
-    hudSafeArea(912, 420, { left: 59, right: 59, bottom: 21 }).right === 92);
+check("21 Step449B iPhone insets exact budgeted inside reserves",
+    PORTRAIT_INSETS.top === 138 && PORTRAIT_INSETS.right === 56 &&
+    PORTRAIT_INSETS.bottom === 52 && PORTRAIT_INSETS.left === 6 &&
+    LANDSCAPE_COLUMN === 56 &&
+    hudSafeArea(420, 912, { top: 59, bottom: 34 }).top === 152 &&
+    hudSafeArea(420, 912, { top: 59, bottom: 34 }).bottom === 60 &&
+    hudSafeArea(420, 912, { top: 59, bottom: 34 }).right === 56 &&
+    hudSafeArea(912, 420, { left: 59, right: 59, bottom: 21 }).top === 52 &&
+    hudSafeArea(912, 420, { left: 59, right: 59, bottom: 21 }).bottom === 4 &&
+    hudSafeArea(912, 420, { left: 59, right: 59, bottom: 21 }).left === 86 &&
+    hudSafeArea(912, 420, { left: 59, right: 59, bottom: 21 }).right === 86);
 check("22 fonts italic titles, straight names/numbers",
     typo.includes('title: "italic 800 28px') &&
     typo.includes('titleLandscape: "italic 800 24px') &&

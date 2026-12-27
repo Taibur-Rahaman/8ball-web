@@ -318,6 +318,21 @@ const CSS = `
  #app .px.px.p3d-english::before{top:auto;bottom:-16px}
  #app .px.px.p3d-english .p3d-english__presets{top:146px;bottom:auto;left:calc(var(--s448-colx,6px) + 62px);right:auto}
 }
+
+/* Step449B spin centred in slim rail/column. */
+@media (orientation:portrait){
+ #app .px.px.p3d-english{top:190px;right:5px;width:46px;height:46px}
+ #app .px.px.p3d-english .p3d-english__presets{top:190px;right:62px}
+}
+@media (orientation:portrait) and (max-height:700px){
+ #app .px.px.p3d-english{top:172px;right:7px;width:42px;height:42px}
+ #app .px.px.p3d-english .p3d-english__presets{top:172px}
+}
+@media (orientation:landscape) and (max-height:700px){
+ #app .px.px.p3d-english{top:136px;left:calc(var(--s448-colx,6px) + 5px)}
+ #app .px.px.p3d-english .p3d-english__presets{top:136px;left:calc(var(--s448-colx,6px) + 62px)}
+}
+
 `;
 
 function ensureStyle() {

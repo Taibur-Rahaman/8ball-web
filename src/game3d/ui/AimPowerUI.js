@@ -321,6 +321,32 @@ const CSS = `
  #app .px.px.p3d-power .p3d-power__grip{left:50%;right:auto;top:auto;bottom:calc(var(--p,0)*(100% - 12px) + 1px);width:38px;height:10px;margin:0 0 0 -19px;border-radius:5px}
  #app .px.px.p3d-power__label{top:112px;bottom:auto;left:auto;right:var(--s448-colx,6px);width:56px;min-width:0;text-align:center;align-items:center}
 }
+
+/* Step449B: power in 50px rail/column, stretches to fine/shoot. */
+@media (orientation:portrait){
+ #app .px.px.p3d-power{top:254px;right:14px;width:28px;height:calc(100dvh - 416px)}
+ #app .px.px.p3d-power__label{top:238px;right:3px;width:50px}
+}
+@media (orientation:portrait) and (max-height:700px){
+ #app .px.px.p3d-power{top:228px;height:calc(100dvh - 384px)}
+ #app .px.px.p3d-power__label{top:212px}
+}
+@media (orientation:landscape) and (max-height:700px){
+ #app .px.px.p3d-power{top:120px;right:calc(var(--s448-colx,6px) + 14px);height:calc(100dvh - 172px)}
+ #app .px.px.p3d-power__label{top:104px;right:calc(var(--s448-colx,6px) + 3px);width:50px}
+}
+
+
+/* Step449B power label clear of SPIN label. */
+@media (orientation:portrait){
+ #app .px.px.p3d-power{top:272px;height:calc(100dvh - 434px)}
+ #app .px.px.p3d-power__label{top:254px}
+}
+@media (orientation:portrait) and (max-height:700px){
+ #app .px.px.p3d-power{top:246px;height:calc(100dvh - 402px)}
+ #app .px.px.p3d-power__label{top:228px}
+}
+
 `;
 
 function ensureStyle() {

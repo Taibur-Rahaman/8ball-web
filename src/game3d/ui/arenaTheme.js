@@ -2432,6 +2432,29 @@ html,body{background:radial-gradient(90% 34% at 50% -4%,rgba(255,214,140,.11),rg
 @media (orientation:landscape) and (max-height:700px) and (max-width:640px){
  #app .px.px.p3d-hud .p3d-sound{left:calc(50% + 58px)}
 }
+
+
+/* Step449B sound in row2 / beside heading; CALLED in hint slot. */
+@media (orientation:portrait) and (max-width:700px){
+ #app .px.px.p3d-call__called{left:6px;right:62px;bottom:6px;height:44px}
+ #app .px.px.p3d-hud .p3d-sound{top:98px;right:94px;width:34px;height:34px}
+}
+@media (orientation:portrait) and (max-width:700px) and (max-height:700px){
+ #app .px.px.p3d-hud .p3d-sound{top:86px;right:86px}
+ #app .px.px.p3d-call__called{height:40px}
+}
+@media (orientation:landscape) and (max-height:700px){
+ #app .px.px.p3d-hud .p3d-sound{top:11px;left:calc(50% + 86px);width:30px;height:30px}
+}
+
+
+@media (orientation:portrait) and (max-width:700px){
+ #app .px.px.p3d-call__called{top:calc(138px + (100dvh - 190px - var(--s449-bh,600px))/2 + var(--s449-bh,600px) + 6px);bottom:auto}
+}
+@media (orientation:portrait) and (max-width:700px) and (max-height:700px){
+ #app .px.px.p3d-call__called{top:calc(124px + (100dvh - 172px - var(--s449-bh,400px))/2 + var(--s449-bh,400px) + 6px)}
+}
+
 ${TYPOGRAPHY_CSS}
 `;
 

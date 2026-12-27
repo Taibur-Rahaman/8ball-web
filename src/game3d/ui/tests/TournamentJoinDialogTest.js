@@ -110,12 +110,19 @@ function makeWallet(availableUnits, ok = true) {
 
 }
 
-const makeDialog = (extra = {}) => new TournamentJoinDialog({
-    tournamentClient: makeClient(),
-    walletClient: makeWallet(25 * USDT),
-    document: makeDocument(),
-    ...extra
-});
+// Step449D: paid-join fixtures arm deposits explicitly -
+// unknown rails now fail closed (JOIN SOON), so a dialog
+// with no rails word can no longer confirm a paid entry.
+const makeDialog = (extra = {}) => {
+    const dialog = new TournamentJoinDialog({
+        tournamentClient: makeClient(),
+        walletClient: makeWallet(25 * USDT),
+        document: makeDocument(),
+        ...extra
+    });
+    dialog.setMoneyRails({ depositsEnabled: true });
+    return dialog;
+};
 
 console.log("\nTOURNAMENT JOIN CONFIRMATION\n");
 
@@ -274,6 +281,7 @@ section("C. insufficient balance");
         document: makeDocument()
     });
 
+    forced.setMoneyRails({ depositsEnabled: true });
     await forced.show(tournament());
 
     check("C5 there is no client-side balance bypass",
