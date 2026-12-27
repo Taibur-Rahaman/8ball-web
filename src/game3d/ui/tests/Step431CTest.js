@@ -31,8 +31,8 @@ check("1 rewards CLAIM italic primary CTA",
 // FinalRanksP/L: week card carries the trophy, not the
 // club crest/shield.
 check("2 ranks week card trophy icon",
-    /protoIcon\(this\.doc, "trophy", 3\.4\)/.test(ranks) &&
-    !/protoIcon\(this\.doc, "crest", 3\.4\)/.test(ranks));
+    /protoIcon\(this\.doc, "trophy", 1\.7\)/.test(ranks) &&
+    !/protoIcon\(this\.doc, "crest",/.test(ranks));
 // FinalRanksP/L + FinalNotificationsP/L: tab labels are
 // sentence case in design and in data; the shared sg
 // uppercase rule was the only thing shouting them.

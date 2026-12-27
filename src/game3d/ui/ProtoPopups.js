@@ -717,6 +717,28 @@ export default class ProtoPopups {
                 entry.local?.animating) {
             return false;
         }
+        // Step450A: activity poll paints only the two
+        // count texts in place - same layer/card/dots,
+        // scroll and focus stay (was full layer rebuild
+        // every poll = page refresh flash).
+        const els = entry.local?.countEls;
+        if (els && els.playing && els.waiting) {
+            const state = this.state();
+            const venues = state.venues || [];
+            const venue = venues[entry.local.venue ??
+                state.venueIndex] || {};
+            const size = entry.local.size ||
+                state.formatSize || 2;
+            const activity = venue.activity &&
+                venue.activity[size];
+            els.playing.textContent = activity &&
+                Number.isFinite(activity.playing)
+                ? String(activity.playing) : "\u2014";
+            els.waiting.textContent = activity &&
+                Number.isFinite(activity.waiting)
+                ? String(activity.waiting) : "\u2014";
+            return true;
+        }
         this.refresh();
         return true;
     }

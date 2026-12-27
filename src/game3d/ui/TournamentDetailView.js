@@ -1126,9 +1126,14 @@ export default class TournamentDetailView {
             return { ok: false, reason: "NO_TOURNAMENT" };
         }
 
-        this.state = "loading";
-        this.error = null;
-        this._render();
+        // Step450A: refresh over ready bracket is quiet.
+        const hadData = this.state === "ready" &&
+            Boolean(this.tournament);
+        if (!hadData) {
+            this.state = "loading";
+            this.error = null;
+            this._render();
+        }
 
         const id = this.tournamentId;
 
@@ -1142,6 +1147,7 @@ export default class TournamentDetailView {
 
         if (!result || !result.ok) {
 
+            if (hadData) return result;
             this.state = "error";
             this.error = (result && result.reason) || "REQUEST_FAILED";
             this._render();
@@ -1192,7 +1198,17 @@ export default class TournamentDetailView {
         this.derivedFor = id;
 
         this.state = "ready";
-        this._render();
+        let signature = null;
+        try {
+            signature = JSON.stringify([this.tournament,
+                this.players, this.bracket, this.you,
+                this.myMatch, this.payouts]);
+        } catch { signature = null; }
+        if (!(hadData && signature !== null &&
+                signature === this._detailSignature)) {
+            this._detailSignature = signature;
+            this._render();
+        }
 
         return result;
 

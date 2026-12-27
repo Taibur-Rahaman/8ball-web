@@ -185,6 +185,16 @@ const CSS = `
  #app .px.px.p3d-shoot{top:calc(124px + (100dvh - 172px - var(--s449-bh,400px))/2 + var(--s449-bh,400px) + 6px)}
 }
 
+/* Step450B cycle18 SHOOT strip-end P / column foot L, 48px. */
+@media (orientation:portrait){
+ #app .px.px.p3d-shoot{top:calc(128px + (100dvh - 176px - var(--s449-bh,600px))/2 + var(--s449-bh,600px) + 6px)!important;bottom:auto!important;right:4px!important;width:48px!important;min-width:48px!important;height:42px!important;min-height:42px!important}
+}
+@media (orientation:portrait) and (max-height:700px){
+ #app .px.px.p3d-shoot{top:calc(116px + (100dvh - 164px - var(--s449-bh,400px))/2 + var(--s449-bh,400px) + 6px)!important;height:38px!important;min-height:38px!important}
+}
+@media (orientation:landscape) and (max-height:700px){
+ #app .px.px.p3d-shoot{bottom:4px!important;right:var(--s448-colx,2px)!important;width:48px!important;min-width:48px!important;height:40px!important;min-height:40px!important}
+}
 `;
 
 function ensureStyle(doc) {

@@ -139,8 +139,8 @@ console.log("\nSTEP 337 AUTH RESET\n");
 
 // ---- CSS contract in both files ----
 for (const [name, src] of [["Forgot", forgotSrc], ["Reset", resetSrc]]) {
-    check(`C-${name} non-italic title/CTA + reduced motion`,
-        /font-style:normal/.test(src) && !/italic 900|italic 800/.test(src) &&
+    check(`C-${name} italic title, normal CTA + reduced motion (450E)`,
+        /font-style:normal/.test(src) && /italic 800 28px/.test(src) && !/italic 900/.test(src) &&
         /prefers-reduced-motion:reduce/.test(src));
     check(`C-${name} landscape + wide breakpoints`,
         /min-width:700px/.test(src) && /min-width:1000px/.test(src));

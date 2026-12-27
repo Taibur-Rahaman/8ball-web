@@ -228,11 +228,11 @@ section("F. safe area letterbox rules");
 
     const letterbox = hudSafeArea(390, 844, {}, "landscape");
     // Step446 (Sir 27 Dec): letterbox heading54 / panel60 / sides6.
-    check("F2 letterbox reserves heading54 and panel60 bars (Step446)",
-        letterbox.top === 54 && letterbox.bottom === 60,
+    check("F2 letterbox reserves Step450B landscape top46 bottom2",
+        letterbox.top === 46 && letterbox.bottom === 2,
         JSON.stringify(letterbox));
-    check("F3 letterbox sides exactly 6 (Step446)",
-        letterbox.left === 6 && letterbox.right === 6);
+    check("F3 letterbox sides exactly 52 slim columns (Step450B)",
+        letterbox.left === 52 && letterbox.right === 52);
     check("F4 letterbox centres the band",
         letterbox.alignY === 0.5 && letterbox.tight === true);
 
@@ -240,9 +240,9 @@ section("F. safe area letterbox rules");
     // RE-BASELINED Step446 (Sir 27 Dec 2026): pillarbox portrait
     // insets top108 bottom42 left4, right rail reserve clamped
     // 64+6=70 at wide widths. All four sides pinned exactly.
-    check("F5 pillarbox Step446 insets 108/70/42/4",
-        pillarbox.top === 108 && pillarbox.right === 70 &&
-        pillarbox.bottom === 42 && pillarbox.left === 4,
+    check("F5 pillarbox Step450B insets 128/52/48/4",
+        pillarbox.top === 128 && pillarbox.right === 52 &&
+        pillarbox.bottom === 48 && pillarbox.left === 4,
         JSON.stringify(pillarbox));
     check("F6 pillarbox centres the column",
         pillarbox.alignX === 0.5);
@@ -352,9 +352,11 @@ section("H. page classes and the opportunistic lock");
         main.indexOf('addEventListener("p3d:rotate"'));
     check("H7 main3d rotate flips applied presentation via preference",
         /addEventListener\("p3d:rotate"/.test(main) &&
-        rotateBlock.slice(0, 900).includes(
+        rotateBlock.slice(0, 1800).includes(
             "pendingOrientation || appliedOrientation") &&
-        rotateBlock.slice(0, 900).includes(
+        rotateBlock.slice(0, 1800).includes(
+            "rotateWholeScreen(target)") &&
+        rotateBlock.slice(0, 1800).includes(
             "changePreference({ orientation: target })"));
 }
 

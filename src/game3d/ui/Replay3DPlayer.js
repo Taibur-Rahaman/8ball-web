@@ -297,7 +297,7 @@ export default class Replay3DPlayer {
                     color: map ? 0xffffff
                         : this._ballColor(number, striped),
                     map: map || null,
-                    roughness: 0.07,
+                    roughness: 0.045, // Step450E match live PoolBall
                     metalness: 0.0,
                     clearcoat: 1,
                     clearcoatRoughness: 0.03,

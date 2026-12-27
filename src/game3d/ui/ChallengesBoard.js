@@ -1486,7 +1486,12 @@ export default class ChallengesBoard {
 
         // Quiet = the flow poll: same server read, but no
         // "Loading…" flash over a waiting card every 5s.
-        const quiet = options.quiet === true;
+        // Step450A: refresh over idle data is quiet too
+        // (entry re-tap / post-action): no Loading flash,
+        // same payload keeps every node (below).
+        const quiet = options.quiet === true ||
+            (this.state === "idle" &&
+                this._payloadSignature != null);
         this._refreshing = true;
         if (!quiet) {
             this.state = "loading";
@@ -1547,7 +1552,7 @@ export default class ChallengesBoard {
             signature = JSON.stringify(
                 [nextChallenges, nextMine, nextStats]);
         } catch { signature = null; }
-        if (quiet && signature !== null &&
+        if (signature !== null &&
                 signature === this._payloadSignature &&
                 this.state === "idle") {
             return { ok: true, unchanged: true };
@@ -1558,7 +1563,7 @@ export default class ChallengesBoard {
         this.mineStats = nextStats;
         this.state = "idle";
         this.error = null;
-        this._render();
+        this._renderPreserving();
 
         return { ok: true };
 
@@ -2409,6 +2414,26 @@ export default class ChallengesBoard {
     _renderFilters() {
         if (!this.filtersEl) return;
         const el = (t, c, x) => this._el(t, c, x);
+        // Step450A: existing chips paint in place when
+        // the tier set is unchanged (focus/scroll stay).
+        const tiersNow = ["All tiers",
+            ...new Set(this.challenges
+                .map((c) => c.tier).filter(Boolean))];
+        const tierKey = tiersNow.join("|");
+        if (this._filterTierKey === tierKey &&
+                this.filtersEl.children &&
+                this.filtersEl.children.length) {
+            for (const b of this.filtersEl
+                    .querySelectorAll?.("button") || []) {
+                const on = b.textContent === this.typeFilter ||
+                    b.textContent === this.tierFilter;
+                b.classList?.toggle?.("on", on);
+                b.setAttribute?.("aria-pressed",
+                    on ? "true" : "false");
+            }
+            return;
+        }
+        this._filterTierKey = tierKey;
         this.filtersEl.replaceChildren();
         const seg = (values, current, pick) => {
             const wrap = el("div", "sg");
@@ -2451,6 +2476,36 @@ export default class ChallengesBoard {
             seg(tiers, this.tierFilter,
                 (v) => { this.tierFilter = v; }));
         this.filtersEl.appendChild(left);
+    }
+
+    /** Step450A: changed-data render keeping the page
+     * scroll position and, when the focused control is
+     * rebuilt, focus on its same-label successor. */
+    _renderPreserving() {
+        const scroller = this.element &&
+            typeof this.element.querySelector === "function"
+            ? this.element.querySelector(".pbd") : null;
+        const top = scroller ? scroller.scrollTop : null;
+        const active = this.doc && this.doc.activeElement;
+        const label = active && this.element &&
+            typeof this.element.contains === "function" &&
+            this.element.contains(active)
+            ? (active.getAttribute?.("aria-label") ||
+                (active.textContent || "").trim()) : null;
+        this._render();
+        if (scroller && top !== null) scroller.scrollTop = top;
+        if (label && this.doc &&
+                !this.element.contains(this.doc.activeElement)) {
+            const next = [...this.element.querySelectorAll(
+                "button,a,input,select")]
+                .find((b) => !b.disabled &&
+                    (b.getAttribute?.("aria-label") ||
+                        (b.textContent || "").trim()) === label);
+            if (next) {
+                try { next.focus({ preventScroll: true }); }
+                catch { next.focus(); }
+            }
+        }
     }
 
     _render() {

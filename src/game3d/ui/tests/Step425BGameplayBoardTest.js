@@ -86,7 +86,7 @@ check("19 target/pocket ring off by default",
     POCKET_PREVIEW_DEFAULT === false);
 check("20 glossy balls clearcoat low roughness",
     ball.includes("MeshPhysicalMaterial") &&
-    ball.includes("roughness: 0.07") &&
+    ball.includes("roughness: 0.045") &&
     ball.includes("clearcoatRoughness: 0.03"));
 check("21 pocket flash ring+burst present",
     flash.length > 500 && /ring|burst|particle/i.test(flash));

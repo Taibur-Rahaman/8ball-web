@@ -1489,7 +1489,10 @@ export default class Pool3D {
             clientHeight: this.container.clientHeight,
             innerWidth: window.innerWidth,
             innerHeight: window.innerHeight,
-            visualViewport: window.visualViewport || null
+            visualViewport: window.visualViewport || null,
+            rotated: Boolean(this.container.classList &&
+                this.container.classList.contains(
+                    "p3d-app-rotated"))
         });
 
     }

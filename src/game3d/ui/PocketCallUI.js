@@ -726,10 +726,8 @@ export default class PocketCallUI {
         this.chipEl.textContent = "\u2713 CALLED";
         this.chipEl.setAttribute?.("aria-hidden", "true");
         this._chipBox = null;
-        // Step438 (2026-12-27): do NOT null _points here. It is
-        // the follow() scratch array initialised above; nulling
-        // it made follow() crash (reading [0] of null) whenever
-        // it ran before placeMarkers() rebuilt the array.
+        // Step450E: _points array (init above) must survive;
+        // nulling it crashed follow() before first placement.
 
         container.appendChild(this.layer);
         container.appendChild(this.root);

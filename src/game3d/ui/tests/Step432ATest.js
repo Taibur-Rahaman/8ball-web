@@ -31,7 +31,7 @@ check("home landscape ENTRY FROM label ~10.8px not 8.9px",
 check("home 1v1 small-v kept",
     home.includes("PLAY 1v1") && !home.includes("PLAY 1V1"));
 check("deliberate deltas kept: MODEL practice, masking",
-    read("../MissingPages223.js").includes("MODEL") &&
+    read("../MissingPages223.js").includes("vs the computer") &&
     read("../ChallengesBoard.js").includes("p3d-chal__meta{white-space:normal"));
 console.log(`\nSTEP432A ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

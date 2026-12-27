@@ -512,7 +512,7 @@ export default class TournamentResultView {
         this.element.setAttribute?.("role", "dialog");
         this.element.setAttribute?.("aria-modal", "true");
         this.element.setAttribute?.(
-            "aria-label", "Tournament match result");
+            "aria-label", "Knockout match result");
 
         // Step441B: modal trap. show() left focus on BODY and
         // Tab walked EXIT/rotate/phrases/power/spin/fine/ZOOM

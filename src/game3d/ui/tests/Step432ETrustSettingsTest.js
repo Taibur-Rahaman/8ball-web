@@ -39,12 +39,12 @@ check("settings sentence-case labels", settings.includes(
     settings.includes("text-transform:none;letter-spacing:normal}"));
 check("admin branding no Barlow 900 request",
     !/Barlow[^"']*900/.test(adminHtml));
-check("legal placeholders honest terms", (termsHtml.match(
-    /Sir\/legal fill/g) || []).length >= 10);
-check("legal placeholders honest privacy", (privacyHtml.match(
-    /Sir\/legal fill/g) || []).length >= 8);
+check("legal zero placeholders terms (Step450E)", (termsHtml.match(
+    /Sir\/legal fill/g) || []).length === 0);
+check("legal zero placeholders privacy (Step450E)", (privacyHtml.match(
+    /Sir\/legal fill/g) || []).length === 0);
 check("terms money OFF stated", termsHtml.includes(
-    "deposits are OFF and payouts are OFF"));
+    "Deposits are OFF and payouts are OFF"));
 
 // Cycle5 merged deltas touching E-adjacent screens
 check("stats match-history sentence case (431C)", trust.includes(

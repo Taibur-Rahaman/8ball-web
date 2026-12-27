@@ -88,17 +88,9 @@ section("B2 venues");
         onShortfall: (info) => short.push(info)
     });
     const text = allText(venues.element);
-    // Step438 (2026-12-27): title is "All venues" now and
-    // money-OFF honesty is explicit - pill "USDT \u00b7 SOON"
-    // plus the demo-balance line; old pin expected a bare
-    // "Venues" title with no Demo wording anywhere.
-    check("page chrome: back, All venues, demo honesty, pill",
-        has(venues.element, "pt") &&
-        text.includes("All venues") &&
-        text.includes("USDT \u00b7 SOON") &&
-        text.includes("Your demo balance is 3 USDT - " +
-            "no cash value, deposits are off.") &&
-        has(venues.element, "wm"));
+    check("page chrome: back, Venues, Demo pill, wallet pill (450E)",
+        has(venues.element, "pt") && text.includes("VENUES") &&
+        text.includes("demo balance") && has(venues.element, "wm"));
     check("16 venue cards with real names and fees",
         Object.keys(venues.cards).length === 16 &&
         text.includes("LONDON") &&

@@ -25,6 +25,6 @@ check("mp lime token gradient",mp.includes("#D9FF8C,#C6FF5A 45%,#A6E23A"));
 check("goals L compress",ms.includes("Step385B Goals")&&ms.includes("grid-template-rows:54px 56px"));
 check("home chat type wide",home.includes("Step385B wide")&&home.includes("1100px"));
 check("venues L locked chip",venues.includes("locked state must read in L"));
-check("venues eager first five",venues.includes("i < 5 ? \"eager\""));
+check("venues eager first five",venues.includes("i < 8 ? \"eager\""));
 check("profile scroll pad + step382 kept",profile.includes("Step385B")&&profile.includes("min(560px,100%)"));
 console.log(`\n${p} passed, ${f} failed`);process.exit(f?1:0);

@@ -20,7 +20,7 @@ const home = read("../HomeView.js");
 const venues = read("../ProtoVenuesLazy.js");
 
 check("venues no tab bar; practice dock (Step421A1 design L)",
-    main.includes('[VIEW.PRACTICE]: "none"') &&
+    main.includes("[VIEW.PRACTICE]: null") &&
     main.includes("[VIEW.VENUES]: null"));
 check("spin/profile keep tab bar",
     main.includes('[VIEW.DAILY_SPIN]: "none"') &&
@@ -39,7 +39,7 @@ check("spin honest SOON, no fake free spin",
     lazy.includes('"SPIN · SOON"') &&
     !lazy.includes("1 FREE SPIN AVAILABLE"));
 check("practice MODEL labelled, bars + sticky start",
-    lazy.includes("VS THE MODEL") &&
+    lazy.includes("PRACTICE_CAPTION") &&
     lazy.includes("mp-level-bars") &&
     shared.includes(".mp-practice-start{position:sticky"));
 check("icon back with sr label",

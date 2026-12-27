@@ -55,6 +55,7 @@ import {
     isOrientation,
     presentationLayout
 } from "../../../shared/preferences/preferences.js";
+import { requestAppFullscreen } from "../ui/fullscreenApp.js";
 
 const STYLE_ID = "pool3d-presentation-style";
 
@@ -64,6 +65,13 @@ export const PRESENTATION_CLASSES = Object.freeze([
     "p3d-present-native",
     "p3d-present-letterbox",
     "p3d-present-pillarbox"
+]);
+
+export const APP_ROTATED_CLASSES = Object.freeze([
+    "p3d-app-rotated",
+    "p3d-app-rotated-to-landscape",
+    "p3d-app-rotated-to-portrait",
+    "p3d-app-short"
 ]);
 
 const CSS = `
@@ -101,6 +109,89 @@ const CSS = `
 #app.p3d-present-pillarbox .p3d-banner {
     max-width: min(92vw, 560px);
 }
+
+/* ---- Step450B WHOLE-SCREEN ROTATE (Sir add, cycle18): rotate
+   click turns the WHOLE app P<->L, not just the board. Real
+   path first (fullscreen + screen.orientation.lock in
+   rotateWholeScreen); where the lock is unavailable/refused
+   (iOS Safari, desktop, non-fullscreen) the whole #app
+   container is rotated with swapped layout dims, so header,
+   player cards, sidebars, panel, chat and board all turn
+   together. Media queries still describe the physical
+   viewport, so the board-screen rules below mirror the
+   Step450B native values keyed off the rotated classes,
+   using --p3d-app-w/h (swapped dims set inline by JS)
+   instead of dvw/dvh. When the player physically turns the
+   phone to match, resize removes the fallback and the
+   native layout takes over. */
+#app.p3d-app-rotated{position:fixed!important;left:50%!important;top:50%!important;width:var(--p3d-app-w)!important;height:var(--p3d-app-h)!important;transform-origin:center center;overflow:hidden!important;transition:transform .35s ease}
+#app.p3d-app-rotated-to-landscape{transform:translate(-50%,-50%) rotate(90deg)}
+#app.p3d-app-rotated-to-portrait{transform:translate(-50%,-50%) rotate(-90deg)}
+@media (prefers-reduced-motion:reduce){#app.p3d-app-rotated{transition:none}}
+#app.p3d-app-rotated .px .app{width:var(--p3d-app-w)!important;height:var(--p3d-app-h)!important}
+#app.p3d-app-rotated .p3d-over__card{max-height:calc(var(--p3d-app-h) - 24px)!important}
+/* rotated TO LANDSCAPE (physical portrait, app landscape) */
+#app.p3d-app-rotated-to-landscape .px.px.p3d-hud .p3d-hud__players{top:4px!important;left:6px!important;right:6px!important;justify-content:space-between!important}
+#app.p3d-app-rotated-to-landscape .px.px.p3d-hud .p3d-player{flex:0 1 248px!important;max-width:248px!important;height:40px!important;padding:4px 10px!important;grid-template-rows:17px 15px!important}
+#app.p3d-app-rotated-to-landscape .px.px.p3d-hud .p3d-player__avatar{width:30px!important;height:30px!important}
+#app.p3d-app-rotated-to-landscape .px.px.p3d-hud .p3d-chip{width:14px!important;height:14px!important;flex-basis:14px!important}
+#app.p3d-app-rotated-to-landscape .px.px.p3d-hud .p3d-hud__match-line{display:flex!important;top:4px!important;left:262px!important;right:262px!important;height:40px!important;font-size:16px!important}
+#app.p3d-app-rotated-to-landscape .px.px.p3d-hud button.p3d-btn.p3d-hud__exit{top:46px!important;left:var(--s448-colx)!important;width:48px!important;min-width:48px!important;height:36px!important;min-height:36px!important}
+#app.p3d-app-rotated-to-landscape .px.px.p3d-hud .p3d-hud__rotate{top:86px!important;left:calc(var(--s448-colx) + 2px)!important;right:auto!important;width:44px!important;height:36px!important}
+#app.p3d-app-rotated-to-landscape .px.px.p3d-hud .p3d-hud__phrases{top:auto!important;bottom:4px!important;left:calc(var(--s448-colx) + 2px)!important;right:auto!important;width:44px!important;height:36px!important}
+#app.p3d-app-rotated-to-landscape .px.px.p3d-hud .p3d-hud__prize{top:46px!important;right:var(--s448-colx)!important;width:48px!important;height:44px!important}
+#app.p3d-app-rotated-to-landscape .px.px.p3d-hud::before,#app.p3d-app-rotated-to-landscape .px.px.p3d-hud::after{content:"";position:absolute;top:46px!important;bottom:0;width:calc((var(--p3d-app-w) - var(--s448-tablew))/2)!important;background:linear-gradient(180deg,rgba(22,31,22,.72),rgba(13,18,13,.72));pointer-events:none;z-index:0}
+#app.p3d-app-rotated-to-landscape .px.px.p3d-hud::before{left:0;border-right:1px solid #283528}
+#app.p3d-app-rotated-to-landscape .px.px.p3d-hud::after{right:0;border-left:1px solid #283528}
+#app.p3d-app-rotated-to-landscape .px.px.p3d-english{top:128px!important;bottom:auto!important;left:calc(var(--s448-colx) + 2px)!important;right:auto!important;width:44px!important;height:44px!important}
+#app.p3d-app-rotated-to-landscape .px.px.p3d-english .p3d-english__presets{top:128px!important;left:calc(var(--s448-colx) + 54px)!important;right:auto!important}
+#app.p3d-app-rotated-to-landscape .px.px.p3d-power{top:110px!important;bottom:auto!important;left:auto!important;right:calc(var(--s448-colx) + 10px)!important;width:28px!important;min-width:28px!important;height:calc(var(--p3d-app-h) - 160px)!important;min-height:80px!important;max-height:none!important}
+#app.p3d-app-rotated-to-landscape .px.px.p3d-power__label{top:94px!important;bottom:auto!important;left:auto!important;right:var(--s448-colx)!important;width:48px!important}
+#app.p3d-app-rotated-to-landscape .p3d-fineaim.p3d-fineaim{display:flex!important;flex-direction:column!important;top:auto!important;bottom:44px!important;left:calc(var(--s448-colx) + 2px)!important;right:auto!important;width:44px!important;height:80px!important}
+#app.p3d-app-rotated-to-landscape .px.px.p3d-shoot{top:auto!important;bottom:4px!important;left:auto!important;right:var(--s448-colx)!important;width:48px!important;min-width:48px!important;height:40px!important;min-height:40px!important;transform:none!important}
+#app.p3d-app-rotated-to-landscape .p3d-emote.p3d-emote{top:auto!important;bottom:4px!important;left:calc(var(--s448-colx) + 2px)!important;right:auto!important;width:44px!important;height:36px!important}
+#app.p3d-app-rotated-to-landscape .p3d-emote__bubble.p3d-emote__bubble{top:9px!important;left:50%!important;right:auto!important;transform:translateX(-50%)!important;width:150px!important;max-width:150px!important;height:30px!important}
+#app.p3d-app-rotated-to-landscape .p3d-emote.p3d-emote .p3d-emote__list{top:auto!important;bottom:0!important;left:52px!important;right:auto!important;width:min(340px,calc(var(--p3d-app-w) - 130px))!important;max-height:calc(var(--p3d-app-h) - 70px)!important}
+#app.p3d-app-rotated-to-landscape .px.px.p3d-hud .p3d-strip{display:none!important}
+#app.p3d-app-rotated-to-landscape .px.px.p3d-hud .p3d-strip--show{display:flex!important;top:48px!important;bottom:auto!important;left:50%!important;right:auto!important;transform:translateX(-50%)!important;width:min(420px,60%)!important;height:32px!important}
+/* rotated TO PORTRAIT (physical landscape, app portrait) */
+#app.p3d-app-rotated-to-portrait .px.px.p3d-hud .p3d-hud__match-line{display:flex!important;top:2px!important;left:6px!important;right:6px!important;height:20px!important;font-size:15px!important}
+#app.p3d-app-rotated-to-portrait .px.px.p3d-hud .p3d-hud__players{top:26px!important;left:4px!important;right:4px!important;gap:6px!important}
+#app.p3d-app-rotated-to-portrait .px.px.p3d-hud .p3d-player{flex:1 1 0!important;max-width:none!important;height:64px!important;padding:5px 8px!important;grid-template-rows:15px 12px 12px 17px!important}
+#app.p3d-app-rotated-to-portrait .px.px.p3d-hud .p3d-player__avatar{width:30px!important;height:30px!important}
+#app.p3d-app-rotated-to-portrait .px.px.p3d-hud .p3d-chip{width:16px!important;height:16px!important;flex-basis:16px!important}
+#app.p3d-app-rotated-to-portrait .px.px.p3d-hud button.p3d-btn.p3d-hud__exit{top:94px!important;left:4px!important;width:66px!important;min-width:66px!important;height:36px!important;min-height:36px!important}
+#app.p3d-app-rotated-to-portrait .px.px.p3d-hud .p3d-hud__rotate{top:94px!important;left:auto!important;right:44px!important;width:36px!important;height:36px!important}
+#app.p3d-app-rotated-to-portrait .px.px.p3d-hud .p3d-hud__phrases{top:94px!important;bottom:auto!important;left:auto!important;right:4px!important;width:36px!important;height:36px!important}
+#app.p3d-app-rotated-to-portrait .px.px.p3d-hud .p3d-hud__prize{top:132px!important;right:2px!important;width:48px!important;height:44px!important}
+#app.p3d-app-rotated-to-portrait .px.px.p3d-hud::before{content:none!important}
+#app.p3d-app-rotated-to-portrait .px.px.p3d-hud::after{content:"";position:absolute;top:128px!important;bottom:0;right:0;left:auto;width:52px!important;background:linear-gradient(180deg,rgba(22,31,22,.72),rgba(13,18,13,.72));border-left:1px solid #283528;pointer-events:none;z-index:0}
+#app.p3d-app-rotated-to-portrait .px.px.p3d-english{top:178px!important;bottom:auto!important;left:auto!important;right:4px!important;width:44px!important;height:44px!important}
+#app.p3d-app-rotated-to-portrait .px.px.p3d-english .p3d-english__presets{top:178px!important;left:auto!important;right:56px!important}
+#app.p3d-app-rotated-to-portrait .px.px.p3d-power{top:254px!important;bottom:auto!important;left:auto!important;right:12px!important;width:28px!important;min-width:28px!important;height:calc(var(--p3d-app-h) - 452px)!important;max-height:none!important}
+#app.p3d-app-rotated-to-portrait .px.px.p3d-power__label{top:238px!important;bottom:auto!important;left:auto!important;right:2px!important;width:48px!important}
+#app.p3d-app-rotated-to-portrait .p3d-fineaim.p3d-fineaim{display:flex!important;flex-direction:column!important;top:calc(128px + (var(--p3d-app-h) - 176px - var(--s449-bh))/2 + var(--s449-bh) - 92px)!important;bottom:auto!important;left:auto!important;right:4px!important;width:44px!important;height:86px!important}
+#app.p3d-app-rotated-to-portrait .px.px.p3d-hud .p3d-strip{display:flex!important;left:4px!important;right:58px!important;height:42px!important;top:calc(128px + (var(--p3d-app-h) - 176px - var(--s449-bh))/2 + var(--s449-bh) + 6px)!important;bottom:auto!important;transform:none!important;width:auto!important}
+#app.p3d-app-rotated-to-portrait .px.px.p3d-shoot{top:calc(128px + (var(--p3d-app-h) - 176px - var(--s449-bh))/2 + var(--s449-bh) + 6px)!important;bottom:auto!important;left:auto!important;right:4px!important;width:48px!important;min-width:48px!important;height:42px!important;min-height:42px!important;transform:none!important}
+#app.p3d-app-rotated-to-portrait .p3d-emote.p3d-emote{top:94px!important;bottom:auto!important;left:auto!important;right:4px!important;width:36px!important;height:36px!important}
+#app.p3d-app-rotated-to-portrait .p3d-emote__bubble.p3d-emote__bubble{top:94px!important;left:76px!important;right:86px!important;transform:none!important;width:auto!important;max-width:none!important;height:36px!important}
+#app.p3d-app-rotated-to-portrait .p3d-emote.p3d-emote .p3d-emote__list{top:44px!important;bottom:auto!important;left:auto!important;right:0!important;width:min(320px,calc(var(--p3d-app-w) - 24px))!important;max-height:calc(var(--p3d-app-h) - 170px)!important}
+#app.p3d-app-rotated-to-portrait.p3d-app-short .px.px.p3d-hud .p3d-hud__match-line{height:18px!important;font-size:13px!important}
+#app.p3d-app-rotated-to-portrait.p3d-app-short .px.px.p3d-hud .p3d-hud__players{top:22px!important}
+#app.p3d-app-rotated-to-portrait.p3d-app-short .px.px.p3d-hud .p3d-player{height:58px!important;grid-template-rows:14px 11px 11px 15px!important}
+#app.p3d-app-rotated-to-portrait.p3d-app-short .px.px.p3d-hud button.p3d-btn.p3d-hud__exit{top:84px!important;width:60px!important;min-width:60px!important;height:32px!important;min-height:32px!important}
+#app.p3d-app-rotated-to-portrait.p3d-app-short .px.px.p3d-hud .p3d-hud__rotate,#app.p3d-app-rotated-to-portrait.p3d-app-short .px.px.p3d-hud .p3d-hud__phrases{top:84px!important;width:32px!important;height:32px!important}
+#app.p3d-app-rotated-to-portrait.p3d-app-short .px.px.p3d-hud .p3d-hud__rotate{right:40px!important}
+#app.p3d-app-rotated-to-portrait.p3d-app-short .px.px.p3d-hud .p3d-hud__prize{top:116px!important;height:40px!important}
+#app.p3d-app-rotated-to-portrait.p3d-app-short .px.px.p3d-hud::after{top:116px!important}
+#app.p3d-app-rotated-to-portrait.p3d-app-short .px.px.p3d-english{top:162px!important;right:6px!important;width:40px!important;height:40px!important}
+#app.p3d-app-rotated-to-portrait.p3d-app-short .px.px.p3d-power{top:234px!important;height:calc(var(--p3d-app-h) - 410px)!important}
+#app.p3d-app-rotated-to-portrait.p3d-app-short .px.px.p3d-power__label{top:218px!important}
+#app.p3d-app-rotated-to-portrait.p3d-app-short .p3d-fineaim.p3d-fineaim{top:calc(116px + (var(--p3d-app-h) - 164px - var(--s449-bh))/2 + var(--s449-bh) - 86px)!important;height:80px!important}
+#app.p3d-app-rotated-to-portrait.p3d-app-short .px.px.p3d-hud .p3d-strip{top:calc(116px + (var(--p3d-app-h) - 164px - var(--s449-bh))/2 + var(--s449-bh) + 6px)!important;height:38px!important}
+#app.p3d-app-rotated-to-portrait.p3d-app-short .px.px.p3d-shoot{top:calc(116px + (var(--p3d-app-h) - 164px - var(--s449-bh))/2 + var(--s449-bh) + 6px)!important;height:38px!important;min-height:38px!important}
+#app.p3d-app-rotated-to-portrait.p3d-app-short .p3d-emote.p3d-emote{top:84px!important;width:32px!important;height:32px!important}
+#app.p3d-app-rotated-to-portrait.p3d-app-short .p3d-emote__bubble.p3d-emote__bubble{top:84px!important;left:68px!important;right:78px!important;height:32px!important}
 `;
 
 function ensureStyle(doc) {
@@ -139,9 +230,171 @@ export function applyPresentationClasses(app, orientation,
         }
         app.classList.add(`p3d-present-${layout.orientation}`);
         app.classList.add(`p3d-present-${layout.mode}`);
+        applyWholeAppRotation(app, layout, width, height);
     }
 
     return layout;
+
+}
+
+
+/**
+ * Step450B whole-app rotation fallback. `width`/`height` are
+ * the PHYSICAL viewport. When the chosen orientation disagrees
+ * with it, #app gets swapped layout dims and a 90deg turn so
+ * the whole screen (header, cards, sidebars, panel, chat,
+ * board) rotates together; when it agrees, the fallback is
+ * removed and native layout rules. Returns true when rotated.
+ */
+export function applyWholeAppRotation(app, layout, width, height) {
+
+    if (!app || !app.classList) {
+        return false;
+    }
+
+    for (const name of APP_ROTATED_CLASSES) {
+        app.classList.remove(name);
+    }
+
+    const rotated = layout &&
+        (layout.mode === "letterbox" ||
+         layout.mode === "pillarbox") &&
+        width > 0 && height > 0;
+
+    if (!rotated) {
+        if (app.dataset) {
+            delete app.dataset.p3dRotatedTo;
+        }
+        if (app.style && app.style.removeProperty) {
+            for (const prop of ["--p3d-app-w", "--p3d-app-h",
+                "--s448-tablew", "--s448-colx", "--s449-bh"]) {
+                app.style.removeProperty(prop);
+            }
+        }
+        return false;
+    }
+
+    const appW = height;
+    const appH = width;
+    app.classList.add("p3d-app-rotated");
+    app.classList.add(
+        `p3d-app-rotated-to-${layout.orientation}`);
+    if (appH <= 700) {
+        app.classList.add("p3d-app-short");
+    }
+    if (app.dataset) {
+        app.dataset.p3dRotatedTo = layout.orientation;
+    }
+    if (app.style && app.style.setProperty) {
+        app.style.setProperty("--p3d-app-w", `${appW}px`);
+        app.style.setProperty("--p3d-app-h", `${appH}px`);
+        // Mirror the native Step450B gutter/board vars in
+        // swapped dims (dvw/dvh still describe the phone).
+        const tableW = Math.min(appW - 104, (appH - 48) * 1.8);
+        app.style.setProperty(
+            "--s448-tablew", `${Math.max(0, tableW)}px`);
+        app.style.setProperty("--s448-colx",
+            `${Math.max(2, (appW - tableW) / 4 - 24)}px`);
+        const short = appH <= 700;
+        const bh = Math.min((appW - 56) * 1.8,
+            appH - (short ? 164 : 176));
+        app.style.setProperty(
+            "--s449-bh", `${Math.max(0, bh)}px`);
+    }
+    return true;
+
+}
+
+/** Rotation degrees of the whole-app fallback, 0 when native. */
+export function appRotationDegrees(el) {
+
+    try {
+        const app = el && typeof el.closest === "function"
+            ? el.closest("#app") : el;
+        const to = app && app.dataset
+            ? app.dataset.p3dRotatedTo : null;
+        if (to === "landscape") return 90;
+        if (to === "portrait") return -90;
+    } catch { /* native */ }
+
+    return 0;
+
+}
+
+/**
+ * Pointer delta in the app's local (unrotated) axes, so aim,
+ * power pull and spin read the direction the player sees on
+ * the rotated screen, not the physical phone axes.
+ */
+export function localDeltaFor(el, dx, dy) {
+
+    const deg = appRotationDegrees(el);
+    if (deg === 90) return { x: dy, y: -dx };
+    if (deg === -90) return { x: -dy, y: dx };
+    return { x: dx, y: dy };
+
+}
+
+/**
+ * Pointer position in an element's local (unrotated) box:
+ * {x, y, width, height}. Native: plain rect math.
+ */
+export function localPointFor(el, clientX, clientY) {
+
+    const rect = el.getBoundingClientRect();
+    const deg = appRotationDegrees(el);
+
+    if (!deg) {
+        return {
+            x: clientX - rect.left,
+            y: clientY - rect.top,
+            width: rect.width,
+            height: rect.height
+        };
+    }
+
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const local = localDeltaFor(
+        el, clientX - cx, clientY - cy);
+
+    return {
+        x: local.x + rect.height / 2,
+        y: local.y + rect.width / 2,
+        width: rect.height,
+        height: rect.width
+    };
+
+}
+
+/**
+ * Step450B rotate click: whole screen, in order - fullscreen
+ * (user gesture), then screen.orientation.lock(target). The
+ * whole-app container fallback is applied by
+ * applyPresentationClasses immediately either way, so the UI
+ * turns at once; if the lock takes and the phone physically
+ * turns, resize removes the fallback. Never throws.
+ * Resolves {fullscreen, locked, fallback:true}.
+ */
+export async function rotateWholeScreen(orientation, options = {}) {
+
+    const win = options.win ||
+        (typeof window !== "undefined" ? window : null);
+    const doc = options.doc ||
+        (typeof document !== "undefined" ? document : null);
+    const nav = options.nav ||
+        (typeof navigator !== "undefined" ? navigator : null);
+
+    let fullscreen = false;
+    try {
+        fullscreen = await requestAppFullscreen(win, doc, nav);
+    } catch {
+        fullscreen = false;
+    }
+
+    const locked = await attemptOrientationLock(orientation, nav);
+
+    return { fullscreen, locked, fallback: true };
 
 }
 

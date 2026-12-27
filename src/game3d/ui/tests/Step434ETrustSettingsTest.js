@@ -78,11 +78,11 @@ check("install Escape dismisses", trust.includes(
     "Escape dismisses the sheet exactly"));
 
 // Honest legal + money OFF unchanged
-check("legal placeholders honest terms", (termsHtml.match(/Sir\/legal fill/g) || []).length >= 10);
-check("legal placeholders honest privacy", (privacyHtml.match(/Sir\/legal fill/g) || []).length >= 8);
-check("terms money OFF stated", termsHtml.includes("deposits are OFF and payouts are OFF"));
+check("legal zero placeholders terms (Step450E)", (termsHtml.match(/Sir\/legal fill/g) || []).length === 0);
+check("legal zero placeholders privacy (Step450E)", (privacyHtml.match(/Sir\/legal fill/g) || []).length === 0);
+check("terms money OFF stated", termsHtml.includes("Deposits are OFF and payouts are OFF"));
 check("manifest icons all present", [72,96,128,144,152,180,192,256,384,512].every(n=>fs.existsSync(new URL(`../../../../public/icons/icon-${n}.png`,import.meta.url))||fs.existsSync(new URL(`../../../../public/icons-b64/icon-${n}.png.b64`,import.meta.url))));
-check("terms MODEL labelled", termsHtml.includes("labelled computer opponent (MODEL)"));
+check("terms computer labelled (Step450E)", termsHtml.includes("labelled computer opponent") && !termsHtml.includes("(MODEL)"));
 
 console.log(`\nStep434ETrustSettingsTest: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

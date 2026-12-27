@@ -894,11 +894,29 @@ export default class NotificationsView {
                 result = null;
             }
             if (!result || !result.ok) {
-                this._renderLoadError();
+                // Step450A: failed refresh keeps last list.
+                if (!this.notifications.length) {
+                    this._renderLoadError();
+                } else {
+                    this._status(
+                        "Couldn't reach the server. " +
+                        "Showing last known.", "bad");
+                }
                 return result || { ok: false };
             }
             this._status("", "");
-            this._renderNotifications(result.notifications || []);
+            let signature = null;
+            try {
+                signature = JSON.stringify(
+                    result.notifications || []);
+            } catch { signature = null; }
+            if (signature === null ||
+                    signature !== this._listSignature ||
+                    !this.notifications.length) {
+                this._listSignature = signature;
+                this._renderNotifications(
+                    result.notifications || []);
+            }
             return result;
         })().finally(() => {
             this._pending = null;
@@ -919,7 +937,11 @@ export default class NotificationsView {
             "button", "b s l p3d-btn p3d-notifications__retry",
             "RETRY");
         this.retryButton.type = "button";
+        // Step450C cycle18: RETRY focus restored on
+        // re-fail (loading render drops it to BODY),
+        // like Clubs Step449C.
         this.retryButton.addEventListener("click", () => {
+            this._retryFocus = true;
             this.refresh();
         });
         emp.append(
@@ -930,6 +952,10 @@ export default class NotificationsView {
             this.retryButton);
         this.listEl.replaceChildren(emp);
         this._renderDetail(null);
+        if (this._retryFocus) {
+            this._retryFocus = false;
+            this.retryButton.focus?.();
+        }
     }
 
     /** Mark one notification read. Tapping an unread row does this. */

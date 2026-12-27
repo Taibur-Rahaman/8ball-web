@@ -1843,6 +1843,64 @@ const CSS = `
  #app .px.px.p3d-hud .p3d-strip{top:calc(124px + (100dvh - 172px - var(--s449-bh))/2 + var(--s449-bh) + 6px)!important}
 }
 
+/* ---- Step450B cycle18 BOARD/PRACTICE exact: whose-move heading at
+   the VERY TOP in portrait too (above slim aligned cards), 52px
+   rail/columns centred in the filled gutter surface, board maximum
+   (reserves P128/52/48/4 short116/48, L46/2/52), panel no overlap.
+   Chat presets+emoji, no typing (EmoteBar). */
+:root{--s448-rail:52px;--s448-col:52px;--s448-tablew:min(calc(100dvw - 104px),calc((100dvh - 48px)*1.8));--s448-colx:max(2px,calc((100dvw - var(--s448-tablew))/4 - 24px))}
+@media (orientation:portrait){
+ #app .px.px.p3d-hud .p3d-hud__match-line{display:flex!important;top:2px!important;left:6px!important;right:6px!important;height:20px!important;font-size:15px!important}
+ #app .px.px.p3d-hud .p3d-hud__players{top:26px!important;left:4px!important;right:4px!important;gap:6px!important}
+ #app .px.px.p3d-hud .p3d-player{height:64px!important;padding:5px 8px!important;grid-template-rows:15px 12px 12px 17px!important}
+ #app .px.px.p3d-hud .p3d-player__avatar{width:30px!important;height:30px!important}
+ #app .px.px.p3d-hud .p3d-chip{width:16px!important;height:16px!important;flex-basis:16px!important}
+ #app .px.px.p3d-hud button.p3d-btn.p3d-hud__exit{top:94px!important;left:4px!important;width:66px!important;min-width:66px!important;height:36px!important;min-height:36px!important}
+ #app .px.px.p3d-hud .p3d-hud__rotate{top:94px!important;right:44px!important;width:36px!important;height:36px!important}
+ #app .px.px.p3d-hud .p3d-hud__phrases{top:94px!important;right:4px!important;width:36px!important;height:36px!important}
+ #app .px.px.p3d-hud .p3d-hud__prize{top:132px!important;right:2px!important;width:48px!important;height:44px!important}
+ #app .px.px.p3d-hud .p3d-strip{left:4px!important;right:58px!important;height:42px!important}
+ #app .px.px.p3d-hud .p3d-spectator{left:4px!important;right:58px!important;bottom:6px!important}
+ #app .px.px.p3d-hud::after{top:128px!important;width:52px!important}
+ :root{--s449-bh:min(calc((100dvw - 56px)*1.8),calc(100dvh - 176px))}
+ #app .px.px.p3d-hud .p3d-strip{top:calc(128px + (100dvh - 176px - var(--s449-bh))/2 + var(--s449-bh) + 6px)!important;bottom:auto!important}
+}
+@media (orientation:portrait) and (max-height:700px){
+ #app .px.px.p3d-hud .p3d-hud__match-line{top:2px!important;height:18px!important;font-size:13px!important}
+ #app .px.px.p3d-hud .p3d-hud__players{top:22px!important}
+ #app .px.px.p3d-hud .p3d-player{height:58px!important;grid-template-rows:14px 11px 11px 15px!important}
+ #app .px.px.p3d-hud .p3d-player__avatar{width:26px!important;height:26px!important}
+ #app .px.px.p3d-hud .p3d-chip{width:14px!important;height:14px!important;flex-basis:14px!important}
+ #app .px.px.p3d-hud button.p3d-btn.p3d-hud__exit{top:84px!important;width:60px!important;min-width:60px!important;height:32px!important;min-height:32px!important}
+ #app .px.px.p3d-hud .p3d-hud__rotate,#app .px.px.p3d-hud .p3d-hud__phrases{top:84px!important;width:32px!important;height:32px!important}
+ #app .px.px.p3d-hud .p3d-hud__rotate{right:40px!important}
+ #app .px.px.p3d-hud .p3d-hud__prize{top:116px!important;height:40px!important}
+ #app .px.px.p3d-hud::after{top:116px!important}
+ :root{--s449-bh:min(calc((100dvw - 56px)*1.8),calc(100dvh - 164px))}
+ #app .px.px.p3d-hud .p3d-strip{top:calc(116px + (100dvh - 164px - var(--s449-bh))/2 + var(--s449-bh) + 6px)!important;height:38px!important}
+}
+@media (orientation:landscape) and (max-height:700px){
+ #app .px.px.p3d-hud .p3d-hud__players{top:4px!important;left:6px!important;right:6px!important}
+ #app .px.px.p3d-hud .p3d-player{flex:0 1 248px!important;max-width:248px!important;height:40px!important;padding:4px 10px!important;grid-template-rows:17px 15px!important}
+ #app .px.px.p3d-hud .p3d-player__avatar{width:30px!important;height:30px!important}
+ #app .px.px.p3d-hud .p3d-chip{width:14px!important;height:14px!important;flex-basis:14px!important}
+ #app .px.px.p3d-hud .p3d-hud__match-line{top:4px!important;left:262px!important;right:262px!important;height:40px!important;font-size:16px!important}
+ #app .px.px.p3d-hud button.p3d-btn.p3d-hud__exit{top:46px!important;left:var(--s448-colx)!important;width:48px!important;min-width:48px!important;height:36px!important;min-height:36px!important}
+ #app .px.px.p3d-hud .p3d-hud__rotate{top:86px!important;left:calc(var(--s448-colx) + 2px)!important;width:44px!important;height:36px!important}
+ #app .px.px.p3d-hud .p3d-hud__phrases{bottom:4px!important;left:calc(var(--s448-colx) + 2px)!important;width:44px!important;height:36px!important}
+ #app .px.px.p3d-hud .p3d-hud__prize{top:46px!important;right:var(--s448-colx)!important;width:48px!important;height:44px!important}
+ #app .px.px.p3d-hud::before,#app .px.px.p3d-hud::after{top:46px!important;width:calc((100dvw - var(--s448-tablew))/2)!important}
+ #app .px.px.p3d-hud .p3d-strip--show{top:48px!important;height:32px!important}
+}
+@media (orientation:landscape) and (max-height:700px) and (max-width:800px){
+ #app .px.px.p3d-hud .p3d-player{flex-basis:232px!important;max-width:232px!important}
+ #app .px.px.p3d-hud .p3d-hud__match-line{left:246px!important;right:246px!important;font-size:15px!important}
+}
+@media (orientation:landscape) and (max-height:700px) and (max-width:640px){
+ #app .px.px.p3d-hud .p3d-player{flex-basis:196px!important;max-width:196px!important}
+ #app .px.px.p3d-hud .p3d-hud__match-line{left:206px!important;right:206px!important;font-size:13px!important}
+}
+
 `;
 
 // How long a shot banner stays up.
@@ -2945,7 +3003,7 @@ export default class GameplayHUD {
         this.rotateBtn = el("button", "p3d-hud__rotate");
         this.rotateBtn.type = "button";
         this.rotateBtn.setAttribute?.("aria-label",
-            "Turn the table to the other orientation");
+            "Rotate the whole screen to the other orientation");
         try {
             this.rotateBtn.innerHTML =
                 '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="13" height="8" rx="1.6"></rect><path d="M8 7.5A7 7 0 0 1 19.5 9"></path><path d="M20 5.4v3.8h-3.8"></path></svg>';

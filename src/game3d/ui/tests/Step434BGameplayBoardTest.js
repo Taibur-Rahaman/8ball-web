@@ -85,7 +85,7 @@ check("15 CALLED chip + pocket keyboard kept (433B)",
     pocket.includes("CALLED"));
 check("16 glossy ball clearcoat + number texture",
     ball.includes("clearcoat: qualityClearcoat()") &&
-    ball.includes("roughness: 0.07") &&
+    ball.includes("roughness: 0.045") &&
     ball.includes("getBallTexture(this.number"));
 check("17 reconnect 120s kept",
     reconnect.includes("RECONNECT_WINDOW_SECONDS = 120"));

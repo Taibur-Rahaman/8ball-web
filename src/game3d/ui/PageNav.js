@@ -157,7 +157,8 @@ const CSS = `
    door; the central chip is the explicit exit on the one
    page with no back/logo of its own (Affiliate). Chip sits
    above the dock, thumb side, never over the top HUD. */
-.p3d-logo-home { cursor: pointer; }
+.p3d-logo-home { cursor: pointer; display: inline-flex;
+    align-items: center; min-height: 36px; }
 .p3d-logo-home:focus-visible { outline: 2px solid #C6FF5A;
     outline-offset: 2px; border-radius: 8px; }
 .p3d-homechip {

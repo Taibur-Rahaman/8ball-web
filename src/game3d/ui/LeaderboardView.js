@@ -1265,12 +1265,23 @@ export default class LeaderboardView {
         this.retryButton = this._el("button", "b s l p3d-btn", "Retry");
         this.retryButton.type = "button";
 
+        // Step450C cycle18: RETRY focus restored on
+        // re-fail (loading render drops it to BODY),
+        // like Clubs Step449C.
         this.retryButton.addEventListener(
-            "click", () => this.refresh(this.page));
+            "click", () => {
+                this._retryFocus = true;
+                this.refresh(this.page);
+            });
 
         box.appendChild(this.retryButton);
 
         this.bodyEl.appendChild(box);
+
+        if (this._retryFocus) {
+            this._retryFocus = false;
+            this.retryButton.focus?.();
+        }
 
     }
 

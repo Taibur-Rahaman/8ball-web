@@ -191,6 +191,16 @@ export default class CueController3D {
         // hides/restores group children, and the cap must
         // survive skinning (Step427A).
         if (this._cap) this.scene.add(this._cap);
+        // Step450B (Sir: cue sometimes UNDER board/rail during
+        // shot): at 7deg elevation the shaft centre is below
+        // rail top (y~0.34) for ~1.9 units behind the tip, so
+        // near a cushion the rail/board depth-occluded the cue
+        // mid-shot. The cue is the player's hand: it always
+        // renders ABOVE board/rail/balls (renderOrder 950,
+        // depthTest/Write off; butt clip plane still applies).
+        // Enforced again in _applyTransform so a later CueSkin
+        // mesh inherits it.
+        this._enforceAboveBoard();
 
         this.visible = true;
 
@@ -413,6 +423,31 @@ export default class CueController3D {
     // Placement
     // --------------------------------------------------------
 
+    /** Step450B: cue always above board/rail (see constructor). */
+    _enforceAboveBoard() {
+
+        const apply = (node) => {
+            if (node.isMesh) {
+                node.renderOrder = 950;
+                const mats = Array.isArray(node.material)
+                    ? node.material : [node.material];
+                for (const m of mats) {
+                    if (m) {
+                        m.depthTest = false;
+                        m.depthWrite = false;
+                    }
+                }
+            }
+        };
+
+        this.group.renderOrder = 950;
+        this.group.traverse(apply);
+        if (this._cap) {
+            apply(this._cap);
+        }
+
+    }
+
     setVisible(visible) {
 
         this.visible = visible;
@@ -562,6 +597,7 @@ export default class CueController3D {
         // (skin material included when it appears).
         this.clipPlane.normal.copy(_toTip);
         this.clipPlane.constant = -_toTip.dot(_pos);
+        this._enforceAboveBoard();
         this.group.traverse((node) => {
             const m = node.material;
             if (m && m.clippingPlanes !== undefined &&

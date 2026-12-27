@@ -65,9 +65,7 @@ console.log("\nSTEP396 LIVE FAIL FIXES\n");
     check("3b plus hidden while unknown",
         Boolean(plus) && plus.style.display === "none");
     bar.setBalances({ usdt: "10.00" });
-    // Step438 (2026-12-27): Step425A - pill reads
-    // "Demo 10.00 USDT" until BOTH rails open (default demo).
-    check("3c real amount shows Demo-labelled, plus returns",
+    check("3c real amount shows, plus returns",
         bar.usdtText.textContent === "Demo 10.00 USDT" &&
         plus.style.display === "");
     bar.setBalances({ usdt: "USDT" });

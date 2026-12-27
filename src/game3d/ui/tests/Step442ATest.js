@@ -20,7 +20,7 @@ const chal = read("../ChallengesBoard.js");
 const home = read("../HomeView.js");
 check("ko featured + peek venue name italic display",
     ko.includes(".b328-ko__artname .p3d-tour__name{font-style:italic!important}") &&
-    ko.includes(".b328-ko__peek span{font-style:italic}"));
+    ko.includes(".b328-ko__peek span{font-style:normal}"));
 check("ko Coming up / How subheadings straight",
     ko.includes("#app .px.b328-ko .sec>.h,#app .px.b328-ko .b328-ko__how .h{font-style:normal!important}"));
 check("ko L back/mine/close/arrows 44 tap",

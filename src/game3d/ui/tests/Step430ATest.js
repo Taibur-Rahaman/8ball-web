@@ -30,6 +30,6 @@ check("knockouts landscape peek hidden",
     lobby.includes(".b328-ko__peek{display:none}"));
 check("1v1 small-v kept, MODEL kept",
     read("../ProtoPopupScreens.js").includes('"1v1"') &&
-    read("../MissingPages223.js").includes("MODEL"));
+    read("../MissingPages223.js").includes("vs the computer"));
 console.log(`\nSTEP430A ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

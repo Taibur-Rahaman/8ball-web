@@ -117,6 +117,7 @@ import PreferencesClient from "../network/PreferencesClient.js";
 import {
     applyPresentationClasses,
     attemptOrientationLock,
+    rotateWholeScreen,
     releaseOrientationLock,
     presentationSwitchDeferred,
     readDeviceFacts
@@ -924,10 +925,13 @@ function applyOrientationNow(orientation) {
     pendingOrientation = null;
 
     const app = document.getElementById("app");
+    // Step450B: classes/whole-app rotation key off the PHYSICAL
+    // viewport; camera dims are re-read after, because the
+    // rotated container's layout size is the swapped shape.
+    applyPresentationClasses(app, orientation,
+        window.innerWidth || 1, window.innerHeight || 1, document);
     const width = (app && app.clientWidth) || window.innerWidth || 1;
     const height = (app && app.clientHeight) || window.innerHeight || 1;
-
-    applyPresentationClasses(app, orientation, width, height, document);
 
     if (gameplay && gameplay.gameplayCamera) {
 
@@ -1082,6 +1086,13 @@ if (typeof window !== "undefined" &&
             effectivePreferences.orientation === "auto") {
             requestOrientation(resolvedOrientation("auto",
                 window.innerWidth, window.innerHeight));
+        } else if (appliedOrientation) {
+            // Step450B: player physically turned the phone to
+            // match (or away) - whole-app fallback follows.
+            applyPresentationClasses(
+                document.getElementById("app"), appliedOrientation,
+                window.innerWidth || 1, window.innerHeight || 1,
+                document);
         }
     });
 }
@@ -1485,6 +1496,14 @@ if (typeof document !== "undefined") {
             asked === "landscape")
             ? asked
             : (current === "portrait" ? "landscape" : "portrait");
+        // Step450B (Sir add): rotate WHOLE SCREEN P<->L, not
+        // just the board - fullscreen + orientation lock first
+        // (inside this click gesture), whole-app container
+        // rotation fallback where the lock is unavailable.
+        // changePreference applies the fallback at once via
+        // applyOrientationNow; a successful lock + physical
+        // turn removes it on resize.
+        rotateWholeScreen(target).catch(() => {});
         changePreference({ orientation: target });
     });
 }
@@ -2940,8 +2959,12 @@ async function startEngine(container) {
             // between native, letterbox and pillarbox; the
             // page classes follow the same measurement.
             if (appliedOrientation) {
+                // Step450B: physical viewport, not the rotated
+                // container's swapped client size.
                 applyPresentationClasses(
-                    container, appliedOrientation, w, h, document);
+                    container, appliedOrientation,
+                    window.innerWidth || w,
+                    window.innerHeight || h, document);
             }
 
         };

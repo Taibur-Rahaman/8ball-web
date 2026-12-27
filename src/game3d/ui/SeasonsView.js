@@ -928,19 +928,43 @@ export default class SeasonsView {
             right.appendChild(protoSec(this.doc, "YOUR FRAMES"));
             // Step395: frame art in sequence Bronze -> Diamond
             // (then season), name + season text kept.
-            const owned = Array.isArray(me.ownedFrames)
-                ? me.ownedFrames
-                    .map((frame) => ({
-                        frame, line: ownedFrameText(frame)
-                    }))
-                    .filter((row) => row.line)
-                    .sort((a, b) =>
-                        frameRank(a.frame.frameId) -
-                            frameRank(b.frame.frameId) ||
-                        String(a.frame.seasonId)
-                            .localeCompare(
-                                String(b.frame.seasonId)))
-                : [];
+            // Step450D cycle18: the same tier frame earned in
+            // two seasons is two grant rows (UNIQUE user+season)
+            // but ONE frame - listing both rows showed two
+            // IN USE tags and two REMOVE buttons for the single
+            // equipped frame. Group by frameId, seasons kept
+            // as provenance in the line.
+            const ownedById = new Map();
+            if (Array.isArray(me.ownedFrames)) {
+                for (const frame of me.ownedFrames) {
+                    if (!ownedFrameText(frame)) continue;
+                    const group = ownedById.get(frame.frameId) ||
+                        { frame, seasons: [] };
+                    if (!group.seasons.includes(frame.seasonId)) {
+                        group.seasons.push(frame.seasonId);
+                    }
+                    ownedById.set(frame.frameId, group);
+                }
+            }
+            const owned = [...ownedById.values()]
+                .map((group) => {
+                    const seasons = group.seasons.slice().sort();
+                    const base = ownedFrameText({
+                        ...group.frame, seasonId: seasons[0]
+                    });
+                    return {
+                        frame: group.frame,
+                        line: seasons.length > 1
+                            ? base.replace(
+                                `Season ${seasons[0]}`,
+                                `Seasons ${seasons.join(", ")}`)
+                            : base
+                    };
+                })
+                .sort((a, b) =>
+                    frameRank(a.frame.frameId) -
+                        frameRank(b.frame.frameId) ||
+                    a.line.localeCompare(b.line));
             if (owned.length === 0) {
                 right.appendChild(el("div",
                     "t sm m p3d-seasons__line p3d-seasons__dim",

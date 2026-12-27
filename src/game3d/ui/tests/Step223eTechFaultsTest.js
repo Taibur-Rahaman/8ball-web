@@ -141,12 +141,11 @@ function fakeImg(src) {
         /\.px \.pt \.wm \{ min-height: 41px/.test(proto));
     const home = read("src/game3d/ui/HomeView.js");
     check("D3 home brand/pill/tab floors",
-        /\.fh \.fh-brand\{min-height:41px\}/.test(home) &&
-        /fh-ftab.*max\(41px/.test(home));
+        /\.fh \.fh-brand\{min-height:44px\}/.test(home) &&
+        /fh-ftab.*max\(44px/.test(home));
     const emote = read("src/game3d/ui/EmoteBar.js");
     check("D4 emote controls reach 40px",
-        !/width:34px; height:34px/.test(emote) &&
-        !/min-height:3[0268]px/.test(emote));
+        /\.p3d-emote__button \{ width:40px; height:40px; \}/.test(emote));
     const admin = read("src/game3d/ui/AdminReportsView.js");
     check("D5 admin reports controls styled >= 40px",
         /\.p3d-admin-reports button,/.test(admin) &&

@@ -57,7 +57,7 @@ check("Facebook SOON kept", login.includes("SOON"));
     const text = allText(view.element);
     check("Practice title PRACTICE + MODEL kept",
         text.includes("PRACTICE") &&
-        text.includes("VS THE MODEL"));
+        text.includes("Practice vs the computer"));
     check("Practice top chrome real balance 42 USDT",
         text.includes("42 USDT") &&
         findByClass(view.element, "mp-topbar").length === 1);
@@ -144,14 +144,14 @@ check("Facebook SOON kept", login.includes("SOON"));
     check("FirstShot one Skip only",
         (text.match(/Skip, I know pool/g) || []).length === 1);
     check("FirstShot MODEL EASY + START kept",
-        text.includes("MODEL EASY") &&
+        /Easy/.test(text) && !text.includes("MODEL") &&
         /Start free practice/i.test(text));
     check("FirstShot table aspect kept (no crop stretch)",
         mpShared.includes("aspect-ratio:960/1767") &&
         mpShared.includes("aspect-ratio:1767/960"));
     check("main3d FirstShot no dock, Practice dock",
         main.includes("[VIEW.FIRST_GAME]: null") &&
-        main.includes('[VIEW.PRACTICE]: "none"'));
+        main.includes("[VIEW.PRACTICE]: null"));
     check("main3d Practice balance feed + chrome doors",
         main.includes("practiceView.setBalances") &&
         main.includes("onWallet: trustWallet"));

@@ -131,14 +131,15 @@ function frame(width, height, device) {
     const L = frame(912, 420, { left: 59, right: 59, bottom: 21 });
     console.log("  P iPhone", JSON.stringify(P));
     console.log("  L iPhone", JSON.stringify(L));
-    check("2a Step446 P 420x912 iPhone insets: board 347x624.6@4,179.7 exact",
-        Math.abs(P.w - 347) < 0.5 && Math.abs(P.h - 624.6) < 0.5 &&
-        Math.abs(P.x - 4) < 0.5 && Math.abs(P.y - 179.7) < 0.5 &&
-        Math.abs(P.right - 351) < 0.5 && Math.abs(P.bottom - 804.3) < 0.5, JSON.stringify(P));
-    check("2b Step446 L 912x420 iPhone insets: board 550.8x306@180.6,54 exact",
-        Math.abs(L.h - 306) < 0.5 && Math.abs(L.w - 550.8) < 0.5 &&
-        Math.abs(L.x - 180.6) < 0.5 && Math.abs(L.y - 54) < 0.5 &&
-        Math.abs(L.right - 731.4) < 0.5 && Math.abs(L.bottom - 360) < 0.5, JSON.stringify(L));
+    // Step450 merge: 450E pin re-baselined to 450B reserves.
+    check("2a Step450B P 420x912 iPhone insets: board 364x655.2@4,171.4 exact (merge)",
+        Math.abs(P.w - 364) < 0.5 && Math.abs(P.h - 655.2) < 0.5 &&
+        Math.abs(P.x - 4) < 0.5 && Math.abs(P.y - 171.4) < 0.5 &&
+        Math.abs(P.right - 368) < 0.5 && Math.abs(P.bottom - 826.6) < 0.5, JSON.stringify(P));
+    check("2b Step450B L 912x420 iPhone insets: board 669.6x372@121.2,46 exact (merge)",
+        Math.abs(L.h - 372) < 0.5 && Math.abs(L.w - 669.6) < 0.5 &&
+        Math.abs(L.x - 121.2) < 0.5 && Math.abs(L.y - 46) < 0.5 &&
+        Math.abs(L.right - 790.8) < 0.5 && Math.abs(L.bottom - 418) < 0.5, JSON.stringify(L));
     check("2c budget caps", DEVICE_INSET_BUDGET.portraitTop === 14 &&
         DEVICE_INSET_BUDGET.portraitBottom === 8 &&
         DEVICE_INSET_BUDGET.landscapeSide === 30 &&
@@ -154,9 +155,9 @@ function frame(width, height, device) {
     // Step446 env0 geometry; notch keeps size, shifts y +3 only
     // (budgeted top+14/bottom+8 inside heading108/bar42).
     const P0 = frame(420, 912, {});
-    check("2e Step446 env0 P 347x624.6@4,176.7, notch same size y+3",
-        Math.abs(P0.w - 347) < 0.5 && Math.abs(P0.h - 624.6) < 0.5 &&
-        Math.abs(P0.x - 4) < 0.5 && Math.abs(P0.y - 176.7) < 0.5 &&
+    check("2e Step450B env0 P 364x655.2@4,168.4, notch same size y+3 (merge)",
+        Math.abs(P0.w - 364) < 0.5 && Math.abs(P0.h - 655.2) < 0.5 &&
+        Math.abs(P0.x - 4) < 0.5 && Math.abs(P0.y - 168.4) < 0.5 &&
         Math.abs(P.w - P0.w) < 0.5 && Math.abs(P.h - P0.h) < 0.5 &&
         Math.abs(P.y - P0.y - 3) < 0.5);
 }

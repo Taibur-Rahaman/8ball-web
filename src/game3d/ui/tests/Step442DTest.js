@@ -94,7 +94,7 @@ check("17 join confirm SOON disabled money-off",
 check("18 detail entrySoon gate (paid + deposits off)",
     detail.includes("get entrySoon()") &&
     detail.includes("this.tournament.entryFeeUnits") &&
-    detail.includes("this.moneyRails.depositsEnabled !== true"));
+    detail.includes("this.moneyRails.depositsEnabled === true"));
 check("19 detail JOIN SOON label + disabled + click guard",
     detail.includes('"JOIN KNOCKOUT \\u00b7 SOON"') &&
     detail.includes("join.disabled = this.entrySoon") &&

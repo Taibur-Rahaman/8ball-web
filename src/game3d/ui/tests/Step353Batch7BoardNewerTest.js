@@ -178,7 +178,7 @@ section("H. LobbyZero / FirstShot");
         h.includes("fh-hero--zero"));
     check("H2 play-free card real doors, no USDT line",
         h.includes("PLAY FREE WHILE YOU DECIDE") &&
-        h.includes("Practice against the computer") &&
+        h.includes("Practice vs the computer") &&
         h.includes("No USDT goes in or out of either."));
     const f = read("../MissingPages223.js");
     const shared = read("../missingPages223Shared.js");
@@ -188,7 +188,7 @@ section("H. LobbyZero / FirstShot");
         f.includes("mp-first-rail") &&
         shared.includes(".mp-first-stage"));
     check("H4 MODEL EASY labelled, skip kept",
-        f.includes("MODEL EASY") &&
+        f.includes("Easy vs the computer") &&
         f.includes("Skip, I know pool"));
 }
 

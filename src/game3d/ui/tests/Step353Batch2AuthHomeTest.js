@@ -110,7 +110,7 @@ console.log("\nSTEP 353 BATCH 2 AUTH/HOME/PLAY\n");
         shared.includes(".mp-level{min-height:50px") &&
         shared.includes(".mp-practice-start{min-height:56px"));
     check("E4 MODEL labelling kept in practice hero",
-        lazy.includes('"VS THE MODEL"'));
+        lazy.includes('PRACTICE_CAPTION'));
     const goals = read("../missingScreensShared.js");
     const goalsLazy = read("../MissingScreensLazy.js");
     check("E5 goals day circles 34px, title 30",

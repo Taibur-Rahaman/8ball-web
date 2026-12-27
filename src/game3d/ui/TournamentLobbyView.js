@@ -992,9 +992,12 @@ export default class TournamentLobbyView {
 
     /** Server rails word: only literal true arms deposits. */
     setMoneyRails(rails) {
-        this.moneyRails = rails && typeof rails === "object"
+        const next = rails && typeof rails === "object"
             ? rails : null;
-        this._render();
+        const same = JSON.stringify(next) ===
+            JSON.stringify(this.moneyRails || null);
+        this.moneyRails = next;
+        if (!same) this._renderPreserving();
     }
 
     /** Same contract as every other overlay in this folder. */
@@ -1021,14 +1024,21 @@ export default class TournamentLobbyView {
             return { ok: false, reason: "NO_CLIENT" };
         }
 
-        this.state = "loading";
-        this.error = null;
-        this._render();
+        // Step450A: refresh over ready data is quiet -
+        // cards stay, no Loading flash/clear, same
+        // payload keeps every node.
+        const hadData = this.state === "ready";
+        if (!hadData) {
+            this.state = "loading";
+            this.error = null;
+            this._render();
+        }
 
         const result = await this.tournamentClient.list();
 
         if (!result || !result.ok) {
 
+            if (hadData) return result;
             this.state = "error";
             this.error = (result && result.reason) || "REQUEST_FAILED";
             this._render();
@@ -1037,12 +1047,21 @@ export default class TournamentLobbyView {
 
         }
 
-        this.tournaments = Array.isArray(result.tournaments)
+        const next = Array.isArray(result.tournaments)
             ? result.tournaments
             : [];
+        let signature = null;
+        try { signature = JSON.stringify(next); }
+        catch { signature = null; }
+        if (hadData && signature !== null &&
+                signature === this._listSignature) {
+            return result;
+        }
+        this._listSignature = signature;
+        this.tournaments = next;
 
         this.state = "ready";
-        this._render();
+        this._renderPreserving();
 
         return result;
 
@@ -1199,6 +1218,27 @@ export default class TournamentLobbyView {
         return card;
     }
 
+    /** Step450A: render keeping scroll + focused tab. */
+    _renderPreserving() {
+        const scroller = this.element &&
+            typeof this.element.querySelector === "function"
+            ? this.element.querySelector(".pbd") : null;
+        const top = scroller ? scroller.scrollTop : null;
+        const activeId = this.doc && this.doc.activeElement
+            ? this.doc.activeElement.id : null;
+        this._render();
+        if (scroller && top !== null) scroller.scrollTop = top;
+        if (activeId && this.doc &&
+                typeof this.doc.getElementById === "function") {
+            const again = this.doc.getElementById(activeId);
+            if (again && typeof again.focus === "function" &&
+                    this.doc.activeElement !== again) {
+                try { again.focus({ preventScroll: true }); }
+                catch { again.focus(); }
+            }
+        }
+    }
+
     _render() {
 
         if (!this.element) {
@@ -1352,13 +1392,35 @@ export default class TournamentLobbyView {
     _renderKoTabs() {
         if (!this.koTabsEl) return;
         const el = (t, c, x) => this._el(t, c, x);
+        // Step450A: tab nodes survive - paint in place.
+        const existing = this._koTabEls;
+        if (existing && existing.length === 3 &&
+                existing.every((t) => t &&
+                    t.parentNode === this.koTabsEl)) {
+            existing.forEach((tab, i) => {
+                const size = [4, 8, 16][i];
+                tab.className = "b328-ko__tab" +
+                    (this._koSize === size ? " on" : "");
+                paintTab(tab, this._koSize === size);
+            });
+            if (this.koLayoutEl) {
+                const selected = existing[
+                    [4, 8, 16].indexOf(this._koSize)] ||
+                    existing[0];
+                wireTabPanel(this.koLayoutEl, selected,
+                    "b328-ko-panel");
+                labelTabPanel(this.koLayoutEl, selected);
+            }
+            this._paintKoMine();
+            return;
+        }
         this.koTabsEl.replaceChildren();
         const sizes = [4, 8, 16];
         const tabs = [];
         const select = (size, focus = false) => {
             // Step446B item 5: re-tapping the current size
             // is a no-op, not a refresh/flash.
-            if (size === this._koSize && this.state !== "idle") {
+            if (size === this._koSize) {
                 return;
             }
             this._koSize = size;
@@ -1395,6 +1457,7 @@ export default class TournamentLobbyView {
             tabs.push(tab);
             this.koTabsEl.appendChild(tab);
         }
+        this._koTabEls = tabs;
         wireTabKeys(tabs, (i) => select(sizes[i], true));
         if (this.koLayoutEl) {
             const selected =
@@ -1403,6 +1466,11 @@ export default class TournamentLobbyView {
                 "b328-ko-panel");
             labelTabPanel(this.koLayoutEl, selected);
         }
+        this._paintKoMine();
+    }
+
+    _paintKoMine() {
+        const el = (t, c, x) => this._el(t, c, x);
         const mine = this.tournaments.find(
             (t) => t.you && t.you.registered);
         if (this.koMineEl) this.koMineEl.replaceChildren();
@@ -1453,6 +1521,13 @@ export default class TournamentLobbyView {
         next.addEventListener("click", () => {
             this._koIndex = (this._koIndex + 1) % count;
             this._render();
+            const again = this.element &&
+                typeof this.element.querySelector === "function"
+                ? this.element.querySelector(
+                    '[aria-label="Next knockout"]') : null;
+            if (again && typeof again.focus === "function") {
+                again.focus();
+            }
         });
         nav.append(prev, dots, next);
         return nav;

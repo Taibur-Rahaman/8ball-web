@@ -72,10 +72,10 @@ console.log("  -- A. the insets --");
 
 {
     const phone = hudSafeArea(393, 674);
-    check("A1 portrait Step449B: cards/heading top124 short, slim rail56, bottom48, left6",
-        phone.top === 124 && phone.right === 56 &&
-        phone.bottom === 48 && phone.left === 6 &&
-        portraitRailReserve(420) === 56,
+    check("A1 portrait Step450B: heading top116 short, slim rail52, bottom48, left4",
+        phone.top === 116 && phone.right === 52 &&
+        phone.bottom === 48 && phone.left === 4 &&
+        portraitRailReserve(420) === 52,
         JSON.stringify(phone));
     check("A2 and the spare room goes beside the controls, split above/below the table in its band",
         phone.alignX === 0 && phone.alignY === 0.5);
@@ -84,9 +84,9 @@ console.log("  -- A. the insets --");
     // Step427A budgeting: insets capped inside the reserves
     // (top +14, bottom +8) so the table keeps its fill.
     check("A3 notch insets budgeted inside reserves (Step427A, Step448 values)",
-        notched.top === PORTRAIT_INSETS.top + 14 && notched.top === 152 &&
-        notched.bottom === 52 + 8 && notched.right === 56 &&
-        notched.left === 6 && notched.alignX === 0.5,
+        notched.top === PORTRAIT_INSETS.top + 14 && notched.top === 142 &&
+        notched.bottom === 48 + 8 && notched.right === 52 &&
+        notched.left === 4 && notched.alignX === 0.5,
         JSON.stringify(notched));
 
     check("A4 a desktop or tablet in landscape keeps the Step 334 wide insets",
@@ -95,14 +95,14 @@ console.log("  -- A. the insets --");
 
     // A phone held sideways (2026-12-08): a column of controls each side.
     const side = hudSafeArea(844, 390);
-    check("A4b Step449B landscape: cards52, slim columns56, bottom4, panel never overlaps board",
-        side.left === 56 && side.right === 56 && side.top === 52 && side.bottom === 4 && side.tight === true,
+    check("A4b Step450B landscape: cards46, slim columns52, bottom2, panel never overlaps board",
+        side.left === 52 && side.right === 52 && side.top === 46 && side.bottom === 2 && side.tight === true,
         JSON.stringify(side));
     const notchedSide = hudSafeArea(844, 390, { left: 47, right: 47, bottom: 21 });
     // Step427A: side extra capped at 30, home bar budgeted to 0.
-    check("A4c side notch budgeted: sides 56+30=86, top52/bottom4 stay",
-        notchedSide.left === 86 && notchedSide.right === 86 &&
-        notchedSide.top === 52 && notchedSide.bottom === 4,
+    check("A4c side notch budgeted: sides 52+30=82, top46/bottom2 stay",
+        notchedSide.left === 82 && notchedSide.right === 82 &&
+        notchedSide.top === 46 && notchedSide.bottom === 2,
         JSON.stringify(notchedSide));
 
     check("A5 with no DOM the device has no insets", JSON.stringify(readDeviceInsets(null)) ===
@@ -156,26 +156,26 @@ function frame(width, height, insets) {
     // fills even the old insets to their bottom edge.
     check("B1 before: old insets, table now fills to their bottom edge",
         before.left > 30 && Math.abs(674 - before.bottom - 70) < 0.5, f(before));
-    check("B2 Step449B 393x674: board 278.9 wide on left inset 6 (height-limited max)",
-        Math.abs(now.left - 6) < 0.5 && Math.abs((now.right - now.left) - 278.89) < 0.5, f(now));
-    check("B3 board fills band height exactly: top124 bottom626 (674-48)",
-        Math.abs(now.top - 124) < 0.5 && Math.abs(now.bottom - 626) < 0.5, f(now));
-    check("B4 clear of slim rail56 and cards/strip, spare beside rail",
-        Math.abs(now.right - 284.89) < 0.5 && now.right <= 393 - 56 + 0.5 &&
-        now.top >= 124 - 0.5 && now.bottom <= 674 - 48 + 0.5, f(now));
+    check("B2 Step450B 393x674: board 283.3 wide on left inset 4 (height-limited max)",
+        Math.abs(now.left - 4) < 0.5 && Math.abs((now.right - now.left) - 283.33) < 0.5, f(now));
+    check("B3 board fills band height exactly: top116 bottom626 (674-48)",
+        Math.abs(now.top - 116) < 0.5 && Math.abs(now.bottom - 626) < 0.5, f(now));
+    check("B4 clear of slim rail52 and cards/strip, spare beside rail",
+        Math.abs(now.right - 287.33) < 0.5 && now.right <= 393 - 52 + 0.5 &&
+        now.top >= 116 - 0.5 && now.bottom <= 674 - 48 + 0.5, f(now));
     // Step 334: smaller than the pre-334 board by design (the HUD
     // rows own their strips); pin that it still fills its band.
-    check("B5 and it fills 100% of its Step449B band's height (502)",
-        (now.bottom - now.top) / (674 - 124 - 48) > 0.99 &&
-        (now.bottom - now.top) / (674 - 124 - 48) <= 1.01,
-        ((now.bottom - now.top) / (674 - 124 - 48)).toFixed(3));
+    check("B5 and it fills 100% of its Step450B band's height (510)",
+        (now.bottom - now.top) / (674 - 116 - 48) > 0.99 &&
+        (now.bottom - now.top) / (674 - 116 - 48) <= 1.01,
+        ((now.bottom - now.top) / (674 - 116 - 48)).toFixed(3));
 
     // A taller phone has room to spare up and down: it goes above.
     const tall = frame(412, 860, hudSafeArea(412, 860));
-    check("B6 taller 412x860 Step449B: board 350x630@6,158 centred, clear of cards/strip",
-        Math.abs(tall.left - 6) < 0.5 && Math.abs(tall.right - 356) < 0.5 &&
-        Math.abs(tall.top - 158) < 0.5 && Math.abs(tall.bottom - 788) < 0.5 &&
-        tall.top >= 138 && tall.bottom <= 860 - 52, f(tall));
+    check("B6 taller 412x860 Step450B: board 356x641@4,150 centred, clear of cards/strip",
+        Math.abs(tall.left - 4) < 0.5 && Math.abs(tall.right - 360) < 0.5 &&
+        Math.abs(tall.top - 149.6) < 0.5 && Math.abs(tall.bottom - 790.4) < 0.5 &&
+        tall.top >= 128 && tall.bottom <= 860 - 48, f(tall));
 
     // Without alignX/alignY nothing moves: landscape and every other
     // caller are framed exactly as before.
@@ -188,17 +188,17 @@ function frame(width, height, insets) {
 {
     // Sideways at 844 x 390: the table between the two columns.
     const box = frame(844, 390, hudSafeArea(844, 390));
-    const loose = frame(844, 390, { top: 52, right: 56, bottom: 4, left: 56 });
-    check("B8 Step449B sideways 844x390: board 601.2x334@121.4,52, slim columns, zero overlap",
-        Math.abs(box.left - 121.4) < 0.5 && Math.abs(box.right - 722.6) < 0.5 &&
-        Math.abs(box.top - 52) < 0.5 && Math.abs(box.bottom - 386) < 0.5,
+    const loose = frame(844, 390, { top: 46, right: 52, bottom: 2, left: 52 });
+    check("B8 Step450B sideways 844x390: board 615.6x342@114.2,46, slim columns, zero overlap",
+        Math.abs(box.left - 114.2) < 0.5 && Math.abs(box.right - 729.8) < 0.5 &&
+        Math.abs(box.top - 46) < 0.5 && Math.abs(box.bottom - 388) < 0.5,
         `left ${box.left.toFixed(1)} right ${box.right.toFixed(1)} top ${box.top.toFixed(1)} bottom ${box.bottom.toFixed(1)}`);
     // Step412: wide margin is exact-fit too, so tight and loose
     // frames agree; the table fills the slot either way.
-    check("B9 and fills its band exactly (tight == loose, 601.2x334 max in 732x334 band)",
+    check("B9 and fills its band exactly (tight == loose, 615.6x342 max in 740x342 band)",
         Math.abs((box.right - box.left) - (loose.right - loose.left)) < 0.5 &&
-        Math.abs((box.right - box.left) - 601.2) < 0.5 &&
-        Math.abs((box.bottom - box.top) - 334) < 0.5,
+        Math.abs((box.right - box.left) - 615.6) < 0.5 &&
+        Math.abs((box.bottom - box.top) - 342) < 0.5,
         `${(box.right - box.left).toFixed(1)} vs ${(loose.right - loose.left).toFixed(1)}`);
 }
 

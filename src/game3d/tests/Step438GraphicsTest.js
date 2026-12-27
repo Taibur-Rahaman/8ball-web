@@ -20,5 +20,5 @@ check("glossy clearcoat low roughness", /roughness: 0\.045/.test(pb)&&/clearcoat
 const tm=read("../table/TableMaterials.js");
 check("cloth/wood 1024, cloth art 1024x2048, pocket 512", /size = 1024/.test(tm)&&/W = 1024/.test(tm)&&/H = 2048/.test(tm)&&/S = 512/.test(tm));
 check("table anisotropy 16", !/anisotropy = [48];/.test(tm));
-console.log(`\nStep438Graphics: ${pass} pass / ${fail} fail`);
+console.log(`\nStep438Graphics: ${pass} passed, ${fail} failed`);
 process.exit(fail?1:0);

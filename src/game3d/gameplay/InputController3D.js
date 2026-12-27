@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { localPointFor } from "../camera/presentationOrientation.js";
 
 // ============================================================
 // INPUT CONTROLLER
@@ -180,13 +181,12 @@ export default class InputController3D {
      */
     _worldPoint(clientX, clientY) {
 
-        const rect = this.element.getBoundingClientRect();
+        // Step450B: un-rotate pointer when whole app is turned.
+        const local = localPointFor(this.element, clientX, clientY);
 
-        _pointer.x =
-            ((clientX - rect.left) / rect.width) * 2 - 1;
+        _pointer.x = (local.x / local.width) * 2 - 1;
 
-        _pointer.y =
-            -((clientY - rect.top) / rect.height) * 2 + 1;
+        _pointer.y = -(local.y / local.height) * 2 + 1;
 
         this.raycaster.setFromCamera(_pointer, this.camera);
 

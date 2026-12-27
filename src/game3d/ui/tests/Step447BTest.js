@@ -69,7 +69,8 @@ check("14b small landscape power clear of SHOOT (447B)",
     power.includes("max-width:640px") &&
     power.includes("width:calc(100dvw - 484px)"));
 check("15 board reserve matches panel (hudSafeArea)",
-    safe.includes("Step448") && safe.includes("LANDSCAPE_COLUMN = 62"));
+    // Step450 merge: 450B slim columns 56 -> 52.
+    safe.includes("Step448") && safe.includes("LANDSCAPE_COLUMN = 52"));
 check("15b small landscape cards shrink + heading slot (447B)",
     hud.includes("max-width:210px") && hud.includes("left:224px;right:264px") &&
     arena.includes("Step447B: sound sits"));

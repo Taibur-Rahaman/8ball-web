@@ -419,14 +419,17 @@ export class ProtoVenues {
                 payoutsEnabled: rails.payoutsEnabled === true }
             : null;
         if (this._page) this._page.setMoneyRails(this.moneyRails);
-        if (this.doc) this._render();
+        // Step450A: rails/balance/activity are text-only
+        // updates - paint in place, never rebuild (Sir:
+        // venue/button refresh OFF, same data stays).
+        if (this.doc) this._paintAllOrRender();
         return this._moneyLive();
     }
 
     setBalance(units) {
         this.balanceUnits = Number.isSafeInteger(units)
             ? units : null;
-        this._render();
+        this._paintAllOrRender();
     }
 
     /** rows: [{size, entryFeeUnits, playing, waiting}] */
@@ -436,7 +439,7 @@ export class ProtoVenues {
             this._activityAt = Date.now();
             this._activityStale = false;
         }
-        this._render();
+        this._paintAllOrRender();
     }
 
     /**
@@ -473,7 +476,7 @@ export class ProtoVenues {
             }
             if (this.activity) {
                 this._activityStale = true;
-                this._render();
+                this._paintAllOrRender();
                 return this.activity;
             }
             this.setActivity(null);
@@ -491,7 +494,12 @@ export class ProtoVenues {
         if (STAKE_TIERS.some((t) => t.id === tierId)) {
             this.selectedId = tierId;
             this.filter = "all";
-            this._render();
+            if (this._cardRefs && this._cardRefs.length) {
+                this._applyFilter(false);
+                this._paintAllOrRender();
+            } else {
+                this._render();
+            }
         }
     }
 
@@ -559,6 +567,29 @@ export class ProtoVenues {
     }
 
     /** In-place repaint after a same-flow size switch. */
+    /** Step450A: repaint every card + note in place.
+     * Same nodes, scroll and focus stay; only changed
+     * text/class transitions. Full render only when no
+     * cards exist yet or the note must appear/vanish. */
+    _paintAllOrRender() {
+        const noteWanted = this.balanceUnits !== null;
+        if (!this._cardRefs || !this._cardRefs.length ||
+                noteWanted !== Boolean(this._noteEl)) {
+            if (this.doc) this._render();
+            return false;
+        }
+        if (this._noteEl) {
+            this._noteEl.textContent = this._moneyLive()
+                ? `Your balance is ${formatUsdt(this.balanceUnits, { group: true })}.`
+                : `Your demo balance is ${formatUsdt(this.balanceUnits, { group: true })} ` +
+                  "- no cash value, deposits are off.";
+        }
+        for (const ref of this._cardRefs) {
+            this._paintCard(ref, false);
+        }
+        return true;
+    }
+
     _paintFlow() {
         this._paintFlowChrome();
         for (const b of this._modeButtons || []) {
@@ -629,6 +660,8 @@ export class ProtoVenues {
                     ? "y" : "l");
         }
         if (card) {
+            card.className = "vcard cut p3d-vcard" +
+                (tier.id === this.selectedId ? " on" : "");
             card.setAttribute("aria-label",
                 `${flow === "1v1" ? "1v1" : "Knockout"} ` +
                 `${titleCase(tier.name)}: entry ` +
@@ -759,12 +792,14 @@ export class ProtoVenues {
         body.appendChild(controls);
         // Step427A: note paragraphs swept; only the balance /
         // demo-money honesty line stays, one line, when known.
+        this._noteEl = null;
         if (this.balanceUnits !== null) {
-            body.appendChild(el("p", "t sm m p3d-venues-note",
+            this._noteEl = el("p", "t sm m p3d-venues-note",
                 this._moneyLive()
                     ? `Your balance is ${formatUsdt(this.balanceUnits, { group: true })}.`
                     : `Your demo balance is ${formatUsdt(this.balanceUnits, { group: true })} ` +
-                      "- no cash value, deposits are off."));
+                      "- no cash value, deposits are off.");
+            body.appendChild(this._noteEl);
         }
 
         const grid = el("div", "gd2 p3d-venues-grid");
@@ -874,7 +909,7 @@ export class ProtoVenues {
                 // never detours to the wallet; Choose shows
                 // the shortfall/deposit state itself.
                 if (typeof this.onSelect === "function") {
-                    this._render();
+                    this._paintAllOrRender();
                     this.onSelect(tier, this.modeSize, i);
                     return;
                 }

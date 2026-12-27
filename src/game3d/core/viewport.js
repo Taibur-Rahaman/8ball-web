@@ -67,6 +67,17 @@ export function measureViewport(sources = {}) {
     let width = rect && rect.width > 0 ? rect.width : 0;
     let height = rect && rect.height > 0 ? rect.height : 0;
 
+    // Step450B whole-app rotation: the container's bounding
+    // rect is the PHYSICAL shape; its layout (client) size is
+    // the rotated app shape the renderer must use.
+    if (sources.rotated && clientWidth > 0 && clientHeight > 0) {
+        return {
+            width: clientWidth,
+            height: clientHeight,
+            source: "client-rotated"
+        };
+    }
+
     if (width <= 0 || height <= 0) {
         source = "client";
         width = clientWidth > 0 ? clientWidth : 0;

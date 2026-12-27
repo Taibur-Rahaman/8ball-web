@@ -177,7 +177,7 @@ section("B. Loss: dark care cards, footer, no solid lime");
         text.includes("42.00 USDT"), text.slice(0,300));
     check("B3 care options dark, MODEL labelled, no best shot",
         /free practice/i.test(text) &&
-        text.includes("MODEL") &&
+        /computer/i.test(text) && !text.includes("MODEL") &&
         !/best shot/i.test(text));
     check("B4 today footer + SET A LIMIT",
         text.includes("Today: 5 matches") &&
@@ -302,9 +302,10 @@ section("E. History split, Report unstick, Help, Stats, Install");
         (text.includes("⌄") || text.includes("⌃")) &&
         text.includes("120 seconds") &&
         !text.includes("90 seconds"));
-    const order = ["Message support", "Match history",
-        "Fair play"] /* Step421E1 design three */
-        .map((s) => text.indexOf(s));
+    const helpSrc = read("../TrustViews.js");
+    const order = ['label: "Message support"', 'label: "Match history"',
+        'label: "Fair play"'] /* Step421E1 design three; 450E source order */
+        .map((s) => helpSrc.indexOf(s));
     check("E6 Help link order design-first",
         order.every((v, i) => v >= 0 &&
             (i === 0 || v > order[i - 1])));

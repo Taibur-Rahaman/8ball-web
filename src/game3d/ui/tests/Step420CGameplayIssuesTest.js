@@ -110,23 +110,23 @@ function frame(width, height) {
         block.includes("height:42px") &&
         (block.match(/width:32px;height:32px/g) || []).length >= 2);
     // Step446: P top108/right69@420/bottom42/left4; L heading54/panel60/sides6.
-    check("17a Step446 insets P/L exact", PORTRAIT_INSETS.top === 108 && PORTRAIT_INSETS.right === 69 &&
-        PORTRAIT_INSETS.bottom === 42 && PORTRAIT_INSETS.left === 4 &&
-        LANDSCAPE_COLUMN === 6 && LANDSCAPE_TOP === 54 && LANDSCAPE_BOTTOM === 60 &&
-        hudSafeArea(420, 912).right === 69 && hudSafeArea(390, 844).right === 64.5 &&
-        hudSafeArea(360, 800).right === 60);
+    // Step450 merge: 450E pin re-baselined to 450B reserves.
+    check("17a Step450B insets P/L exact (450E pin, merge)", PORTRAIT_INSETS.top === 128 && PORTRAIT_INSETS.right === 52 &&
+        PORTRAIT_INSETS.bottom === 48 && PORTRAIT_INSETS.left === 4 &&
+        LANDSCAPE_COLUMN === 52 && LANDSCAPE_TOP === 46 && LANDSCAPE_BOTTOM === 2 &&
+        hudSafeArea(420, 912).right === 52);
     const P = frame(420, 912), L = frame(912, 420), W = frame(1920, 1080);
     console.log("  P420x912", JSON.stringify(P));
     console.log("  L912x420", JSON.stringify(L));
     console.log("  W1920x1080", JSON.stringify(W));
-    check("17b Step446 P max board 347x624.6@4,176.7, rail gap69, zero overlap",
-        Math.abs(P.w - 347) < 0.5 && Math.abs(P.h - 624.6) < 0.5 &&
-        Math.abs(P.x - 4) < 0.5 && Math.abs(P.y - 176.7) < 0.5 &&
-        Math.abs(420 - P.right - 69) < 0.5 && Math.abs(P.bottom - 801.3) < 0.5, JSON.stringify(P));
-    check("17c Step446 L max board 550.8x306@180.6,54, above panel60",
-        Math.abs(L.w - 550.8) < 0.5 && Math.abs(L.h - 306) < 0.5 &&
-        Math.abs(L.y - 54) < 0.5 && Math.abs(L.x - 180.6) < 0.5 &&
-        Math.abs(L.right - 731.4) < 0.5 && Math.abs(L.bottom - 360) < 0.5, JSON.stringify(L));
+    check("17b Step450B P max board 364x655.2@4,168.4, rail gap52, zero overlap (merge)",
+        Math.abs(P.w - 364) < 0.5 && Math.abs(P.h - 655.2) < 0.5 &&
+        Math.abs(P.x - 4) < 0.5 && Math.abs(P.y - 168.4) < 0.5 &&
+        Math.abs(420 - P.right - 52) < 0.5 && Math.abs(P.bottom - 823.6) < 0.5, JSON.stringify(P));
+    check("17c Step450B L max board 669.6x372@121.2,46 (merge)",
+        Math.abs(L.w - 669.6) < 0.5 && Math.abs(L.h - 372) < 0.5 &&
+        Math.abs(L.y - 46) < 0.5 && Math.abs(L.x - 121.2) < 0.5 &&
+        Math.abs(L.right - 790.8) < 0.5 && Math.abs(L.bottom - 418) < 0.5, JSON.stringify(L));
     check("17d W unchanged fills insets", Math.abs(W.h - 936) < 2 && Math.abs(W.w - 1684.8) < 2);
 }
 

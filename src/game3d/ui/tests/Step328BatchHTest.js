@@ -84,8 +84,8 @@ check("masking kept in lounge/loss titles",
     /maskUsername\(who\)/.test(lazy) &&
     /maskUsername\(m\.opponentName\)/.test(eager));
 check("MODEL practice labelling kept",
-    /Against the MODEL computer/.test(lazy) &&
-    /Against the MODEL computer/.test(eager));
+    /Practice vs the computer/.test(lazy) &&
+    /Practice vs the computer/.test(eager));
 check("no deposit/payout enablement in batch H files",
     !/depositsEnabled\s*[:=]\s*true/.test(
         shared + lazy + eager + popups + screens) &&

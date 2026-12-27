@@ -71,14 +71,14 @@ check("10 ball mesh quaternion is copied from the physics body",
     /const r = this\.body\.rotation\(\)/.test(poolBall));
 
 // 11. Gloss: tight clearcoat highlight on live and replay balls.
-check("11 live ball is glossy clearcoat (roughness 0.07/0.03)",
+check("11 live ball is glossy clearcoat (roughness 0.045/0.03)",
     /MeshPhysicalMaterial/.test(poolBall) &&
-    /roughness: 0\.07/.test(poolBall) &&
+    /roughness: 0\.045/.test(poolBall) &&
     /clearcoatRoughness: 0\.03/.test(poolBall) &&
     /clearcoat: qualityClearcoat\(\)/.test(poolBall));
 check("12 replay ball uses the same glossy finish",
     /MeshPhysicalMaterial/.test(replay) &&
-    /roughness: 0\.07/.test(replay) &&
+    /roughness: 0\.045/.test(replay) &&
     /clearcoat: 1/.test(replay));
 check("13 replay disc rolls with travel (rotateOnWorldAxis)",
     /rotateOnWorldAxis\(axis, dist \/ BR\)/.test(replay));

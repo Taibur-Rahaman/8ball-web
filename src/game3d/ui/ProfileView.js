@@ -1203,13 +1203,24 @@ export default class ProfileView {
         this.retryButton = el("button", "b s l p3d-btn", "Retry");
         this.retryButton.type = "button";
 
+        // Step450C cycle18: RETRY focus restored on
+        // re-fail (loading render drops it to BODY),
+        // like Clubs Step449C.
         this.retryButton.addEventListener(
-            "click", () => this.refresh());
+            "click", () => {
+                this._retryFocus = true;
+                this.refresh();
+            });
 
         box.appendChild(this.retryButton);
 
         this.bodyEl.appendChild(box);
         this._appendFoot();
+
+        if (this._retryFocus) {
+            this._retryFocus = false;
+            this.retryButton.focus?.();
+        }
 
     }
 

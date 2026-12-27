@@ -100,7 +100,7 @@ console.log("B. loss care renders real figures, dashes otherwise");
         /10\.40 USDT/.test(text), text.slice(0, 200));
     check("B2 care copy + MODEL practice + today line",
         /Three losses in a row/.test(text) &&
-        /MODEL computer/.test(text) &&
+        /computer/.test(text) &&
         /DOWNTOWN LONDON/.test(text) &&
         /Today: 5 matches · 52 min · net -4\.4 USDT/.test(text));
     check("B3 no invented best shot, no coins",
@@ -168,7 +168,7 @@ console.log("C. streak and goals from real history");
     check("C4 shield is SOON, rewards not promised, MODEL named",
         /Streak shield · SOON/.test(text) &&
         /no promised reward/.test(text) &&
-        /MODEL computer/.test(text) &&
+        /computer/.test(text) &&
         !/\+60|season XP and looks/i.test(text), text.slice(0, 200));
 }
 

@@ -1037,7 +1037,15 @@ export const protoPopupScreens = {
                     this.ctx.setFormat?.(+v);
                     // Step427A: mode change refetches counts.
                     this.ctx.refreshActivity?.();
-                    this.refresh();
+                    // Step450A: segment select in place -
+                    // CSS title/options follow the size
+                    // attr, paintMode updates tag/prize/
+                    // counts/foot text. No layer rebuild.
+                    if (entry.local.paintMode) {
+                        entry.local.paintMode(+v);
+                    } else {
+                        this.refresh();
+                    }
                 }),
         ], { style: { "--g": ".5em" },
             attrs: { "data-format-size": String(size) } });
@@ -1514,18 +1522,26 @@ export const protoPopupScreens = {
         }
         const activity = venue.activity &&
             venue.activity[size];
-        const statBox = (label, value) =>
-            this.el("div", "cut pad c f1 p3d-table-stat", [
-                this.el("span", "lb", label),
-                this.el("span", "h", value,
-                    { style: { "--z": "1.9em" } })
-            ], { style: { "--g": ".2em" } });
+        const statBox = (label, value, countKey = null) => {
+            const valueEl = this.el("span", "h", value,
+                { style: { "--z": "1.9em" } });
+            if (countKey) {
+                valueEl.setAttribute?.("data-count", countKey);
+                entry.local.countEls =
+                    entry.local.countEls || {};
+                entry.local.countEls[countKey] = valueEl;
+            }
+            return this.el("div",
+                "cut pad c f1 p3d-table-stat", [
+                    this.el("span", "lb", label), valueEl
+                ], { style: { "--g": ".2em" } });
+        };
         const prize = modePrizeUnits(
             venue.entryUnits || 0, size);
         const body = this.el("div", "c p3d-table-body", [
             playersStep,
             this.el("div", "r p3d-table-mode", [
-                protoTag(doc,
+                entry.local.modeTagEl = protoTag(doc,
                     size > 2 ? "Knockout" : "1v1", "l"),
                 this.el("span", "t sm m f1 p3d-table-mode-note",
                     "Mode picked. Now swipe to choose your " +
@@ -1545,7 +1561,8 @@ export const protoPopupScreens = {
                         this.el("span", "lb",
                             state.demo ? "Winner gets \u00b7 demo"
                                 : "Winner gets"),
-                        this.el("span", "h go", moneyPrize(prize),
+                        entry.local.prizeEl = this.el(
+                            "span", "h go", moneyPrize(prize),
                             { style: { "--z": "2.4em" } }),
                         this.el("span", "t sm m",
                             `after the ` +
@@ -1555,10 +1572,12 @@ export const protoPopupScreens = {
                 this.el("div", "r p3d-table-stats", [
                     statBox("Playing", activity &&
                         Number.isFinite(activity.playing)
-                        ? String(activity.playing) : "—"),
+                        ? String(activity.playing) : "—",
+                        "playing"),
                     statBox("Waiting", activity &&
                         Number.isFinite(activity.waiting)
-                        ? String(activity.waiting) : "—"),
+                        ? String(activity.waiting) : "—",
+                        "waiting"),
                     statBox("Shot", "30 s")
                 ], { style: { "--g": ".6em" } }),
             ], { style: { "--g": "1em" } }),
@@ -1594,6 +1613,42 @@ export const protoPopupScreens = {
                             entry.local.venue ?? selected, size);
                     if (started !== false) this.closeAll();
                 }, "l w xl");
+        entry.local.footBtn = foot;
+        entry.local.playersStepEl = playersStep;
+        entry.local.paintMode = (newSize) => {
+            playersStep.setAttribute?.(
+                "data-format-size", String(newSize));
+            if (playersStep.dataset) {
+                playersStep.dataset.formatSize =
+                    String(newSize);
+            }
+            if (entry.local.modeTagEl) {
+                entry.local.modeTagEl.textContent =
+                    newSize > 2 ? "Knockout" : "1v1";
+            }
+            if (entry.local.prizeEl) {
+                entry.local.prizeEl.textContent =
+                    moneyPrize(modePrizeUnits(
+                        venue.entryUnits || 0, newSize));
+            }
+            const act = venue.activity &&
+                venue.activity[newSize];
+            const els = entry.local.countEls;
+            if (els) {
+                if (els.playing) els.playing.textContent =
+                    act && Number.isFinite(act.playing)
+                        ? String(act.playing) : "\u2014";
+                if (els.waiting) els.waiting.textContent =
+                    act && Number.isFinite(act.waiting)
+                        ? String(act.waiting) : "\u2014";
+            }
+            if (!short && foot &&
+                    typeof foot === "object" &&
+                    "textContent" in foot) {
+                foot.textContent = newSize > 2
+                    ? "Join knockout" : "Play";
+            }
+        };
         return { body, foot };
     },
     _scr_venue(entry) {

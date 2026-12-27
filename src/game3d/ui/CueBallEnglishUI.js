@@ -28,6 +28,7 @@
 
 import { normaliseTipOffset } from "../physics/CueStrike.js";
 import { ensureProtoTheme } from "./protoTheme.js";
+import { localDeltaFor } from "../camera/presentationOrientation.js";
 // Headless DOM stubs may lack dataset; the theme is decoration.
 const ensureProto = (doc) => {
     try {
@@ -333,6 +334,19 @@ const CSS = `
  #app .px.px.p3d-english .p3d-english__presets{top:136px;left:calc(var(--s448-colx,6px) + 62px)}
 }
 
+/* Step450B cycle18 spin centred in 52px rail/column. */
+@media (orientation:portrait){
+ #app .px.px.p3d-english{top:178px!important;right:4px!important;width:44px!important;height:44px!important}
+ #app .px.px.p3d-english .p3d-english__presets{top:178px!important;right:56px!important}
+}
+@media (orientation:portrait) and (max-height:700px){
+ #app .px.px.p3d-english{top:162px!important;right:6px!important;width:40px!important;height:40px!important}
+ #app .px.px.p3d-english .p3d-english__presets{top:162px!important}
+}
+@media (orientation:landscape) and (max-height:700px){
+ #app .px.px.p3d-english{top:128px!important;left:calc(var(--s448-colx,2px) + 2px)!important;width:44px!important;height:44px!important}
+ #app .px.px.p3d-english .p3d-english__presets{top:128px!important;left:calc(var(--s448-colx,2px) + 54px)!important}
+}
 `;
 
 function ensureStyle() {
@@ -810,8 +824,12 @@ export default class CueBallEnglishUI {
             return { x: 0, y: 0 };
         }
 
-        const dx = clientX - (rect.left + rect.width / 2);
-        const dy = clientY - (rect.top + rect.height / 2);
+        // Step450B: spin offset in rotated-app local axes.
+        const local = localDeltaFor(this.root,
+            clientX - (rect.left + rect.width / 2),
+            clientY - (rect.top + rect.height / 2));
+        const dx = local.x;
+        const dy = local.y;
 
         const tip = normaliseTipOffset(dx / radius, -(dy / radius));
 

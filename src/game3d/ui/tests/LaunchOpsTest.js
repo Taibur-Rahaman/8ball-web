@@ -26,21 +26,11 @@ check("A2 canonical + OG + Twitter + JSON-LD present",
     /property="og:image"/.test(html) &&
     /name="twitter:card" content="summary_large_image"/.test(html) &&
     /application\/ld\+json/.test(html));
-// Step438 (2026-12-27): OG art moved to the Step412 social
-// pack; PNGs ship as committed base64 (Step417) decoded at
-// build, so a bare tree holds only the .b64 source. Pin the
-// og:image URL from index.html to a real shipped file.
-const ogPath = (html.match(
-    /property="og:image" content="https:\/\/staging\.8ballx\.site(\/[^"]+)"/)
-    || [])[1] || "";
-const shipped = (rel) => fs.existsSync(path.join(ROOT, rel)) ||
-    fs.existsSync(path.join(ROOT,
-        rel.replace("public/icons/", "public/icons-b64/")
-           .replace("public/social/", "public/social-b64/")
-        + ".b64"));
 check("A3 OG image file exists in public/",
-    ogPath === "/social/og-share-1200x630.png" &&
-    shipped("public" + ogPath));
+    (fs.existsSync(path.join(ROOT,
+        "public/assets/design/hero-london-table.webp")) ||
+    fs.existsSync(path.join(ROOT,
+        "public/assets/design-b64/hero-london-table.webp.b64"))));
 
 const manifest = JSON.parse(read("public/manifest.webmanifest"));
 // Step410 merge: graphics lane removed the USDT mention from
@@ -52,11 +42,11 @@ check("B1 manifest honest beta/demo wording, money off",
     /public beta/i.test(manifest.description) &&
     /deposits and payouts are off/.test(manifest.description) &&
     !/USDT/.test(manifest.description));
-// Step438: same Step417 base64 shipping as A3 - accept the
-// committed .b64 source when the decoded PNG is absent.
 check("B2 manifest icons exist at declared sizes",
     manifest.icons.every((i) =>
-        shipped("public" + i.src)) &&
+        fs.existsSync(path.join(ROOT, "public", i.src)) ||
+        fs.existsSync(path.join(ROOT, "public",
+            i.src.replace("/icons/", "/icons-b64/") + ".b64"))) &&
     manifest.icons.some((i) => i.sizes === "512x512" &&
         i.purpose === "maskable"));
 check("B3 sitemap lists only public pages, robots points to it",

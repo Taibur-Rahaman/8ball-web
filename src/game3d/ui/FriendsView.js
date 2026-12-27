@@ -1241,10 +1241,20 @@ export default class FriendsView {
         if (this.state === "error") {
             const box = el("div", "emp p3d-friends__empty",
                 "Couldn't load your friends. ");
+            // Step450C cycle18: RETRY focus restored on
+            // re-fail (loading render drops it to BODY),
+            // like Clubs Step449C.
             this.retryButton = this._button(
-                "RETRY", () => this.refresh(), true);
+                "RETRY", () => {
+                    this._retryFocus = true;
+                    this.refresh();
+                }, true);
             box.appendChild(this.retryButton);
             friendsEl.appendChild(box);
+            if (this._retryFocus) {
+                this._retryFocus = false;
+                this.retryButton.focus?.();
+            }
             return;
         }
 

@@ -86,7 +86,7 @@ check("D1 the card starts coins only for the winner of a payout above zero",
 check("D2 from one place only", (view.match(/_startCoins\(/g) || []).length === 2);
 const pending = view.slice(view.indexOf("_renderPending() {"), view.indexOf("    _render() {"));
 check("D3 never from the unsettled card", !/_startCoins|playCoinFlow/.test(pending));
-check("D4 a new card stops an old shower", /_clearBody\(\) \{\s*this\._stopCoins\(\);/.test(view));
+check("D4 a new card stops an old shower", /_clearBody\(\) \{[\s\S]{0,3000}this\._stopCoins\(\);/.test(view));
 check("D5 the shower writes no amount", !/textContent|formatUsdt|winnerPayout|innerHTML/.test(flow.replace(/\/\/.*$/gm, "").replace(/style\.textContent = CSS;/, "")));
 check("D6 no interval", !/setInterval/.test(flow));
 

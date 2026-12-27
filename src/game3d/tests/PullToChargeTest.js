@@ -32,7 +32,12 @@ async function quietly(fn) {
 
 console.log("\nA. the control\n");
 check("A1 power is how far the thumb has gone DOWN from where it landed",
-    /const slid = \(clientY - this\._startY\) \/ travel;/.test(power) && !/\(this\._startY - clientY\) \/ travel/.test(power));
+    // Step450 merge: 450B routes pull through localDeltaFor
+    // (rotated-app local axes); delta.y is still thumb-down.
+    /localDeltaFor\(this\.root,/.test(power) &&
+    /\(Number\(clientY\) \|\| 0\) - this\._startY\)/.test(power) &&
+    /: delta\.y \/ travel;/.test(power) &&
+    !/\(this\._startY - clientY\) \/ travel/.test(power));
 check("A2 the pull is fitted between the thumb and the foot of the screen",
     /const room = screen - PULL_BOTTOM_MARGIN - this\._startY;/.test(power) &&
     /travel = Math\.max\(PULL_TRAVEL_FLOOR, Math\.min\(travel, room\)\);/.test(power));

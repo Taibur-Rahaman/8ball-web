@@ -5437,6 +5437,20 @@ export default class LobbyView {
         if (!this.watchEl || !this.watchListEl) {
             return;
         }
+        // Step450A: poll with same data keeps nodes.
+        let watchSig = null;
+        try {
+            watchSig = JSON.stringify(
+                this._watchMatches || null);
+        } catch { watchSig = null; }
+        if (watchSig !== null &&
+                watchSig === this._watchSignature &&
+                this.watchListEl.children &&
+                (this.watchListEl.children.length ||
+                    !(this._watchMatches || []).length)) {
+            return;
+        }
+        this._watchSignature = watchSig;
 
         const el = (t, c, x) => this._el(t, c, x);
         const list = this.watchListEl;
@@ -5539,6 +5553,18 @@ export default class LobbyView {
         if (!this.friendsListEl) {
             return;
         }
+        // Step450A: poll with same data keeps nodes.
+        let friendsSig = null;
+        try {
+            friendsSig = JSON.stringify(this._friends);
+        } catch { friendsSig = null; }
+        if (friendsSig !== null &&
+                friendsSig === this._friendsSignature &&
+                this.friendsListEl.children &&
+                this.friendsListEl.children.length) {
+            return;
+        }
+        this._friendsSignature = friendsSig;
 
         const el = (t, c, x) => this._el(t, c, x);
 

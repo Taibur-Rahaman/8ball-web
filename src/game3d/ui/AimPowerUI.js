@@ -51,6 +51,7 @@
 
 import { MIN_SHOT_POWER } from "../gameplay/InputController3D.js";
 import { ensureProtoTheme } from "./protoTheme.js";
+import { localDeltaFor } from "../camera/presentationOrientation.js";
 // Headless DOM stubs may lack dataset; the theme is decoration.
 const ensureProto = (doc) => {
     try {
@@ -337,6 +338,19 @@ const CSS = `
 }
 
 
+/* Step450B cycle18: power in 52px rail/column under slim header. */
+@media (orientation:portrait){
+ #app .px.px.p3d-power{top:254px!important;right:12px!important;width:28px!important;height:calc(100dvh - 452px)!important}
+ #app .px.px.p3d-power__label{top:238px!important;right:2px!important;width:48px!important}
+}
+@media (orientation:portrait) and (max-height:700px){
+ #app .px.px.p3d-power{top:234px!important;height:calc(100dvh - 410px)!important}
+ #app .px.px.p3d-power__label{top:218px!important}
+}
+@media (orientation:landscape) and (max-height:700px){
+ #app .px.px.p3d-power{top:110px!important;right:calc(var(--s448-colx,2px) + 10px)!important;height:calc(100dvh - 160px)!important}
+ #app .px.px.p3d-power__label{top:94px!important;right:var(--s448-colx,2px)!important;width:48px!important}
+}
 /* Step449B power label clear of SPIN label. */
 @media (orientation:portrait){
  #app .px.px.p3d-power{top:272px;height:calc(100dvh - 434px)}
@@ -512,9 +526,13 @@ export default class AimPowerUI {
         // portrait rail keeps the pull-down (2026-12-08: the
         // thumb draws back toward the player, as a hand draws a
         // cue back). Relative either way: the press is zero.
+        // Step450B: pull axis in rotated-app local axes.
+        const delta = localDeltaFor(this.root,
+            (Number(clientX) || 0) - this._startX,
+            (Number(clientY) || 0) - this._startY);
         const slid = this._horizontal
-            ? ((Number(clientX) || 0) - this._startX) / travel
-            : (clientY - this._startY) / travel;
+            ? delta.x / travel
+            : delta.y / travel;
 
         return Math.max(0, Math.min(1, slid));
 
@@ -531,7 +549,7 @@ export default class AimPowerUI {
             return Math.max(90, Math.min(320, width));
         }
 
-        const height = rect && rect.height > 0 ? rect.height : FULL_TRAVEL_MAX;
+        const height = this.root.clientHeight > 0 ? this.root.clientHeight : (rect && rect.height > 0 ? rect.height : FULL_TRAVEL_MAX);
 
         let travel = Math.max(FULL_TRAVEL_MIN, Math.min(FULL_TRAVEL_MAX, height));
 
@@ -624,8 +642,9 @@ export default class AimPowerUI {
         this._startX = event.clientX;
         // Step446D: the panel orientation decides the pull axis;
         // measured from the meter's own shape, not a device list.
-        const rect = this.root.getBoundingClientRect?.();
-        this._horizontal = Boolean(rect && rect.width > rect.height);
+        // Step450B: layout size, not rotated bounding rect.
+        this._horizontal = Boolean(this.root.clientWidth >
+            this.root.clientHeight);
         this.root.setAttribute?.("aria-orientation",
             this._horizontal ? "horizontal" : "vertical");
         this._travel = this._fullTravel();

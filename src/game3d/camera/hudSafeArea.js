@@ -74,8 +74,10 @@
 // 52px rail right. Short portrait compresses cards/row.
 // Step449B (cycle17, Sir: divided/empty sides, table shrunk):
 // compact aligned cards + heading in row2, 50px rail, board max.
-export const PORTRAIT_INSETS = Object.freeze({ top: 138, right: 56, bottom: 52, left: 6 });
-export const portraitRailReserve = (width) => 56;
+// Step450B cycle18: heading at very top (20) + slim cards (64) +
+// row2 (36), 52px rail, board maximum. Short P top116/bottom48.
+export const PORTRAIT_INSETS = Object.freeze({ top: 128, right: 52, bottom: 48, left: 4 });
+export const portraitRailReserve = (width) => 52;
 
 /**
  * Sideways on a phone: the screen is this tall or less (the same
@@ -91,9 +93,9 @@ export const LANDSCAPE_PHONE_HEIGHT = 520;
 // Step448: slim 56px side columns hugging the table (design
 // columns, compressed), cards row above, no bottom panel eating
 // board height - table maximum, gutters only what aspect leaves.
-export const LANDSCAPE_COLUMN = 56;
-export const LANDSCAPE_TOP = 52;
-export const LANDSCAPE_BOTTOM = 4;
+export const LANDSCAPE_COLUMN = 52;
+export const LANDSCAPE_TOP = 46;
+export const LANDSCAPE_BOTTOM = 2;
 
 /** Step427A: how much of each device inset may move the table. */
 export const DEVICE_INSET_BUDGET = Object.freeze({
@@ -154,10 +156,10 @@ export function hudSafeArea(width, height, device = {},
     // presentation CSS (camera/presentationOrientation.js).
     if (forcedOrientation === "landscape" && height > width) {
         return {
-            top: 52 + extraTop,
-            right: 56 + extraRight,
-            bottom: 4 + extraBottom,
-            left: 56 + extraLeft,
+            top: LANDSCAPE_TOP + extraTop,
+            right: LANDSCAPE_COLUMN + extraRight,
+            bottom: LANDSCAPE_BOTTOM + extraBottom,
+            left: LANDSCAPE_COLUMN + extraLeft,
             alignX: 0.5,
             alignY: 0.5,
             tight: true
@@ -184,7 +186,7 @@ export function hudSafeArea(width, height, device = {},
     if (height > width) {
         const short = height <= 700;
         return {
-            top: (short ? 124 : PORTRAIT_INSETS.top) + extraTop,
+            top: (short ? 116 : PORTRAIT_INSETS.top) + extraTop,
             right: portraitRailReserve(width) + extraRight,
             bottom: (short ? 48 : PORTRAIT_INSETS.bottom) + extraBottom,
             left: PORTRAIT_INSETS.left + extraLeft,

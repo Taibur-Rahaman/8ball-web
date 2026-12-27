@@ -7,10 +7,11 @@ let passed=0,failed=0;const check=(n,c,d="")=>{c?passed++:failed++;
  console.log(`  ${c?"PASS":"FAIL"}  ${n} ${c?"":d}`);};
 const read=p=>readFileSync(new URL(p,import.meta.url),"utf8");
 const hud=read("../GameplayHUD.js"),emote=read("../EmoteBar.js");
-check("reserves P138/56/52/6 L52/4/56",PORTRAIT_INSETS.top===138&&
- PORTRAIT_INSETS.right===56&&PORTRAIT_INSETS.bottom===52&&
- PORTRAIT_INSETS.left===6&&LANDSCAPE_TOP===52&&
- LANDSCAPE_BOTTOM===4&&LANDSCAPE_COLUMN===56);
+// Step450B re-baselined reserves/board (heading very top, slim rail).
+check("reserves P128/52/48/4 L46/2/52",PORTRAIT_INSETS.top===128&&
+ PORTRAIT_INSETS.right===52&&PORTRAIT_INSETS.bottom===48&&
+ PORTRAIT_INSETS.left===4&&LANDSCAPE_TOP===46&&
+ LANDSCAPE_BOTTOM===2&&LANDSCAPE_COLUMN===52);
 check("heading whose-move top-centre P+L, no app chrome",
  hud.includes("top:98px;left:84px;right:134px")&&
  hud.includes("top:5px;left:262px;right:262px")&&
@@ -30,8 +31,8 @@ function board(w,h){const s=hudSafeArea(w,h,{}),fw=w-s.left-s.right,
  fh=h-s.top-s.bottom;let bw,bh;
  if(h>w){bw=Math.min(fw,fh/1.8);bh=bw*1.8;}else{bh=Math.min(fh,fw/1.8);bw=bh*1.8;}
  const ax=s.alignX??0.5;return{x:s.left+ax*(fw-bw),y:s.top+0.5*(fh-bh),w:bw,h:bh};}
-for(const[w,h,ew,eh]of[[420,912,358,644],[390,844,328,590],[360,740,298,536],
- [912,420,655,364],[844,390,601,334],[740,360,547,304],[320,568,220,396],[568,320,456,253]]){
+for(const[w,h,ew,eh]of[[420,912,364,655],[390,844,334,601],[360,740,304,547],
+ [912,420,670,372],[844,390,616,342],[740,360,562,312],[320,568,224,404],[568,320,464,258]]){
  const b=board(w,h);
  check(`board ${w}x${h} = ${ew}x${eh} (bigger than step448)`,
   Math.abs(b.w-ew)<1&&Math.abs(b.h-eh)<1,JSON.stringify(b));}

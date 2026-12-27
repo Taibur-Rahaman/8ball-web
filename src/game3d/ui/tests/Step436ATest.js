@@ -43,7 +43,7 @@ check("no weight 900 in batch A typography",
 check("money OFF + 1v1 small-v + MODEL + reconnect120 kept",
     read("../HomeView.js").includes("DEPOSIT SOON") &&
     read("../HomeView.js").includes("PLAY 1v1") &&
-    waiting.includes("MODEL") &&
+    waiting.includes("computer") &&
     read("../ReconnectOverlay.js")
         .includes("RECONNECT_WINDOW_SECONDS = 120"));
 console.log(`\nSTEP436A ${passed} passed, ${failed} failed`);

@@ -4,7 +4,8 @@
 // screenshots, public/social.html is the carousel/press landing
 // (English + Bangla variants), and every public string stays
 // honest while money is OFF: beta / waitlist / launching soon,
-// practice labelled MODEL, no counters, no earn-now.
+// practice vs the computer (Easy/Medium/Hard, Step450E
+// social PNG text regen), no counters, no earn-now.
 // Run: node src/game3d/ui/tests/Step412GraphicsWiringTest.js
 
 import fs from "node:fs";
@@ -132,16 +133,14 @@ const HOST = "https://staging.8ballx.site";
             const s = pngSize(`public/social/${f}`);
             return s && s.w === w && s.h === h && social.includes(f);
         }));
-    // Step438 (2026-12-27): the two Bangla SVG sources never
-    // shipped - social.html linked dead downloads (404).
-    // Links removed rather than inventing artwork that is
-    // not the PNGs' source; pin: no dead .svg download link
-    // remains and both Bangla PNGs stay linked (sizes in C2).
-    check("C3 no dead Bangla SVG download links",
-        !social.includes(".svg\" download") &&
-        social.includes("fb-ig-launch-bn-1080x1080.png") &&
-        social.includes("fb-ig-practice-model-bn-1080x1080.png") &&
-        social.includes("Practice MODEL"));
+    check("C3 Bangla SVG text sources exist with honest copy",
+        exists("public/social/fb-ig-launch-bn-1080x1080.svg") &&
+        exists("public/social/fb-ig-practice-model-bn-1080x1080.svg") &&
+        read("public/social/fb-ig-launch-bn-1080x1080.svg").includes("waitlist") &&
+        read("public/social/fb-ig-practice-model-bn-1080x1080.svg")
+            .includes("Easy / Medium / Hard") &&
+        !read("public/social/fb-ig-practice-model-bn-1080x1080.svg")
+            .includes("MODEL"));
     check("C4 story/youtube/press/logos linked, all files present",
         ["story-reel-cover-1080x1920.png", "youtube-thumbnail-1280x720.png",
          "press-kit-one-pager-1240x1754.png", "logo-lockup-light-900x220.png",
@@ -151,7 +150,9 @@ const HOST = "https://staging.8ballx.site";
     check("C5 no earn-now / fake counters in public copy",
         !/earn now|earn money|guaranteed|players online|\d[\d,]*\+?\s*(players|users|winners)/i
             .test(publicText) &&
-        /waitlist/i.test(index) && /MODEL/.test(social));
+        /waitlist/i.test(index) &&
+        /Practice vs the computer/.test(social) &&
+        !/\bMODEL\b/.test(social));
 }
 
 // D. Service worker + money OFF

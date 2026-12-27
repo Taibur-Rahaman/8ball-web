@@ -62,8 +62,8 @@ check("1 main3d feeds rails to venues/spin/goals/practice",
     practice.setBalances({ usdt: "42" });
     check("3 practice pill Demo + MODEL levels kept",
         allText(practice.element).includes("Demo 42 USDT") &&
-        allText(practice.element).includes("MODEL EASY") &&
-        allText(practice.element).includes("MODEL HARD"));
+        allText(practice.element).includes("Easy") &&
+        allText(practice.element).includes("Hard") && !allText(practice.element).includes("MODEL"));
 }
 {
     const doc = makeDocument();

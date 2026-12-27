@@ -27,7 +27,7 @@ check("primary CTA stays italic display, no 900 token",
     !typo.includes("font-weight:900"));
 check("home 1v1 small-v + MODEL + masking kept",
     read("../HomeView.js").includes("PLAY 1v1") &&
-    read("../MissingPages223.js").includes("MODEL") &&
+    read("../MissingPages223.js").includes("vs the computer") &&
     read("../LoginView.js").includes("shown to other players"));
 console.log(`\nSTEP433A ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

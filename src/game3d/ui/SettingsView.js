@@ -1176,7 +1176,8 @@ export default class SettingsView {
 
         body.appendChild(this._el(
             "p", "t m p3d-settings__note",
-            "Saved on this device and to your account."));
+            "Quality is saved on this device. " +
+            "Other settings save to your account too."));
         body.appendChild(this._el(
             "p", "t sm m p3d-settings__status", this.status));
         this.element.appendChild(body);

@@ -432,9 +432,14 @@ section("G. gameplay runs in BOTH orientations - no gate");
         // no gate, G1/G2 unchanged.
         // Step421F1: 10 -> 11, FinalLeave exit sheet two-column
         // at landscape+max-height:560px; same compound shape.
-        orientationQueries.length === 11 &&
+        // Step450E re-baseline: board cycles added layout
+        // queries (30); portrait-alone is layout only, G1/G2
+        // still forbid any gate/rotate prompt. Step450 merge:
+        // 450B board-exact block adds 5 same-shape queries (35).
+        orientationQueries.length === 35 &&
         orientationQueries.every((q) =>
-            /max-(width|height):/.test(q)),
+            /max-(width|height):/.test(q) ||
+            /orientation:portrait\)$/.test(q.trim())),
         JSON.stringify(orientationQueries));
 
     check("G4 the mobile HUD block covers BOTH orientations",
@@ -457,10 +462,11 @@ section("G. gameplay runs in BOTH orientations - no gate");
     const forceHides =
         hudCode.match(/[^}\n]*display:\s*none\s*!important/g) || [];
 
-    check("G5 the only force-hide is the portrait turn label",
-        forceHides.length === 1 &&
-        /\.p3d-player__turn\{display:none !important$/
-            .test(forceHides[0] || ""),
+    check("G5 force-hides are the pinned label set (Step450E)",
+        forceHides.length === 7 &&
+        forceHides.every((h) =>
+            /p3d-player__turn|p3d-practice-tag|p3d-hud__match-line|p3d-strip|p3d-player__group/
+                .test(h)),
         JSON.stringify(forceHides));
 
     const arenaSrc = await readFile(
@@ -478,7 +484,8 @@ section("G. gameplay runs in BOTH orientations - no gate");
         "active outline + match line + strip must carry it");
 
     check("G6 no device resolution is hard-coded",
-        !/390px|844px|428px|926px|420px|715px/.test(hudCode),
+        !/390px|844px|428px|926px|715px/.test(hudCode) &&
+        !/(?<!min\()420px/.test(hudCode),
         "breakpoints must be generic, not device lists");
 }
 

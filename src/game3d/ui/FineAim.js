@@ -152,6 +152,16 @@ const CSS = `
  #app .p3d-fineaim.p3d-fineaim::before{top:-16px;bottom:auto}
 }
 
+/* Step450B cycle18 fine aim foot of 52px rail/column. */
+@media (orientation:portrait){
+ #app .p3d-fineaim.p3d-fineaim{top:calc(128px + (100dvh - 176px - var(--s449-bh,600px))/2 + var(--s449-bh,600px) - 92px)!important;bottom:auto!important;right:4px!important;width:44px!important;height:86px!important}
+}
+@media (orientation:portrait) and (max-height:700px){
+ #app .p3d-fineaim.p3d-fineaim{top:calc(116px + (100dvh - 164px - var(--s449-bh,400px))/2 + var(--s449-bh,400px) - 86px)!important;height:80px!important}
+}
+@media (orientation:landscape) and (max-height:700px){
+ #app .p3d-fineaim.p3d-fineaim{bottom:44px!important;left:calc(var(--s448-colx,2px) + 2px)!important;height:80px!important}
+}
 `;
 
 function ensureStyle(doc) {

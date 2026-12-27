@@ -82,7 +82,7 @@ check("18 join winner label kept",
 // Step434D fix 2: paid confirm gated SOON money-off
 check("19 join entrySoon gate",
     join.includes("get entrySoon()") &&
-    join.includes("depositsEnabled !== true") &&
+    join.includes("depositsEnabled === true") &&
     join.includes("this.feeUnits > 0"));
 check("20 join confirm SOON disabled + confirm() gated",
     join.includes('"JOIN · SOON"') &&

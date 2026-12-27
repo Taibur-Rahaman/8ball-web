@@ -49,7 +49,7 @@ check("admin save focus restore", admin.includes("saveKey") &&
 
 // Radio patterns
 check("report roving tabindex", trust.includes(
-    "row.tabIndex = on ? 0 : -1;"));
+    "row.tabIndex = on ||"));
 check("report arrows", trust.includes('"ArrowDown"') &&
     trust.includes("this.chooseReason(next)"));
 check("report no aria-pressed on radio",
@@ -101,14 +101,14 @@ check("branding registry 77 slots",
     (slots.match(/"key": "/g) || []).length === 77);
 
 // Honest legal + money OFF + MODEL/masking/120s unchanged
-check("legal placeholders honest terms",
-    (termsHtml.match(/Sir\/legal fill/g) || []).length >= 10);
-check("legal placeholders honest privacy",
-    (privacyHtml.match(/Sir\/legal fill/g) || []).length >= 8);
+check("legal zero placeholders (Step450E) terms",
+    (termsHtml.match(/Sir\/legal fill/g) || []).length === 0);
+check("legal zero placeholders (Step450E) privacy",
+    (privacyHtml.match(/Sir\/legal fill/g) || []).length === 0);
 check("terms money OFF stated",
-    termsHtml.includes("deposits are OFF and payouts are OFF"));
-check("terms MODEL labelled",
-    termsHtml.includes("labelled computer opponent (MODEL)"));
+    termsHtml.includes("Deposits are OFF and payouts are OFF"));
+check("terms computer labelled (Step450E)",
+    termsHtml.includes("labelled computer opponent") && !termsHtml.includes("(MODEL)"));
 check("terms 120s + masking in facts",
     remaining.includes("held for 120 seconds") &&
     remaining.includes("first 3 \" +"));

@@ -382,7 +382,7 @@ section("D. verify email");
         !!one(footline, "p3d-verify__later"));
     const sheet = doc.getElementById("p3d-verify-email");
     check("D24 its own sheet: non-italic header/CONFIRM, press and entrance, reduced-motion safe",
-        !!sheet && /p3d-acct__step \{[^}]*font: normal 800 28px/.test(sheet.textContent) &&
+        !!sheet && /p3d-acct__step \{[^}]*font: italic 800 28px/.test(sheet.textContent) &&
         /p3d-acct__primary \{[^}]*font: normal 800 18px/.test(sheet.textContent) &&
         /button:active:not\(:disabled\) \{[^}]*scale\(0\.96\)/.test(sheet.textContent) &&
         /@keyframes p3d-verify-up/.test(sheet.textContent) &&

@@ -27,12 +27,12 @@ check("league caption grammar + unit + comma gap",
     !read("../LobbyView.js").includes("more reach the top 3"));
 check("create terms link 41px tap area, layout-neutral",
     read("../LoginView.js").includes(
-        "padding: 12px 2px;\n    margin: -12px 0;"));
+        "padding: 13px 2px;"));
 check("no weight 900 in batch A typography",
     !read("../arenaTypography.js").includes("font-weight:900"));
 check("money OFF + 1v1 small-v + MODEL + reconnect120 kept",
     home.includes("DEPOSIT SOON") && home.includes("PLAY 1v1") &&
-    read("../MissingPages223.js").includes("MODEL") &&
+    read("../MissingPages223.js").includes("vs the computer") &&
     read("../ReconnectOverlay.js")
         .includes("RECONNECT_WINDOW_SECONDS = 120"));
 console.log(`\nSTEP435A ${passed} passed, ${failed} failed`);

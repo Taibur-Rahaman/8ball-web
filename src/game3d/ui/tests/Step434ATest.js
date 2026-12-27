@@ -31,13 +31,13 @@ check("venues portrait crowd chip scrim like landscape",
     read("../ProtoVenuesLazy.js").includes(
         ".p3d-vcard__crowd{font-size:11px;background:rgba(5,8,5,.72)"));
 check("home landscape CHALLENGE tap height >=38px token",
-    home.includes(".fh .fh-fact{min-height:calc(var(--u)*3.6);"));
+    home.includes(".fh .fh-fact{min-height:max(44px,calc(var(--u)*3.6));"));
 check("no weight 900 token, primary CTA italic kept",
     !typo.includes("font-weight:900") &&
     typo.includes("#app .px .b.l,#app .px .b.xl"));
 check("money OFF + 1v1 small-v + MODEL + reconnect120 kept",
     home.includes("DEPOSIT SOON") && home.includes("PLAY 1v1") &&
-    read("../MissingPages223.js").includes("MODEL") &&
+    read("../MissingPages223.js").includes("vs the computer") &&
     read("../ReconnectOverlay.js")
         .includes("RECONNECT_WINDOW_SECONDS = 120"));
 console.log(`\nSTEP434A ${passed} passed, ${failed} failed`);

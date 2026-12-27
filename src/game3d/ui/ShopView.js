@@ -690,7 +690,10 @@ export default class ShopView {
             prev.appendChild(el("span", "t m",
                 previewBoard.owned ? "Owned - permanent"
                 : Number.isSafeInteger(previewBoard.priceUnits)
-                    ? `${formatUsdt(previewBoard.priceUnits)} \u00b7 SOON`
+                    ? formatUsdt(previewBoard.priceUnits) +
+                        (this.moneyRails &&
+                            this.moneyRails.depositsEnabled ===
+                                true ? "" : " \u00b7 SOON")
                     : "Price not set yet"));
             pane.appendChild(prev);
         }
@@ -856,6 +859,22 @@ export default class ShopView {
 
     async _buyBoard(design) {
         if (this.busy) return;
+        // Step450D cycle18: the disabled SOON button was the
+        // only guard - a Confirm armed while rails were open
+        // survived rails closing and resurfaced enabled when
+        // they reopened, so one tap bought with no fresh
+        // confirm. Guard the spend itself, like RewardsView:
+        // only literal-true rails, unowned, priced designs.
+        const railsOpen = Boolean(this.moneyRails &&
+            this.moneyRails.depositsEnabled === true);
+        if (!railsOpen || !design || design.owned ||
+                !Number.isSafeInteger(design.priceUnits) ||
+                !this.rewardsClient ||
+                typeof this.rewardsClient.purchaseBoard !==
+                    "function") {
+            this._confirmBoard = null;
+            return;
+        }
         if (this._confirmBoard !== design.id) {
             this._confirmBoard = design.id;
             this._say(`Buy ${design.name} for ` +
@@ -1226,6 +1245,10 @@ export default class ShopView {
         }
         const open = Boolean(this.moneyRails &&
             this.moneyRails.depositsEnabled);
+        // Step450D: a rails word that closes (or is unknown)
+        // disarms any board Confirm, CueShop/Rewards style -
+        // it must never resurrect when rails reopen.
+        if (!open) this._confirmBoard = null;
         if (this.cueShop &&
                 typeof this.cueShop.setPurchasesEnabled ===
                     "function") {

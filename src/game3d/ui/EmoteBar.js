@@ -249,6 +249,25 @@ const CSS = `
  #app .p3d-emote__bubble.p3d-emote__bubble{top:11px}
 }
 
+/* Step450B: open preset list must receive clicks - it inherited
+   pointer-events:none from the hidden emote anchor (probe:
+   #app intercepted phrase clicks, presets unclickable). */
+#app .p3d-emote--open .p3d-emote__list{pointer-events:auto!important;z-index:70!important}
+#app .p3d-emote__phrase{pointer-events:auto!important}
+/* Step450B cycle18 chat presets+emoji only, no typing; bubble
+   transient over row2 centre, list clear of board edge. */
+@media (orientation:portrait){
+ #app .p3d-emote.p3d-emote{top:94px!important;right:4px!important;width:36px!important;height:36px!important}
+ #app .p3d-emote__bubble.p3d-emote__bubble{top:94px!important;left:76px!important;right:86px!important;height:36px!important}
+}
+@media (orientation:portrait) and (max-height:700px){
+ #app .p3d-emote.p3d-emote{top:84px!important;width:32px!important;height:32px!important}
+ #app .p3d-emote__bubble.p3d-emote__bubble{top:84px!important;left:68px!important;right:78px!important;height:32px!important}
+}
+@media (orientation:landscape) and (max-height:700px){
+ #app .p3d-emote.p3d-emote{bottom:4px!important;left:calc(var(--s448-colx,2px) + 2px)!important;width:44px!important;height:36px!important}
+ #app .p3d-emote__bubble.p3d-emote__bubble{top:9px!important}
+}
 `;
 
 const SVG = "http://www.w3.org/2000/svg";

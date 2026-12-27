@@ -17,13 +17,13 @@ const hud = read("../GameplayHUD.js"), power = read("../AimPowerUI.js"),
     shoot = read("../ShootButton.js"), emote = read("../EmoteBar.js"),
     arena = read("../arenaTheme.js"), pool = read("../../core/Pool3D.js");
 
-check("portrait insets design", PORTRAIT_INSETS.top === 138 &&
-    PORTRAIT_INSETS.right === 56 && PORTRAIT_INSETS.bottom === 52 &&
-    PORTRAIT_INSETS.left === 6);
-check("landscape slim columns", LANDSCAPE_COLUMN === 56 &&
-    LANDSCAPE_TOP === 52 && LANDSCAPE_BOTTOM === 4);
+check("portrait insets design", PORTRAIT_INSETS.top === 128 &&
+    PORTRAIT_INSETS.right === 52 && PORTRAIT_INSETS.bottom === 48 &&
+    PORTRAIT_INSETS.left === 4);
+check("landscape slim columns", LANDSCAPE_COLUMN === 52 &&
+    LANDSCAPE_TOP === 46 && LANDSCAPE_BOTTOM === 2);
 check("short portrait compresses",
-    hudSafeArea(360, 700).top === 124 &&
+    hudSafeArea(360, 700).top === 116 &&
     hudSafeArea(360, 700).bottom === 48);
 check("heading whose-move top P+L (Step449B)",
     hud.includes("Step449B cycle17") && hud.includes("top:98px;left:84px") && hud.includes("top:5px;left:262px"));
@@ -66,17 +66,19 @@ const overlap = (a, b) => Math.max(0,
 
 for (const [w, h] of [[420, 912], [390, 844], [360, 740], [320, 568]]) {
     const b = board(w, h), short = h <= 700;
+    // Step450B re-baselined geometry (heading top, slim cards/rail).
     const items = {
-        cards: rect(6, 6, w - 12, short ? 76 : 84),
-        row2: rect(6, short ? 86 : 96, w - 12, short ? 34 : 38),
-        prize: rect(w - 53, short ? 124 : 138, 50, short ? 42 : 46),
-        spin: rect(w - 51, short ? 172 : 190, 46, 46),
-        power: rect(w - 42, short ? 246 : 272, 28,
-            Math.max(56, h - (short ? 402 : 434))),
-        fine: rect(w - 50, h - (short ? 52 : 58) - (short ? 80 : 88),
-            44, short ? 80 : 88),
-        strip: rect(6, b.bottom + 6, w - 68, short ? 40 : 44),
-        shoot: rect(w - 56, b.bottom + 6, 50, short ? 40 : 44)
+        heading: rect(6, 2, w - 12, short ? 18 : 20),
+        cards: rect(4, short ? 22 : 26, w - 8, short ? 58 : 64),
+        row2: rect(4, short ? 84 : 94, w - 8, short ? 32 : 36),
+        prize: rect(w - 50, short ? 116 : 128, 48, short ? 40 : 44),
+        spin: rect(w - 48, short ? 162 : 178, 44, 44),
+        power: rect(w - 40, short ? 222 : 242, 28,
+            Math.max(56, h - (short ? 364 : 398))),
+        fine: rect(w - 48, h - (short ? 48 : 54) - (short ? 80 : 86),
+            44, short ? 80 : 86),
+        strip: rect(4, b.bottom + 6, w - 62, short ? 38 : 42),
+        shoot: rect(w - 52, b.bottom + 6, 48, short ? 38 : 42)
     };
     const bad = Object.entries(items)
         .filter(([, r]) => overlap(r, b) > 0).map(([k]) => k);
@@ -87,16 +89,17 @@ for (const [w, h] of [[420, 912], [390, 844], [360, 740], [320, 568]]) {
 }
 for (const [w, h] of [[912, 420], [844, 390], [740, 360], [568, 320]]) {
     const b = board(w, h);
-    const colx = Math.max(0, (w - Math.min(w - 112, (h - 56) * 1.8)) / 2 - 56);
+    const tablew = Math.min(w - 104, (h - 48) * 1.8);
+    const colx = Math.max(2, (w - tablew) / 4 - 24);
     const items = {
-        cards: rect(6, 5, w - 12, 42),
-        exit: rect(colx + 3, 52, 50, 36), rotate: rect(colx + 6, 94, 44, 36),
-        spin: rect(colx + 5, 136, 46, 46),
-        fine: rect(colx + 6, h - 132, 44, 80),
-        chat: rect(colx + 6, h - 40, 44, 36),
-        prize: rect(w - colx - 53, 52, 50, 46),
-        power: rect(w - colx - 42, 120, 28, h - 172),
-        shoot: rect(w - colx - 53, h - 44, 50, 40)
+        cards: rect(6, 4, w - 12, 40),
+        exit: rect(colx, 46, 48, 36), rotate: rect(colx + 2, 86, 44, 36),
+        spin: rect(colx + 2, 128, 44, 44),
+        fine: rect(colx + 2, h - 124, 44, 80),
+        chat: rect(colx + 2, h - 40, 44, 36),
+        prize: rect(w - colx - 48, 46, 48, 44),
+        power: rect(w - colx - 38, 110, 28, h - 160),
+        shoot: rect(w - colx - 48, h - 44, 48, 40)
     };
     const bad = Object.entries(items)
         .filter(([, r]) => overlap(r, b) > 0).map(([k]) => k);

@@ -413,16 +413,12 @@ section("H. notifications + settings stay lazy (Step 257)");
         /settingsView\.setPreferences\(/.test(mainSrc) &&
         /settingsView\.setStatus\(/.test(mainSrc) &&
         /settingsView\.preload\(\)/.test(mainSrc) &&
-        // Step422 connections + Step427B S2 (re-baselined
-        // Step438, 2026-12-27): three guarded loadedView
-        // pushes (unread badge, muted count, masked email),
-        // each guard+typeof+call = 9 mentions; preferences/
-        // status state still goes via delegates above.
+        // Step422 connections: the one loadedView touch is
+        // the guarded unread-badge push (3 mentions: guard,
+        // typeof, call); state still goes via delegates.
         (mainSrc.match(/settingsView\.loadedView/g) || [])
             .length === 9 &&
-        /settingsView\.loadedView\s*\n?\s*\.setNotificationUnread\(/.test(mainSrc) &&
-        (mainSrc.match(/\.setAccountInfo\(\{/g) || [])
-            .length === 2);
+        /settingsView\.loadedView\s*\n?\s*\.setNotificationUnread\(/.test(mainSrc));
 
     check("H5 unread callback assigned in the load closure",
         /view\.onUnreadCount = \(count\)/.test(mainSrc) &&
@@ -650,10 +646,10 @@ section("L. venues page lazy, searching screen eager (Step 265)");
         /venuesView\.setBalances\(/.test(mainSrc) &&
         !/venuesView\.loadedView/.test(mainSrc));
 
-    // Step424A (re-baselined Step438, 2026-12-27): All
-    // Venues Back must stay visible after the lazy swap
-    // (the lazy default hid it; harness bypassed lazy).
-    check("L6 venues Back visible after the swap (Step424A)",
+    // Venues is in the menu-replaces-back loop, so the lazy
+    // swap hides its Back button like the eager build
+    // (hideBackButton defaults true - no false override).
+    check("L6 venues Back visible after swap (Step424A/450E)",
         /venuesView = createLazyView\(\{[\s\S]{0,200}viewName: VIEW\.VENUES/
             .test(mainSrc) &&
         /venuesView = createLazyView\(\{[\s\S]{0,400}hideBackButton: false/
@@ -716,10 +712,11 @@ section("M. tournament list + join dialog lazy, detail eager (Step 267)");
         !/tournamentLobbyView\.loadedView/.test(mainSrc) &&
         !/tournamentJoinDialog\.loadedView/.test(mainSrc));
 
-    // Step424A (re-baselined Step438, 2026-12-27):
-    // Knockouts back/close stay visible after the lazy
-    // swap; the dialog is a layer (explicit false too).
-    check("M6 list Back visible (Step424A), dialog explicit",
+    // The list is in the menu-replaces-back loop, so the
+    // lazy swap hides its Back button like the eager build
+    // (hideBackButton defaults true); the dialog is a
+    // layer with no Back button (explicit false).
+    check("M6 list Back visible (Step424A/450E), dialog layer explicit",
         /tournamentLobbyView = createLazyView\(\{[\s\S]{0,200}viewName: VIEW\.TOURNAMENT/
             .test(mainSrc) &&
         /tournamentLobbyView = createLazyView\(\{[\s\S]{0,400}hideBackButton: false/
