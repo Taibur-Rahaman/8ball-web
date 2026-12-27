@@ -884,14 +884,63 @@ export default class LimitsView {
         const back = el("button", "p3d-sheet__back",
             "Not now");
         back.type = "button";
-        back.addEventListener("click", () => {
+        // Step436D: aria-modal must behave modal - focus
+        // the safe button, trap Tab, Escape = Not now
+        // (never Start the break), return focus.
+        const returnFocus = this.doc &&
+            this.doc.activeElement &&
+            this.doc.activeElement !== this.doc.body
+            ? this.doc.activeElement : null;
+        const closeSheet = () => {
             sheet.remove?.();
             this._sheetEl = null;
+            if (returnFocus &&
+                    typeof returnFocus.focus ===
+                        "function") {
+                returnFocus.focus();
+            }
+        };
+        back.addEventListener("click", closeSheet);
+        sheet.addEventListener("keydown", (event) => {
+            if (!event) return;
+            if (event.key === "Escape" ||
+                    event.key === "Esc") {
+                if (typeof event.preventDefault ===
+                        "function") {
+                    event.preventDefault();
+                }
+                if (typeof event.stopPropagation ===
+                        "function") {
+                    event.stopPropagation();
+                }
+                closeSheet();
+                return;
+            }
+            if (event.key !== "Tab") return;
+            const items = [confirm, back]
+                .filter((n) => n && !n.disabled);
+            if (!items.length) return;
+            const idx = items.indexOf(
+                this.doc && this.doc.activeElement);
+            const next = event.shiftKey
+                ? items[(idx <= 0 ? items.length : idx) - 1]
+                : items[(idx + 1) % items.length];
+            if (typeof event.preventDefault ===
+                    "function") {
+                event.preventDefault();
+            }
+            if (next && typeof next.focus ===
+                    "function") {
+                next.focus();
+            }
         });
         card.append(confirm, back);
         sheet.appendChild(card);
         this.element.appendChild(sheet);
         this._sheetEl = sheet;
+        if (typeof back.focus === "function") {
+            back.focus();
+        }
     }
 
     destroy() {

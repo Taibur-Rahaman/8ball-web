@@ -460,7 +460,7 @@ export default class FairPlayView {
         shield.textContent = "8";
         const heroWords = doc.createElement("div");
         heroWords.className = "p3d-fair__hero-words";
-        const heroH = doc.createElement("h3");
+        const heroH = doc.createElement("h2");
         heroH.className = "p3d-fair__hero-h";
         heroH.textContent = "Skill decides every match";
         const heroP = doc.createElement("p");
@@ -501,7 +501,7 @@ export default class FairPlayView {
             icon.setAttribute("aria-hidden", "true");
             item.appendChild(icon);
 
-            const h = doc.createElement("h3");
+            const h = doc.createElement("h2");
             h.className = "p3d-fair__h";
             h.textContent = section.title;
 

@@ -748,10 +748,15 @@ export default class ReplaysView {
 
         const head = el("div", "p3d-replays__head");
         const titles = el("div");
+        const replaysTitle = el("div",
+            "p3d-replays__title", "REPLAYS");
+        // Step436E: page had no heading at all.
+        replaysTitle.setAttribute?.("role", "heading");
+        replaysTitle.setAttribute?.("aria-level", "1");
         titles.append(
             el("div", "p3d-replays__eyebrow",
                 "SHOT BY SHOT · PROOF A MATCH WAS REAL"),
-            el("div", "p3d-replays__title", "REPLAYS")
+            replaysTitle
         );
 
         this.backButton = el("button",
@@ -1838,7 +1843,73 @@ export default class ReplaysView {
             return;
         }
         const el = (t, c, x) => this._el(t, c, x);
+        // Step436B: _render rebuilds the whole body, so a
+        // keyboard seek (scrubber arrow, Next, shot marker,
+        // play/pause) destroyed the focused control and
+        // dropped focus to BODY (probe-measured) - the next
+        // arrow/Tab restarted from the top. Remember the
+        // focused control's identity and restore focus to
+        // its rebuilt twin, only when focus was actually
+        // lost to BODY (never steal it from elsewhere).
+        let focusKey = null;
+        try {
+            const active = this.doc?.activeElement;
+            if (active && this.bodyEl.contains?.(active) &&
+                (active.tagName === "BUTTON" ||
+                    active.tagName === "INPUT")) {
+                focusKey = {
+                    scrubber: Boolean(active.classList
+                        ?.contains("p3d-replays__scrubber")),
+                    label: active.getAttribute?.("aria-label"),
+                    text: (active.textContent || "")
+                        .replace(/\s+/g, " ").trim()
+                };
+            }
+        } catch { /* stub */ }
         this.bodyEl.replaceChildren();
+        if (focusKey) {
+            const restore = () => {
+                try {
+                    const active = this.doc?.activeElement;
+                    if (active && active !== this.doc.body) {
+                        return;
+                    }
+                    const cands = [...this.bodyEl
+                        .querySelectorAll("button,input")];
+                    const twin = cands.find((c) =>
+                        (focusKey.scrubber && c.classList
+                            ?.contains(
+                                "p3d-replays__scrubber")) ||
+                        (focusKey.label &&
+                            c.getAttribute?.("aria-label") ===
+                                focusKey.label) ||
+                        // Play toggles its label on re-render.
+                        ((focusKey.label === "Play replay" ||
+                            focusKey.label ===
+                                "Pause replay") &&
+                            (c.getAttribute?.("aria-label") ===
+                                "Play replay" ||
+                                c.getAttribute?.(
+                                    "aria-label") ===
+                                    "Pause replay")) ||
+                        (focusKey.text &&
+                            (c.textContent || "")
+                                .replace(/\s+/g, " ")
+                                .trim() === focusKey.text));
+                    const target = twin && !twin.disabled
+                        ? twin
+                        : cands.find((c) => c.classList
+                            ?.contains(
+                                "p3d-replays__scrubber"));
+                    target?.focus?.();
+                } catch { /* stub */ }
+            };
+            if (typeof queueMicrotask === "function") {
+                queueMicrotask(restore);
+            } else if (typeof setTimeout === "function") {
+                setTimeout(restore, 0);
+            }
+        }
 
         // ---- recipient mode head ----
         if (this.sharedMode) {

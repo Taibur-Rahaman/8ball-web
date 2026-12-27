@@ -599,6 +599,9 @@ export default class CueShop {
         this.heroSkinId = null;
         this.heroEl = null;
         this.previewButtons = {};
+        // Step436D: CueBuy sheet focus/Escape state.
+        this._cueSheetWasOpen = false;
+        this._cueSheetReturnLabel = null;
 
         /** True while a purchase or a choice is on its way. */
         this.busy = false;
@@ -1049,6 +1052,22 @@ export default class CueShop {
             return;
         }
 
+        // Step436D: capture the opener BEFORE replaceChildren
+        // detaches it (focus would fall to body). The sheet
+        // is modal: focus lands on safe CANCEL, Tab is
+        // trapped, Escape cancels, focus returns here.
+        const sheetWillOpen = Boolean(this.confirming ||
+            this.previewSkin);
+        if (sheetWillOpen && !this._cueSheetWasOpen &&
+                this.doc && this.doc.activeElement &&
+                this.doc.activeElement !== this.doc.body) {
+            const a = this.doc.activeElement;
+            this._cueSheetReturnLabel =
+                (typeof a.getAttribute === "function" &&
+                    a.getAttribute("aria-label")) ||
+                (a.textContent || "").trim() || null;
+        }
+
         const el = (t, c, x) => this._el(t, c, x);
 
         if (typeof this.element.replaceChildren === "function") {
@@ -1485,6 +1504,7 @@ export default class CueShop {
             const scrim = el("div", "b355c-cuebuy-scrim");
             const sheet = el("div", "b355c-cuebuy");
             sheet.setAttribute("role", "dialog");
+            sheet.setAttribute("aria-modal", "true");
             sheet.setAttribute("aria-label",
                 `Buy ${confirmingSkin.name}?`);
             const sheetMain = el("div",
@@ -1579,10 +1599,80 @@ export default class CueShop {
                     this._render();
                 }
             });
+            // Step436D: Escape = CANCEL (never BUY); Tab
+            // cycles inside the modal sheet only.
+            scrim.addEventListener("keydown", (event) => {
+                if (!event) return;
+                if (event.key === "Escape" ||
+                        event.key === "Esc") {
+                    if (typeof event.preventDefault ===
+                            "function") {
+                        event.preventDefault();
+                    }
+                    if (typeof event.stopPropagation ===
+                            "function") {
+                        event.stopPropagation();
+                    }
+                    this._clearConfirm();
+                    this.previewSkin = null;
+                    this._say("");
+                    this._render();
+                    return;
+                }
+                if (event.key !== "Tab") return;
+                const items = [buy, cancel]
+                    .filter((n) => n && !n.disabled);
+                if (!items.length) return;
+                const idx = items.indexOf(
+                    this.doc && this.doc.activeElement);
+                const next = event.shiftKey
+                    ? items[(idx <= 0 ? items.length : idx) - 1]
+                    : items[(idx + 1) % items.length];
+                if (typeof event.preventDefault ===
+                        "function") {
+                    event.preventDefault();
+                }
+                if (next && typeof next.focus ===
+                        "function") {
+                    next.focus();
+                }
+            });
             this.cueBuySheet = sheet;
             this.cueBuyButton = buy;
             this.cueBuyCancel = cancel;
             this.element.appendChild(scrim);
+            if (!this._cueSheetWasOpen) {
+                this._cueSheetWasOpen = true;
+                // Safe button first: CANCEL, never BUY.
+                if (typeof cancel.focus === "function") {
+                    cancel.focus();
+                }
+            }
+        } else if (this._cueSheetWasOpen) {
+            // Step436D: sheet just closed - return focus
+            // to the opener's rebuilt equivalent (same
+            // aria-label), else the preview hero.
+            this._cueSheetWasOpen = false;
+            const label = this._cueSheetReturnLabel;
+            this._cueSheetReturnLabel = null;
+            let target = null;
+            if (label && typeof this.element
+                    .querySelectorAll === "function") {
+                target = [...this.element
+                    .querySelectorAll("button")]
+                    .find((b) => !b.disabled &&
+                        ((typeof b.getAttribute ===
+                            "function" &&
+                            b.getAttribute("aria-label")) ===
+                            label ||
+                        (b.textContent || "").trim() ===
+                            label)) || null;
+            }
+            if (!target) target = this.heroEl;
+            if (target && typeof target.focus ===
+                    "function") {
+                target.focus();
+            }
         }
 
     }

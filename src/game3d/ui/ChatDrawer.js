@@ -426,6 +426,24 @@ const CSS = `
    (avatar x41 vs design x16, name x83 vs x58); design
    inset 16, tabs 44 tall, names coloured (sky token
    #8CCBFF; per-user gold/lilac needs payload colour). */
+/* Step436C cycle10: club/DM send was invisible - the
+   bare .p3d-drawer__send lime lost to .px button
+   {background:none} on specificity, leaving a lone
+   glyph. Drawer BACK (.bk.cut outside .pt) painted as
+   a black cut box; DM MESSAGE/avatar carried the
+   proto cut-corner clip. Same chip/round language as
+   the rest of the drawer. */
+.px.p3d-drawer .p3d-drawer__send{background:#C6FF5A;
+ color:#0A1205;clip-path:none}
+.px.p3d-drawer .p3d-drawer__send:disabled{opacity:.45}
+.px.p3d-drawer .dh .bk{clip-path:none;border:1px solid var(--ln);
+ border-radius:12px;background:rgba(237,239,232,.04);
+ color:var(--tx);height:40px}
+.px.p3d-drawer .dh .bk::before{display:none}
+.px.p3d-drawer .p3d-drawer__dm-act{clip-path:none;
+ border-radius:11px}
+.px.p3d-drawer .p3d-drawer__dm-act::before{display:none}
+.px.p3d-drawer .p3d-drawer__row .avw{clip-path:none}
 .px.p3d-drawer .p3d-drawer__pane{padding:10px 16px}
 .px.p3d-drawer .p3d-drawer__pane--world{padding:6px 16px}
 .px.p3d-drawer .dh{padding-left:16px;padding-right:16px}

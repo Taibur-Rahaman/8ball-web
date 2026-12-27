@@ -213,12 +213,17 @@ const VENUE_CSS = `
  .px .p3d-vcard__room{font-size:10.5px;gap:4px}
  .px .p3d-vcard__crowd{font-size:9.5px;padding:2px 4px;gap:3px}
  .px .p3d-vcard__crowd span{font-size:9.5px}
- .px .p3d-vcard__money{font-size:11px!important;gap:3px;flex-wrap:nowrap}
- .px .p3d-vcard__money>span{font-size:11px!important}
- .px .p3d-vcard__crowd,.px .p3d-vcard__crowd span{font-size:10px!important}
- .px .p3d-vcard__room{font-size:11px!important}
- .px .p3d-vcard .b.s.p3d-vcard__play{font-size:8.5px;
-  padding:0 4px;min-height:17px;height:17px}
+ /* Step436A: room name computed 14px (proto .t.sm beat
+    the row rule) so Harbour/Lakeshore/Bosphorus
+    ellipsised, and 11px money squeezed the gap out of
+    "Entry4,096" beside DEPOSIT SOON. Size the spans
+    directly so name + counts + money all fit 912 L. */
+ .px .p3d-vcard__room>span:first-child{font-size:10px}
+ .px .p3d-vcard__crowd,.px .p3d-vcard__crowd span{font-size:9px}
+ .px .p3d-vcard__money{font-size:9.5px;gap:2px;flex-wrap:nowrap}
+ .px .p3d-vcard__money>span{font-size:9.5px}
+ .px .p3d-vcard .b.s.p3d-vcard__play{font-size:8px;
+  padding:0 3px;min-height:17px;height:17px}
 }
 @media (min-width:1000px){
  /* Step385B: DEPOSIT SOON chip wrapped under money line on

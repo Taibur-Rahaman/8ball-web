@@ -98,7 +98,7 @@ const CSS = `
   border:0; background:transparent; color:#eef1e8;
   font:inherit; font-weight:700; cursor:pointer; }
 .px .p3d345-tab.on { background:#c6ff5a; color:#10160c; }
-.px .p3d345-legal h4 { margin:0; font-size:15px; }
+.px .p3d345-legal h2 { margin:0; font-size:15px; }
 /* Step435E: scrollable legal panel took Tab focus with
    only the UA 1px auto outline. */
 .px .p3d345-legal:focus-visible{outline:2px solid #c6ff5a;
@@ -217,7 +217,7 @@ const CSS = `
 .px .p3d345-actions--stack .p3d345-practice {
   background:linear-gradient(180deg,#d8ff8a,#c6ff5a 45%,
   #9be22d); color:#0b0f05; border:1px solid #c6ff5a; }
-.px .p3d345-legal h4 { font-size:14.5px; }
+.px .p3d345-legal h2 { font-size:14.5px; }
 .px .p3d345-legal p { font-size:13.5px; line-height:1.45; }
 /* Step382 wide (Sir video 24Dec): Account phone layout
    scaled, centred 560 column - no two-column scatter,
@@ -755,19 +755,50 @@ export class SupportView extends RemainingPage {
 
         const card = this._el("div", "p3d345-card");
         card.appendChild(protoSec(this.doc, "What is it about"));
+        // Step436E: radios had no radiogroup, all were
+        // Tab stops and arrows did nothing.
+        card.setAttribute("role", "radiogroup");
+        card.setAttribute("aria-label", "What is it about");
         this._categoryRows = SUPPORT_CATEGORIES.map((entry) => {
             const radio = this._el("span", "p3d345-radio");
             radio.setAttribute("aria-hidden", "true");
             const row = this._el("button", "p3d345-row");
             row.type = "button";
             row.setAttribute("role", "radio");
-            row.setAttribute("aria-checked", "false");
+            row.setAttribute("aria-checked",
+                String(this.category === entry.id));
+            row.tabIndex = this.category === entry.id ||
+                (!this.category &&
+                    entry === SUPPORT_CATEGORIES[0]) ? 0 : -1;
+            if (this.category === entry.id) {
+                radio.className = "p3d345-radio on";
+            }
             row.setAttribute("data-category", entry.id);
             row.append(radio, this._el("span", "nm", entry.label));
             row.addEventListener("click", () => {
                 this.category = entry.id;
                 this._paintCategories(entry);
                 this._paintSend();
+            });
+            row.addEventListener("keydown", (event) => {
+                const k = event && event.key;
+                if (k !== "ArrowDown" && k !== "ArrowUp" &&
+                        k !== "ArrowRight" && k !== "ArrowLeft" &&
+                        k !== "Home" && k !== "End") return;
+                event.preventDefault?.();
+                const rows = this._categoryRows || [];
+                const at = rows.findIndex(
+                    (r) => r.entry === entry);
+                const next = k === "Home" ? rows[0]
+                    : k === "End" ? rows[rows.length - 1]
+                    : rows[(at + (k === "ArrowDown" ||
+                        k === "ArrowRight" ? 1 : -1) +
+                        rows.length) % rows.length];
+                if (!next) return;
+                this.category = next.entry.id;
+                this._paintCategories(next.entry);
+                this._paintSend();
+                next.row.focus?.();
             });
             card.appendChild(row);
             return { entry, row, radio };
@@ -827,6 +858,7 @@ export class SupportView extends RemainingPage {
             const on = entry === chosen;
             radio.className = "p3d345-radio" + (on ? " on" : "");
             row.setAttribute("aria-checked", String(on));
+            row.tabIndex = on ? 0 : -1;
         }
     }
 
@@ -1165,8 +1197,15 @@ export class TermsPrivacyView extends RemainingPage {
                 "p3d345-legal-panel");
             tab.tabIndex = this._tab === id ? 0 : -1;
             tab.addEventListener("click", () => {
+                // Step436E: Enter/click re-render dropped
+                // focus to BODY (arrows already refocus).
+                const hadFocus = this.doc &&
+                    this.doc.activeElement === tab;
                 this._tab = id;
                 this.refresh();
+                if (hadFocus) {
+                    this._tabButtons?.[id]?.focus?.();
+                }
             });
             tab.addEventListener("keydown", (event) => {
                 const ids = ["terms", "privacy"];
@@ -1219,7 +1258,7 @@ export class TermsPrivacyView extends RemainingPage {
             ? TERMS_SECTIONS : PRIVACY_SECTIONS;
         for (const section of sections) {
             const node = this._el("section");
-            node.appendChild(this._el("h4", null, section.title));
+            node.appendChild(this._el("h2", null, section.title));
             node.appendChild(this._el("p", null, section.body));
             legal.appendChild(node);
         }

@@ -1129,7 +1129,14 @@ export class ReportProblemView extends TrustPage {
             this.submitState = "idle";
             this.statusText = "";
         }
+        // Step436E: re-render dropped focus to BODY.
+        const hadFocus = this.doc && this.reasonButtons &&
+            Object.values(this.reasonButtons).includes(
+                this.doc.activeElement);
         this._render();
+        if (hadFocus) {
+            this.reasonButtons?.[id]?.focus?.();
+        }
     }
 
     /** Loads the player's own reports. */
@@ -1306,8 +1313,11 @@ export class ReportProblemView extends TrustPage {
                 row.setAttribute("role", "radio");
                 row.setAttribute("aria-checked",
                     on ? "true" : "false");
-                row.setAttribute("aria-pressed",
-                    on ? "true" : "false");
+                // Step436E: radio pattern was half built
+                // (all six Tab stops, arrows dead, and
+                // aria-pressed on a radio). Roving
+                // tabindex + arrows, like Settings.
+                row.tabIndex = on ? 0 : -1;
                 row.setAttribute("data-reason", reason.id);
                 row.setAttribute("data-category",
                     reason.category);
@@ -1317,6 +1327,26 @@ export class ReportProblemView extends TrustPage {
                 row.append(dot, el("span", null, reason.label));
                 row.addEventListener("click",
                     () => this.chooseReason(reason.id));
+                row.addEventListener("keydown", (event) => {
+                    const k = event && event.key;
+                    if (k !== "ArrowDown" && k !== "ArrowUp" &&
+                            k !== "ArrowRight" &&
+                            k !== "ArrowLeft" &&
+                            k !== "Home" && k !== "End") return;
+                    event.preventDefault?.();
+                    const ids = REPORT_REASONS.map(
+                        (r) => r.id);
+                    const at = ids.indexOf(reason.id);
+                    const next = k === "Home" ? ids[0]
+                        : k === "End" ? ids[ids.length - 1]
+                        : ids[(at + (k === "ArrowDown" ||
+                            k === "ArrowRight" ? 1 : -1) +
+                            ids.length) % ids.length];
+                    // chooseReason re-renders and, since
+                    // focus was on a reason row, focuses
+                    // the newly chosen row.
+                    this.chooseReason(next);
+                });
                 this.reasonButtons[reason.id] = row;
                 if (!this.categoryButtons[reason.category]) {
                     this.categoryButtons[reason.category] = row;
@@ -1699,7 +1729,14 @@ export class HelpView extends TrustPage {
                 } else {
                     this._faqOpen.add(item.id);
                 }
+                // Step436E: re-render dropped focus to
+                // BODY; return it to this question.
+                const hadFocus = this.doc &&
+                    this.doc.activeElement === row;
                 this._render();
+                if (hadFocus) {
+                    this.faqButtons?.[item.id]?.focus?.();
+                }
             });
             this.faqButtons[item.id] = row;
             faq.appendChild(row);
@@ -1948,6 +1985,9 @@ export class AddToHomeView extends TrustPage {
             state === "installed"
                 ? "You're already playing as an app"
                 : INSTALL_SHEET_COPY.title);
+        // Step436E: sheet had no heading at all.
+        title.setAttribute?.("role", "heading");
+        title.setAttribute?.("aria-level", "1");
         headWords.appendChild(title);
         headWords.appendChild(el("p", "t m",
             state === "installed"

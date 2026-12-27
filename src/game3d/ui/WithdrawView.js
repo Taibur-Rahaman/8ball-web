@@ -818,14 +818,63 @@ export default class WithdrawView {
         const back = el("button", "p3d-sheet__back",
             "Go back and edit");
         back.type = "button";
-        back.addEventListener("click", () => {
+        // Step436D: aria-modal must behave modal - focus
+        // the safe button, trap Tab, Escape = Go back
+        // (never Confirm), return focus to the opener.
+        const returnFocus = this.doc &&
+            this.doc.activeElement &&
+            this.doc.activeElement !== this.doc.body
+            ? this.doc.activeElement : null;
+        const closeSheet = () => {
             sheet.remove?.();
             this._sheetEl = null;
+            if (returnFocus &&
+                    typeof returnFocus.focus ===
+                        "function") {
+                returnFocus.focus();
+            }
+        };
+        back.addEventListener("click", closeSheet);
+        sheet.addEventListener("keydown", (event) => {
+            if (!event) return;
+            if (event.key === "Escape" ||
+                    event.key === "Esc") {
+                if (typeof event.preventDefault ===
+                        "function") {
+                    event.preventDefault();
+                }
+                if (typeof event.stopPropagation ===
+                        "function") {
+                    event.stopPropagation();
+                }
+                closeSheet();
+                return;
+            }
+            if (event.key !== "Tab") return;
+            const items = [confirm, back]
+                .filter((n) => n && !n.disabled);
+            if (!items.length) return;
+            const idx = items.indexOf(
+                this.doc && this.doc.activeElement);
+            const next = event.shiftKey
+                ? items[(idx <= 0 ? items.length : idx) - 1]
+                : items[(idx + 1) % items.length];
+            if (typeof event.preventDefault ===
+                    "function") {
+                event.preventDefault();
+            }
+            if (next && typeof next.focus ===
+                    "function") {
+                next.focus();
+            }
         });
         side.append(confirm, back);
         sheet.appendChild(card);
         this.element.appendChild(sheet);
         this._sheetEl = sheet;
+        if (typeof back.focus === "function") {
+            back.focus();
+        }
     }
 
     destroy() {

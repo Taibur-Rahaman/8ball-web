@@ -385,6 +385,7 @@ export default class CueBallEnglishUI {
             const button = document.createElement("button");
 
             button.type = "button";
+            button.tabIndex = -1;
             button.className = "p3d-english__preset";
             button.textContent = label;
 
@@ -551,6 +552,15 @@ export default class CueBallEnglishUI {
             "p3d-english--presets-open", Boolean(open));
         this.root.setAttribute?.(
             "aria-expanded", open ? "true" : "false");
+        // Step436B: closing fades over .18s (visibility
+        // transition), during which the presets were still
+        // tabbable - Tab-close landed back on the vanishing
+        // FOLLOW (probe-measured). Take them out of the tab
+        // order the moment the popup closes.
+        for (const btn of Object.values(
+                this.presetButtons || {})) {
+            btn.tabIndex = open ? 0 : -1;
+        }
     }
 
     // Keyboard path (Step432B): Enter/Space toggles presets,
@@ -583,6 +593,15 @@ export default class CueBallEnglishUI {
             } else if (key === "Escape") {
                 event.preventDefault?.();
                 event.stopPropagation?.();
+                this._setPresetsOpen(false);
+                this.root.focus?.();
+            } else if (key === "Tab") {
+                // Step436B: Tab past the last preset walked
+                // the board (fine aim, SHOOT) with the popup
+                // still open + aria-expanded=true - the
+                // EmoteBar defect of Step435B. Close it and
+                // hand focus to the spin ball first, so the
+                // browser's own Tab then moves on from there.
                 this._setPresetsOpen(false);
                 this.root.focus?.();
             }
@@ -790,6 +809,22 @@ export default class CueBallEnglishUI {
         this.root.setAttribute?.("aria-label",
             "Cue ball spin: " +
             (parts.length ? parts.join(", ") : "centre"));
+
+        // Step436B: preset buttons never said which one is
+        // in force (colour/dot only). aria-pressed tracks
+        // the exact preset offset; a dragged/arrows offset
+        // between presets presses none.
+        const presetAt = {
+            top: [0, 1], draw: [0, -1], left: [-1, 0],
+            right: [1, 0], centre: [0, 0]
+        };
+        for (const [key, btn] of Object.entries(
+                this.presetButtons || {})) {
+            const at = presetAt[key];
+            btn.setAttribute?.("aria-pressed",
+                at && this.x === at[0] && this.y === at[1]
+                    ? "true" : "false");
+        }
 
     }
 

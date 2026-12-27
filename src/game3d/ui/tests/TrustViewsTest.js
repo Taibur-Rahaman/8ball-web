@@ -361,9 +361,11 @@ check("C5 validation: a real report passes",
             .includes("Choose what happened."));
 
     view.chooseCategory("bug");
-    check("C9 chosen chip is pressed",
+    // Step436E: radio rows carry aria-checked, not
+    // aria-pressed (unsupported on role=radio).
+    check("C9 chosen chip is checked",
         view.categoryButtons.bug
-            .getAttribute("aria-pressed") === "true");
+            .getAttribute("aria-checked") === "true");
     view.messageEl.value = "The table froze mid-shot.";
     view.messageEl.listeners.input[0]();
     check("C10 design placeholder, words tracked",

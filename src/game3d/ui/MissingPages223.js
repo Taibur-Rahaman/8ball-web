@@ -773,8 +773,19 @@ export class ChallengeSentView extends BasePage {
                     : "Allow notifications on this phone. " +
                       "Push is not open yet, so also check " +
                       "Challenges for the answer."));
-        note.append(this._el("span", "mp-waiting-bell",
-            "\u{1F514}"), notifyWords);
+        const bellIcon = this._el("span",
+            "mp-waiting-bell");
+        bellIcon.setAttribute?.("aria-hidden", "true");
+        try {
+            bellIcon.innerHTML = "<svg width=\"20\" " +
+                "height=\"20\" viewBox=\"0 0 24 24\" " +
+                "fill=\"none\" stroke=\"currentColor\" " +
+                "stroke-width=\"1.8\">" +
+                "<path d=\"M6 9a6 6 0 1 1 12 0c0 5 2 6 " +
+                "2 6H4s2-1 2-6\"/>" +
+                "<path d=\"M10 20a2 2 0 0 0 4 0\"/></svg>";
+        } catch { /* fake DOMs */ }
+        note.append(bellIcon, notifyWords);
         if (notifyState === "default" ||
                 notifyState === "granted") {
             const turnOn = this._button(

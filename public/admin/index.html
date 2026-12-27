@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800&family=Barlow:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
 <style>
-:root{--ground:#050605;--panel:#0C0E0B;--panel2:#12150F;--line:#1E231A;--line2:#2A3124;--ink:#F2F3EE;--ink2:#A3A99B;--ink3:#6B7163;--lime:#9BE22D;--lime2:#C6FF5A;--lime3:#78B81C;--gold:#F2C14E;--gold2:#F7D250;--red:#FF5C5C;--blue:#5CC8FF}
+:root{--ground:#050605;--panel:#0C0E0B;--panel2:#12150F;--line:#1E231A;--line2:#2A3124;--ink:#F2F3EE;--ink2:#A3A99B;--ink3:#7E8774;--lime:#9BE22D;--lime2:#C6FF5A;--lime3:#78B81C;--gold:#F2C14E;--gold2:#F7D250;--red:#FF5C5C;--blue:#5CC8FF}
 *{box-sizing:border-box}html,body{margin:0;background:var(--ground);color:var(--ink);font-family:Barlow,system-ui,sans-serif;font-size:14px;-webkit-font-smoothing:antialiased}
 button,input,select{font:inherit;color:inherit}
 h1,h2{font-family:"Barlow Condensed",sans-serif;font-style:italic;font-weight:800;text-transform:uppercase;letter-spacing:.01em;margin:0}
@@ -107,8 +107,8 @@ tr:hover td{background:#0f120d}td.r,th.r{text-align:right}
     <p id="googleHint">Use the admin Google account — the Google account that has platform-admin access. If you are already signed in to the game with that account, this page opens on its own; otherwise sign in with Google, then return here.</p>
     <div class="err" id="loginErr" role="alert" aria-live="polite"></div>
     <div class="or">or sign in with password</div>
-    <label>Email or username</label><input id="email" type="text" required autocomplete="username" autocapitalize="off" spellcheck="false">
-    <label>Password</label><input id="password" type="password" required autocomplete="current-password">
+    <label for="email">Email or username</label><input id="email" type="text" required autocomplete="username" autocapitalize="off" spellcheck="false">
+    <label for="password">Password</label><input id="password" type="password" required autocomplete="current-password">
     <button class="btn ghost" style="width:100%;margin-top:16px" type="submit">Sign in</button>
     <p style="margin-top:14px;font-size:13px">Forgot the password? Use "Forgot password" on the game sign-in page, or sign in with Google above, then return here.</p>
   </form>
@@ -285,8 +285,8 @@ views.players = async () => {
   const s = state.players;
   const p = await api(`/admin/players?q=${encodeURIComponent(s.q)}&status=${s.status}&limit=50&offset=${s.offset}`);
   main.innerHTML = `<div class="head"><div><h2>Players</h2><div class="sub">${p.total} accounts</div></div>
-    <div class="tools"><input id="pq" placeholder="Search username or email" value="${esc(s.q)}">
-    <select id="ps"><option value="">All statuses</option><option ${s.status==="ACTIVE"?"selected":""}>ACTIVE</option><option ${s.status==="SUSPENDED"?"selected":""}>SUSPENDED</option></select>
+    <div class="tools"><input id="pq" aria-label="Search username or email" placeholder="Search username or email" value="${esc(s.q)}">
+    <select id="ps" aria-label="Filter players by status"><option value="">All statuses</option><option ${s.status==="ACTIVE"?"selected":""}>ACTIVE</option><option ${s.status==="SUSPENDED"?"selected":""}>SUSPENDED</option></select>
     <button class="btn sm" id="pgo">Search</button></div></div>
   <div class="card">${table([
     {h:"", f:r=>`<span class="dot ${r.online?"on":""}"></span>`},
@@ -325,8 +325,8 @@ window.openPlayer = async (id) => {
       <div class="card"><h3>Balance adjustment (max 100 USDT; bonus never withdrawable)</h3>
         <div style="display:flex;gap:8px;flex-wrap:wrap;padding:0 16px 16px">
         <select id="adjBucket" aria-label="Bucket"><option value="cash">Cash (withdrawable)</option><option value="bonus">Bonus (not withdrawable)</option></select>
-        <input id="adjAmt" type="number" step="0.01" placeholder="+/- USDT e.g. 5 or -5" style="width:180px">
-        <input id="adjReason" placeholder="Reason (required, audited)" style="flex:1;min-width:200px">
+        <input id="adjAmt" aria-label="Adjustment amount in USDT" type="number" step="0.01" placeholder="+/- USDT e.g. 5 or -5" style="width:180px">
+        <input id="adjReason" aria-label="Reason (required, audited)" placeholder="Reason (required, audited)" style="flex:1;min-width:200px">
         <button class="btn sm" onclick="adjustBalance('${p.id}')">Apply adjustment</button></div></div>
       <div class="card"><h3>Wallet ledger (last 50)</h3>${table([
         {h:"When", f:t=>when(t.created_at)}, {h:"Type", f:t=>tag(t.type)}, {h:"Amount", r:1, f:t=>amt(t.amount)},
@@ -359,8 +359,8 @@ views.transactions = async () => {
   const s = state.tx;
   const t = await api(`/admin/transactions?type=${s.type}&q=${encodeURIComponent(s.q)}&limit=50&offset=${s.offset}`);
   main.innerHTML = `<div class="head"><div><h2>Transactions</h2><div class="sub">${t.total} ledger entries · every balance change on the platform</div></div>
-    <div class="tools"><input id="tq" placeholder="Username" value="${esc(s.q)}">
-    <select id="tt"><option value="">All types</option>${t.types.map(x=>`<option ${x===s.type?"selected":""}>${esc(x)}</option>`).join("")}</select>
+    <div class="tools"><input id="tq" aria-label="Filter transactions by username" placeholder="Username" value="${esc(s.q)}">
+    <select id="tt" aria-label="Filter transactions by type"><option value="">All types</option>${t.types.map(x=>`<option ${x===s.type?"selected":""}>${esc(x)}</option>`).join("")}</select>
     <button class="btn sm" id="tgo">Filter</button></div></div>
   <div class="card">${table([
     {h:"When", f:x=>when(x.createdAt)}, {h:"Player", f:x=>`<span class="link" onclick="openPlayer('${x.userId}')">${esc(x.username||"?")}</span>`},
@@ -376,7 +376,7 @@ views.deposits = async () => {
   const s = state.deposits;
   const d = await api(`/admin/deposits?status=${s.status}&limit=50&offset=${s.offset}`);
   main.innerHTML = `<div class="head"><div><h2>Deposits</h2><div class="sub">${d.total} deposit intents · credited only after the provider webhook confirms</div></div>
-    <div class="tools"><select id="ds"><option value="">All</option>${["ACTIVE","CONFIRMED","EXPIRED","CANCELLED"].map(x=>`<option ${x===s.status?"selected":""}>${x}</option>`).join("")}</select></div></div>
+    <div class="tools"><select id="ds" aria-label="Filter deposits by status"><option value="">All</option>${["ACTIVE","CONFIRMED","EXPIRED","CANCELLED"].map(x=>`<option ${x===s.status?"selected":""}>${x}</option>`).join("")}</select></div></div>
   <div class="card">${table([
     {h:"Created", f:x=>when(x.createdAt)}, {h:"Player", f:x=>`<span class="link" onclick="openPlayer('${x.userId}')">${esc(x.username||"?")}</span>`},
     {h:"Status", f:x=>tag(x.status)}, {h:"Amount", r:1, f:x=>`<span class="usdt">${usdt(x.amount)}</span>`},
@@ -393,7 +393,7 @@ views.withdrawals = async () => {
   const s = state.withdrawals;
   const w = await api(`/admin/withdrawals?status=${s.status}&limit=50&offset=${s.offset}`);
   main.innerHTML = `<div class="head"><div><h2>Withdrawals</h2><div class="sub">${w.total} requests · payouts are sent only by the payout rail, never from this page</div></div>
-    <div class="tools"><select id="ws"><option value="">All</option>${["RESERVED","SUBMITTING","SUBMITTED","REVIEW_REQUIRED","PAID","FAILED","CANCELLED"].map(x=>`<option ${x===s.status?"selected":""}>${x}</option>`).join("")}</select></div></div>
+    <div class="tools"><select id="ws" aria-label="Filter withdrawals by status"><option value="">All</option>${["RESERVED","SUBMITTING","SUBMITTED","REVIEW_REQUIRED","PAID","FAILED","CANCELLED"].map(x=>`<option ${x===s.status?"selected":""}>${x}</option>`).join("")}</select></div></div>
   <div class="card">${table([
     {h:"Created", f:x=>when(x.createdAt)}, {h:"Player", f:x=>`<span class="link" onclick="openPlayer('${x.userId}')">${esc(x.username||"?")}</span>`},
     {h:"Status", f:x=>tag(x.status)}, {h:"Amount", r:1, f:x=>`<span class="usdt">${usdt(x.amount)}</span>`},
@@ -435,7 +435,7 @@ views.matches = async () => {
   const s = state.matches;
   const m = await api(`/admin/matches?status=${s.status}&limit=50&offset=${s.offset}`);
   main.innerHTML = `<div class="head"><div><h2>Matches</h2><div class="sub">${m.total} matches</div></div>
-    <div class="tools"><select id="ms"><option value="">All</option>${["WAITING","PLAYING","FINISHED","CANCELLED"].map(x=>`<option ${x===s.status?"selected":""}>${x}</option>`).join("")}</select></div></div>
+    <div class="tools"><select id="ms" aria-label="Filter matches by status"><option value="">All</option>${["WAITING","PLAYING","FINISHED","CANCELLED"].map(x=>`<option ${x===s.status?"selected":""}>${x}</option>`).join("")}</select></div></div>
   <div class="card">${table([
     {h:"Created", f:x=>when(x.createdAt)}, {h:"Match", f:x=>short(x.id)}, {h:"Mode", f:x=>esc(x.mode)}, {h:"Status", f:x=>tag(x.status)},
     {h:"Players", f:x=>x.players.map(p=>`<span class="link" onclick="openPlayer('${p.userId}')">${esc(p.username||"?")}</span>`).join(" vs ")},
@@ -503,7 +503,7 @@ views.fees = async () => {
   // the fallback keeps an older API payload human too.
   const kindLabel = (x) => x.kindLabel || String(x.kind||"").toLowerCase().replace(/(^|_)(\w)/g,(_,__,c)=>" "+c.toUpperCase()).trim();
   main.innerHTML = `<div class="head"><div><h2>Platform fees</h2><div class="sub">Platform share of every settled pot · ${usdt(total)} USDT in the last ${f.days} days</div></div>
-    <div class="tools"><select id="fd">${[7,30,90].map(x=>`<option value="${x}" ${x===f.days?"selected":""}>Last ${x} days</option>`).join("")}</select></div></div>
+    <div class="tools"><select id="fd" aria-label="Fee window in days">${[7,30,90].map(x=>`<option value="${x}" ${x===f.days?"selected":""}>Last ${x} days</option>`).join("")}</select></div></div>
   <div class="grid">${f.byKind.map(k=>`<div class="tile"><div class="k">${esc(kindLabel(k))} fees (all time)</div><div class="v usdt">${usdt(k.fee)}</div><div class="s">${k.count} settlements · ${usdt(k.gross)} gross</div></div>`).join("") || `<div class="tile"><div class="k">Fees</div><div class="v usdt">0.00</div><div class="s">No settled pots yet</div></div>`}</div>
   <div class="card"><h3>Daily fees</h3>${f.daily.length ? `<div class="bars">${f.daily.map(d=>`<div style="height:${Math.max(2, d.fee/max*100)}%"><span>${d.day}: ${usdt(d.fee)} (${d.count})</span></div>`).join("")}</div>` : `<div class="empty">No fees in this window.</div>`}</div>
   <div class="card"><h3>Recent settlements</h3>${table([
@@ -581,7 +581,7 @@ views.partners = async () => {
   </div>
   <div class="card"><h3>Mark a partner account</h3>
     <div class="tools" style="padding:14px 16px">
-      <input id="pmUserId" type="text" placeholder="User ID (UUID)" style="min-width:320px">
+      <input id="pmUserId" aria-label="Partner user ID" type="text" placeholder="User ID (UUID)" style="min-width:320px">
       <button class="btn sm" id="pmMark">Mark as partner</button>
       <span style="color:var(--ink3)">Refused while the program is OFF.</span>
     </div>
@@ -781,7 +781,7 @@ const cfgCard = (title, sub, inner, saveId, statusId) => `
     <div style="padding:0 16px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
       <button class="btn sm" id="${saveId}">Save</button>
       <span class="cfg-status" id="${statusId}"></span></div></div>`;
-const cfgField = (label, inner) => `<div><label>${label}</label>${inner}</div>`;
+const cfgField = (label, inner) => { const m = /id="([^"]+)"/.exec(inner); return `<div><label${m ? ` for="${m[1]}"` : ""}>${label}</label>${inner}</div>`; };
 
 views.config = async () => {
   const [cfgR, infR] = await Promise.all([
@@ -1132,9 +1132,9 @@ views.announce = async () => {
   <div class="grid">${[["Deposits",fl.depositsEnabled],["Payouts",fl.payoutsEnabled],["Facebook login",fl.facebookLoginEnabled],["Spin",fl.spinEnabled]]
     .map(([k,v])=>`<div class="tile"><div class="k">${k}</div><div class="v ${v?"lime":""}">${v?"ON":"OFF"}</div></div>`).join("")}</div>
   <div class="card"><h3>New announcement</h3><div style="display:grid;gap:8px;padding:0 16px 16px">
-    <input id="anTitle" placeholder="Title (max 120)">
-    <input id="anBody" placeholder="Body (max 1000)">
-    <select id="anSev"><option>INFO</option><option>WARNING</option><option>MAINTENANCE</option></select>
+    <input id="anTitle" aria-label="Announcement title" placeholder="Title (max 120)">
+    <input id="anBody" aria-label="Announcement body" placeholder="Body (max 1000)">
+    <select id="anSev" aria-label="Announcement severity"><option>INFO</option><option>WARNING</option><option>MAINTENANCE</option></select>
     <button class="btn sm" onclick="createAnnouncement()">Publish announcement</button></div></div>
   <div class="card"><h3>All announcements</h3>${table([
     {h:"Created", f:x=>when(x.createdAt)}, {h:"Severity", f:x=>tag(x.severity)},

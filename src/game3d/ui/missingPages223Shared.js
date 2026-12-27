@@ -803,7 +803,7 @@ button.mp-bal{font:700 15px/1 "Barlow",sans-serif}
    words + real-permission button, one row both
    orientations; clock check gold like design. */
 .mp-waiting-notify{flex-direction:row;align-items:center;gap:12px}
-.mp-waiting-bell{flex:none;font-size:20px}
+.mp-waiting-bell{flex:none;font-size:20px;color:#9fd8ff;display:grid;place-items:center}
 .mp-waiting-notify-words{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
 .mp-waiting-turnon{flex:none;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid #283528;background:#141b11;color:#EEF1E8;font:800 14px/1 "Barlow Condensed",sans-serif;letter-spacing:.06em;cursor:pointer}
 .mp-waiting-turnon[disabled]{opacity:.65;cursor:default}

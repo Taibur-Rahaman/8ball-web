@@ -737,12 +737,16 @@ export default class SettingsView {
                 text);
 
             button.type = "button";
+            // Step436E cycle10: "Auto" existed twice
+            // (orientation + quality) with identical
+            // accessible names. Name the group too.
+            button.setAttribute("aria-label",
+                `${label}: ${text}` +
+                (disabled ? " (soon)" : ""));
             if (disabled) {
                 button.disabled = true;
                 button.setAttribute("title",
                     `${text} is coming soon`);
-                button.setAttribute("aria-label",
-                    `${text} (soon)`);
             }
             const selected = this.preferences[key] === value;
             button.setAttribute("role", "radio");
@@ -919,6 +923,15 @@ export default class SettingsView {
             return;
         }
 
+        // Step436E cycle10: every toggle/segment click
+        // re-renders and focus fell to BODY (keyboard
+        // users lost their place). Remember which
+        // control held focus and give it back to the
+        // fresh control with the same key.
+        const activeKey = Object.entries(
+            this._controls || {})
+            .find(([, c]) => c ===
+                (this.doc && this.doc.activeElement))?.[0];
         this.element.replaceChildren();
         this._controls = {};
 
@@ -1119,6 +1132,11 @@ export default class SettingsView {
         body.appendChild(this._el(
             "p", "t sm m p3d-settings__status", this.status));
         this.element.appendChild(body);
+        if (activeKey && this._controls[activeKey] &&
+                typeof this._controls[activeKey].focus ===
+                    "function") {
+            this._controls[activeKey].focus();
+        }
 
     }
 

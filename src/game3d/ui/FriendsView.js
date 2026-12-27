@@ -485,6 +485,14 @@ const CSS = `
 .px.p3d-friends .p3d-friends__row{
  box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 10px 22px rgba(0,0,0,.42)}
 .px.p3d-friends .ptitle>.h{color:#EEF1E8}
+/* Step436C cycle10: landscape columns ellipsised the
+   row meta ("Sat, Dec 26 · 1 ..." / "In the app now ·
+   1,...") hiding entry/rating. Wrap to two lines in
+   landscape instead of truncating. */
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-friends .p3d-friends__sub{white-space:normal;
+  overflow:visible;text-overflow:clip;line-height:1.25}
+}
 .px.p3d-friends .ptitle .bk::before{content:"‹";
   font:800 28px/1 system-ui,sans-serif;color:#EEF1E8}
 `;

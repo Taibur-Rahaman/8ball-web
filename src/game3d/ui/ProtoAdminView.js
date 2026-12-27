@@ -372,6 +372,13 @@ export default class ProtoAdminView {
     }
 
     async _save(change, label) {
+        // Step436E: save re-render dropped focus to BODY.
+        const saveKey = this.doc && this.feeSaveButton &&
+                this.doc.activeElement === this.feeSaveButton
+            ? "feeSaveButton"
+            : this.doc && this.capSaveButton &&
+                this.doc.activeElement === this.capSaveButton
+                ? "capSaveButton" : null;
         const client = await this._client();
         const result = await client.putConfig(change);
         if (!result || !result.ok) {
@@ -379,6 +386,7 @@ export default class ProtoAdminView {
                 `${(result && result.reason) || "error"}`;
             this.statusKind = "bad";
             this._render();
+            if (saveKey) this[saveKey]?.focus?.();
             return false;
         }
         if (result.config) {
@@ -387,6 +395,7 @@ export default class ProtoAdminView {
         this.status = `${label} saved.`;
         this.statusKind = "good";
         this._render();
+        if (saveKey) this[saveKey]?.focus?.();
         return true;
     }
 
@@ -414,7 +423,12 @@ export default class ProtoAdminView {
         this.element.replaceChildren();
 
         const head = el("div", "r");
-        head.appendChild(el("div", "p3d-admin__title", "Admin"));
+        const adminTitle = el("div",
+            "p3d-admin__title", "Admin");
+        // Step436E: page had no heading at all.
+        adminTitle.setAttribute?.("role", "heading");
+        adminTitle.setAttribute?.("aria-level", "1");
+        head.appendChild(adminTitle);
         if (typeof this.onBack === "function") {
             const back = el("button", "b q p3d-admin__back", "Back");
             back.type = "button";
@@ -427,12 +441,18 @@ export default class ProtoAdminView {
             "platform config. Deposits and payouts stay off."));
 
         if (this.status) {
-            this.element.appendChild(el("div",
+            const statusEl = el("div",
                 "p3d-admin__status" +
                 (this.statusKind
                     ? ` p3d-admin__status--${this.statusKind}`
                     : ""),
-                this.status));
+                this.status);
+            // Step436E: "Platform fee saved." was visual
+            // only - announce it.
+            statusEl.setAttribute?.("role",
+                this.statusKind === "bad" ? "alert" : "status");
+            statusEl.setAttribute?.("aria-live", "polite");
+            this.element.appendChild(statusEl);
         }
 
         if (this.state === "loading" || this.state === "idle") {
@@ -486,10 +506,14 @@ export default class ProtoAdminView {
         feeSlider.step = "1";
         feeSlider.value = String(Math.min(20, feePct));
         feeSlider.setAttribute?.("aria-label", "Platform fee %");
+        feeSlider.setAttribute?.("aria-valuetext",
+            `${feeSlider.value} percent`);
         money.appendChild(feeSlider);
         const feeNote = el("p", "t m", feeExample(feePct));
         money.appendChild(feeNote);
         feeSlider.addEventListener?.("input", () => {
+            feeSlider.setAttribute?.("aria-valuetext",
+                `${feeSlider.value} percent`);
             feeNote.textContent =
                 feeExample(Number(feeSlider.value));
             feeRow.children[1].textContent =
@@ -501,6 +525,7 @@ export default class ProtoAdminView {
             { platformFeeBps: Number(feeSlider.value) * 100 },
             "Platform fee"));
         money.appendChild(feeSave);
+        this.feeSaveButton = feeSave;
         this.feeSlider = feeSlider;
 
         money.appendChild(this._switchRow("Deposits",
@@ -535,8 +560,12 @@ export default class ProtoAdminView {
         capSlider.disabled = cap === null;
         capSlider.setAttribute?.("aria-label",
             "AI win-target cap %");
+        capSlider.setAttribute?.("aria-valuetext",
+            `${capSlider.value} percent`);
         gameplay.appendChild(capSlider);
         capSlider.addEventListener?.("input", () => {
+            capSlider.setAttribute?.("aria-valuetext",
+                `${capSlider.value} percent`);
             capRow.children[1].textContent =
                 `${capSlider.value}%`;
         });
@@ -558,6 +587,7 @@ export default class ProtoAdminView {
                 "AI win-target cap");
         });
         gameplay.appendChild(capSave);
+        this.capSaveButton = capSave;
         this.capSlider = capSlider;
 
         gameplay.appendChild(this._switchRow(

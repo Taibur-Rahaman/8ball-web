@@ -388,6 +388,12 @@ button.p3d-chat__name {
 /* Step432C cycle6 (FinalChatL): plane centred in the
    round send; landscape strip+gate compact so 2+
    messages show above the composer (was ~1). */
+/* Step436C cycle10: world send kept the proto .b
+   cut-corner clip-path, so its bottom-right corner
+   looked sliced off vs the design rounded square. */
+.px.p3d-chat .p3d-chat__send{clip-path:none;border-radius:14px;
+ padding:0}
+.px.p3d-chat .p3d-chat__send::before{display:none}
 .px.p3d-chat .p3d-chat__send-plane{display:grid;place-items:center;line-height:0}
 @media (orientation:landscape) and (max-height:560px){
  .px.p3d-chat .p3d-chat__strip{padding:8px 12px}

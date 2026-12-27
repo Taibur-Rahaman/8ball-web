@@ -158,6 +158,7 @@ export default class InstallPrompt {
         this.deferred = null;
         this.element = null;
         this.started = false;
+        this._snoozedSession = false;
 
     }
 
@@ -209,6 +210,9 @@ export default class InstallPrompt {
             return false;
         }
 
+        // Step436E: with storage unavailable the snooze
+        // write is lost and Not now/Escape did nothing.
+        if (this._snoozedSession) return false;
         const snoozed = Number(safeGet(this.storage, SNOOZE_KEY));
 
         return !(Number.isFinite(snoozed) && snoozed > 0 &&
@@ -244,6 +248,16 @@ export default class InstallPrompt {
         this.goButton = this._el("button", "p3d-btn p3d-install__go", "INSTALL");
         this.goButton.type = "button";
         this.goButton.addEventListener("click", () => this._go());
+        // Step436E: Escape inside the banner did
+        // nothing (the install sheet already treats
+        // Escape as Not now). Same here, only while
+        // focus is inside the banner.
+        card.addEventListener?.("keydown", (event) => {
+            if (event && event.key === "Escape") {
+                event.preventDefault?.();
+                this.snooze();
+            }
+        });
 
         this.closeButton = this._el("button", "p3d-install__close", "×");
         this.closeButton.type = "button";
@@ -281,7 +295,11 @@ export default class InstallPrompt {
         if (this.mode === "ios") {
             this.subEl.textContent = INSTALL_COPY.ios;
             this.goButton.textContent = "HOW";
+            // Step436E: HOW toggles the steps list.
+            this.goButton.setAttribute?.("aria-expanded",
+                String(this.stepsEl.style.display !== "none"));
         } else {
+            this.goButton.removeAttribute?.("aria-expanded");
             this.subEl.textContent = INSTALL_COPY.prompt;
             this.goButton.textContent = "INSTALL";
             this.stepsEl.style.display = "none";
@@ -295,6 +313,8 @@ export default class InstallPrompt {
             const open = this.stepsEl.style.display !== "none";
             this.stepsEl.style.display = open ? "none" : "";
             this.goButton.textContent = open ? "HOW" : "OK";
+            this.goButton.setAttribute?.("aria-expanded",
+                String(!open));
             if (open) this.snooze();
             return "ios";
         }
@@ -355,6 +375,7 @@ export default class InstallPrompt {
 
     /** "Not now": hidden on this device for INSTALL_SNOOZE_DAYS. */
     snooze() {
+        this._snoozedSession = true;
         safeSet(this.storage, SNOOZE_KEY, String(this.now()));
         this._render();
     }

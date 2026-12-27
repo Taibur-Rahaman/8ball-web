@@ -507,8 +507,12 @@ export default class AdminReportsView {
         this.element.replaceChildren();
 
         const head = el("div", "p3d-admin-reports__head");
-        head.appendChild(el("div",
-            "p3d-admin-reports__title", "Reported messages"));
+        const reportsTitle = el("div",
+            "p3d-admin-reports__title", "Reported messages");
+        // Step436E: page had no heading at all.
+        reportsTitle.setAttribute?.("role", "heading");
+        reportsTitle.setAttribute?.("aria-level", "1");
+        head.appendChild(reportsTitle);
         const actions = el("div", null);
         this.refreshButton = el("button", "b q", "Refresh");
         this.refreshButton.type = "button";

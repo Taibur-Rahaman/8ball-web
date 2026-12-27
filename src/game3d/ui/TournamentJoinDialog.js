@@ -421,6 +421,9 @@ export default class TournamentJoinDialog {
         // Step434D: server money-rails word, fed by main3d
         // like the lobby's. Null = not read yet.
         this.moneyRails = null;
+        // Step436D: modal focus state (opener + action).
+        this._returnFocus = null;
+        this._pendingFocusAction = null;
 
         if (!doc) {
             this.element = null;
@@ -461,6 +464,12 @@ export default class TournamentJoinDialog {
         this.element = this._el("div", "p3d-scrim p3d-tjoin");
 
         this.card = this._el("div", "p3d-panel p3d-tjoin__card");
+        // Step436D: this scrim sheet IS a modal money
+        // dialog - say so, and behave so (below).
+        this.card.setAttribute("role", "dialog");
+        this.card.setAttribute("aria-modal", "true");
+        this.card.setAttribute("aria-label",
+            "Join this knockout?");
 
         this.bodyEl = this._el("div", "p3d-tjoin__body");
 
@@ -477,8 +486,71 @@ export default class TournamentJoinDialog {
 
         });
 
+        // Step436D: Escape = NOT NOW (never JOIN), Tab
+        // trapped inside the card. main3d also routes
+        // Escape here; close() is idempotent, and
+        // stopPropagation keeps one press = one close.
+        this.element.addEventListener("keydown", (event) => {
+            if (!event || !this.open) return;
+            if (event.key === "Escape" ||
+                    event.key === "Esc") {
+                if (typeof event.preventDefault ===
+                        "function") {
+                    event.preventDefault();
+                }
+                if (typeof event.stopPropagation ===
+                        "function") {
+                    event.stopPropagation();
+                }
+                this.handleKeydown(event);
+                return;
+            }
+            if (event.key !== "Tab") return;
+            const items = [this.confirmButton,
+                this.depositButton, this.cancelButton]
+                .filter((n) => n && !n.disabled);
+            if (!items.length) return;
+            const idx = items.indexOf(
+                this.doc && this.doc.activeElement);
+            const next = event.shiftKey
+                ? items[(idx <= 0 ? items.length : idx) - 1]
+                : items[(idx + 1) % items.length];
+            if (typeof event.preventDefault ===
+                    "function") {
+                event.preventDefault();
+            }
+            if (next && typeof next.focus ===
+                    "function") {
+                next.focus();
+            }
+        });
+
         this.element.appendChild(this.card);
 
+    }
+
+    /** Step436D: focus the safe/preserved dialog action. */
+    _focusDialogAction() {
+        if (!this.open) return;
+        const byAction = {
+            cancel: this.cancelButton,
+            confirm: this.confirmButton,
+            deposit: this.depositButton
+        };
+        let target = byAction[this._pendingFocusAction];
+        if (!target || target.disabled) {
+            target = this.cancelButton &&
+                !this.cancelButton.disabled
+                ? this.cancelButton
+                : [this.confirmButton,
+                    this.depositButton]
+                    .find((n) => n && !n.disabled);
+        }
+        this._pendingFocusAction = null;
+        if (target && typeof target.focus ===
+                "function") {
+            target.focus();
+        }
     }
 
     mount(parent) {
@@ -557,6 +629,12 @@ export default class TournamentJoinDialog {
             return false;
         }
 
+        // Step436D: remember the opener for focus return.
+        this._returnFocus = this.doc &&
+            this.doc.activeElement &&
+            this.doc.activeElement !== this.doc.body
+            ? this.doc.activeElement : null;
+        this._pendingFocusAction = "cancel";
         this.tournament = tournament;
         this.open = true;
         this.error = null;
@@ -661,6 +739,24 @@ export default class TournamentJoinDialog {
 
         this.open = false;
         this._applyVisibility();
+        // Step436D: focus returns to the opener.
+        const back = this._returnFocus;
+        this._returnFocus = null;
+        this._pendingFocusAction = null;
+        if (back && typeof back.focus === "function") {
+            back.focus();
+        } else if (this.doc && this.doc.activeElement &&
+                typeof this.doc.activeElement.blur ===
+                    "function" &&
+                this.element &&
+                typeof this.element.contains ===
+                    "function" &&
+                this.element.contains(
+                    this.doc.activeElement)) {
+            // No opener to return to: do not leave focus
+            // on a hidden dialog button.
+            this.doc.activeElement.blur();
+        }
 
         return true;
 
@@ -729,6 +825,19 @@ export default class TournamentJoinDialog {
 
         const el = (t, c, x) => this._el(t, c, x);
 
+        // Step436D: a re-render (balance read landing)
+        // detaches the focused button and focus falls to
+        // body, outside the modal. Preserve the action.
+        if (this.open && this.doc &&
+                this.doc.activeElement &&
+                typeof this.doc.activeElement
+                    .getAttribute === "function") {
+            const action = this.doc.activeElement
+                .getAttribute("data-action");
+            if (action) {
+                this._pendingFocusAction = action;
+            }
+        }
         this.bodyEl.replaceChildren();
 
         const t = this.tournament;
@@ -864,6 +973,7 @@ export default class TournamentJoinDialog {
         }
 
         this.bodyEl.appendChild(this._buildButtons());
+        this._focusDialogAction();
 
         return true;
 
@@ -952,6 +1062,8 @@ export default class TournamentJoinDialog {
             "VIEW BRACKET");
 
         view.type = "button";
+        view.setAttribute("data-action", "view");
+        this.viewButton = view;
 
         view.addEventListener("click", () => {
 
@@ -968,6 +1080,11 @@ export default class TournamentJoinDialog {
         buttons.appendChild(view);
 
         this.bodyEl.appendChild(buttons);
+        // Step436D: success state - focus its only door.
+        if (this.open && typeof view.focus ===
+                "function") {
+            view.focus();
+        }
 
         return true;
 
@@ -983,6 +1100,8 @@ export default class TournamentJoinDialog {
             "button", "p3d-tjoin__btn", "NOT NOW");
 
         this.cancelButton.type = "button";
+        this.cancelButton.setAttribute("data-action",
+            "cancel");
         this.cancelButton.disabled = this.submitting;
 
         this.cancelButton.addEventListener("click", () => {
@@ -1006,6 +1125,8 @@ export default class TournamentJoinDialog {
             this.depositButton.disabled = this.entrySoon;
 
             this.depositButton.type = "button";
+            this.depositButton.setAttribute("data-action",
+                "deposit");
 
             this.depositButton.addEventListener("click", () => {
 
@@ -1037,6 +1158,8 @@ export default class TournamentJoinDialog {
         );
 
         this.confirmButton.type = "button";
+        this.confirmButton.setAttribute("data-action",
+            "confirm");
         this.confirmButton.disabled =
             this.submitting || this.entrySoon;
 

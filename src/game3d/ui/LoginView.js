@@ -917,6 +917,19 @@ const CSS = `
     .px.p3d-login.p3d-login--register
         .p3d-login__form > .b {
         height: 44px; min-height: 44px; }
+    /* Step436A: sign-in L demo terms wrap to 4 lines at
+       the proto 14px and painted over the Facebook
+       button (terms top 314.6 < button bottom 327 at
+       912x420). Terms at the intended 12.5px, social
+       buttons 46px, stack re-anchored clear both ways. */
+    .px.p3d-login:not(.p3d-login--register)
+        .p3d-login__terms {
+        bottom: 14px; font-size: 12.5px; line-height: 1.4; }
+    .px.p3d-login:not(.p3d-login--register)
+        .p3d-login__social { bottom: 100px; gap: 8px; }
+    .px.p3d-login:not(.p3d-login--register)
+        .p3d-login__social-btn {
+        height: 46px; min-height: 46px; }
 }
 @media (min-width: 1100px) and (min-aspect-ratio: 1/1) {
     /* Step385B wide: L board centred in a 1180px cap - hero

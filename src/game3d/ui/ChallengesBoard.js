@@ -223,6 +223,12 @@ const CSS = `
 .px.b328-chal .p3d-chal__form input { height:42px; flex:1 1 104px;
     min-width:0; padding:0 10px; border-radius:10px;
     font-size:13px; background:#141b11; }
+/* Step436A: keyboard focus was invisible on the new-
+   challenge select/input (outline none, no shadow). */
+.px.b328-chal .p3d-chal__form select:focus-visible,
+.px.b328-chal .p3d-chal__form input:focus-visible {
+    outline:2px solid #c6ff5a; outline-offset:1px;
+    border-color:#c6ff5a; }
 .px.b328-chal .p3d-chal__form .b { flex:1 1 150px;
     min-height:44px; padding:0 14px; font-size:14px;
     border-radius:11px; clip-path:none; background:#c6ff5a;
@@ -246,7 +252,7 @@ const CSS = `
 .px.b328-chal .gd2 .st .lb { font-size:10.5px; }
 .px.b328-chal .gd2 .st .am { font-size:15px; }
 .px.b328-chal .sg { gap:5px; }
-.px.b328-chal .sg button { min-height:34px; padding:0 11px;
+.px.b328-chal .sg button { min-height:38px; padding:0 11px;
     font-size:12.5px; border-radius:999px; clip-path:none;
     background:#141b11; border:1px solid rgba(237,239,232,.14);
     color:#a9b2a2; }
@@ -909,8 +915,16 @@ export default class ChallengesBoard {
         this._paintBalance();
         bar.append(brand, el("span", "f1"), bal);
         if (typeof this.onNotifications === "function") {
-            const bell = el("button", "p3d-chal__bell",
-                "\u{1F514}");
+            const bell = el("button", "p3d-chal__bell");
+            try {
+                bell.innerHTML = "<svg width=\"22\" " +
+                    "height=\"22\" viewBox=\"0 0 24 24\" " +
+                    "fill=\"none\" stroke=\"currentColor\" " +
+                    "stroke-width=\"1.8\" aria-hidden=\"true\">" +
+                    "<path d=\"M6 9a6 6 0 1 1 12 0c0 5 2 6 " +
+                    "2 6H4s2-1 2-6\"/>" +
+                    "<path d=\"M10 20a2 2 0 0 0 4 0\"/></svg>";
+            } catch { /* fake DOMs */ }
             bell.type = "button";
             bell.setAttribute?.("aria-label", "Notifications");
             bell.addEventListener("click",

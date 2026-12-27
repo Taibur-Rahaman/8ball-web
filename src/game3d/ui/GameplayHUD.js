@@ -2650,6 +2650,14 @@ export default class GameplayHUD {
         this.overEl = el("div", "p3d-over");
 
         const card = el("div", "p3d-over__card");
+        // Step436B: the game-over card is modal in fact
+        // (full-screen dim, board behind it) but carried no
+        // dialog semantics, took no focus, and Tab walked
+        // EXIT/power/spin/fine/SHOOT behind it
+        // (probe-measured). Same treatment as Leave.
+        card.setAttribute?.("role", "dialog");
+        card.setAttribute?.("aria-modal", "true");
+        card.setAttribute?.("aria-label", "Match result");
 
         this.overEyebrow = el("div", "p3d-over__eyebrow", "");
         this.overEyebrow.style.display = "none";
@@ -2757,6 +2765,27 @@ export default class GameplayHUD {
                 // (probe-measured) - SHOOT was keyboard-firable
                 // while deciding whether to leave. Trap Tab
                 // between the sheet's two choices.
+                // Step436B: trap Tab inside the game-over
+                // card too (visible choices only).
+                if (e.key === "Tab" &&
+                    this.overEl?.classList?.contains(
+                        "p3d-over--show") &&
+                    !this.exitEl?.classList?.contains(
+                        "p3d-over--show")) {
+                    e.preventDefault?.();
+                    const btns = [this.rematchBtn,
+                        this.tryNextBtn, this.resetBtn]
+                        .filter((b) => b &&
+                            b.style?.display !== "none");
+                    if (!btns.length) return;
+                    const i = btns.indexOf(
+                        document.activeElement);
+                    const next = e.shiftKey
+                        ? btns[(i <= 0 ? btns.length : i) - 1]
+                        : btns[(i + 1) % btns.length];
+                    next?.focus?.();
+                    return;
+                }
                 if (e.key === "Tab" &&
                     this.exitEl?.classList?.contains(
                         "p3d-over--show")) {
@@ -2777,6 +2806,12 @@ export default class GameplayHUD {
                     if (this.exitEl?.classList?.contains(
                         "p3d-over--show")) {
                         this.closeExitSheet();
+                    } else if (this.overEl?.classList
+                        ?.contains("p3d-over--show")) {
+                        // Step436B: Escape after game over
+                        // stacked Leave ("KEEP PLAYING") over
+                        // the result card. The match is over;
+                        // Escape does nothing here.
                     } else {
                         this.openExitSheet();
                     }
@@ -3706,6 +3741,29 @@ export default class GameplayHUD {
         this._set("over", model.gameOver, (v) => {
 
             this.overEl.classList.toggle("p3d-over--show", v);
+
+            // Step436B: focus the first result choice when
+            // the card appears (retry like Leave: the sheet
+            // is visibility:hidden until --show lands, and
+            // never steal focus already inside the card).
+            if (v && typeof setTimeout === "function") {
+                for (const ms of [60, 200, 400]) {
+                    const t = setTimeout(() => {
+                        try {
+                            if (this.overEl?.classList
+                                    ?.contains(
+                                        "p3d-over--show") &&
+                                !this.overEl.contains?.(
+                                    document.activeElement)) {
+                                this.rematchBtn?.focus?.();
+                            }
+                        } catch { /* stub */ }
+                    }, ms);
+                    if (t && typeof t.unref === "function") {
+                        t.unref();
+                    }
+                }
+            }
 
         });
 
