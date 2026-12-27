@@ -563,7 +563,65 @@ export default class RewardsView {
 
     }
 
+    // Step443D: re-renders (CLAIM busy/claimed, board
+    // USE/BUY) detached the focused button and dropped
+    // focus to <body>. Capture its label/text inside the
+    // view, rebuild, then restore the equivalent control
+    // (or the status message when CLAIM becomes disabled
+    // CLAIMED).
     _render() {
+        const doc = this.doc;
+        let focusKey = null;
+        if (this.element && doc && doc.activeElement &&
+                doc.activeElement !== doc.body &&
+                typeof this.element.contains === "function" &&
+                this.element.contains(doc.activeElement)) {
+            const a = doc.activeElement;
+            focusKey = (typeof a.getAttribute ===
+                    "function" &&
+                a.getAttribute("aria-label")) ||
+                (a.textContent || "").trim() || null;
+        }
+        this._renderInner();
+        if (!focusKey || !doc ||
+                (doc.activeElement &&
+                    doc.activeElement !== doc.body) ||
+                typeof this.element.querySelectorAll !==
+                    "function") {
+            return;
+        }
+        const candidates = [...this.element
+            .querySelectorAll("button")].filter(
+                (b) => !b.disabled);
+        const keyOf = (b) => (typeof b.getAttribute ===
+            "function" &&
+            b.getAttribute("aria-label")) ||
+            (b.textContent || "").trim();
+        let target = candidates.find(
+            (b) => keyOf(b) === focusKey) || null;
+        if (!target) {
+            const use = focusKey.match(
+                /^Use (.+) board skin$/);
+            if (use) {
+                target = candidates.find((b) =>
+                    keyOf(b) ===
+                        `${use[1]} is in use`) || null;
+            }
+        }
+        if (!target) {
+            target = this._findMessage();
+            if (target && typeof target.setAttribute ===
+                    "function") {
+                target.setAttribute("tabindex", "-1");
+            }
+        }
+        if (target && typeof target.focus ===
+                "function") {
+            target.focus();
+        }
+    }
+
+    _renderInner() {
 
         if (!this.element) {
             return;
@@ -781,6 +839,7 @@ export default class RewardsView {
             "div", "p3d-rewards__message" +
                 (this.messageKind ? ` p3d-rewards__message--${this.messageKind}` : ""),
             this.message);
+        message.setAttribute?.("role", "status");
         colB.appendChild(message);
 
     }

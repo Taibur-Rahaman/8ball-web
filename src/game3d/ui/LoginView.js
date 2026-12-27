@@ -629,8 +629,8 @@ const CSS = `
     /* Step435E cycle9: 17px-tall link target. Padded
        hit box, negative margin keeps layout identical. */
     display: inline-block;
-    padding: 12px 2px;
-    margin: -12px 0;
+    padding: 13px 2px; /* Step443A tap 44 */
+    margin: -13px 0;
 }
 .px.p3d-login .p3d-check {
     /* 24px label row -> 44px tap row, layout unchanged */

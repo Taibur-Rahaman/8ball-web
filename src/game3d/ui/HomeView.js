@@ -1294,6 +1294,14 @@ const FH_CSS = `
 .fh .fh-pill-bal,.fh .fh-rank,.fh .fh-tab{min-height:max(41px,calc(var(--u)*4.4))}
 .fh .fh-pill-plus,.fh .fh-iconbtn{width:max(41px,calc(var(--u)*4.4));height:max(41px,calc(var(--u)*4.4))}
 .fh .fh-ftab,.fh .fh-all,.fh .fh-allfriends{min-height:max(44px,calc(var(--u)*3.4));min-width:44px}/* Step442A tap 41->44 */
+/* Step443A cycle14: L WORLD CHAT title 1.05u (11.3px) vs
+   sibling tiles 1.42u (15.3px), design same size; raise
+   within tile. Pill-plus/icon buttons 41 -> 44 tap. */
+@media (orientation:landscape) and (max-height:560px){
+.fh .fh-tile-chat .fh-tile-t{font-size:calc(var(--u)*1.32)}
+.fh .fh-tile-chat .fh-tile-art{width:calc(var(--u)*3.8)}
+}
+.fh .fh-pill-plus,.fh .fh-iconbtn{width:max(44px,calc(var(--u)*4.4));height:max(44px,calc(var(--u)*4.4))}/* Step443A tap */
 /* Step 353 batch 1 wide: --u was width-led, so at
    1366x768 the bottom row (week/promo/live) overflowed
    under the tab bar (PLAY overlapped CUES & AVATARS).

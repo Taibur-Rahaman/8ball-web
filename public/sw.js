@@ -112,13 +112,17 @@ async function pageFromNetwork(event) {
         }
         return response;
     } catch {
-        const cache = await caches.open(PAGE_CACHE);
-        if (legal) {
-            const kept = await cache.match(path);
-            if (kept) return kept;
+        try {
+            const cache = await caches.open(PAGE_CACHE);
+            if (legal) {
+                const kept = await cache.match(path);
+                if (kept) return kept;
+            }
+            const offline = await cache.match(OFFLINE_URL);
+            return offline || Response.error();
+        } catch {
+            return Response.error();
         }
-        const offline = await cache.match(OFFLINE_URL);
-        return offline || Response.error();
     }
 
 }
@@ -143,8 +147,13 @@ async function assetRevalidate(event) {
     const refresh = fetch(request).then(async (response) => {
         if (response && response.status === 200 &&
                 response.type === "basic") {
-            await cache.put(request, response.clone());
-            await trim(cache);
+            // Step443E: a quota-full cache.put rejected the
+            // whole refresh - with no cached copy the asset
+            // failed even though the network had answered.
+            try {
+                await cache.put(request, response.clone());
+                await trim(cache);
+            } catch { /* serve the network copy anyway */ }
         }
         return response;
     });
@@ -174,8 +183,10 @@ async function assetFromCache(request) {
     // Only whole, same-site, successful answers: never a partial
     // (206) range, an error page or an opaque cross-site reply.
     if (response && response.status === 200 && response.type === "basic") {
-        await cache.put(request, response.clone());
-        await trim(cache);
+        try {
+            await cache.put(request, response.clone());
+            await trim(cache);
+        } catch { /* quota: serve uncached, never fail */ }
     }
 
     return response;

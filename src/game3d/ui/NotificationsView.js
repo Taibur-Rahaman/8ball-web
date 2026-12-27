@@ -333,6 +333,24 @@ const CSS = `
  .px.p3d-notifications .p3d-notifications__item{
   padding:10px 12px}
 }
+
+/* Step443C cycle14 (FinalNotificationsL): YESTERDAY
+   heading sat under the dock (top 394; design shows
+   yesterday whole in column 2). Compact L card pitch
+   so the heading clears the dock at first paint. */
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-notifications .pbd{gap:5px}
+ .px.p3d-notifications .p3d-notifications__list{gap:6px}
+ .px.p3d-notifications .sec{margin:4px 0 0}
+ .px.p3d-notifications .p3d-notifications__item{padding:6px 12px;gap:10px}
+ .px.p3d-notifications .ptitle{min-height:30px}
+ .px.p3d-notifications .tb button{height:34px}
+ .px.p3d-notifications .p3d-notifications__item > .h.go{width:34px;height:34px}
+ .px.p3d-notifications .p3d-notifications__action{height:34px;margin-top:5px}
+ .px.p3d-notifications .p3d-notifications__actions{margin-top:5px}
+ .px.p3d-notifications .p3d-notifications__body{line-height:1.25!important}
+ .px.p3d-notifications .p3d-notifications__item .nm{line-height:1.15}
+}
 `;
 
 function ensureStyle(doc) {

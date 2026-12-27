@@ -232,6 +232,32 @@ export default class SpectatorResultView {
             this.backButton.focus?.();
         });
 
+        // Step443B: Escape was never handled here, so it fell
+        // through to the HUD document listener and stacked
+        // the Leave sheet ("KEEP WATCHING") over this
+        // aria-modal card - with focus on BACK and after a
+        // backdrop click dropped focus to BODY (probe P+L).
+        // Capture-phase document guard, same pattern as
+        // EmoteBar Step433B / spin Step442B: while visible,
+        // Escape means BACK (onClose, the owner hides) and
+        // Tab stays on BACK wherever focus sits.
+        this._onModalKey = (event) => {
+            if (!this.visible || !event) return;
+            if (event.key === "Escape" || event.key === "Esc") {
+                event.preventDefault?.();
+                event.stopPropagation?.();
+                if (typeof this.onClose === "function") {
+                    this.onClose();
+                }
+            } else if (event.key === "Tab") {
+                event.preventDefault?.();
+                event.stopPropagation?.();
+                this.backButton.focus?.();
+            }
+        };
+        this.doc.addEventListener?.(
+            "keydown", this._onModalKey, true);
+
         card.append(this.eyebrowEl, this.titleEl, this.seatsEl,
             this.noteEl, this.backButton);
         this.element.appendChild(card);
@@ -336,6 +362,14 @@ export default class SpectatorResultView {
         if (this.element) {
             this.element.className = "px p3d-scrim p3d-watchresult";
         }
+
+        // Step443B: never leave focus on the hidden BACK.
+        try {
+            const active = this.doc?.activeElement;
+            if (active && this.element?.contains?.(active)) {
+                active.blur?.();
+            }
+        } catch { /* stub */ }
 
     }
 

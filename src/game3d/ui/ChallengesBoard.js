@@ -566,6 +566,14 @@ const CSS = `
  .px.b328-chal .p3d-chal__king .t{font-size:11px;
   line-height:1.25}
 }
+/* Step443A cycle14: merged A+C left King title peeking
+   left of fixed NEW CHALLENGE (button covered) at L first
+   paint, CTA shrunk to 34px. King starts below the fold
+   (scroll reveals, reserve kept); CTA back to 44 tap. */
+@media (orientation:landscape) and (max-height:560px){
+ .px.b328-chal .p3d-chal__king{margin-top:64px}
+ .px.b328-chal .p3d-chal__new{min-height:44px}
+}
 `;
 
 function ensureStyle(doc) {

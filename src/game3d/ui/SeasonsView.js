@@ -236,6 +236,29 @@ const CSS = `
  .px .p3d-seasons .rw{min-height:104px}
  .px .p3d-seasons__body{gap:8px}
 }
+
+/* Step443C cycle14 (no artboard): L tier cards sat
+   half under the dock, EARN XP heading under it
+   (top 404); P 2nd earn row sat under it (bottom
+   867). Compact tier/earn pitch: L tier cards whole
+   above the dock (EARN scrolls), P 2nd row whole. */
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-seasons .p3d-seasons__body{gap:4px}
+ .px.p3d-seasons .ptitle{min-height:30px}
+ .px.p3d-seasons .p3d-seasons__card{padding:6px 14px}
+ .px.p3d-seasons .rw{min-height:46px;padding:4px 8px}
+ .px.p3d-seasons .p3d-seasons__tier-frame{width:1.2em!important;height:1.2em!important}
+ .px.p3d-seasons .rw .h{font-size:15px}
+ .px.p3d-seasons .rw .p3d-seasons__line{font-size:12px!important;line-height:1.15!important}
+ .px.p3d-seasons .tier .no{padding:3px 4px}
+}
+@media (orientation:portrait){
+ .px .p3d-seasons .rw{min-height:80px}
+ .px .p3d-seasons__tier-frame{width:1.5em!important;height:1.5em!important}
+ .px .p3d-seasons .rw .h{font-size:16px}
+ .px .p3d-seasons__body{gap:6px}
+ .px .p3d-seasons__card{padding:10px 16px}
+}
 `;
 
 function ensureStyle(doc) {

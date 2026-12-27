@@ -278,7 +278,7 @@ export default class AffiliateView {
 
     }
 
-    async _copyLink() {
+    async _copyLink(sourceClass = null) {
 
         const link = this.inviteLink();
 
@@ -310,6 +310,19 @@ export default class AffiliateView {
         }
 
         this._render();
+        // Step443D: _render rebuilds the whole view, which
+        // dropped focus to <body> after Copy; return it to
+        // the same Copy button.
+        if (sourceClass && this.element &&
+                typeof this.element.querySelector ===
+                    "function") {
+            const again = this.element.querySelector(
+                `.${sourceClass}`);
+            if (again && typeof again.focus ===
+                    "function") {
+                again.focus();
+            }
+        }
 
     }
 
@@ -335,12 +348,25 @@ export default class AffiliateView {
         }
 
         if (this.state === "error" || !this.stats) {
-            this.element.appendChild(this._el(
-                "p", "p3d-affiliate__message", this.message));
+            const errMsg = this._el(
+                "p", "p3d-affiliate__message", this.message);
+            errMsg.setAttribute?.("role", "status");
+            this.element.appendChild(errMsg);
             return;
         }
 
         const stats = this.stats;
+
+        // Step443D: copy feedback used to render after the
+        // referrals, below the fold (y=997 at 420x912) with
+        // no live region - invisible and unannounced. Put
+        // it above the columns as a status region.
+        if (this.message) {
+            const msg = this._el(
+                "p", "p3d-affiliate__message", this.message);
+            msg.setAttribute?.("role", "status");
+            this.element.appendChild(msg);
+        }
 
         const cols = this._el("div", "p3d-affiliate__cols");
         const left = this._el("div", "c");
@@ -364,7 +390,7 @@ export default class AffiliateView {
             "Copy");
         copyLinkButton.type = "button";
         copyLinkButton.addEventListener("click", () =>
-            this._copyLink());
+            this._copyLink("p3d-affiliate__copy-link"));
         linkBox.append(linkInput, copyLinkButton);
         linkCard.appendChild(linkBox);
         left.appendChild(linkCard);
@@ -380,7 +406,8 @@ export default class AffiliateView {
             "button", "p3d-btn p3d-affiliate__copy",
             "COPY INVITE LINK");
         copyButton.type = "button";
-        copyButton.addEventListener("click", () => this._copyLink());
+        copyButton.addEventListener("click", () =>
+            this._copyLink("p3d-affiliate__copy"));
         codeRow.appendChild(copyButton);
         left.appendChild(codeRow);
 
@@ -477,11 +504,6 @@ export default class AffiliateView {
                     "appear here."));
             right.appendChild(empty);
 
-        }
-
-        if (this.message) {
-            this.element.appendChild(this._el(
-                "p", "p3d-affiliate__message", this.message));
         }
 
     }

@@ -1279,6 +1279,15 @@ export default class TournamentLobbyView {
                     this._koIndex =
                         (this._koIndex + 1) % inSize.length;
                     this._render();
+                    // Step443D: keep focus on the rebuilt
+                    // peek button, not <body>.
+                    const again = this.element &&
+                        typeof this.element.querySelector ===
+                            "function"
+                        ? this.element.querySelector(
+                            ".b328-ko__peek") : null;
+                    if (again && typeof again.focus ===
+                            "function") again.focus();
                 });
                 row.appendChild(peek);
             }
@@ -1333,7 +1342,12 @@ export default class TournamentLobbyView {
             tab.setAttribute?.("aria-controls",
                 "b328-ko-panel");
             paintTab(tab, this._koSize === size);
-            tab.addEventListener("click", () => select(size));
+            // Step443D: click re-rendered the tabs and
+            // dropped focus to <body>; arrow keys already
+            // refocused via select(size, true) - clicks do
+            // the same now.
+            tab.addEventListener("click",
+                () => select(size, true));
             tabs.push(tab);
             this.koTabsEl.appendChild(tab);
         }
@@ -1375,6 +1389,14 @@ export default class TournamentLobbyView {
             this._koIndex =
                 (this._koIndex - 1 + count) % count;
             this._render();
+            // Step443D: refocus the rebuilt arrow.
+            const again = this.element &&
+                typeof this.element.querySelector ===
+                    "function"
+                ? this.element.querySelector(
+                    '[aria-label="Previous knockout"]') : null;
+            if (again && typeof again.focus ===
+                    "function") again.focus();
         });
         const dots = el("span", "b328-ko__dots");
         for (let i = 0; i < count; i++) {

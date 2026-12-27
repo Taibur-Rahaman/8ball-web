@@ -173,6 +173,20 @@ export class ReconnectOverlay {
         this.retryButton = protoButton(doc, "TRY AGAIN NOW",
             "l w p3d-trust__btn p3d-trust__retry",
             () => {
+                // Step443E: every tap fired onRetry - five
+                // taps, five socket.connect() calls while
+                // one attempt was already running.
+                const nowMs = this.now();
+                if (nowMs - (this._lastRetryAt || 0) < 1500) {
+                    return;
+                }
+                this._lastRetryAt = nowMs;
+                this.retryButton.disabled = true;
+                setTimeout(() => {
+                    if (this.retryButton) {
+                        this.retryButton.disabled = false;
+                    }
+                }, 1500);
                 if (typeof this.onRetry === "function") {
                     this.onRetry();
                 }

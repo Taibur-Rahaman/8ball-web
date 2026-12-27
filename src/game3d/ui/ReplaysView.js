@@ -1892,6 +1892,22 @@ export default class ReplaysView {
                                 c.getAttribute?.(
                                     "aria-label") ===
                                     "Pause replay")) ||
+                        // Step443B: SPEED 1x re-renders as
+                        // SPEED 0.5x (and PAUSE 3D as RESUME
+                        // 3D), so exact-text twin matching
+                        // missed and focus fell to the
+                        // scrubber (probe). Match the family.
+                        (/^SPEED /.test(focusKey.text) &&
+                            /^SPEED /.test((c.textContent || "")
+                                .replace(/\s+/g, " ").trim())) ||
+                        ((focusKey.text === "PAUSE 3D" ||
+                            focusKey.text === "RESUME 3D") &&
+                            ((c.textContent || "")
+                                .replace(/\s+/g, " ").trim() ===
+                                "PAUSE 3D" ||
+                                (c.textContent || "")
+                                    .replace(/\s+/g, " ")
+                                    .trim() === "RESUME 3D")) ||
                         (focusKey.text &&
                             (c.textContent || "")
                                 .replace(/\s+/g, " ")

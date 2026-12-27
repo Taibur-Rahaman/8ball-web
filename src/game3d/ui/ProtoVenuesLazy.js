@@ -204,7 +204,7 @@ const VENUE_CSS = `
    landscape card fit: Entry128/DEPOSIT SOON overlapped the
    win amount and room names ellipsised beside the crowd
    pill at 912x420. */
-.px .p3d-venues-refresh{flex:none;width:40px;height:40px;min-width:40px;
+.px .p3d-venues-refresh{flex:none;width:44px;height:44px;min-width:44px;/* Step443A tap */
  border-radius:12px;border:1px solid #283528;background:#10160f;
  color:#C6FF5A;font-size:19px;line-height:1;cursor:pointer;
  display:grid;place-items:center}
@@ -226,6 +226,18 @@ const VENUE_CSS = `
  .px .p3d-vcard__money>span{font-size:9.5px}
  .px .p3d-vcard .b.s.p3d-vcard__play{font-size:8px;
   padding:0 3px;min-height:17px;height:17px}
+}
+/* Step443A cycle14: L card text under 10px (PLAY/DEPOSIT
+   SOON 8, crowd 9, money 9.5) unreadable vs design;
+   raise within card width, back/refresh tap up. */
+@media (orientation:landscape) and (max-height:560px){
+ .px .p3d-vcard__crowd,.px .p3d-vcard__crowd span{font-size:10px}
+ .px .p3d-vcard__money,.px .p3d-vcard__money>span{font-size:10.5px}
+ .px .p3d-vcard .b.s.p3d-vcard__play{font-size:9.5px;
+  padding:0 5px;min-height:19px;height:19px}
+ .px.p3d-venues-page .ptitle .bk{width:44px;height:44px;
+  min-width:44px;min-height:44px}
+ .p3d-venues-refresh{width:40px;height:40px;min-width:40px}
 }
 @media (min-width:1000px){
  /* Step385B: DEPOSIT SOON chip wrapped under money line on

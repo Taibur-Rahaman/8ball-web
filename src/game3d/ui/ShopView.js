@@ -557,6 +557,67 @@ export default class ShopView {
         if (this.messageEl) this.messageEl.textContent = text;
     }
 
+    // Step443D: pane re-renders (skin preview/USE, badge
+    // feature, avatar choose) detached the focused control
+    // and dropped focus to <body>. Capture the focused
+    // control's aria-label inside the pane before clearing
+    // it, then restore the rebuilt equivalent afterwards.
+    _capturePaneFocus(pane) {
+        const doc = this.doc;
+        if (!pane || !doc || !doc.activeElement ||
+                doc.activeElement === doc.body ||
+                typeof pane.contains !== "function" ||
+                !pane.contains(doc.activeElement)) {
+            return null;
+        }
+        const a = doc.activeElement;
+        return (typeof a.getAttribute === "function" &&
+            a.getAttribute("aria-label")) || null;
+    }
+
+    _restorePaneFocus(pane, label) {
+        if (!pane || !label || !this.doc ||
+                (this.doc.activeElement &&
+                    this.doc.activeElement !== this.doc.body) ||
+                typeof pane.querySelectorAll !== "function") {
+            return;
+        }
+        const candidates = [...pane.querySelectorAll(
+            "button, [tabindex]")].filter(
+                (b) => !b.disabled && b.tabIndex >= 0);
+        const labelOf = (b) => (typeof b.getAttribute ===
+            "function" &&
+            b.getAttribute("aria-label")) || "";
+        let target = candidates.find(
+            (b) => labelOf(b) === label) || null;
+        if (!target) {
+            // State changed under the same control:
+            // "Use X board skin" -> tile "Preview X";
+            // "Name (rarity)" -> "Name (rarity) — featured".
+            const use = label.match(/^Use (.+) board skin$/);
+            const base = label.split(" (")[0];
+            target = candidates.find((b) =>
+                (use && labelOf(b) ===
+                    `Preview ${use[1]}`) ||
+                labelOf(b).startsWith(`${base} (`)) || null;
+        }
+        if (!target && this.messageEl &&
+                typeof this.messageEl.focus === "function") {
+            // The control became disabled IN USE (avatar):
+            // land on the status message ("Avatar changed.")
+            // instead of silently dropping to <body>.
+            if (typeof this.messageEl.setAttribute ===
+                    "function") {
+                this.messageEl.setAttribute(
+                    "tabindex", "-1");
+            }
+            target = this.messageEl;
+        }
+        if (target && typeof target.focus === "function") {
+            target.focus();
+        }
+    }
+
     _fallback(pane, icon, title, sub, navId, navLabel) {
         const btn = this._el("button", "b s l", navLabel);
         btn.type = "button";
@@ -587,6 +648,7 @@ export default class ShopView {
     _renderSkins() {
         const pane = this.panes[1];
         if (!pane) return;
+        const focusLabel = this._capturePaneFocus(pane);
         clearNode(pane);
         const el = (t, c, x) => this._el(t, c, x);
         pane.appendChild(el("p", "t m",
@@ -639,7 +701,11 @@ export default class ShopView {
                 `cut pad c ce${design.featured ? " on" : ""}` +
                 (this._skinPreviewId === design.id
                     ? " p3d-shop__tile--previewing" : ""));
-            card.setAttribute("role", "button");
+            // Step443D: role=group, not button - the tile
+            // contains its own USE/BUY button, and nested
+            // interactives inside role=button are invalid.
+            // Tile stays focusable; Enter/Space previews.
+            card.setAttribute("role", "group");
             card.setAttribute("tabindex", "0");
             card.setAttribute("aria-label",
                 `Preview ${design.name || design.id}`);
@@ -760,6 +826,7 @@ export default class ShopView {
                 "No skins yet",
                 "Win matches or claim daily rewards to earn one."));
         }
+        this._restorePaneFocus(pane, focusLabel);
     }
 
     async _equipBoard(design) {
@@ -819,6 +886,7 @@ export default class ShopView {
     _renderBadges() {
         const pane = this.panes[2];
         if (!pane) return;
+        const focusLabel = this._capturePaneFocus(pane);
         clearNode(pane);
         const el = (t, c, x) => this._el(t, c, x);
         pane.appendChild(el("p", "t m",
@@ -858,7 +926,11 @@ export default class ShopView {
                 !isOwned ? "m"
                     : badge.rarity === "legendary" ? "g"
                     : badge.rarity === "common" ? "m" : "k"));
-            card.disabled = !isOwned || this.busy;
+            // Step443D: locked badges stay tappable so the
+            // how-to-earn line is reachable by keyboard/SR
+            // (a disabled button's aria-label never is);
+            // tapping one only explains, never features it.
+            card.disabled = this.busy;
             card.setAttribute("aria-label", isOwned
                 ? `${badge.name} (${badge.rarity})` +
                     (isFeatured ? " — featured" : "")
@@ -866,10 +938,15 @@ export default class ShopView {
             if (isOwned) {
                 card.addEventListener("click",
                     () => this._toggleBadge(id));
+            } else {
+                card.addEventListener("click", () =>
+                    this._say(badge.howToEarn ||
+                        "Earn this badge by playing."));
             }
             grid.appendChild(card);
         }
         pane.appendChild(grid);
+        this._restorePaneFocus(pane, focusLabel);
     }
 
     async _toggleBadge(id) {
@@ -912,6 +989,7 @@ export default class ShopView {
     _renderAvatars() {
         const pane = this.panes[3];
         if (!pane) return;
+        const focusLabel = this._capturePaneFocus(pane);
         clearNode(pane);
         const el = (t, c, x) => this._el(t, c, x);
         if (!this.profileClient) {
@@ -1100,6 +1178,7 @@ export default class ShopView {
         }
         col.appendChild(grid);
         }
+        this._restorePaneFocus(pane, focusLabel);
     }
 
     async _chooseAvatar(id) {

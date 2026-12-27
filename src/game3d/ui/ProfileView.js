@@ -740,6 +740,16 @@ const CSS = `
  #app .px .p3d-profile__uid-text{flex:none;
   max-width:none!important}
 }
+
+/* Step443C cycle14 (FinalProfileL): 2nd LAST MATCHES
+   row sat half under the PLAY dock (design: both rows
+   whole). Compact L right-column pitch only. */
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-profile .pbd{row-gap:5px}
+ .px.p3d-profile [data-profile-section="stats"] .st{padding:4px 6px}
+ .px.p3d-profile .p3d-profile__action{min-height:46px;height:46px}
+ .px.p3d-profile .p3d-history__row{min-height:40px;padding:5px 12px}
+}
 `;
 
 function ensureStyle(doc) {

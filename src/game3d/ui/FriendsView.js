@@ -513,6 +513,28 @@ const CSS = `
  .px.p3d-friends .p3d-friends__split-btn{min-height:40px}
  .px.p3d-friends .tb button{height:38px}
 }
+
+/* Step443C cycle14 (FinalFriendsL): TanvirPool row sat
+   under the dock (CHALLENGE bottom 438; design shows
+   the row whole). Compact L pitch further: tabs, rows,
+   split, message/remove line; name/sub whole, button
+   bottom 361 vs dock top 356. Targets stay >=30px. */
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-friends .tb button{height:30px}
+ .px.p3d-friends .pbd{gap:4px;padding-top:0}
+ .px.p3d-friends .ptitle{min-height:30px}
+ .px.p3d-friends .p3d-friends__col{gap:3px}
+ .px.p3d-friends .p3d-friends__section{font-size:10px;line-height:1.1}
+ .px.p3d-friends .p3d-friends__row{min-height:36px;padding:2px 10px}
+ .px.p3d-friends .p3d-friends__ava{width:26px;height:26px}
+ .px.p3d-friends .p3d-friends__split-btn{min-height:32px}
+ .px.p3d-friends .p3d-friends__act{min-height:34px;height:34px;max-height:34px;padding-top:0;padding-bottom:0;line-height:1}
+ .px.p3d-friends .p3d-friends__quiet{margin-bottom:0}
+ .px.p3d-friends .p3d-friends__quiet button{min-height:30px;padding:6px}
+ .px.p3d-friends .p3d-friends__split-btn small{font-size:9.5px}
+ .px.p3d-friends .p3d-friends__name{line-height:1.15}
+ .px.p3d-friends .p3d-friends__sub{line-height:1.1}
+}
 `;
 
 function ensureStyle(doc) {

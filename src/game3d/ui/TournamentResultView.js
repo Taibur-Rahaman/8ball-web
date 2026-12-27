@@ -538,6 +538,36 @@ export default class TournamentResultView {
             next.focus?.();
         });
 
+        // Step443B: that trap is element-scoped - a backdrop
+        // click drops focus to BODY, and Escape then fell
+        // through to the HUD document listener and stacked
+        // the Leave sheet over this aria-modal card (probe
+        // P+L). Capture-phase document guard, same pattern
+        // as EmoteBar Step433B / spin Step442B: while open,
+        // Escape closes and Tab cycles the card wherever
+        // focus sits.
+        this._onModalKey = (event) => {
+            if (!this.open || !event) return;
+            if (event.key === "Escape" || event.key === "Esc") {
+                event.preventDefault?.();
+                event.stopPropagation?.();
+                this.close();
+                return;
+            }
+            if (event.key !== "Tab") return;
+            const btns = this._cardButtons();
+            if (!btns.length) return;
+            event.preventDefault?.();
+            event.stopPropagation?.();
+            const i = btns.indexOf(this.doc?.activeElement);
+            const next = event.shiftKey
+                ? btns[(i <= 0 ? btns.length : i) - 1]
+                : btns[(i + 1) % btns.length];
+            next.focus?.();
+        };
+        this.doc.addEventListener?.(
+            "keydown", this._onModalKey, true);
+
         this.card = el("div", "p3d-panel p3d-tres__card");
 
         this.bodyEl = el("div", "p3d-tres__body");
@@ -1375,6 +1405,16 @@ export default class TournamentResultView {
         this.open = false;
 
         this._applyVisibility();
+
+        // Step443B: Escape-close left focus on the now-hidden
+        // OPEN THE BRACKET (probe). Never park focus inside
+        // a hidden card.
+        try {
+            const active = this.doc?.activeElement;
+            if (active && this.element?.contains?.(active)) {
+                active.blur?.();
+            }
+        } catch { /* stub */ }
 
         if (typeof this.onViewBracket === "function") {
             this.onViewBracket();

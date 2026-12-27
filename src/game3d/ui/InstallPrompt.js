@@ -376,6 +376,13 @@ export default class InstallPrompt {
             this._render();
             return choice ? choice.outcome : null;
         } catch {
+            // Step443E: prompt() rejecting (already played,
+            // policy) vanished the card with no snooze, so
+            // the next browser offer re-showed it at once.
+            // The offer is spent either way - treat it like
+            // a dismissal.
+            this._snoozedSession = true;
+            safeSet(this.storage, SNOOZE_KEY, String(this.now()));
             this.mode = null;
             this._render();
             return null;

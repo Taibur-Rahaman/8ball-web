@@ -72,10 +72,16 @@ export function canRequestFullscreen(doc) {
 }
 
 export function isTouchDevice(win, nav) {
+    // Step443E: a touch-screen laptop reports a fine
+    // primary pointer AND maxTouchPoints > 0 - the
+    // fallback armed first-click fullscreen on desktop,
+    // which this module promises never to hijack. When
+    // matchMedia can answer, it decides; the touch-points
+    // fallback is only for engines without it.
     try {
-        if (win && typeof win.matchMedia === "function" &&
-            win.matchMedia("(pointer: coarse)").matches) {
-            return true;
+        if (win && typeof win.matchMedia === "function") {
+            return Boolean(
+                win.matchMedia("(pointer: coarse)").matches);
         }
     } catch { /* fall through */ }
     return Boolean(nav && nav.maxTouchPoints > 0);
@@ -156,6 +162,7 @@ export function armFirstTapFullscreen(options = {}) {
                 win.removeEventListener("click", onTap, true);
                 win.removeEventListener("touchend", onTap, true);
                 win.removeEventListener("touchstart", onTap, true);
+                win.removeEventListener("touchcancel", onTap, true);
             }
             if (doc && typeof doc.removeEventListener === "function") {
                 doc.removeEventListener("fullscreenchange", onChange);
@@ -191,8 +198,16 @@ export function armFirstTapFullscreen(options = {}) {
                 multi: event.touches.length > 1 } : null;
             return;
         }
+        if (event && event.type === "touchcancel") {
+            // Step443E: a cancelled touch (system gesture,
+            // notification shade) left its start recorded;
+            // a stray touchend near it then armed.
+            touchStart = null;
+            return;
+        }
         if (!armed || fullscreenElement(doc)) { return; }
         if (event && event.type === "touchend") {
+            if (!touchStart) return; // no tracked tap start
             if (event.touches && event.touches.length > 0) {
                 return; // pinch: fingers still down
             }
@@ -295,6 +310,7 @@ export function armFirstTapFullscreen(options = {}) {
     win.addEventListener("click", onTap, true);
     win.addEventListener("touchend", onTap, true);
     win.addEventListener("touchstart", onTap, true);
+    win.addEventListener("touchcancel", onTap, true);
     doc.addEventListener("fullscreenchange", onChange);
     doc.addEventListener("webkitfullscreenchange", onChange);
 

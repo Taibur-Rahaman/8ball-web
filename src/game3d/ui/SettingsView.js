@@ -700,6 +700,17 @@ export default class SettingsView {
         // shows its new state at once; main3d re-renders with
         // the resolved truth after persistence.
         const before = { ...this.preferences };
+        // Step443E: a slow rejection of an earlier change
+        // reverted the WHOLE snapshot, wiping a later
+        // change that had already saved. Track the latest
+        // change per key; a rejection only reverts keys
+        // nobody has touched since.
+        this._changeSeq = this._changeSeq || {};
+        const seqs = {};
+        for (const key of Object.keys(patch)) {
+            seqs[key] = (this._changeSeq[key] =
+                (this._changeSeq[key] || 0) + 1);
+        }
         this.setPreferences({ ...this.preferences, ...patch });
 
         if (typeof this.onChange === "function") {
@@ -707,7 +718,15 @@ export default class SettingsView {
             // handler escaped the click and left the switch
             // showing a value that was never saved.
             const revert = () => {
-                this.setPreferences(before);
+                const restore = {};
+                for (const key of Object.keys(patch)) {
+                    if (this._changeSeq[key] === seqs[key]) {
+                        restore[key] = before[key];
+                    }
+                }
+                if (!Object.keys(restore).length) return;
+                this.setPreferences(
+                    { ...this.preferences, ...restore });
                 this.setStatus(
                     "Could not save that just now. " +
                     "It is back to how it was.");

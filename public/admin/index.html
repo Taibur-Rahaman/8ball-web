@@ -152,8 +152,13 @@ function apiOrigin(){
   return `${l.protocol === "https:" ? "https:" : "http:"}//${l.hostname}:${API_PORT}`;
 }
 const API = apiOrigin() + "/api";
-const session = { token: sessionStorage.getItem("adminToken") || null, csrf: sessionStorage.getItem("adminCsrf") || null, user: JSON.parse(sessionStorage.getItem("adminUser") || "null") };
-function saveSession(){ sessionStorage.setItem("adminToken", session.token||""); sessionStorage.setItem("adminCsrf", session.csrf||""); sessionStorage.setItem("adminUser", JSON.stringify(session.user||null)); }
+// Step443E: one corrupt adminUser value threw at parse
+// time and killed the whole admin script - login form
+// included. Storage is a convenience, never a gate.
+const sessionStore = (k) => { try { return sessionStorage.getItem(k); } catch { return null; } };
+const sessionUser = () => { try { return JSON.parse(sessionStore("adminUser") || "null"); } catch { return null; } };
+const session = { token: sessionStore("adminToken") || null, csrf: sessionStore("adminCsrf") || null, user: sessionUser() };
+function saveSession(){ try { sessionStorage.setItem("adminToken", session.token||""); sessionStorage.setItem("adminCsrf", session.csrf||""); sessionStorage.setItem("adminUser", JSON.stringify(session.user||null)); } catch {} }
 
 let lastRefreshError = "";
 async function refresh(){
@@ -244,9 +249,22 @@ async function pills(){ try { const o = await api("/admin/overview"); $("#pillLi
 // ---------- views ----------
 const views = {};
 const state = { players:{q:"",status:"",offset:0}, tx:{type:"",q:"",offset:0}, deposits:{status:"",offset:0}, withdrawals:{status:"",offset:0}, matches:{status:"",offset:0}, fees:{days:30} };
+// Step443E: overlapping renders (tab switch / 10s poll
+// while a view was still fetching) let the STALE view
+// write main last - Branding heading over Overview data.
+// Serialize: one render at a time, latest request queued.
+let rendering = false, queuedRender = null;
 async function render(silent){
-  try { if(!silent) main.innerHTML = `<div class="empty">Loading…</div>`; await views[tab](); pills(); }
-  catch (err) { main.innerHTML = `<div class="empty">${esc(err.message)}</div>`; }
+  if (rendering) { queuedRender = { silent: queuedRender ? queuedRender.silent && silent : silent }; return; }
+  rendering = true;
+  try {
+    do {
+      queuedRender = null;
+      try { if(!silent) main.innerHTML = `<div class="empty">Loading…</div>`; await views[tab](); pills(); }
+      catch (err) { main.innerHTML = `<div class="empty">${esc(err.message)}</div>`; }
+      silent = queuedRender ? queuedRender.silent : silent;
+    } while (queuedRender);
+  } finally { rendering = false; }
 }
 
 views.overview = async () => {
@@ -302,10 +320,13 @@ views.players = async () => {
   $("#pgo").onclick = go; $("#pq").onkeydown = (e)=>{ if(e.key==="Enter") go(); }; $("#ps").onchange = go;
 };
 
+let drawerGen = 0;
 window.openPlayer = async (id) => {
+  const gen = ++drawerGen;
   const d = $("#drawer"), b = $("#drawerBody"); d.classList.add("on"); b.innerHTML = `<div class="empty">Loading…</div>`;
   try {
     const r = await api(`/admin/players/${id}`); const p = r.player;
+    if (gen !== drawerGen) return; // a newer player won
     const suspended = p.status === "SUSPENDED";
     b.innerHTML = `<button class="btn ghost sm x" onclick="closeDrawer()">✕</button>
       <h2 style="font-size:28px"><span class="dot ${p.online?"on":""}"></span>${esc(p.username)} ${tag(p.status)}</h2>
@@ -347,7 +368,7 @@ window.openPlayer = async (id) => {
         {h:"When", f:x=>when(x.created_at)}, {h:"Status", f:x=>tag(x.status)}, {h:"Amount", r:1, f:x=>`<span class="usdt">${usdt(x.amount)}</span>`},
         {h:"Provider tx", f:x=>`<span class="mono">${esc(x.provider_tx_id||"—")}</span>`}, {h:"Paid", f:x=>when(x.paid_at)}, {h:"Failure", f:x=>esc(x.failure_reason||"")}
       ], r.withdrawals)}</div>`;
-  } catch (err) { b.innerHTML = `<button class="btn ghost sm x" onclick="closeDrawer()">✕</button><div class="empty">${esc(err.message)}</div>`; }
+  } catch (err) { if (gen === drawerGen) b.innerHTML = `<button class="btn ghost sm x" onclick="closeDrawer()">✕</button><div class="empty">${esc(err.message)}</div>`; }
 };
 window.closeDrawer = () => $("#drawer").classList.remove("on");
 $("#drawer").addEventListener("click", (e)=>{ if (e.target.id==="drawer") closeDrawer(); });

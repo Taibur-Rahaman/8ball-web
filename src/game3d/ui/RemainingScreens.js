@@ -671,11 +671,29 @@ export class AccountView extends RemainingPage {
         }
         if (this.deleteState !== "confirm") return;
         this.deleteState = "sending";
+        // Step443E: account switched while the request was
+        // in flight - the new account was told ITS delete
+        // request was sent. Only report the result to the
+        // account that asked.
+        const identity = () => {
+            try {
+                const a = typeof this.getAccount === "function"
+                    ? this.getAccount() : null;
+                return a ? `${a.username || ""}|${a.email || ""}`
+                    : null;
+            } catch { return null; }
+        };
+        const askedBy = identity();
         this.refresh();
         let result = null;
         try {
             result = await this.onDeleteAccountRequest();
         } catch { result = null; }
+        if (askedBy !== null && identity() !== askedBy) {
+            this.deleteState = "idle";
+            this.refresh();
+            return;
+        }
         this.deleteState = result && result.ok === true
             ? "sent" : "error";
         this.refresh();
@@ -878,13 +896,39 @@ export class SupportView extends RemainingPage {
         }
     }
 
+    _composed(message) {
+        const entry = this._categoryEntry;
+        return entry &&
+                SUPPORT_CATEGORIES.filter(
+                    (c) => c.id === entry.id).length > 1
+            ? `${entry.label}\n${message}` : message;
+    }
+
     _paintSend() {
         if (!this._send) return;
+        const raw = this._message ? this._message.value : "";
         const problem = validateSupport({
             category: this.category,
-            message: this._message ? this._message.value : ""
+            message: raw
         });
-        this._send.disabled = this._busy || Boolean(problem);
+        // Step443E: SEND lit up for a 990-char shop message
+        // whose label prefix pushes it over the server
+        // bound - the refusal only appeared after tapping.
+        // Name the overage while typing, keep SEND off.
+        const composed = this._composed(
+            String(raw || "").trim());
+        const over = composed.length - SUPPORT_MESSAGE_MAX;
+        if (!problem && over > 0 && this._errorEl) {
+            this._errorEl.textContent =
+                `That is ${over} character${over === 1 ? "" : "s"} ` +
+                "too long for this topic - shorten it a little.";
+        } else if (over <= 0 && this._errorEl &&
+                /too long for this topic/.test(
+                    this._errorEl.textContent || "")) {
+            this._errorEl.textContent = "";
+        }
+        this._send.disabled = this._busy || Boolean(problem) ||
+            over > 0;
         this._send.setAttribute?.("aria-disabled",
             String(this._send.disabled));
         this._send.className = "b p p3d345-send" +
@@ -920,11 +964,7 @@ export class SupportView extends RemainingPage {
         // Step441E: rows sharing a backend id carry their
         // label in the message, like Report's reason line,
         // so staff see "shop" vs "something else".
-        const entry = this._categoryEntry;
-        const composed = entry &&
-                SUPPORT_CATEGORIES.filter(
-                    (c) => c.id === entry.id).length > 1
-            ? `${entry.label}\n${message}` : message;
+        const composed = this._composed(message);
         // Step442E: the label prefix rides inside the
         // server's 1000-char bound, so a 990-char shop
         // message composed to 1015 and was rejected with a
@@ -952,8 +992,14 @@ export class SupportView extends RemainingPage {
                 this._setStatus(
                     "Message sent. Staff can see it under " +
                     "your reports.", "ok");
-                if (this._message) this._message.value = "";
-                this._draft = "";
+                // Step443E: leaving + returning during the
+                // send and typing a NEW draft - the success
+                // of the old message wiped the new draft.
+                // Only clear what was actually sent.
+                if ((this._draft || "").trim() === message) {
+                    if (this._message) this._message.value = "";
+                    this._draft = "";
+                }
                 return true;
             }
             this._setStatus(result && result.reason ===
@@ -1086,10 +1132,16 @@ export class BlockedView extends RemainingPage {
 
     async _loadBlocks() {
         if (!this._blocksEl) return;
-        clearNode(this._blocksEl);
+        // Step443E: overlapping refreshes (leave/return,
+        // two unblocks) both appended to the newest list
+        // element - every blocked player listed twice.
+        const gen = (this._blocksGen =
+            (this._blocksGen || 0) + 1);
+        const host = this._blocksEl;
+        clearNode(host);
         if (!this.chatClient ||
             typeof this.chatClient.listBlocks !== "function") {
-            this._blocksEl.appendChild(this._status(
+            host.appendChild(this._status(
                 "Your block list is not available just now.",
                 "bad"));
             return;
@@ -1098,22 +1150,23 @@ export class BlockedView extends RemainingPage {
         try {
             result = await this.chatClient.listBlocks();
         } catch { result = null; }
+        if (gen !== this._blocksGen) return; // newer load won
         const blocks = result && result.ok &&
             Array.isArray(result.blocks)
             ? result.blocks.filter((b) => b &&
                 typeof b.username === "string" && b.username)
             : null;
         if (!blocks) {
-            this._blocksEl.appendChild(this._status(
+            host.appendChild(this._status(
                 "Couldn't load your block list. " +
                 "Check your connection and try again.", "bad"));
-            this._blocksEl.appendChild(protoButton(this.doc,
+            host.appendChild(protoButton(this.doc,
                 "TRY AGAIN", "s p3d345-retry",
                 () => this._loadBlocks()));
             return;
         }
         if (!blocks.length) {
-            this._blocksEl.appendChild(protoEmpty(this.doc,
+            host.appendChild(protoEmpty(this.doc,
                 "crest", "Nobody blocked",
                 "Players you block in chat are listed here."));
             return;
@@ -1128,7 +1181,7 @@ export class BlockedView extends RemainingPage {
                     } catch { /* reload shows the truth */ }
                     await this._loadBlocks();
                 });
-            this._blocksEl.appendChild(this._row(
+            host.appendChild(this._row(
                 block.username, "Chat hidden", unblock));
         }
     }

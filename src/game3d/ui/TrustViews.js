@@ -1102,6 +1102,10 @@ export class ReportProblemView extends TrustPage {
 
     /** The match a report is about (null clears it). */
     setMatchId(matchId) {
+        // Step443E: switching match mid-send reset the
+        // state, a second submit raced the first, and the
+        // first result landed on the new match's form.
+        this._submitGen = (this._submitGen || 0) + 1;
         this.matchId = matchId || null;
         this.submitState = "idle";
         this.statusText = "";
@@ -1110,6 +1114,7 @@ export class ReportProblemView extends TrustPage {
 
     /** Prefilled match card (history detail / result). */
     setMatchContext(match) {
+        this._submitGen = (this._submitGen || 0) + 1;
         this.matchContext = match && typeof match === "object"
             ? match : null;
         this.matchId = this.matchContext
@@ -1225,12 +1230,18 @@ export class ReportProblemView extends TrustPage {
             ? reason.label + (details ? `\n${details}` : "")
             : details;
         if (composed.length > REPORT_MESSAGE_MAX) {
+            // Step443E: the reason label rides inside the
+            // bound; name the overage like Support does.
+            const over = composed.length - REPORT_MESSAGE_MAX;
             this.submitState = "error";
             this.statusText =
-                `Keep it under ${REPORT_MESSAGE_MAX} characters.`;
+                `That is ${over} character${over === 1 ? "" : "s"} ` +
+                "too long with the reason line - " +
+                "shorten it a little.";
             this._render();
             return null;
         }
+        const gen = this._submitGen || 0;
 
         let result = null;
         try {
@@ -1242,13 +1253,20 @@ export class ReportProblemView extends TrustPage {
         } catch {
             result = null;
         }
+        if (gen !== (this._submitGen || 0)) {
+            return result; // form moved to another match
+        }
 
         if (result && result.ok === true) {
             this.submitState = "success";
             this._reportsOpen = true;
             this.lastReport = result.report || null;
             this.sentReason = reason ? reason.label : "";
-            this.message = "";
+            // Only clear the words that were sent, not a
+            // draft typed while the send was in flight.
+            if (this.message.trim() === details) {
+                this.message = "";
+            }
             this.statusText = "REPORT SENT";
             this._render();
             // The new report joins the list below from the
@@ -1317,7 +1335,14 @@ export class ReportProblemView extends TrustPage {
                 // (all six Tab stops, arrows dead, and
                 // aria-pressed on a radio). Roving
                 // tabindex + arrows, like Settings.
-                row.tabIndex = on ? 0 : -1;
+                // Step443E: with no reason chosen every row
+                // was tabIndex -1 - the radiogroup could
+                // not be reached by keyboard at all.
+                row.tabIndex = on ||
+                    (!this.reason &&
+                        reason === REPORT_REASONS[0]) ? 0 : -1;
+                row.disabled =
+                    this.submitState === "sending";
                 row.setAttribute("data-reason", reason.id);
                 row.setAttribute("data-category",
                     reason.category);
@@ -1366,6 +1391,7 @@ export class ReportProblemView extends TrustPage {
                 "Tell us what you saw");
             area.setAttribute("placeholder",
                 "Tell us what you saw (optional)");
+            area.disabled = this.submitState === "sending";
             area.addEventListener("input", () => {
                 this.message = String(area.value || "");
             });

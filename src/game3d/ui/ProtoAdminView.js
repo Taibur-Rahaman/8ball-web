@@ -340,6 +340,11 @@ export default class ProtoAdminView {
     }
 
     async load() {
+        // Step443E: two loads raced and the STALE one
+        // resolved last, overwriting the newer config
+        // (and a save that landed meanwhile).
+        const gen = (this._loadGen = (this._loadGen || 0) + 1);
+        const savedAtStart = this._configVersion || 0;
         this.state = "loading";
         this._render();
         let config, overview, audit;
@@ -353,10 +358,15 @@ export default class ProtoAdminView {
                 client.getAudit ? client.getAudit() : { ok: false }
             ]);
         } catch {
+            if (gen !== this._loadGen) return null;
             // Step442E: a rejected fetch (network down)
             // escaped load() and left "Loading admin
             // config..." on screen forever.
             config = null; overview = null; audit = null;
+        }
+        if (gen !== this._loadGen ||
+                savedAtStart !== (this._configVersion || 0)) {
+            return null; // newer load/save owns the screen
         }
         if (!config || !config.ok) {
             this.state = "error";
@@ -419,6 +429,7 @@ export default class ProtoAdminView {
         if (result.config) {
             this.config = result.config;
         }
+        this._configVersion = (this._configVersion || 0) + 1;
         this.status = `${label} saved.`;
         this.statusKind = "good";
         this._render();

@@ -958,10 +958,26 @@ export default class CueShop {
 
     /** Step426D item18: tap a cue -> top PREVIEW card. */
     _previewTop(skin) {
+        // Step443D: the re-render detaches the tapped card;
+        // if focus was inside the shop, land it on the
+        // rebuilt Preview button for the same cue instead
+        // of dropping to <body>.
+        const hadFocus = Boolean(this.doc &&
+            this.doc.activeElement &&
+            this.doc.activeElement !== this.doc.body &&
+            this.element &&
+            typeof this.element.contains === "function" &&
+            this.element.contains(this.doc.activeElement));
         this.topPreviewId = skin ? skin.id : null;
         this.heroSkinId = this.topPreviewId;
         this._say("");
         this._render();
+        if (hadFocus && skin) {
+            const btn = this.previewButtons[skin.id];
+            if (btn && typeof btn.focus === "function") {
+                btn.focus();
+            }
+        }
         try {
             const hero = this.element &&
                 typeof this.element.querySelector === "function"
@@ -1058,6 +1074,26 @@ export default class CueShop {
         // trapped, Escape cancels, focus returns here.
         const sheetWillOpen = Boolean(this.confirming ||
             this.previewSkin);
+        // Step443D: generic focus retention. Rebuilding the
+        // shop on every tap (preview / USE / HOW / confirm)
+        // detached the focused control and dropped focus to
+        // <body>, stranding keyboard/SR users at the top.
+        // Remember the focused control's aria-label when it
+        // lives inside the shop and no modal sheet is taking
+        // or returning focus; restore its rebuilt equivalent
+        // at the end of _render.
+        let focusLabel = null;
+        if (!sheetWillOpen && !this._cueSheetWasOpen &&
+                this.doc && this.doc.activeElement &&
+                this.doc.activeElement !== this.doc.body &&
+                typeof this.element.contains === "function" &&
+                this.element.contains(
+                    this.doc.activeElement)) {
+            const a = this.doc.activeElement;
+            focusLabel = (typeof a.getAttribute ===
+                    "function" &&
+                a.getAttribute("aria-label")) || null;
+        }
         if (sheetWillOpen && !this._cueSheetWasOpen &&
                 this.doc && this.doc.activeElement &&
                 this.doc.activeElement !== this.doc.body) {
@@ -1449,8 +1485,13 @@ export default class CueShop {
             card.className += " p3d-cue--preview" +
                 (this.topPreviewId === skin.id
                     ? " p3d-cue--previewing" : "");
-            card.setAttribute("role", "button");
-            card.setAttribute("tabindex", "0");
+            // Step443D: no role/tabindex on the card itself.
+            // It already contains two real buttons (Preview
+            // and USE/BUY/HOW); making the card a third,
+            // nested role=button gave keyboard users two
+            // stops for the same preview and invalid nested
+            // interactives. Card tap still previews (click
+            // handler below); keyboard uses Preview button.
             card.setAttribute("aria-label",
                 `Preview ${skin.name} in the top card`);
             card.addEventListener("click", (event) => {
@@ -1669,6 +1710,44 @@ export default class CueShop {
                             label)) || null;
             }
             if (!target) target = this.heroEl;
+            if (target && typeof target.focus ===
+                    "function") {
+                target.focus();
+            }
+        }
+
+        // Step443D: restore focus captured above. The
+        // control may have changed state (USE -> IN USE tag,
+        // Buy -> Confirm): fall back to the same cue's
+        // Preview button / Confirm pill so focus never
+        // silently falls to <body> after a tap.
+        if (focusLabel && this.doc &&
+                (!this.doc.activeElement ||
+                    this.doc.activeElement === this.doc.body) &&
+                typeof this.element.querySelectorAll ===
+                    "function") {
+            const candidates = [...this.element
+                .querySelectorAll("button")].filter(
+                    (b) => !b.disabled);
+            const labelOf = (b) => (typeof b.getAttribute ===
+                "function" &&
+                b.getAttribute("aria-label")) || "";
+            let target = candidates.find(
+                (b) => labelOf(b) === focusLabel) || null;
+            if (!target) {
+                const m = focusLabel.match(
+                    /^(?:Use|How to earn|Buy|Confirm buying) (.+?)(?: for .*)?$/);
+                const name = m ? m[1] : null;
+                if (name) {
+                    target = candidates.find((b) =>
+                        labelOf(b) ===
+                            `Confirm buying ${name}` ||
+                        labelOf(b).startsWith(
+                            `Confirm buying ${name} `) ||
+                        labelOf(b) === `Preview ${name}`) ||
+                        null;
+                }
+            }
             if (target && typeof target.focus ===
                     "function") {
                 target.focus();

@@ -1577,8 +1577,29 @@ export default class MatchResultView {
                 paintTab(button, i === index);
             });
         }
+        // Step443B: the SHARE door lives inside the result
+        // pane it hides, so activating it dropped focus to
+        // BODY (probe; the Share card tab itself kept
+        // focus). Capture before hiding (the hide itself
+        // blurs), then hand focus to the selected tab.
+        let focusWasInHiddenPane = false;
+        try {
+            const doc = this.doc ||
+                (typeof document !== "undefined"
+                    ? document : null);
+            const active = doc?.activeElement;
+            const hiddenPane = index === 1
+                ? this.resultPaneEl : this.sharePaneEl;
+            focusWasInHiddenPane = Boolean(
+                active && hiddenPane?.contains?.(active));
+        } catch { /* stub */ }
         toggleOn(this.resultPaneEl, index === 0);
         toggleOn(this.sharePaneEl, index === 1);
+        if (focusWasInHiddenPane) {
+            try {
+                this.tabButtons?.[index]?.focus?.();
+            } catch { /* stub */ }
+        }
         return true;
 
     }

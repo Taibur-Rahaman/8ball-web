@@ -206,6 +206,10 @@ export default class RealityCheck {
     /** Builds the card, then asks the server for the session's figures. */
     async show() {
         if (!this.doc || this.element) return null;
+        // Step443E: show() before any tick (startedAt null)
+        // announced "playing for 499546 h". The ticker owns
+        // session start; without one there is no card.
+        if (!Number.isFinite(this.startedAt)) return null;
         ensureStyle(this.doc);
 
         const elapsed = this.now() - this.startedAt;

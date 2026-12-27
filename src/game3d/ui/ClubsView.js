@@ -547,6 +547,21 @@ const CSS = `
  .px.p3d-clubs .p3d-clubs__msg-btn{width:30px;height:30px}
 }
 
+
+/* Step443C cycle14 (FinalClubsP): 3rd MEMBERS ONLINE
+   row (CueQueen) sat half under the PLAY dock, mail
+   button bottom 926 (design: 3 members whole).
+   Compact portrait home/clash/members pitch. */
+@media (orientation:portrait){
+ .px.p3d-clubs .pbd{gap:7px}
+ .px.p3d-clubs .p3d-clubs__home-card,
+ .px.p3d-clubs .p3d-clubs__clash,
+ .px.p3d-clubs .p3d-clubs__members-card{padding:10px 12px;gap:6px}
+ .px.p3d-clubs .p3d-clubs__members-card .p3d-clubs__member-row{min-height:44px;padding:3px 0}
+ .px.p3d-clubs .p3d-clubs__member-row .avw{width:34px;height:34px}
+ .px.p3d-clubs .p3d-clubs__member-act{min-height:36px}
+ .px.p3d-clubs .p3d-clubs__msg-btn{width:36px;height:36px}
+}
 `;
 
 function ensureStyle(doc) {
