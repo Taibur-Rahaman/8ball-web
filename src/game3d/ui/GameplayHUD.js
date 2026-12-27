@@ -2739,6 +2739,10 @@ export default class GameplayHUD {
         } catch { this.phrasesBtn.textContent = "💬"; }
         this.phrasesBtn.type = "button";
         this.phrasesBtn.setAttribute?.("aria-label", "Phrases and emotes");
+        // Step434B: quick chat is a menu popup; EmoteBar
+        // keeps aria-expanded in sync as it opens/closes.
+        this.phrasesBtn.setAttribute?.("aria-haspopup", "menu");
+        this.phrasesBtn.setAttribute?.("aria-expanded", "false");
         this.phrasesBtn.addEventListener("click", () => {
             if (typeof this.onPhrases === "function") this.onPhrases();
             else if (typeof document !== "undefined") {

@@ -597,6 +597,27 @@ export default class SettingsView {
                 this._unwatchProtoFit =
                     watchProtoFit(this.element);
             }
+            // Step434E: Escape is Back on this overlay page
+            // (FairPlay/RealityCheck already close on it),
+            // only while the page is actually on screen and
+            // never while typing in a field.
+            if (typeof this.doc.addEventListener === "function") {
+                this._onEscape = (event) => {
+                    if (!event || event.key !== "Escape" ||
+                        typeof this.onBack !== "function") return;
+                    const t = event.target;
+                    if (t && (/^(INPUT|TEXTAREA|SELECT)$/
+                        .test(t.tagName || "") ||
+                        t.isContentEditable)) return;
+                    const el = this.element;
+                    if (!el || (typeof el.getClientRects ===
+                        "function" &&
+                        el.getClientRects().length === 0)) return;
+                    this.onBack();
+                };
+                this.doc.addEventListener("keydown",
+                    this._onEscape);
+            }
             this._render();
         }
 

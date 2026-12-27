@@ -138,7 +138,7 @@ const VENUE_CSS = `
 .px.p3d-venues-page .ptitle>.h{font-size:30px;text-transform:uppercase}
 .px .p3d-vcard .h{font-size:30px;line-height:.95}
 .px .p3d-vcard__room{font-size:12.5px;line-height:1.25}
-.px .p3d-vcard__crowd{font-size:11px}
+.px .p3d-vcard__crowd{font-size:11px;background:rgba(5,8,5,.72);border-radius:999px;padding:2px 6px}/* Step434A: portrait crowd chip like landscape; text sat on cue ball */
 .px .p3d-vcard.on{outline:2px solid #C6FF5A;outline-offset:-2px}
 .px .p3d-vcard__crowd span{font-size:11px}
 .px .p3d-vcard__money{font-size:12px;line-height:1.2;

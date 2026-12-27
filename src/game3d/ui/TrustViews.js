@@ -1813,6 +1813,18 @@ export class AddToHomeView extends TrustPage {
                 win.addEventListener("appinstalled",
                     () => this._render());
             }
+            // Step434E: Escape dismisses the sheet exactly
+            // like Not now, only while it is on screen.
+            if (doc && typeof doc.addEventListener === "function") {
+                doc.addEventListener("keydown", (event) => {
+                    if (!event || event.key !== "Escape") return;
+                    const el = this.element;
+                    if (!el || (typeof el.getClientRects ===
+                        "function" &&
+                        el.getClientRects().length === 0)) return;
+                    this._dismiss();
+                });
+            }
             this._render();
         }
     }

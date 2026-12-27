@@ -249,6 +249,8 @@ const CSS = `
   margin-left:auto;flex:none;min-height:44px;padding:0 4px;
   background:none;border:0;cursor:pointer;color:var(--li);
   font:700 13px/1 var(--fb);white-space:nowrap}
+.px.p3d-notifications .p3d-notifications__markall:disabled{
+  color:var(--mu);cursor:default;opacity:.55}
 .px.p3d-notifications .ptitle .tb{margin-left:12px}
 .p3d-notifications__badge--sr{position:absolute;width:1px;
   height:1px;overflow:hidden;clip:rect(0 0 0 0);
@@ -807,6 +809,11 @@ export default class NotificationsView {
         this.badgeEl.textContent = count > 0
             ? `${count} UNREAD`
             : "ALL READ";
+        // Step434C cycle8: nothing unread = nothing to mark;
+        // the control disables instead of firing a no-op.
+        if (this.markAllButton) {
+            this.markAllButton.disabled = count === 0;
+        }
         if (typeof this.onUnreadCount === "function") {
             this.onUnreadCount(count);
         }

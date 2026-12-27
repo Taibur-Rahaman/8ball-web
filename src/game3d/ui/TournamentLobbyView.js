@@ -1486,8 +1486,10 @@ export default class TournamentLobbyView {
         const canJoin =
             display.joinable && !mine && !submitting;
         // Step425D: paid JOIN reads SOON while deposits are
-        // off (shop pattern); still opens confirm, which
-        // refuses honestly. No gate weakened.
+        // off (shop pattern); still opens confirm.
+        // Step434D: confirm now truly refuses - dialog
+        // JOIN \u00b7 SOON disabled + confirm() gated on
+        // entrySoon, fed the same rails word via main3d.
         const joinSoon = Boolean(tournament.entryFeeUnits) &&
             this.moneyRails &&
             this.moneyRails.depositsEnabled !== true;

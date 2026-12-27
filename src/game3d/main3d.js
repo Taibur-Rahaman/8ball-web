@@ -5345,13 +5345,17 @@ async function boot() {
 
         // Step424A: Knockouts is built below this read;
         // hold the rails word and hand it over there.
-        const moneyRailsHolder = { result: null, koView: null };
+        const moneyRailsHolder = { result: null, koView: null, joinView: null };
         LobbyClient.getMoneyRails()
             .then((result) => {
                 if (result && result.ok) {
                     moneyRailsHolder.result = result;
                     if (moneyRailsHolder.koView) {
                         moneyRailsHolder.koView
+                            .setMoneyRails(result);
+                    }
+                    if (moneyRailsHolder.joinView) {
+                        moneyRailsHolder.joinView
                             .setMoneyRails(result);
                     }
                     loginView.setMoneyRails(result);
@@ -5654,8 +5658,14 @@ async function boot() {
         lazyViewsToPrefetch.push(tournamentLobbyView,
             tournamentJoinDialog);
         moneyRailsHolder.koView = tournamentLobbyView;
+        // Step434D: join dialog gets the same rails word so
+        // its paid confirm reads JOIN \u00b7 SOON (disabled)
+        // while deposits are off, matching the lobby.
+        moneyRailsHolder.joinView = tournamentJoinDialog;
         if (moneyRailsHolder.result) {
             tournamentLobbyView.setMoneyRails(
+                moneyRailsHolder.result);
+            tournamentJoinDialog.setMoneyRails(
                 moneyRailsHolder.result);
         }
 

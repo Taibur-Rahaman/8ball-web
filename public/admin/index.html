@@ -48,6 +48,9 @@ main{padding:22px 26px;min-width:0}
 .head h2{font-size:28px;line-height:1}
 @media(orientation:landscape) and (max-height:500px){.head h2{font-size:24px}nav .brand{font-size:23px}}.head .sub{color:var(--ink3);font-size:12.5px;margin-top:4px}
 .tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.tools input,.tools select{width:auto;min-width:160px;padding:8px 10px}
+/* Step434E: 77-slot filter placeholder was clipped at
+   224px in portrait/landscape - give it room to read. */
+.head .tools{flex:1;justify-content:flex-end}.head .tools #brandQ{width:min(340px,100%);min-height:40px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;margin-bottom:22px}
 .tile{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
 .tile .k{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink3)}

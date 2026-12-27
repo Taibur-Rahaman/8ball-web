@@ -78,7 +78,22 @@ export class ReconnectOverlay {
             "px ly ov p3d-trust-reconnect");
         root.style.display = "none";
         root.setAttribute("role", "alertdialog");
+        root.setAttribute("aria-modal", "true");
         root.setAttribute("aria-label", "Reconnecting");
+        // Step434B: Escape while this alertdialog is up used
+        // to open the Leave sheet BEHIND it and steal focus
+        // to KEEP PLAYING under the card (probe-measured).
+        // Capture and swallow: the hold is the top layer;
+        // leaving is still on the EXIT button after it lifts.
+        this._onEscape = (event) => {
+            if (event && event.key === "Escape" && this.visible) {
+                event.preventDefault?.();
+                event.stopPropagation?.();
+            }
+        };
+        if (typeof doc.addEventListener === "function") {
+            doc.addEventListener("keydown", this._onEscape, true);
+        }
         if (typeof window !== "undefined") {
             this._unwatchProtoFit = watchProtoFit(root);
         }
@@ -262,6 +277,22 @@ export class ReconnectOverlay {
                 ? deadline : Date.parse(deadline));
         this.deadline = Number.isFinite(ms) ? ms : null;
         this.element.style.display = "";
+        // Step434B: alertdialog takes focus (retry when it
+        // is offered, else the card) and hide() gives it back.
+        try {
+            if (!this._focusHeld) {
+                this._focusHeld = true;
+                this._returnFocusTo =
+                    this.doc?.activeElement || null;
+            }
+            const target = this.retryButton.style.display !== "none"
+                ? this.retryButton : this.element;
+            if (target === this.element &&
+                typeof target.setAttribute === "function") {
+                target.setAttribute("tabindex", "-1");
+            }
+            target.focus?.();
+        } catch { /* stub */ }
         this._tick();
         this._stopTimer();
         if (this.deadline !== null) {
@@ -312,6 +343,24 @@ export class ReconnectOverlay {
         if (this.element) {
             this.element.style.display = "none";
         }
+        // Step434B: focus was inside the card; return it
+        // instead of dropping to BODY when the table lifts.
+        try {
+            if (this._focusHeld) {
+                this._focusHeld = false;
+                const back = this._returnFocusTo;
+                this._returnFocusTo = null;
+                if (back && typeof back.focus === "function" &&
+                    back.isConnected !== false &&
+                    !(this.element?.contains?.(
+                        this.doc?.activeElement) === false &&
+                        this.doc?.activeElement &&
+                        this.doc.activeElement !==
+                            this.doc.body)) {
+                    back.focus();
+                }
+            }
+        } catch { /* stub */ }
         return true;
     }
 

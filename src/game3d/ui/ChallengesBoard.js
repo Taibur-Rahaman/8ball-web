@@ -441,6 +441,31 @@ const CSS = `
 }
 /* Step421B1 loop: portrait CTA clears dock + form. */
 .px.b328-chal .pbd{padding-bottom:150px}
+/* Step434C cycle8: L fixed NEW CHALLENGE covered the 3rd
+   open-board row at first paint (912x420 harness). Compact
+   L pitch + CTA 44/bottom76 so 3 rows sit whole above it;
+   scroll-end reserve kept. */
+@media (orientation:landscape) and (max-height:560px){
+ .px.b328-chal .p3d-chal__topbar{min-height:50px;padding:2px 14px}
+ .px.b328-chal .pt{padding-top:0}
+ .px.b328-chal .pbd{padding-top:4px;gap:6px}
+ .px.b328-chal .pn.on{gap:6px}
+ .px.b328-chal .p3d-chal__grid{gap:6px}
+ .px.b328-chal .p3d-chal__card{min-height:52px;padding:5px 11px}
+ .px.b328-chal .p3d-chal__new{bottom:76px;min-height:44px}
+ .px.b328-chal .p3d-chal__disc{width:34px;height:34px;font-size:15px}
+ .px.b328-chal .p3d-chal__title{font-size:13.5px;line-height:1.15}
+ .px.b328-chal .p3d-chal__meta{font-size:12px;line-height:1.15}
+ .px.b328-chal .p3d-chal__card .p3d-chal__row .b.l{min-height:40px}
+ .px.b328-chal .p3d-chal__flowcard{padding:9px 12px;gap:7px}
+ .px.b328-chal .p3d-chal__topbar{min-height:46px}
+ .px.b328-chal .p3d-chal__tab{min-height:30px}
+ .px.b328-chal .pbd{padding-top:2px}
+ .px.b328-chal .p3d-chal__grid{gap:5px}
+ .px.b328-chal .p3d-chal__card{min-height:48px;padding:4px 10px}
+ .px.b328-chal .p3d-chal__new{bottom:66px;min-height:40px}
+ .px.b328-chal .pn.on{gap:4px}
+}
 
 `;
 
@@ -889,6 +914,21 @@ export default class ChallengesBoard {
                 payoutsEnabled: rails.payoutsEnabled === true }
             : null;
         this._paintBalance();
+        // Step434C cycle8: money OFF the inline compose form
+        // defaults to free Practice, like the New Challenge
+        // page's FREE chip (Step424B) - a 2 USDT stake the
+        // gate will refuse is not the honest default. Only
+        // while untouched; a player's own pick stays.
+        if (!this._formTouched && this.categorySelect &&
+                this.feeInput) {
+            const live = this.moneyRails &&
+                this.moneyRails.depositsEnabled &&
+                this.moneyRails.payoutsEnabled;
+            this.categorySelect.value =
+                live ? "DUEL" : "PRACTICE";
+            this.feeInput.value = live ? "2" : "0";
+            this._renderCreateSummary();
+        }
     }
 
     _paintBalance() {
@@ -1014,7 +1054,8 @@ export default class ChallengesBoard {
             this.categorySelect.appendChild(option);
         }
         this.categorySelect.addEventListener?.("change",
-            () => this._render());
+            () => { this._formTouched = true;
+                this._render(); });
         this.feeInput = el("input", "in");
         this.feeInput.type = "number";
         this.feeInput.min = "0";
@@ -1043,7 +1084,8 @@ export default class ChallengesBoard {
             "t sm m p3d-chal__meta p3d-chal__summary", "");
         this.createSummary.setAttribute?.("aria-live", "polite");
         this.feeInput.addEventListener?.("input",
-            () => this._renderCreateSummary());
+            () => { this._formTouched = true;
+                this._renderCreateSummary(); });
         this.sizeSelect.addEventListener?.("change",
             () => this._renderCreateSummary());
         form.append(
@@ -1982,7 +2024,7 @@ export default class ChallengesBoard {
             (c) => c.category === "KING" && c.status === "OPEN");
         const words = el("div", "c f1");
         const titleRow = el("span", "r wr");
-        titleRow.append(el("span", "h", "King of the Table"));
+        titleRow.append(el("span", "h p3d-chal__king-title", "King of the Table"));
         if (king) titleRow.appendChild(el("span", "tg v", "Live"));
         words.append(titleRow, el("span", "t m",
             king

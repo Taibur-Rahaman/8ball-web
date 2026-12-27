@@ -403,6 +403,7 @@ export default class EmoteBar {
                 event.stopPropagation?.();
                 this.open = false;
                 this._paint();
+                this._returnFocus();
             }
         };
         if (doc && typeof doc.addEventListener === "function") {
@@ -468,7 +469,27 @@ export default class EmoteBar {
             (this.active && this.open ? " p3d-emote--open" : "");
 
         this.button.setAttribute("aria-expanded", String(this.active && this.open));
+        // Step434B: the visible opener is the HUD phrases
+        // button (this bar's own button is display:none), so
+        // its expanded state must track the panel too.
+        try {
+            this.doc?.querySelector?.(".p3d-hud__phrases")
+                ?.setAttribute?.("aria-expanded",
+                    String(this.active && this.open));
+        } catch { /* stub */ }
 
+    }
+
+    /** Focus back to whoever opened quick chat (Step434B). */
+    _returnFocus() {
+        try {
+            const opener = this._opener;
+            this._opener = null;
+            if (opener && typeof opener.focus === "function" &&
+                opener.isConnected !== false) {
+                opener.focus();
+            }
+        } catch { /* stub */ }
     }
 
     /** Shown only while an online match is on the table. */
@@ -512,6 +533,19 @@ export default class EmoteBar {
 
         this.open = !this.open;
         this._paint();
+        // Step434B: opening left focus on the opener, so Tab
+        // walked the whole board (power/spin/fine/shoot)
+        // before reaching a phrase, and closing dropped
+        // focus to BODY. Focus the first phrase on open;
+        // _returnFocus hands it back on close/send/Escape.
+        try {
+            if (this.open) {
+                this._opener = this.doc?.activeElement || null;
+                this.phraseButtons?.[0]?.focus?.();
+            } else {
+                this._returnFocus();
+            }
+        } catch { /* stub */ }
 
     }
 
@@ -550,6 +584,7 @@ export default class EmoteBar {
         this._lastSentAt = now;
         this.open = false;
         this._paint();
+        this._returnFocus();
 
         if (this.button) {
 

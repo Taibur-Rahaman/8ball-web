@@ -1018,7 +1018,7 @@ const FH_CSS = `
  display:flex;align-items:center;justify-content:center;
  background:radial-gradient(circle at 35% 30%,#FFE59A,#C99A1E 60%,#6A4C0C);
  box-shadow:inset 0 0 0 2px rgba(255,255,255,.25),0 calc(var(--u)*.4) calc(var(--u)*1) rgba(0,0,0,.45);
- color:#2A1E02;font-family:'Barlow Condensed',sans-serif;font-style:italic;
+ color:#2A1E02;font-family:'Barlow Condensed',sans-serif;font-style:normal;/* Step434A: rank number straight */
  font-weight:800;font-size:calc(var(--u)*1.7)}
 .fh .fh-rank-mid{flex:1;min-width:0;display:flex;flex-direction:column;gap:calc(var(--u)*.4)}
 .fh .fh-rank-top{display:flex;align-items:baseline;gap:calc(var(--u)*.6);white-space:nowrap}
@@ -1206,7 +1206,7 @@ const FH_CSS = `
 .fh .fh-fava .fh-pres{width:calc(var(--u)*.9);height:calc(var(--u)*.9)}
 .fh .fh-fname{font-size:calc(var(--u)*1.35)}
 .fh .fh-fstatus{font-size:calc(var(--u)*1.1)}
-.fh .fh-fact{min-height:calc(var(--u)*3.2);padding:0 calc(var(--u)*.9);border-radius:calc(var(--u)*1);
+.fh .fh-fact{min-height:calc(var(--u)*3.6);/* Step434A: L tap height 34.5->38.8px */padding:0 calc(var(--u)*.9);border-radius:calc(var(--u)*1);
  font-size:calc(var(--u)*1.25);letter-spacing:calc(var(--u)*.04);gap:calc(var(--u)*.4)}
 .fh .fh-allfriends{display:flex;margin-top:auto;
  border-radius:calc(var(--u)*1.1);font-size:calc(var(--u)*1.4);gap:calc(var(--u)*.8);width:100%}

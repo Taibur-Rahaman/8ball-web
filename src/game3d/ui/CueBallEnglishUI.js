@@ -401,6 +401,15 @@ export default class CueBallEnglishUI {
 
                 this.setPreset(x, y);
                 this._setPresetsOpen(false);
+                // Step434B: picking hid the focused preset and
+                // dropped focus to BODY; hand it back to spin.
+                try {
+                    if (typeof document !== "undefined" &&
+                        this.presets.contains?.(
+                            document.activeElement)) {
+                        this.root.focus?.();
+                    }
+                } catch { /* stub */ }
 
             });
 
@@ -549,6 +558,34 @@ export default class CueBallEnglishUI {
     _onKey(event) {
         if (!this._usable || !event) return;
         const key = event.key;
+        // Step434B: keys pressed ON a preset button belong to
+        // that button. They used to bubble here: ArrowUp on
+        // FOLLOW nudged spin unseen, Enter toggled the popup
+        // as well as picking. Arrows now walk the presets,
+        // Enter/Space keep the native pick, Escape closes
+        // and returns focus to the spin ball.
+        const presetBtn = event.target &&
+            event.target.classList?.contains?.(
+                "p3d-english__preset") ? event.target : null;
+        if (presetBtn) {
+            const btns = Object.values(this.presetButtons || {});
+            const i = btns.indexOf(presetBtn);
+            if (key === "ArrowRight" || key === "ArrowDown") {
+                event.preventDefault?.();
+                btns[(i + 1) % btns.length]?.focus?.();
+            } else if (key === "ArrowLeft" ||
+                key === "ArrowUp") {
+                event.preventDefault?.();
+                btns[(i - 1 + btns.length) %
+                    btns.length]?.focus?.();
+            } else if (key === "Escape") {
+                event.preventDefault?.();
+                event.stopPropagation?.();
+                this._setPresetsOpen(false);
+                this.root.focus?.();
+            }
+            return;
+        }
         const step = 0.25;
         const moves = {
             ArrowUp: [0, step], ArrowDown: [0, -step],

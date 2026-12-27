@@ -167,5 +167,43 @@ export const TYPOGRAPHY_CSS = `
 #app .px.p3d-login .p3d-login__title{font-style:normal!important}
 #app .px.p3d-tdet .sec .h{font-style:normal!important}
 #app .px .b.s.p3d-vcard__play{font-style:normal!important}
+/* Step434A cycle8 batch A: Challenges row buttons are
+   straight condensed on FinalChallenges (DECLINE/ACCEPT/
+   PLAY); only DECLINE was straight live, the .b.l token
+   slanted ACCEPT/PLAY (and its 1 USDT figure). King card
+   title is a straight subheading, not display. Choose
+   money/stat values keep source case ("30 s", design),
+   the .h uppercase token rendered "30 S". NEW CHALLENGE
+   (.p3d-chal__new, not .p3d-btn) stays italic display. */
+#app .px.b328-chal .p3d-btn{font-style:normal!important}
+#app .px .h.p3d-chal__king-title{font-style:normal!important;
+ text-transform:none!important}
+#app .px .p3d-table-money .h,#app .px .p3d-table-stat .h{
+ text-transform:none!important}
+/* Step434E cycle8 trust/settings: eyebrow/sentence-case/
+   subheading/number nodes the .h/__title/.b tokens above
+   slanted or capped against their boards/system.
+   Install banner title is a 10px eyebrow label, Not now
+   is sentence-case Barlow (FinalInstall), Admin card
+   heads are straight subheadings with straight % numbers,
+   OppAway title is a masked name sentence, empty-state
+   disc is a number. */
+#app .p3d-install__title{font-family:var(--type-body)!important;
+ font-style:normal!important;font-weight:700!important;
+ font-size:10px!important;letter-spacing:.18em!important}
+#app .px .p3d-trust__not-now.b{font-family:var(--type-body)!important;
+ font-style:normal!important;font-weight:600!important;
+ font-size:14px!important;letter-spacing:0!important;
+ text-transform:none!important}
+#app .px.p3d-admin .p3d-admin__card .h{font-style:normal!important;
+ font-size:18px!important;font-variant-numeric:tabular-nums}
+@media (orientation:landscape) and (max-height:560px){
+ #app .px.p3d-admin .p3d-admin__card .h{font-size:17px!important}}
+#app .px.p3d-trust-reconnect--opponent .p3d-trust__reconnect-title{
+ font-family:var(--type-body)!important;font-style:normal!important;
+ font-weight:700!important;font-size:16px!important;
+ letter-spacing:0!important;text-transform:none!important}
+#app .px .p3d-replays__empty-disc{font-style:normal!important;
+ font-variant-numeric:tabular-nums}
 `;
 export default TYPOGRAPHY_CSS;

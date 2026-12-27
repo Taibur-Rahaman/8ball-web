@@ -128,8 +128,8 @@ console.log("\nREALITY CHECK\n");
     check("R7 it asked the server for exactly that span",
         JSON.stringify(state.asked) === JSON.stringify([30]));
     check("R8 and shows the server's figures, the net with its sign",
-        /Entries paid \| 15 USDT/.test(text) && /Paid out to you \| 9 USDT/.test(text) &&
-        /Net result \| -6 USDT/.test(text), text);
+        /Entries paid \| 15\.00 USDT/.test(text) && /Paid out to you \| 9\.00 USDT/.test(text) &&
+        /Net result \| -6\.00 USDT/.test(text), text);
     check("R9 it is a labelled dialog", card(doc).getAttribute("role") === "dialog" &&
         card(doc).getAttribute("aria-modal") === "true");
 
@@ -196,7 +196,7 @@ console.log("\nREALITY CHECK\n");
     rc.tick();
     await settle();
     const text = allText(card(doc));
-    check("R22 a gain carries a plus sign", /Net result \| \+4 USDT/.test(text), text);
+    check("R22 a gain carries a plus sign", /Net result \| \+4\.00 USDT/.test(text), text);
     check("R23 and nothing calls it profit or winnings",
         !/profit|winnings|you won/i.test(text));
 

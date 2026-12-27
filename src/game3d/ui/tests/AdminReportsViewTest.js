@@ -144,7 +144,8 @@ const PAYLOAD = {
         text.includes("Global") &&
         text.includes("loudmouth") &&
         text.includes("4 reports") &&
-        text.includes("Hidden 2026-12-20T01:00:00Z"));
+        !/Hidden 2026-12-20T/.test(text) &&
+        text.includes("Hidden "));
     check("B4 club row fields render",
         text.includes("Club 7") &&
         text.includes("clubber") &&

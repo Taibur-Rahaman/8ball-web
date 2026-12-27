@@ -200,6 +200,28 @@ export default class FineAim {
                 }
             });
 
+            // Step434B: keyboard parity with the pointer hold
+            // and Claude spec "arrow keys on fine aim nudge".
+            // Holding Enter/Space repeats (keydown auto-repeat;
+            // preventDefault stops the native click, so no
+            // double step), arrows nudge either way from any
+            // fine-aim button.
+            button.addEventListener("keydown", (event) => {
+                if (!event) return;
+                if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault?.();
+                    this._emit(sign, 1);
+                } else if (event.key === "ArrowLeft" ||
+                    event.key === "ArrowUp") {
+                    event.preventDefault?.();
+                    this._emit(-1, 1);
+                } else if (event.key === "ArrowRight" ||
+                    event.key === "ArrowDown") {
+                    event.preventDefault?.();
+                    this._emit(1, 1);
+                }
+            });
+
             this.buttons[key] = button;
             this.element.appendChild(button);
 
@@ -215,6 +237,9 @@ export default class FineAim {
         zoom.className = "p3d-fineaim__btn p3d-fineaim__btn--zoom";
         zoom.textContent = "ZOOM";
         zoom.setAttribute?.("aria-label", "Zoom to the pocket");
+        // Step434B: a toggle must say so; the --on class alone
+        // was invisible to assistive tech.
+        zoom.setAttribute?.("aria-pressed", "false");
 
         zoom.addEventListener("pointerdown", (event) => {
             event?.preventDefault?.();
@@ -223,6 +248,21 @@ export default class FineAim {
         });
 
         // A keyboard or switch user gets the same toggle.
+        zoom.addEventListener("keydown", (event) => {
+            if (!event) return;
+            if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault?.();
+                if (!event.repeat) this.zoom();
+            } else if (event.key === "ArrowLeft" ||
+                event.key === "ArrowUp") {
+                event.preventDefault?.();
+                this._emit(-1, 1);
+            } else if (event.key === "ArrowRight" ||
+                event.key === "ArrowDown") {
+                event.preventDefault?.();
+                this._emit(1, 1);
+            }
+        });
         zoom.addEventListener("click", (event) => {
             if (event && event.detail === 0) {
                 this.zoom();
@@ -246,6 +286,8 @@ export default class FineAim {
         if (this.buttons.zoom && this.buttons.zoom.classList) {
             this.buttons.zoom.classList.toggle(
                 "p3d-fineaim__btn--on", on);
+            this.buttons.zoom.setAttribute?.(
+                "aria-pressed", on ? "true" : "false");
         }
 
         return on;

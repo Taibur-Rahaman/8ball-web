@@ -36,7 +36,11 @@ const CSS = `
   background:linear-gradient(180deg,#141b12 0%,#0a0d09 100%); box-shadow:0 18px 40px rgba(0,0,0,.6); }
 .p3d-reality__kicker { font:700 12px/1 var(--arena-font-body,system-ui,sans-serif); letter-spacing:.2em;
   color:var(--arena-lime,#C6FF5A); }
-.p3d-reality__title { margin:0; font:800 26px/1.05 var(--arena-font-display,system-ui,sans-serif); letter-spacing:.01em; }
+/* Step434E: card mounts on <body>, outside #app, so the
+   Step428 typography sheet never reaches it - carry the
+   system here: italic display title 28P/24L. */
+.p3d-reality__title { margin:0; font:italic 800 28px/1.05 var(--arena-font-display,"Barlow Condensed",system-ui,sans-serif); letter-spacing:.01em; }
+@media (orientation:landscape) and (max-height:500px){ .p3d-reality__title{font-size:24px} }
 .p3d-reality__rows { margin:0; display:flex; flex-direction:column; gap:8px; }
 .p3d-reality__row { display:flex; justify-content:space-between; gap:12px; padding:8px 0;
   border-bottom:1px solid rgba(255,255,255,.08); font-size:14px; }
@@ -47,11 +51,12 @@ const CSS = `
 .p3d-reality__actions { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
 .p3d-reality__keep { min-height:48px; border-radius:12px; border:1px solid rgba(198,255,90,.55);
   background:linear-gradient(180deg,var(--arena-lime,#C6FF5A) 0%,var(--arena-lime-2,#9BE22D) 100%); color:#0B0F05;
-  font:800 15px/1 var(--arena-font-display,system-ui,sans-serif); letter-spacing:.06em; cursor:pointer; }
+  font:italic 800 15px/1 var(--arena-font-display,"Barlow Condensed",system-ui,sans-serif); letter-spacing:.01em; cursor:pointer; }
 .p3d-reality__leave { min-height:48px; border-radius:12px; border:1px solid rgba(237,239,232,.18); background:transparent;
   color:inherit; font:800 15px/1 var(--arena-font-display,system-ui,sans-serif); letter-spacing:.06em; cursor:pointer; }
 .p3d-reality__limits { align-self:center; background:none; border:0; color:rgba(237,239,232,.66);
-  font-size:13px; text-decoration:underline; cursor:pointer; }
+  font-size:13px; text-decoration:underline; cursor:pointer;
+  min-height:44px; padding:0 12px; }
 `;
 
 function ensureStyle(doc) {
@@ -235,10 +240,19 @@ export default class RealityCheck {
             card.appendChild(limits);
         }
 
+        // Step434E: aria-modal dialog - Escape is KEEP
+        // PLAYING (dismiss, full interval), never LOG OUT.
+        overlay.addEventListener("keydown", (event) => {
+            if (event && event.key === "Escape") {
+                event.preventDefault?.();
+                this.dismiss();
+            }
+        });
         overlay.appendChild(card);
         (this.doc.body || this.doc.documentElement).appendChild(overlay);
         this.element = overlay;
         this.keepButton = keep;
+        if (typeof keep.focus === "function") keep.focus();
         this.leaveButton = leave;
 
         const minutes = Math.max(1, Math.ceil(elapsed / 60_000));
@@ -269,9 +283,12 @@ export default class RealityCheck {
             row.append(this._el("dt", "", label), this._el("dd", "", value));
             rows.appendChild(row);
         };
-        add("Entries paid", formatUsdt(result.stakedUnits));
-        add("Paid out to you", formatUsdt(result.paidOutUnits));
-        add("Net result", formatUsdt(result.netUnits, { sign: true }),
+        add("Entries paid",
+            formatUsdt(result.stakedUnits, { fixed2: true }));
+        add("Paid out to you",
+            formatUsdt(result.paidOutUnits, { fixed2: true }));
+        add("Net result",
+            formatUsdt(result.netUnits, { sign: true, fixed2: true }),
             "p3d-reality__row p3d-reality__net");
     }
 

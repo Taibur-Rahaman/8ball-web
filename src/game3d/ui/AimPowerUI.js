@@ -600,10 +600,26 @@ export default class AimPowerUI {
         }
 
         const key = event.key;
+        // Step434B: slider pattern keys - PageUp/PageDown
+        // jump 25, Home/End go to the ends.
         const step = key === "ArrowUp" || key === "ArrowRight"
             ? 0.05
             : key === "ArrowDown" || key === "ArrowLeft"
-                ? -0.05 : 0;
+                ? -0.05
+                : key === "PageUp" ? 0.25
+                    : key === "PageDown" ? -0.25 : 0;
+        if (key === "Home" || key === "End") {
+            event.preventDefault?.();
+            if (!this.isCharging) {
+                this.isCharging = true;
+                this.power = 0;
+                if (this.onPowerStart) this.onPowerStart();
+            }
+            this.power = key === "End" ? 1 : 0;
+            if (this.onPower) this.onPower(this.power);
+            this.update(this.power);
+            return;
+        }
 
         if (step !== 0) {
             event.preventDefault?.();

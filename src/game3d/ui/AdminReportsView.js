@@ -109,6 +109,18 @@ function ensureStyle(doc) {
     doc.head.appendChild(style);
 }
 
+/** Step434E: row times read as a date, not raw ISO
+ * ("2026-12-27T12:00:00.000Z" wrapped the meta line).
+ * Unparseable values stay exactly as sent. */
+export function formatReportTime(value) {
+    const at = new Date(value);
+    if (Number.isNaN(at.getTime())) return String(value);
+    return at.toLocaleString("en-GB", {
+        day: "numeric", month: "short",
+        hour: "2-digit", minute: "2-digit", hour12: false
+    });
+}
+
 /** Scope label for a row; unknown scopes read as sent-safe. */
 export function scopeLabel(report) {
     if (report && report.scope === "club") {
@@ -465,13 +477,14 @@ export default class AdminReportsView {
         }
         if (report.createdAt) {
             meta.appendChild(el("span", null,
-                String(report.createdAt)));
+                formatReportTime(report.createdAt)));
         }
         if (report.hidden) {
             meta.appendChild(el("span",
                 "p3d-admin-reports__hidden",
                 report.hiddenAt
-                    ? `Hidden ${report.hiddenAt}` : "Hidden"));
+                    ? `Hidden ${formatReportTime(report.hiddenAt)}`
+                    : "Hidden"));
         }
         row.appendChild(meta);
         row.appendChild(el("div", "p3d-admin-reports__body",

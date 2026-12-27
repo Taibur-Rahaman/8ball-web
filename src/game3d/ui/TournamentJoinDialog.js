@@ -323,6 +323,17 @@ const CSS = `
  .p3d-tjoin__warn,.p3d-tjoin__error{grid-column:2}
  .p3d-tjoin__buttons{grid-column:2;margin-top:12px}
 }
+/* Step434D: SOON note joins the right column in landscape
+   and the sheet compacts so JOIN + NOT NOW both sit above
+   the fold at 912x420 (NOT NOW was clipped). */
+.p3d-tjoin__soon{margin-top:10px}
+@media (orientation:landscape) and (max-height:560px){
+ .p3d-tjoin__soon{grid-column:2;margin-top:8px}
+ .p3d-tjoin__notes{gap:6px}
+ .p3d-tjoin__buttons{gap:8px;margin-top:10px}
+ .p3d-tjoin__btn{min-height:42px}
+ .p3d-tjoin__btn--confirm{min-height:46px}
+}
 `;
 
 function ensureStyle(doc) {
@@ -407,6 +418,9 @@ export default class TournamentJoinDialog {
         this.submitting = false;
         this.error = null;
         this.joined = null;
+        // Step434D: server money-rails word, fed by main3d
+        // like the lobby's. Null = not read yet.
+        this.moneyRails = null;
 
         if (!doc) {
             this.element = null;
@@ -475,6 +489,27 @@ export default class TournamentJoinDialog {
 
         return this.element;
 
+    }
+
+    /** Server rails word: only literal true arms deposits. */
+    setMoneyRails(rails) {
+        this.moneyRails = rails && typeof rails === "object"
+            ? rails : null;
+        if (this.open) this._render();
+    }
+
+    /**
+     * Step434D money-OFF gate: a PAID entry cannot be taken
+     * while deposits are off (the lobby already reads
+     * JOIN \u00b7 SOON and the empty state says no entry can
+     * be taken yet, but this confirm stayed bright and
+     * enabled - JOIN \u00b7 HOLD - so the escrow could
+     * still be committed). Free brackets stay joinable;
+     * unknown rails (not read yet) mirror the lobby.
+     */
+    get entrySoon() {
+        return this.feeUnits > 0 && this.moneyRails &&
+            this.moneyRails.depositsEnabled !== true;
     }
 
     /** The entry fee in smallest units, as the server stated it. */
@@ -577,7 +612,7 @@ export default class TournamentJoinDialog {
     async confirm() {
 
         if (!this.tournamentClient || !this.tournament ||
-            this.submitting || this.joined) {
+            this.submitting || this.joined || this.entrySoon) {
             return { ok: false, reason: "NOT_READY" };
         }
 
@@ -739,16 +774,26 @@ export default class TournamentJoinDialog {
             formatUsdt(this.feeUnits, { fixed2: true }),
             "fee"));
 
-        // Only shown when the server actually stated a pool. A
-        // prize is never computed here. In a knockout the
-        // winner takes the pool, so the design label is the
-        // same server figure, not a new one.
-        if (Number.isFinite(Number(t.prizePoolUnits))) {
+        // Step434D: winner-gets is the SERVER's
+        // winnerGetsUnits (full bracket, net of fee) - the
+        // same figure the lobby and detail pages show.
+        // prizePoolUnits is only the gross pool seated so
+        // far; labelling it "winner gets" understated the
+        // prize (3.00 vs 3.60 on a 4-player 1 USDT bracket)
+        // and disagreed with the card the player tapped.
+        // Fall back to the pool only when the server did
+        // not state winnerGetsUnits. Never computed here.
+        const winnerUnits =
+            Number.isFinite(Number(t.winnerGetsUnits)) &&
+            Number(t.winnerGetsUnits) > 0
+                ? Number(t.winnerGetsUnits)
+                : Number.isFinite(Number(t.prizePoolUnits))
+                    ? Number(t.prizePoolUnits) : null;
+        if (winnerUnits !== null) {
 
             rows.appendChild(this._row(
                 "Winner of the knockout gets",
-                formatUsdt(Number(t.prizePoolUnits),
-                    { fixed2: true })));
+                formatUsdt(winnerUnits, { fixed2: true })));
 
         }
 
@@ -809,6 +854,13 @@ export default class TournamentJoinDialog {
 
             this.bodyEl.appendChild(this.errorEl);
 
+        }
+
+        if (this.entrySoon) {
+            this.bodyEl.appendChild(el(
+                "div", "p3d-tjoin__note p3d-tjoin__soon",
+                "Deposits are off right now, so no entry " +
+                "can be taken yet."));
         }
 
         this.bodyEl.appendChild(this._buildButtons());
@@ -947,8 +999,11 @@ export default class TournamentJoinDialog {
         if (this.insufficient) {
 
             this.depositButton = el(
-                "button", "p3d-tjoin__btn p3d-tjoin__btn--confirm",
-                "DEPOSIT");
+                "button", "p3d-tjoin__btn p3d-tjoin__btn--confirm" +
+                    (this.entrySoon
+                        ? " p3d-tjoin__btn--disabled" : ""),
+                this.entrySoon ? "DEPOSIT \u00b7 SOON" : "DEPOSIT");
+            this.depositButton.disabled = this.entrySoon;
 
             this.depositButton.type = "button";
 
@@ -974,13 +1029,16 @@ export default class TournamentJoinDialog {
         this.confirmButton = el(
             "button",
             "p3d-tjoin__btn p3d-tjoin__btn--confirm" +
-                (this.submitting ? " p3d-tjoin__btn--disabled" : ""),
+                (this.submitting || this.entrySoon
+                    ? " p3d-tjoin__btn--disabled" : ""),
             this.submitting ? "JOINING…"
+                : this.entrySoon ? "JOIN · SOON"
                 : `JOIN · HOLD ${formatUsdt(this.feeUnits)}`
         );
 
         this.confirmButton.type = "button";
-        this.confirmButton.disabled = this.submitting;
+        this.confirmButton.disabled =
+            this.submitting || this.entrySoon;
 
         this.confirmButton.addEventListener("click", () => {
 
