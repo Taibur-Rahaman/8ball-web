@@ -193,7 +193,10 @@ export default class Replay3DPlayer {
         const dpr = typeof window !== "undefined" &&
             Number.isFinite(window.devicePixelRatio)
             ? window.devicePixelRatio : 1;
-        this.renderer.setPixelRatio(Math.min(dpr, 1.5));
+        // Step440B: cap 3 like the live board (Step438) - 1.5
+        // rendered the replay at half a DPR-3 phone's
+        // resolution and upscaled it blurry.
+        this.renderer.setPixelRatio(Math.min(dpr, 3));
         this.renderer.shadowMap.enabled = true;
         this.renderer.shadowMap.type = T.PCFSoftShadowMap;
         if (this.renderer.domElement) {

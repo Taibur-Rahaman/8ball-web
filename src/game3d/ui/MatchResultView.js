@@ -857,6 +857,11 @@ const CSS = `
 .px.p3d-result .p3d-result__report:empty{display:none}
 .px.p3d-result .p3d-over__card{position:relative}
 .px.p3d-result .p3d-result__skip{position:absolute;top:8px;right:12px;z-index:4;margin:0;min-height:32px;padding:0 12px}
+/* Step440B: SKIP floats over the youget head in landscape
+   (amount at top-right) - reserve its width so the payout
+   figure is never covered. Portrait head sits lower, but
+   the reserve is harmless there. */
+.px.p3d-result .p3d-result__youget-head{padding-right:64px}
 
 /* Step426B win landscape fold fit: consent line + best-shot
    sub-line are the rows Claude WinL does not carry. */

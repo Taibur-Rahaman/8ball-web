@@ -566,7 +566,12 @@ export default class LimitsView {
             const remove = this._el("button", "p3d-limits__link",
                 "Remove my limit (takes 24 hours)");
             remove.type = "button";
-            remove.addEventListener("click", () => this.submit(null));
+            // Step440D: removing a deposit limit was a
+            // single tap straight to the server - an
+            // accidental tap weakens a protection.
+            // Confirm sheet first, safe button focused.
+            remove.addEventListener("click",
+                () => this._openRemoveSheet(limit));
             card.appendChild(remove);
             this.removeButton = remove;
         }
@@ -614,6 +619,17 @@ export default class LimitsView {
                     "Not available yet");
                 b.setAttribute("data-soon",
                     "TIME CHECK " + label);
+            } else {
+                // Step440D: the one real option was an
+                // enabled button with no handler - a tap
+                // did nothing at all. Say what is set.
+                b.addEventListener("click", () => {
+                    this.message = { tone: "ok",
+                        text: "Time check is on: a " +
+                            "reminder every 30 minutes " +
+                            "between matches." };
+                    this.render();
+                });
             }
             checkThirds.appendChild(b);
         }
@@ -804,6 +820,95 @@ export default class LimitsView {
                 : { tone: "ok", text: "No change - that is already your limit." };
         this.render();
         return result;
+    }
+
+    _openRemoveSheet(limit) {
+        if (!this.element || this._sheetEl) return;
+        const el = (t, c, x) => this._el(t, c, x);
+        const sheet = el("div", "p3d-sheet p3d-limits__sheet");
+        sheet.setAttribute("role", "dialog");
+        sheet.setAttribute("aria-modal", "true");
+        sheet.setAttribute("aria-label",
+            "Remove your deposit limit?");
+        const card = el("div", "p3d-sheet__card");
+        card.append(
+            el("h3", "p3d-sheet__title",
+                "Remove your deposit limit?"),
+            el("p", "p3d-sheet__sub",
+                "Nothing changes for 24 hours. After " +
+                "that, deposits have no cap until you " +
+                "set a new limit."));
+        const rows = el("div", "p3d-sheet__rows");
+        for (const [k, v] of [
+            ["Your limit now", describeLimit(limit)],
+            ["Removal takes effect", "In 24 hours"],
+            ["Until then", "Your limit still applies"]
+        ]) {
+            const row = el("div", "p3d-sheet__row");
+            row.append(el("span", null, k),
+                el("b", null, v));
+            rows.appendChild(row);
+        }
+        card.appendChild(rows);
+        card.appendChild(el("p", "p3d-sheet__note",
+            "Keeping a limit is the safer choice. " +
+            "You can set a new one here any time."));
+        const confirm = el("button", "p3d-sheet__confirm",
+            "Remove my limit");
+        confirm.type = "button";
+        confirm.setAttribute("data-surface",
+            "limit-remove-confirm");
+        const back = el("button", "p3d-sheet__back",
+            "Keep my limit");
+        back.type = "button";
+        const returnFocus = this.doc &&
+            this.doc.activeElement &&
+            this.doc.activeElement !== this.doc.body
+            ? this.doc.activeElement : null;
+        const closeSheet = () => {
+            sheet.remove?.();
+            this._sheetEl = null;
+            if (returnFocus &&
+                    typeof returnFocus.focus ===
+                        "function") {
+                returnFocus.focus();
+            }
+        };
+        confirm.addEventListener("click", () => {
+            confirm.disabled = true;
+            sheet.remove?.();
+            this._sheetEl = null;
+            this.submit(null);
+        });
+        back.addEventListener("click", closeSheet);
+        sheet.addEventListener("keydown", (event) => {
+            if (!event) return;
+            if (event.key === "Escape" ||
+                    event.key === "Esc") {
+                event.preventDefault?.();
+                event.stopPropagation?.();
+                closeSheet();
+                return;
+            }
+            if (event.key !== "Tab") return;
+            const items = [confirm, back]
+                .filter((n) => n && !n.disabled);
+            if (!items.length) return;
+            const idx = items.indexOf(
+                this.doc && this.doc.activeElement);
+            const next = event.shiftKey
+                ? items[(idx <= 0 ? items.length : idx) - 1]
+                : items[(idx + 1) % items.length];
+            event.preventDefault?.();
+            next?.focus?.();
+        });
+        card.append(confirm, back);
+        sheet.appendChild(card);
+        this.element.appendChild(sheet);
+        this._sheetEl = sheet;
+        if (typeof back.focus === "function") {
+            back.focus();
+        }
     }
 
     _openBreakSheet() {

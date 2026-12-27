@@ -1595,7 +1595,9 @@ export default class LeaderboardView {
         titles.append(title,
             el("span", "t sm m",
                 "Points are the rating you gained this week."));
-        left.append(protoIcon(this.doc, "trophy", 3.4), titles);
+        // Step440C cycle11: 3.4em trophy dwarfed the design
+        // (~22px) and stretched the week card.
+        left.append(protoIcon(this.doc, "trophy", 1.7), titles);
         // Step353 batch3: week card compaction - the reset
         // moment was printed three times (title / RESETS IN /
         // Monday line) at ~2x design height, pushing every

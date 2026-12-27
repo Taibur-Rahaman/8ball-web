@@ -125,7 +125,7 @@ const CSS = `
         calc(100% - 9px) 100%, 0 100%, 0 9px);
     background: linear-gradient(180deg, #E2FF93, #C6FF5A 34%,
         #9BE22D 84%, #78B81C 84%, #3B5F0C);
-    color: #0B0F05; padding-bottom: 6px;
+    color: #0B0F05; padding: 0 28px 6px; min-width: 148px;
     font: 800 19px/1 "Barlow Condensed", sans-serif;
     letter-spacing: 0.05em; text-transform: uppercase; cursor: pointer;
 }
@@ -221,6 +221,17 @@ export default class SpectatorResultView {
             }
         });
 
+        // Step440B: modal trap - BACK is the only control, so
+        // Tab/Shift+Tab stay on it instead of walking the HUD
+        // (LEAVE/power/spin/SHOOT) behind the scrim.
+        this.element.addEventListener?.("keydown", (event) => {
+            if (!this.visible || !event || event.key !== "Tab") {
+                return;
+            }
+            event.preventDefault?.();
+            this.backButton.focus?.();
+        });
+
         card.append(this.eyebrowEl, this.titleEl, this.seatsEl,
             this.noteEl, this.backButton);
         this.element.appendChild(card);
@@ -306,8 +317,13 @@ export default class SpectatorResultView {
                 : "BACK";
 
         this.visible = true;
+        // Step440B: p3d-scrim--show is what restores opacity +
+        // pointer-events (overlayPrimitive); without it the
+        // card rendered invisible and unclickable.
         this.element.className =
-            "px p3d-scrim p3d-watchresult p3d-watchresult--show";
+            "px p3d-scrim p3d-scrim--show p3d-watchresult " +
+            "p3d-watchresult--show";
+        try { this.backButton.focus?.(); } catch { /* stub */ }
 
         return true;
 

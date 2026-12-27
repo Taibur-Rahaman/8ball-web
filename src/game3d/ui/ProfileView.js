@@ -515,6 +515,10 @@ const CSS = `
  padding:10px 12px;box-sizing:border-box}
 .px .p3d-profile__action img,.px .p3d-profile__action-gear{grid-row:1/3;align-self:center}
 .px .p3d-profile__action-gear{width:24px;height:24px}
+/* Step440C cycle11: design line-icon fallback when a tile
+   brand slot has no art - empty icon column was a FAIL. */
+.px .p3d-profile__action-fallback{grid-row:1/3;align-self:center;width:24px;height:24px;color:#eef1e8;display:inline-flex}
+.px .p3d-profile__action-fallback svg{width:24px;height:24px}
 /* Step426C: pin words to column 2 so a hidden/broken
    tile icon cannot collapse label+sub onto one row. */
 .px .p3d-profile__action .h{grid-column:2;font-size:15.5px;
@@ -2086,6 +2090,49 @@ export default class ProfileView {
             // renders the shared outline gear below, not
             // the robot-practice-cpu picture.
         };
+        // Step440C cycle11: Claude FinalProfile line icons,
+        // shown only when the brand slot art is absent.
+        // Built with createElementNS - this view never
+        // writes markup strings (F4 pin).
+        const TILE_FALLBACK_PATHS = {
+            affiliate: [["circle", {cx:9, cy:8, r:3.2}],
+                ["path", {d:"M3.5 19c.6-3 2.8-4.5 5.5-4.5" +
+                    "S13.9 16 14.5 19M16 5.5a3.2 3.2 0 0 1 " +
+                    "0 5.6M17.5 14.7c1.7.5 2.7 1.9 3 4.3"}]],
+            shop: [["path", {d:"M4 20L17 7M14 4l6 6" +
+                "M17 4l3 3M4 17l3 3"}]],
+            wallet: [["rect", {x:3, y:6, width:18,
+                    height:13, rx:2.5}],
+                ["path", {d:"M3 10h18M16.5 15h.01"}]],
+            "fair-play": [["path", {d:"M12 3l7 2.5V12c0 " +
+                    "4.6-3 7.4-7 9-4-1.6-7-4.4-7-9V5.5z"}],
+                ["path", {d:"M9 12l2 2 4-4.5"}]],
+            limits: [["circle", {cx:12, cy:13, r:7.5}],
+                ["path", {d:"M12 9.5V13l2.5 1.5" +
+                    "M9.5 2.8h5"}]]
+        };
+        const tileFallbackIcon = (id) => {
+            const ns = "http://www.w3.org/2000/svg";
+            if (!this.doc?.createElementNS) return null;
+            const svg = this.doc.createElementNS(ns, "svg");
+            svg.setAttribute("viewBox", "0 0 24 24");
+            svg.setAttribute("fill", "none");
+            svg.setAttribute("stroke", "currentColor");
+            svg.setAttribute("stroke-width", "1.8");
+            svg.setAttribute("stroke-linecap", "round");
+            svg.setAttribute("stroke-linejoin", "round");
+            svg.setAttribute("aria-hidden", "true");
+            for (const [tag, attrs] of
+                    TILE_FALLBACK_PATHS[id] || []) {
+                const node =
+                    this.doc.createElementNS(ns, tag);
+                for (const [k, v] of Object.entries(attrs)) {
+                    node.setAttribute(k, String(v));
+                }
+                svg.appendChild(node);
+            }
+            return svg;
+        };
         for (const [id, label, sub] of [
             ["affiliate", "INVITE", "Share link"],
             ["shop", "CUES", "Collection"],
@@ -2119,6 +2166,22 @@ export default class ProfileView {
                     tile.appendChild(gear);
                 }
             }
+            // Fallback always rendered; a loaded brand img
+            // hides it, a failed/absent one leaves the design
+            // line icon (guard hides broken imgs -> empty col).
+            let tileFallback = null;
+            if (id !== "settings" && this.doc) {
+                tileFallback = this.doc.createElement("span");
+                tileFallback.className =
+                    "p3d-profile__action-fallback";
+                tileFallback.setAttribute?.("aria-hidden",
+                    "true");
+                tileFallback.setAttribute?.(
+                    "data-tile-fallback", id);
+                const fbIcon = tileFallbackIcon(id);
+                if (fbIcon) tileFallback.appendChild(fbIcon);
+                tile.appendChild(tileFallback);
+            }
             if (tileUrl && this.doc) {
                 const img = this.doc.createElement("img");
                 img.src = tileUrl;
@@ -2127,6 +2190,20 @@ export default class ProfileView {
                 img.setAttribute?.("decoding", "async");
                 img.setAttribute?.("data-brand-slot", tileSlot);
                 guardBrandImage(img, tileSlot, this.doc);
+                img.addEventListener?.("load", () => {
+                    if (tileFallback?.style) {
+                        tileFallback.style.display = "none";
+                    }
+                });
+                if (img.complete && img.naturalWidth > 0 &&
+                        tileFallback?.style) {
+                    tileFallback.style.display = "none";
+                }
+                img.addEventListener?.("error", () => {
+                    if (tileFallback?.style) {
+                        tileFallback.style.display = "";
+                    }
+                });
                 img.style.width = "42px";
                 img.style.height = "42px";
                 img.style.objectFit = "contain";

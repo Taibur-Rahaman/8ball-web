@@ -571,7 +571,9 @@ export class ProtoVenues {
                 const img = el("img", "p3d-vcard__img");
                 img.src = imgUrl; img.alt = "";
                 img.setAttribute("aria-hidden", "true");
-                img.setAttribute("loading", i < 5 ? "eager" : "lazy");
+                // Step440A: landscape shows 8 cards (2 rows) in frame;
+                // lazy row 2 painted black. Eager the first 8.
+                img.setAttribute("loading", i < 8 ? "eager" : "lazy");
                 img.setAttribute("decoding", "async");
                 if (img.dataset) {
                     img.dataset.brandSlot = effectiveSlot;

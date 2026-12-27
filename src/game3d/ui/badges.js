@@ -124,7 +124,10 @@ function badgeSvg(resolved) {
           `height="12" rx="6" fill="#101418" ` +
           `stroke="${trim}" stroke-width="1.4"/>` +
           `<text x="32" y="56.5" text-anchor="middle" ` +
-          `font-family="system-ui,sans-serif" font-weight="900" ` +
+          // Step440D: numbers straight Barlow Condensed
+          // 800, never 900/system-ui (font rule).
+          `font-family="'Barlow Condensed',sans-serif" ` +
+          `font-weight="800" ` +
           `font-size="9.5" fill="${trim}">${resolved.milestone}</text>`
         : "";
     return `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">` +

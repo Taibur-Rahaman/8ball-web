@@ -25,7 +25,7 @@ function duelArt() {
         '<circle cx="98" cy="32" r="10" fill="#f6f2e6"/>' +
         '<text x="98" y="37.5" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="800" font-size="15" fill="#111">8</text>' +
         '<ellipse cx="89" cy="20" rx="7" ry="3.6" fill="#fff" opacity="0.35" transform="rotate(-30 89 20)"/>' +
-        '<text x="66" y="38" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="900" font-style="italic" font-size="15" fill="currentColor">VS</text>' +
+        '<text x="66" y="38" text-anchor="middle" font-family="Barlow Condensed,sans-serif" font-weight="800" font-style="italic" font-size="15" fill="currentColor">VS</text>' +
         "</svg>";
 
 }

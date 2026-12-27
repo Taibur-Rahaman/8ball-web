@@ -414,8 +414,11 @@ const CSS = `
 .px.p3d-friends .p3d-friends__split-usdt{background:rgba(247,210,80,.1);
  border:1px solid rgba(247,210,80,.45);color:var(--go)}
 .px.p3d-friends .p3d-friends__quiet{display:flex;gap:14px;margin:0 0 8px 48px}
+/* Step440C cycle11: MESSAGE/REMOVE were 22px-tall text
+   links (REMOVE is destructive) - real tap targets now. */
 .px.p3d-friends .p3d-friends__quiet button{background:none;border:0;cursor:pointer;
- color:var(--mu);font-size:12px;text-decoration:underline;padding:4px 0}
+ color:var(--mu);font-size:12px;text-decoration:underline;padding:10px 6px;
+ min-height:36px}
 .px.p3d-friends .p3d-friends__cols{display:flex;flex-direction:column;gap:12px}
 .px.p3d-friends .p3d-friends__col{display:flex;flex-direction:column;gap:8px;min-width:0}
 @media (orientation:landscape) and (max-height:560px){

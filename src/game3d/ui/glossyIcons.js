@@ -55,7 +55,7 @@ const ICONS = Object.freeze({
             `<circle cx="44" cy="34.5" r="2.6" fill="#7a5410"/>` +
             `<circle cx="24" cy="27" r="4.5" fill="#ffe9a8"/>` +
             `<text x="24" y="30.5" text-anchor="middle" ` +
-            `font-family="system-ui,sans-serif" font-weight="900" ` +
+            `font-family="Barlow Condensed,sans-serif" font-weight="800" ` +
             `font-size="8" fill="#7a5410">$</text>`
     }),
     bell: Object.freeze({
@@ -93,7 +93,7 @@ const ICONS = Object.freeze({
             `<circle cx="32" cy="29" r="8.5" fill="#1a1026"/>` +
             `<circle cx="32" cy="29" r="4.6" fill="${W}"/>` +
             `<text x="32" y="32.6" text-anchor="middle" ` +
-            `font-family="system-ui,sans-serif" font-weight="900" ` +
+            `font-family="Barlow Condensed,sans-serif" font-weight="800" ` +
             `font-size="8" fill="#1a1026">8</text>` +
             `<ellipse cx="28" cy="24" rx="3" ry="1.8" fill="${W}" ` +
             `opacity="0.65" transform="rotate(-30 28 24)"/>`

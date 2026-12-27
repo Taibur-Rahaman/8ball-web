@@ -74,7 +74,21 @@ function isFormField(target) {
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
         return true;
     }
-    return target.isContentEditable === true;
+    if (target.isContentEditable === true) { return true; }
+    // Step440E: tapping a <label> focuses its field and raises
+    // the keyboard exactly like tapping the field itself, so it
+    // must not arm fullscreen either (label text / wrapper).
+    try {
+        const label = tag === "LABEL" ? target
+            : (typeof target.closest === "function"
+                ? target.closest("label") : null);
+        if (label && (label.htmlFor ||
+                (typeof label.querySelector === "function" &&
+                 label.querySelector("input, textarea, select")))) {
+            return true;
+        }
+    } catch { /* fall through */ }
+    return false;
 }
 
 /**
@@ -149,10 +163,23 @@ export function armFirstTapFullscreen(options = {}) {
 
     let armed = true;
     let wasFullscreen = Boolean(fullscreenElement(doc));
+    let lastTouchAttemptAt = 0;
 
     async function onTap(event) {
         if (!armed || fullscreenElement(doc)) { return; }
         if (event && isFormField(event.target)) { return; }
+        // Step440E: one physical tap fires touchend AND click.
+        // If the touchend request was refused we re-arm, and the
+        // trailing click of the SAME tap then requested again
+        // (4 attempts per tap with the options retry). Swallow a
+        // click that lands right after a touch attempt; a real
+        // next tap is later than this window.
+        const now = Date.now();
+        if (event && event.type === "click" &&
+                now - lastTouchAttemptAt < 700) { return; }
+        if (event && event.type === "touchend") {
+            lastTouchAttemptAt = now;
+        }
         armed = false;
         const ok = await requestAppFullscreen(win, doc, nav);
         if (!ok) {
@@ -165,23 +192,39 @@ export function armFirstTapFullscreen(options = {}) {
     function onChange() {
         const now = Boolean(fullscreenElement(doc));
         if (now && !wasFullscreen) {
-            if (typeof options.onEnter === "function") { options.onEnter(); }
-            const orientation = typeof options.lockOrientation === "function"
-                ? options.lockOrientation() : null;
-            if (orientation && nav && nav.screen && nav.screen.orientation &&
-                typeof nav.screen.orientation.lock === "function") {
-                // Android takes the lock in fullscreen; refusal
-                // (iOS, policy) is swallowed - forced render
-                // presentation already carries the choice.
-                Promise.resolve(
-                    nav.screen.orientation.lock(orientation)).catch(() => {});
-            }
+            // Step440E: a throwing onEnter / lockOrientation /
+            // sync-throwing orientation.lock must not escape
+            // onChange - it left wasFullscreen stale, so a later
+            // deliberate exit never fired onExit and the next tap
+            // re-entered against the player's choice.
+            try {
+                if (typeof options.onEnter === "function") {
+                    options.onEnter();
+                }
+                const orientation =
+                    typeof options.lockOrientation === "function"
+                        ? options.lockOrientation() : null;
+                if (orientation && nav && nav.screen &&
+                    nav.screen.orientation &&
+                    typeof nav.screen.orientation.lock === "function") {
+                    // Android takes the lock in fullscreen; refusal
+                    // (iOS, policy) is swallowed - forced render
+                    // presentation already carries the choice.
+                    Promise.resolve(
+                        nav.screen.orientation.lock(orientation))
+                        .catch(() => {});
+                }
+            } catch { /* fullscreen state still tracked below */ }
         }
         if (!now && wasFullscreen) {
             // Deliberate exit: respect it. Only rearm() (match
             // entry) asks again, on the player's next tap.
             armed = false;
-            if (typeof options.onExit === "function") { options.onExit(); }
+            try {
+                if (typeof options.onExit === "function") {
+                    options.onExit();
+                }
+            } catch { /* state still tracked below */ }
         }
         wasFullscreen = now;
     }

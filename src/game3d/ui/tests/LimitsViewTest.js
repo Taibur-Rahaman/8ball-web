@@ -235,7 +235,17 @@ section("B. lowering, raising, keeping, removing");
     check("B9 a shorter period waits, even for less",
         view.saveNoteEl.textContent === "APPLIES IN 24 HOURS");
 
+    // Step440D: remove opens a confirm sheet first;
+    // nothing is sent until Remove my limit is tapped.
     view.removeButton.click();
+    await new Promise((r) => setTimeout(r, 0));
+    check("B10a remove tap alone sends nothing",
+        JSON.stringify(client.sent.at(-1)) !==
+            JSON.stringify(["remove"]) &&
+        one(view.element, "p3d-limits__sheet") !== null);
+    byToken(view.element, "p3d-sheet__confirm")
+        .find((n) => n.getAttribute("data-surface") ===
+            "limit-remove-confirm").click();
     await new Promise((r) => setTimeout(r, 0));
 
     check("B10 removing waits too, and the link goes once it is pending",

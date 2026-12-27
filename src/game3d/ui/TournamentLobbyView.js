@@ -601,6 +601,53 @@ const CSS = `
 .px.b328-ko .pbd>.b328-ko__intro{white-space:normal!important;overflow:visible!important;
  text-overflow:clip!important;height:auto;flex:none;line-height:1.35}
 
+/* Step440A cycle11 batch A (FinalKnockoutsP/L): carousel
+   arrows+progress sit between art and ENTRY panel (was
+   after JOIN, under the tab bar P / offscreen L); peek
+   shows next venue art, not a bare text spine; L JOIN
+   ends above the tab bar; P art trimmed so nav+JOIN fit. */
+.px.b328-ko .b328-ko__peek{position:relative;padding:0}
+.px.b328-ko .b328-ko__peek img{position:absolute;inset:0;
+ width:100%;height:100%;object-fit:cover;display:block}
+.px.b328-ko .b328-ko__peek span{position:relative;z-index:1;
+ display:block;height:100%;padding:10px 0;
+ background:linear-gradient(90deg,transparent,rgba(7,10,7,.72));
+ text-shadow:0 1px 6px rgba(0,0,0,.9)}
+.px.b328-ko .b328-ko__nav{padding:2px 0}
+.px.b328-ko .b328-ko__arrow{width:40px;height:40px}
+@media (orientation:portrait){
+ .px.b328-ko .b328-ko__art{height:220px}
+ .px.b328-ko .b328-ko__intro{font-size:11.5px;line-height:1.35}
+ .px.b328-ko .p3d-tour__card--featured .p3d-tour__actions .p3d-tour__join{min-height:52px}}
+ .px.b328-ko .b328-ko__arrow{display:grid;place-items:center;padding:0}
+ .px.b328-ko .b328-ko__dots{flex:1}
+ .px.b328-ko .b328-ko__dots i{flex:1}
+ .px.b328-ko .p3d-tour__card--featured .p3d-tour__actions{flex-wrap:wrap}
+ .px.b328-ko .b328-ko__refund{flex:1 1 100%;text-align:center;
+  font:600 11.5px var(--fb);color:var(--mu);padding-top:2px}
+@media (orientation:landscape) and (max-height:560px){
+ .px.b328-ko .b328-ko__tabs,.px.b328-ko .b328-ko__intro{width:min(430px,100%)}
+ .px.b328-ko .pbd>.b328-ko__intro{font-size:10.5px;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
+ .px.b328-ko .p3d-tour__card--featured{display:block}
+ .px.b328-ko .b328-ko__art{float:left;width:252px;height:190px;min-height:190px}
+ .px.b328-ko .b328-ko__nav{float:left;clear:left;width:252px;padding:4px 0 0;box-sizing:border-box}
+ .px.b328-ko .b328-ko__arrow{width:36px;height:36px}
+ .px.b328-ko .p3d-tour__card--featured .p3d-tour__meta,
+ .px.b328-ko .b328-ko__seated,.px.b328-ko .b328-ko__seatedline,
+ .px.b328-ko .p3d-tour__card--featured .p3d-tour__actions{width:min(430px,calc(100% - 266px));margin-left:auto;box-sizing:border-box}
+ .px.b328-ko .p3d-tour__card--featured .p3d-tour__meta{margin-top:88px;padding-top:6px;row-gap:0}
+ .px.b328-ko .b328-ko__seated{width:min(400px,calc(100% - 296px));margin-right:15px}
+ .px.b328-ko .b328-ko__seatedline{padding:2px 15px;font-size:11px}
+ .px.b328-ko .b328-ko__refund{font-size:11px}
+ .px.b328-ko .p3d-tour__card--featured .p3d-tour__value{font-size:18px}
+ .px.b328-ko .p3d-tour__card--featured .p3d-tour__actions{position:static;padding:2px 15px 5px}
+ .px.b328-ko .b328-ko__artsub{font-size:11.5px;white-space:nowrap}
+ .px.b328-ko .b328-ko__winnersub{font-size:10.5px}
+ .px.b328-ko .p3d-tour__card--featured .p3d-tour__meta .p3d-tour__cell:nth-child(3){flex-direction:row;align-items:center;margin-top:2px}
+ .px.b328-ko .p3d-tour__card--featured .p3d-tour__meta .p3d-tour__cell:nth-child(3) .p3d-tour__value{font-size:15px;line-height:1}
+ .px.b328-ko .b328-ko__seated{margin-top:2px}
+ .px.b328-ko .b328-ko__seatedline{padding-top:1px;padding-bottom:1px}
+ .px.b328-ko .p3d-tour__card--featured .p3d-tour__actions .p3d-tour__join{min-height:40px}}
 `;
 
 function ensureStyle(doc) {
@@ -1118,12 +1165,12 @@ export default class TournamentLobbyView {
             const rounds = Math.log2(this._koSize);
             const multiple = modeWinnerMultiple(this._koSize)
                 .replace("\u00d7", "");
+            // Step440A: design intro is the pot line only;
+            // the refund line sits under JOIN (featured card).
             this.koIntroEl.textContent =
                 `Win ${rounds} rounds and take the pot: ` +
                 `${multiple} times the entry, after the ` +
-                `${platformFeePercentText()} fee. ` +
-                "Leave before it starts and your whole " +
-                "entry comes back.";
+                `${platformFeePercentText()} fee.`;
         }
 
         if (this.state === "loading") {
@@ -1170,12 +1217,29 @@ export default class TournamentLobbyView {
             // tabs). Prize pool stays the server figure -
             // no winner-gets is invented.
             const row = el("div", "b328-ko__carrow");
-            row.appendChild(this._buildCard(featured, true));
+            // Step440A: nav inside the featured card,
+            // between art and ENTRY panel (design order).
+            row.appendChild(this._buildCard(featured, true,
+                inSize.length > 1
+                    ? this._koNav(inSize.length) : null));
             if (inSize.length > 1) {
                 const next = inSize[
                     (this._koIndex + 1) % inSize.length];
-                const peek = el("button", "b328-ko__peek",
-                    next.name || "Knockout");
+                const peek = el("button", "b328-ko__peek");
+                const peekSlot = venueSlotForName(next.name);
+                const peekUrl = slotUrl(peekSlot);
+                if (peekUrl) {
+                    const peekImg = el("img", "b328-ko__peekimg");
+                    peekImg.alt = "";
+                    peekImg.setAttribute?.("aria-hidden", "true");
+                    peekImg.setAttribute?.(
+                        "data-brand-slot", peekSlot);
+                    peekImg.src = peekUrl;
+                    guardBrandImage(peekImg, peekSlot, this.doc);
+                    peek.appendChild(peekImg);
+                }
+                peek.appendChild(el("span", null,
+                    next.name || "Knockout"));
                 peek.type = "button";
                 peek.setAttribute?.("aria-label",
                     `Next: ${next.name || "knockout"}`);
@@ -1187,10 +1251,6 @@ export default class TournamentLobbyView {
                 row.appendChild(peek);
             }
             this.featuredEl.appendChild(row);
-            if (inSize.length > 1) {
-                this.featuredEl.appendChild(
-                    this._koNav(inSize.length));
-            }
         } else {
             this.featuredEl.appendChild(this._emptyCard());
         }
@@ -1340,7 +1400,7 @@ export default class TournamentLobbyView {
 
     }
 
-    _buildCard(tournament, featured = false) {
+    _buildCard(tournament, featured = false, nav = null) {
 
         const el = (t, c, x) => this._el(t, c, x);
 
@@ -1386,6 +1446,7 @@ export default class TournamentLobbyView {
             }
             art.appendChild(artName);
             card.appendChild(art);
+            if (nav) card.appendChild(nav);
         }
 
         if (!featured) card.appendChild(el(
@@ -1556,6 +1617,11 @@ export default class TournamentLobbyView {
         }
 
         actions.appendChild(joinButton);
+        if (featured) {
+            actions.appendChild(el("div", "b328-ko__refund",
+                "Leave before it starts and your whole " +
+                "entry comes back."));
+        }
 
         if (!featured) {
         const viewButton = el("button", "b s q p3d-btn", "VIEW");
