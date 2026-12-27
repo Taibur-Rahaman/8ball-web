@@ -293,6 +293,11 @@ export default class ShootButton {
             this.root.setAttribute("aria-label", next
                 ? `${next} before shooting`
                 : "Shoot with the current power");
+            // Step435B: blocked SHOOT stays focusable so
+            // the reason can be read, but nothing said it
+            // was disabled.
+            this.root.setAttribute("aria-disabled",
+                next ? "true" : "false");
         }
 
     }

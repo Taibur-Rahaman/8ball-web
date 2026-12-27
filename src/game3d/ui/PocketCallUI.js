@@ -630,10 +630,61 @@ export default class PocketCallUI {
             marker.addEventListener("pointerdown", handler);
 
             const keyHandler = (event) => {
-                if (event && (event.key === "Enter" ||
-                    event.key === " " || event.key === "Spacebar")) {
+                if (!event) return;
+                if (event.key === "Enter" ||
+                    event.key === " " || event.key === "Spacebar") {
                     this._onPick(event, index);
+                    return;
                 }
+                // Step435B: arrows/Home/End did nothing and
+                // Tab order is the scrambled DOM order
+                // (bottom pockets first), so keyboard pocket
+                // choice had no spatial path. Arrows move
+                // focus to the nearest ring that way on
+                // screen; Home/End to first/last ring.
+                const dirs = { ArrowLeft: [-1, 0],
+                    ArrowRight: [1, 0], ArrowUp: [0, -1],
+                    ArrowDown: [0, 1] };
+                if (!dirs[event.key] && event.key !== "Home" &&
+                    event.key !== "End") return;
+                event.preventDefault?.();
+                event.stopPropagation?.();
+                const live = (this.markers || []).filter(
+                    (m) => m && m.tabIndex === 0);
+                if (!live.length) return;
+                const centre = (m) => {
+                    const r = m.getBoundingClientRect?.();
+                    return r ? { x: r.left + r.width / 2,
+                        y: r.top + r.height / 2 } : null;
+                };
+                if (event.key === "Home" || event.key === "End") {
+                    const sorted = [...live].sort((a, b) => {
+                        const ca = centre(a), cb = centre(b);
+                        if (!ca || !cb) return 0;
+                        return (ca.y - cb.y) || (ca.x - cb.x);
+                    });
+                    (event.key === "Home" ? sorted[0]
+                        : sorted[sorted.length - 1])?.focus?.();
+                    return;
+                }
+                const from = centre(marker);
+                if (!from) return;
+                const [dx, dy] = dirs[event.key];
+                let best = null, bestScore = Infinity;
+                for (const m of live) {
+                    if (m === marker) continue;
+                    const c = centre(m);
+                    if (!c) continue;
+                    const vx = c.x - from.x, vy = c.y - from.y;
+                    const along = vx * dx + vy * dy;
+                    if (along <= 4) continue;
+                    const score = along +
+                        Math.abs(vx * dy - vy * dx) * 2;
+                    if (score < bestScore) {
+                        bestScore = score; best = m;
+                    }
+                }
+                best?.focus?.();
             };
 
             marker.addEventListener("keydown", keyHandler);

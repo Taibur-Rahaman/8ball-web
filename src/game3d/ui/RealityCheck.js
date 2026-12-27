@@ -242,10 +242,33 @@ export default class RealityCheck {
 
         // Step434E: aria-modal dialog - Escape is KEEP
         // PLAYING (dismiss, full interval), never LOG OUT.
+        // Step435E cycle9: aria-modal must also hold Tab -
+        // focus escaped to the page behind (probe3 trap:
+        // KEEP -> LOG OUT -> limits -> BODY). Trap Tab
+        // inside the card and return focus on close.
+        this._returnFocus = this.doc.activeElement || null;
         overlay.addEventListener("keydown", (event) => {
-            if (event && event.key === "Escape") {
+            if (!event) return;
+            if (event.key === "Escape") {
                 event.preventDefault?.();
                 this.dismiss();
+                return;
+            }
+            if (event.key !== "Tab") return;
+            const items = [keep, leave,
+                ...card.querySelectorAll?.(
+                    ".p3d-reality__limits") || []]
+                .filter((n) => n && !n.disabled);
+            if (!items.length) return;
+            const first = items[0];
+            const last = items[items.length - 1];
+            const active = this.doc.activeElement;
+            if (event.shiftKey && active === first) {
+                event.preventDefault?.(); last.focus?.();
+            } else if (!event.shiftKey && active === last) {
+                event.preventDefault?.(); first.focus?.();
+            } else if (!items.includes(active)) {
+                event.preventDefault?.(); first.focus?.();
             }
         });
         overlay.appendChild(card);
@@ -303,5 +326,11 @@ export default class RealityCheck {
             this.element.parentNode.removeChild(this.element);
         }
         this.element = null;
+        const back = this._returnFocus;
+        this._returnFocus = null;
+        if (back && typeof back.focus === "function" &&
+            back !== this.doc?.body) {
+            try { back.focus(); } catch { /* gone */ }
+        }
     }
 }

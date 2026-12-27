@@ -942,6 +942,25 @@ export default class ClubsView {
             "b l p3d-btn", "CREATE CLUB");
         create.type = "button";
         create.addEventListener("click", () => {
+            // Step435C cycle9: validate BEFORE closing -
+            // an empty name used to hide the popup and
+            // leave the refusal behind it; already in a
+            // club the create can only be refused
+            // (ALREADY_IN_CLUB), so it stays open with
+            // the leave-first note instead of firing.
+            if (this.myClub) {
+                this.createNote.textContent =
+                    "One club per player - leave " +
+                    `${this.myClub.name || "your club"} ` +
+                    "first, then start your own.";
+                return;
+            }
+            if (!(this.createInput.value || "").trim()) {
+                this.createNote.textContent =
+                    "Give the club a name first.";
+                this.createInput.focus?.();
+                return;
+            }
             this._hidePopup(this.createPop);
             this._createClub();
         });
@@ -2508,6 +2527,9 @@ export default class ClubsView {
             openCreate.addEventListener("click", () => {
                 this.createNote.textContent =
                     "One club per player. You become its Leader.";
+                if (this.createButton) {
+                    this.createButton.disabled = false;
+                }
                 this._showPopup(this.createPop);
             });
             top.appendChild(openCreate);
@@ -2591,6 +2613,12 @@ export default class ClubsView {
                     `${this.myClub.name || "your club"} first, ` +
                     "then start your own."
                 : "One club per player. You become its Leader.";
+            // Step435C cycle9: already in a club, CREATE
+            // CLUB is honestly disabled (leave first),
+            // not a bright button the server refuses.
+            if (this.createButton) {
+                this.createButton.disabled = Boolean(this.myClub);
+            }
             this._showPopup(this.createPop);
         });
         side.appendChild(startOwn);

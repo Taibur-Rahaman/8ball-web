@@ -422,6 +422,7 @@ export default class AimPowerUI {
 
         this.root.classList.toggle(
             "p3d-power--interactive", enabled);
+        this._applyTabbable();
 
     }
 
@@ -500,7 +501,23 @@ export default class AimPowerUI {
             this.root.classList.toggle(
                 "p3d-power--disabled", !this.enabled);
         }
+        this._applyTabbable();
 
+    }
+
+    // Step435B: non-interactive / disabled / hidden power
+    // stayed tabIndex 0 - an invisible, inert slider stop
+    // in the board tab order (probe). Tabbable only while
+    // visible + interactive + enabled, like SHOOT.
+    _applyTabbable() {
+        if (!this.available || !this.root) return;
+        const live = this._visible !== false &&
+            this.interactive && this.enabled;
+        this.root.tabIndex = live ? 0 : -1;
+        this.root.setAttribute?.("aria-disabled",
+            live ? "false" : "true");
+        this.root.setAttribute?.("aria-hidden",
+            this._visible === false ? "true" : "false");
     }
 
     _onDown(event) {
@@ -703,8 +720,10 @@ export default class AimPowerUI {
             return;
         }
 
+        this._visible = Boolean(visible);
         this.root.classList.toggle("p3d-hidden", !visible);
         this.label.classList.toggle("p3d-hidden", !visible);
+        this._applyTabbable();
 
     }
 

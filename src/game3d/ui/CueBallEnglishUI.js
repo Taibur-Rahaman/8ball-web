@@ -512,7 +512,9 @@ export default class CueBallEnglishUI {
             return;
         }
 
+        this._visible = Boolean(visible);
         this.root.classList.toggle("p3d-hidden", !visible);
+        this._applyInteractive();
 
     }
 
@@ -599,6 +601,11 @@ export default class CueBallEnglishUI {
             event.preventDefault?.();
             const [dx, dy] = moves[key];
             this.setPreset(this.x + dx, this.y + dy);
+        } else if (key === "Home" || key === "0") {
+            // Step435B: no keyboard way back to centre-ball
+            // short of arrowing home; Home/0 centre it.
+            event.preventDefault?.();
+            this.setPreset(0, 0);
         } else if (key === "Escape" && this.root.classList.contains(
             "p3d-english--presets-open")) {
             event.preventDefault?.();
@@ -656,6 +663,15 @@ export default class CueBallEnglishUI {
 
         this.root.classList.toggle(
             "p3d-english--disabled", !this.enabled);
+
+        // Step435B: hidden/disabled spin stayed tabbable
+        // (same inert-stop defect as power).
+        const live = this._visible !== false && this._usable;
+        this.root.tabIndex = live ? 0 : -1;
+        this.root.setAttribute?.("aria-disabled",
+            live ? "false" : "true");
+        this.root.setAttribute?.("aria-hidden",
+            this._visible === false ? "true" : "false");
 
     }
 
@@ -761,6 +777,19 @@ export default class CueBallEnglishUI {
 
         this.tip.style.transform =
             `translate(${px}px, ${py}px)`;
+
+        // Step435B: arrows changed spin silently - the
+        // label never named the offset. Name it in words
+        // so the focused control announces its value.
+        const pct = (v) => `${Math.round(Math.abs(v) * 100)}%`;
+        const parts = [];
+        if (this.y > 0.01) parts.push(`follow ${pct(this.y)}`);
+        if (this.y < -0.01) parts.push(`draw ${pct(this.y)}`);
+        if (this.x < -0.01) parts.push(`left ${pct(this.x)}`);
+        if (this.x > 0.01) parts.push(`right ${pct(this.x)}`);
+        this.root.setAttribute?.("aria-label",
+            "Cue ball spin: " +
+            (parts.length ? parts.join(", ") : "centre"));
 
     }
 

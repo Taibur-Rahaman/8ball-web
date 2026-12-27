@@ -262,6 +262,16 @@ const CSS = `
    here is rounded 16px - unclip buttons to match. */
 .px.p3d-admin .b{clip-path:none;border-radius:14px}
 .px.p3d-admin .b::before{clip-path:none;border-radius:13px}
+/* Step435E cycle9: portrait BACK inherited the proto
+   .b scale (103x64, 25.6px) beside a 28px title - twice
+   the landscape pill and every other page's back.
+   Same pill both orientations; slider landscape target
+   24px -> 36px (SAVE still clears the dock). */
+.px.p3d-admin .p3d-admin__back{min-height:44px;
+ padding:0 16px;font-size:16px;flex:none}
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-admin .p3d-admin__slider{min-height:36px;height:36px}
+}
 `;
 
 const STYLE_ID = "pool3d-admin-style";
@@ -406,7 +416,7 @@ export default class ProtoAdminView {
         const head = el("div", "r");
         head.appendChild(el("div", "p3d-admin__title", "Admin"));
         if (typeof this.onBack === "function") {
-            const back = el("button", "b q", "Back");
+            const back = el("button", "b q p3d-admin__back", "Back");
             back.type = "button";
             back.addEventListener("click", () => this.onBack());
             head.appendChild(back);

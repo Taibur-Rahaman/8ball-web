@@ -275,6 +275,16 @@ export class BallInHandOverlay {
             got.addEventListener("click", () => {
                 markTipSeen(this.storage);
                 this.tipEl.style.display = "none";
+                // Step435B: hiding the focused GOT IT
+                // dropped keyboard focus to BODY; hand it
+                // to PLACE CUE BALL, the next action.
+                try {
+                    if (this.doc?.activeElement === got ||
+                        !this.doc?.activeElement ||
+                        this.doc.activeElement === this.doc.body) {
+                        this.placeButton?.focus?.();
+                    }
+                } catch { /* stub */ }
             });
             this.gotButton = got;
             this.tipEl.append(kicker, words, got);

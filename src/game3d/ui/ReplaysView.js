@@ -2241,6 +2241,11 @@ export default class ReplaysView {
                 marker.type = "button";
                 marker.setAttribute?.("aria-label",
                     `Shot ${i + 1}`);
+                // Step435B: current marker was colour-only.
+                if (i === this.currentShot) {
+                    marker.setAttribute?.("aria-current",
+                        "true");
+                }
                 if (marker.style) {
                     marker.style.left = shots.length > 1
                         ? (i / (shots.length - 1)) * 100 + "%"

@@ -51,6 +51,13 @@ main{padding:22px 26px;min-width:0}
 /* Step434E: 77-slot filter placeholder was clipped at
    224px in portrait/landscape - give it room to read. */
 .head .tools{flex:1;justify-content:flex-end}.head .tools #brandQ{width:min(340px,100%);min-height:40px}
+/* Step435E cycle9 (Branding 77 slots + 6 colours):
+   UPLOAD/RESET/DEFAULT/SAVE were 27-30px targets and
+   keyboard focus was UA-default/none. 40px minimums +
+   one visible focus ring for buttons and fields. */
+.btn.sm{min-height:40px}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--lime2);outline-offset:2px}
+input:focus,select:focus{border-color:var(--lime3);box-shadow:0 0 0 2px rgba(198,255,90,.25)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;margin-bottom:22px}
 .tile{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
 .tile .k{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink3)}
@@ -215,7 +222,7 @@ $("#logout").addEventListener("click", async (e)=>{ e.preventDefault(); try{ awa
 // ---------- navigation ----------
 let tab = "overview", pollT = null;
 document.querySelectorAll("nav button").forEach(b => b.addEventListener("click", () => show(b.dataset.tab)));
-function show(t){ tab = t; document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on", b.dataset.tab===t)); render(); }
+function show(t){ tab = t; document.querySelectorAll("nav button").forEach(b=>{ const on=b.dataset.tab===t; b.classList.toggle("on", on); if(on) b.setAttribute("aria-current","page"); else b.removeAttribute("aria-current"); }); render(); }
 function stopPolling(){ clearInterval(pollT); pollT=null; }
 function showLoginError(message){ signOut(); $("#loginErr").textContent = message; }
 async function boot(){
@@ -920,21 +927,21 @@ views.branding = async () => {
   const overridden = slots.filter(s => s.overridden).length;
   main.innerHTML = `<div class="head"><div><h2>Branding</h2>
     <div class="sub">Replace any image (logo included) and change the theme colours · version ${b.version} · ${overridden} of ${slots.length} images overridden · uploads are stored outside the release tree (${esc(b.storageDir || "")}) so deploys keep them</div></div>
-    <div class="tools"><input id="brandQ" placeholder="Filter slots (name or screen)" value="${esc(state.brandingQ)}"></div></div>
+    <div class="tools"><input id="brandQ" aria-label="Filter branding slots by name or screen" placeholder="Filter slots (name or screen)" value="${esc(state.brandingQ)}"></div></div>
   <div class="card"><h3>Theme colours</h3>
     <div style="padding:6px 16px 0;color:var(--ink3);font-size:12.5px">Applied to players at next app load. Reset returns a token to the shipped design colour; nothing is saved until you press Save colours.</div>
     <div class="cfg-grid">${colours.map(c => `<div>
-      <label>${esc(c.label)} ${c.overridden ? `<span class="tag warn">changed</span>` : ""}</label>
+      <label for="brandHex-${c.key}">${esc(c.label)} ${c.overridden ? `<span class="tag warn">changed</span>` : ""}</label>
       <div style="display:flex;gap:8px;align-items:center">
-        <input type="color" id="brandColour-${c.key}" value="${esc(c.value.toLowerCase())}" style="width:52px;height:40px;padding:2px">
-        <input type="text" id="brandHex-${c.key}" value="${esc(c.value)}" spellcheck="false" style="flex:1">
-        <button class="btn ghost sm" data-brand-reset-colour="${c.key}" data-default="${esc(c.defaultValue)}">Default</button>
+        <input type="color" id="brandColour-${c.key}" aria-label="${esc(c.label)} colour picker" value="${esc(c.value.toLowerCase())}" style="width:52px;height:40px;padding:2px">
+        <input type="text" id="brandHex-${c.key}" aria-label="${esc(c.label)} hex value" value="${esc(c.value)}" spellcheck="false" style="flex:1">
+        <button class="btn ghost sm" data-brand-reset-colour="${c.key}" aria-label="Reset ${esc(c.label)} to design default" data-default="${esc(c.defaultValue)}">Default</button>
       </div>
       <div style="color:var(--ink3);font-size:12px;margin-top:4px">design default ${esc(c.defaultValue)}</div>
     </div>`).join("")}</div>
     <div style="padding:0 16px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
       <button class="btn sm" id="brandSaveColours">Save colours</button>
-      <span class="cfg-status" id="brandColourStatus"></span></div></div>
+      <span class="cfg-status" id="brandColourStatus" role="status" aria-live="polite"></span></div></div>
   <div class="brand-grid" id="brandGrid"></div>`;
   const drawSlots = () => {
     const q = state.brandingQ.trim().toLowerCase();
@@ -954,12 +961,12 @@ views.branding = async () => {
           <div class="mono" style="color:var(--ink3)">${esc(s.key)}${s.designDims ? ` · design ${esc(s.designDims)}` : ""}${s.override ? ` · uploaded ${s.override.width}x${s.override.height}` : ""}</div>
           <div style="color:var(--ink2);font-size:12.5px;margin:4px 0">${esc(s.role)}</div>
           <div style="color:var(--ink3);font-size:11.5px">Screens: ${esc(s.screens.join(", "))}</div>
-          <input type="file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" id="brandFile-${s.key}" style="margin-top:10px">
+          <input type="file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" id="brandFile-${s.key}" aria-label="Choose image file for ${esc(s.label)}" style="margin-top:10px">
           <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
-            <button class="btn sm" data-brand-upload="${s.key}">${s.overridden ? "Replace" : "Upload"}</button>
-            <button class="btn ghost sm" data-brand-reset="${s.key}" ${s.overridden ? "" : "disabled"}>Reset to default</button>
+            <button class="btn sm" data-brand-upload="${s.key}" aria-label="${s.overridden ? "Replace" : "Upload"} ${esc(s.label)}">${s.overridden ? "Replace" : "Upload"}</button>
+            <button class="btn ghost sm" data-brand-reset="${s.key}" aria-label="Reset ${esc(s.label)} to default" ${s.overridden ? "" : "disabled"}>Reset to default</button>
           </div>
-          <div class="cfg-status" id="brandStatus-${s.key}" style="margin-top:6px"></div>
+          <div class="cfg-status" id="brandStatus-${s.key}" role="status" aria-live="polite" style="margin-top:6px"></div>
         </div></div>`;
     }).join("") : `<div class="empty">No slots match that filter.</div>`;
     document.querySelectorAll("[data-brand-upload]").forEach(btn =>

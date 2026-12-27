@@ -2752,6 +2752,24 @@ export default class GameplayHUD {
         this.root.appendChild(this.phrasesBtn);
         if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
             document.addEventListener("keydown", (e) => {
+                // Step435B: aria-modal Leave sheet let Tab walk
+                // out to EXIT/power/spin/fine/SHOOT behind it
+                // (probe-measured) - SHOOT was keyboard-firable
+                // while deciding whether to leave. Trap Tab
+                // between the sheet's two choices.
+                if (e.key === "Tab" &&
+                    this.exitEl?.classList?.contains(
+                        "p3d-over--show")) {
+                    e.preventDefault?.();
+                    const btns = [this.exitStayBtn,
+                        this.exitGoBtn].filter(Boolean);
+                    const i = btns.indexOf(document.activeElement);
+                    const next = e.shiftKey
+                        ? btns[(i <= 0 ? btns.length : i) - 1]
+                        : btns[(i + 1) % btns.length];
+                    next?.focus?.();
+                    return;
+                }
                 if (e.key === "Escape" &&
                     !this.root.classList.contains("p3d-hud--inactive")) {
                     // Step433B: Escape closes an open Leave
@@ -3037,8 +3055,23 @@ export default class GameplayHUD {
             } catch { /* stub */ }
         };
         if (typeof setTimeout === "function") {
-            const t = setTimeout(focusStay, 60);
-            if (t && typeof t.unref === "function") t.unref();
+            // Step435B: one 60ms attempt landed while the
+            // sheet was still visibility:hidden in the
+            // harness mount and focus stayed on BODY for
+            // good (probe-measured). Retry until focus is
+            // inside the sheet, without stealing it back
+            // once the player has tabbed within it.
+            for (const ms of [60, 200, 400]) {
+                const t = setTimeout(() => {
+                    try {
+                        if (!this.exitEl?.contains?.(
+                            document.activeElement)) {
+                            focusStay();
+                        }
+                    } catch { focusStay(); }
+                }, ms);
+                if (t && typeof t.unref === "function") t.unref();
+            }
         } else {
             focusStay();
         }

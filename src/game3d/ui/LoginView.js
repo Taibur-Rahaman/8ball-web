@@ -626,6 +626,16 @@ const CSS = `
     font-weight: 600;
     text-decoration: none;
     cursor: pointer;
+    /* Step435E cycle9: 17px-tall link target. Padded
+       hit box, negative margin keeps layout identical. */
+    display: inline-block;
+    padding: 12px 2px;
+    margin: -12px 0;
+}
+.px.p3d-login .p3d-check {
+    /* 24px label row -> 44px tap row, layout unchanged */
+    padding: 10px 0;
+    margin: -10px 0;
 }
 .px.p3d-login .p3d-check__terms:hover { text-decoration: underline; }
 .px.p3d-login .p3d-login__form > .b {

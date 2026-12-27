@@ -144,6 +144,11 @@ function ensureBatchHCss(doc) {
  .px-popups .px-layer .df{flex-wrap:nowrap}
 }
 .px-popups .px-layer .df .b.w{width:auto;flex:1 1 auto}
+/* Step435C cycle9: a disabled footer CTA (SEND with no
+   friend picked, MARK ALL READ with no unread) must LOOK
+   disabled - the lime .b.l fill outranked the theme's
+   .b[disabled] grey in the popup layer. */
+.px-popups .px-layer .df .b[disabled]{--k:rgba(237,239,232,.14);--f:#0d100c;background:#0d100c;color:#8b9486;cursor:not-allowed;filter:none;transform:none}
 .px-popups .px-layer[data-go="challenge-create"] .dlg{
  width:min(780px,calc(100% - 24px))}
 .px-popups .px-layer[data-go="challenge-join"] .dlg{

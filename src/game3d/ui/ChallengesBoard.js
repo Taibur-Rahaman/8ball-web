@@ -466,6 +466,20 @@ const CSS = `
  .px.b328-chal .p3d-chal__new{bottom:66px;min-height:40px}
  .px.b328-chal .pn.on{gap:4px}
 }
+/* Step435A cycle9: at >=700px the step tracker and the
+   CANCEL row both landed in grid row 2 of the single-column
+   SENT card, painting Sent/Waiting/Accepted over CANCEL.
+   Tracker goes below the button row; L tabs back to 36px
+   tap height (was 31.2px). */
+@media (min-width:700px){
+ .px.b328-chal [data-flow-state="waiting"]>.r.wr:not(.sb){
+  grid-column:1;grid-row:2}
+ .px.b328-chal [data-flow-state="waiting"] .p3d-chal__steps{
+  grid-column:1;grid-row:3;margin-top:8px}
+}
+@media (orientation:landscape) and (max-height:560px){
+ .px.b328-chal .p3d-chal__tab{min-height:36px}
+}
 
 `;
 

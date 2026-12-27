@@ -86,9 +86,24 @@ export class ReconnectOverlay {
         // Capture and swallow: the hold is the top layer;
         // leaving is still on the EXIT button after it lifts.
         this._onEscape = (event) => {
-            if (event && event.key === "Escape" && this.visible) {
+            if (!event || !this.visible) return;
+            // Step435B: opponent-away is a bottom banner
+            // ("Play on"), not a modal - it must not swallow
+            // Escape or trap Tab. Self reconnect is the
+            // modal: Escape swallowed (above) and Tab trapped
+            // on TRY AGAIN NOW / the card, instead of walking
+            // to SHOOT behind the alertdialog (probe).
+            if (this.variant !== "self") return;
+            if (event.key === "Escape" && this.visible) {
                 event.preventDefault?.();
                 event.stopPropagation?.();
+            } else if (event.key === "Tab") {
+                event.preventDefault?.();
+                event.stopPropagation?.();
+                const target =
+                    this.retryButton?.style?.display !== "none"
+                        ? this.retryButton : this.element;
+                target?.focus?.();
             }
         };
         if (typeof doc.addEventListener === "function") {
@@ -277,6 +292,24 @@ export class ReconnectOverlay {
                 ? deadline : Date.parse(deadline));
         this.deadline = Number.isFinite(ms) ? ms : null;
         this.element.style.display = "";
+        // Step435B: only self reconnect is modal. The
+        // opponent banner announced aria-modal=true and
+        // stole focus to a non-interactive div while
+        // telling the player to play on.
+        const modal = variant === "self";
+        this.element.setAttribute("role",
+            modal ? "alertdialog" : "status");
+        this.element.setAttribute("aria-modal",
+            modal ? "true" : "false");
+        if (!modal) {
+            this._tick();
+            this._stopTimer();
+            if (this.deadline !== null) {
+                this._timer = this._setInterval(
+                    () => this._tick(), 500);
+            }
+            return true;
+        }
         // Step434B: alertdialog takes focus (retry when it
         // is offered, else the card) and hide() gives it back.
         try {

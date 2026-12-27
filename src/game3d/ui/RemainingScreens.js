@@ -99,6 +99,10 @@ const CSS = `
   font:inherit; font-weight:700; cursor:pointer; }
 .px .p3d345-tab.on { background:#c6ff5a; color:#10160c; }
 .px .p3d345-legal h4 { margin:0; font-size:15px; }
+/* Step435E: scrollable legal panel took Tab focus with
+   only the UA 1px auto outline. */
+.px .p3d345-legal:focus-visible{outline:2px solid #c6ff5a;
+ outline-offset:2px}
 .px .p3d345-legal p { margin:4px 0 0; color:#a9b2a2;
   font-size:14px; line-height:1.5; }
 .px .p3d345-legal section + section { border-top:1px solid
@@ -156,7 +160,7 @@ const CSS = `
   flex:1 1 100%}
  .px.p3d345-blocked>.pbd>.t.sm.m{grid-column:2;grid-row:2}
  .px.p3d345-account .p3d345-actions>*{min-height:42px}
- .px.p3d345-account .p3d345-terms-link{min-height:32px}
+ .px.p3d345-account .p3d345-terms-link{min-height:40px} /* Step435E: 32px target; bottom 377+8 still clears */
  .px.p3d345-account .p3d345-row{min-height:38px}
  .px.p3d345-blocked .p3d345-disc{width:36px!important;height:36px!important;font-size:18px!important}
  .px.p3d345-blocked .p3d345-verdict{gap:4px;padding-top:2px}
@@ -1152,9 +1156,37 @@ export class TermsPrivacyView extends RemainingPage {
             tab.setAttribute("role", "tab");
             tab.setAttribute("aria-selected",
                 String(this._tab === id));
+            // Step435E cycle9: tablist pattern was half
+            // built - both tabs in Tab order, no arrow
+            // keys, no panel link. Roving tabindex +
+            // Left/Right/Home/End, focus follows.
+            tab.setAttribute("id", `p3d345-tab-${id}`);
+            tab.setAttribute("aria-controls",
+                "p3d345-legal-panel");
+            tab.tabIndex = this._tab === id ? 0 : -1;
             tab.addEventListener("click", () => {
                 this._tab = id;
                 this.refresh();
+            });
+            tab.addEventListener("keydown", (event) => {
+                const ids = ["terms", "privacy"];
+                const at = ids.indexOf(id);
+                let next = null;
+                if (event.key === "ArrowRight") {
+                    next = ids[(at + 1) % ids.length];
+                } else if (event.key === "ArrowLeft") {
+                    next = ids[(at + ids.length - 1) %
+                        ids.length];
+                } else if (event.key === "Home") {
+                    next = ids[0];
+                } else if (event.key === "End") {
+                    next = ids[ids.length - 1];
+                }
+                if (!next) return;
+                event.preventDefault?.();
+                this._tab = next;
+                this.refresh();
+                this._tabButtons?.[next]?.focus?.();
             });
             this._tabButtons[id] = tab;
             tabs.appendChild(tab);
@@ -1178,6 +1210,11 @@ export class TermsPrivacyView extends RemainingPage {
 
         const legal = this._el("div",
             "p3d345-card p3d345-legal");
+        legal.setAttribute("role", "tabpanel");
+        legal.setAttribute("id", "p3d345-legal-panel");
+        legal.setAttribute("aria-labelledby",
+            `p3d345-tab-${this._tab}`);
+        legal.tabIndex = 0;
         const sections = this._tab === "terms"
             ? TERMS_SECTIONS : PRIVACY_SECTIONS;
         for (const section of sections) {

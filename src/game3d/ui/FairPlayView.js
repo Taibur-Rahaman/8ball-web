@@ -370,7 +370,11 @@ export default class FairPlayView {
         const root = doc.createElement("div");
         root.className = "p3d-fair";
         root.setAttribute("role", "dialog");
-        root.setAttribute("aria-modal", "true");
+        // Step435E cycle9: this is a full task page (see
+        // Step353 note below), not a modal - aria-modal
+        // promised a focus trap that does not exist and
+        // hid the dock from assistive tech. Escape and
+        // return-focus stay; the modal claim goes.
         root.setAttribute("aria-label", "Fair play");
 
         const card = doc.createElement("div");

@@ -761,6 +761,14 @@ export const protoPopupScreens = {
                 : this.el("p", "t m", "Loading mail…"),
             ...panes
         ], { style: { paddingTop: "0" } });
+        // Step435C cycle9: no unread (empty / all read /
+        // still loading / load failed) = nothing to mark;
+        // the button is honestly disabled, like the full
+        // Notifications page (Step434C), never a toast-only
+        // no-op.
+        const unread = notes.some((n) => !n.readAt) ||
+            (Number.isInteger(entry.data?.unreadCount) &&
+                entry.data.unreadCount > 0);
         const foot = [
             this.btn("Mark all read", async () => {
                 const result = await this._call(() =>
@@ -772,7 +780,7 @@ export const protoPopupScreens = {
                     this.ctx.refreshHome?.();
                     this.refresh();
                 }
-            }, "q"),
+            }, "q", unread ? {} : { disabled: true }),
             this.btn("Open mail",
                 () => this.navigate("notifications"), "l w")
         ];

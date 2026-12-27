@@ -397,6 +397,20 @@ export default class EmoteBar {
         // wherever focus sits (the HUD phrases button that
         // opened this bar is outside this root).
         this._onEscape = (event) => {
+            // Step435B: Tab past the last phrase left the
+            // menu open + aria-expanded=true while focus
+            // walked the board controls (probe). Menu
+            // pattern: Tab closes it; focus returns to the
+            // opener first so the browser's own Tab then
+            // moves on from there (no preventDefault).
+            if (event && event.key === "Tab" &&
+                this.active && this.open &&
+                this.element?.contains?.(event.target)) {
+                this.open = false;
+                this._paint();
+                this._returnFocus();
+                return;
+            }
             if (event && event.key === "Escape" &&
                 this.active && this.open) {
                 event.preventDefault?.();

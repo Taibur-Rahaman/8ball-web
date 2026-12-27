@@ -1683,6 +1683,10 @@ export class HelpView extends TrustPage {
                 `p3d-trust__faq-${item.id}`);
             row.type = "button";
             row.setAttribute("aria-expanded", String(open));
+            // Step435E cycle9: expanded state pointed at
+            // nothing - name the answer panel it controls.
+            row.setAttribute("aria-controls",
+                `p3d-trust-faq-panel-${item.id}`);
             const words = el("span", "f1 c");
             words.appendChild(el("span", "nm", item.q));
             const chev = el("span",
@@ -1700,9 +1704,13 @@ export class HelpView extends TrustPage {
             this.faqButtons[item.id] = row;
             faq.appendChild(row);
             if (open) {
-                faq.appendChild(el("p",
+                const panel = el("p",
                     "t m p3d-trust__faq-a",
-                    this._answerText(item)));
+                    this._answerText(item));
+                panel.setAttribute("id",
+                    `p3d-trust-faq-panel-${item.id}`);
+                panel.setAttribute("role", "region");
+                faq.appendChild(panel);
             }
         }
         this.bodyEl.appendChild(faq);

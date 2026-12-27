@@ -359,7 +359,13 @@ const CSS = `
 .px.p3d-settings .cut::before{display:none}
 .px.p3d-settings .p3d-settings__words{gap:2px}
 .px.p3d-settings .p3d-settings__seclabel::after{display:none}
-.px .p3d-settings__switch{min-height:32px}
+.px .p3d-settings__switch{min-height:32px;position:relative}
+/* Step435E cycle9: switch visual stays design 52x32P /
+   52x28L, but the tap target was only that box (row
+   text is not a button). Transparent hit pad to 44px
+   tall, no layout or visual change. */
+.px .p3d-settings__switch::before{content:"";
+ position:absolute;left:0;right:0;top:-8px;bottom:-8px}
 .p3d-settings__row--stack .p3d-settings__segment{width:100%}
 .px .p3d-settings__segment button{clip-path:none}
 .px .p3d-settings__segment button::before{display:none}
@@ -405,6 +411,12 @@ const CSS = `
  .px.p3d-settings .p3d-settings__row--stack
   .p3d-settings__hint{font-size:10.5px}
  .px.p3d-settings .p3d-settings__row{padding:5px 0}
+ /* Step435E cycle9: orientation hint line 2 was cut by
+    the scroll fold at 912x420 - reclaim 10px in the
+    landscape head/gaps so both lines read. */
+ .px.p3d-settings .pbd{gap:8px}
+ .px.p3d-settings .p3d-settings__head{padding-top:4px}
+ .p3d-settings__seclabel{margin-bottom:2px}
 }
 @media (min-width:1000px){
  .px.p3d-settings{font-size:11px!important}

@@ -2057,7 +2057,8 @@ export default class LobbyView {
                 lg.reward.name.trim()
                 ? ` and the ${lg.reward.name.trim()}`
                 : "";
-            return `${gap} more reach the top 3${prize}`;
+            return `${gap.toLocaleString("en-US")} more ` +
+                `points to reach the top 3${prize}`;
         })();
         const titleCase = (name) => String(name || "")
             .toLowerCase().replace(

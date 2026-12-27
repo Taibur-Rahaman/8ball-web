@@ -2293,7 +2293,8 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
                 pos ? `#${pos}` : "#—";
             refs.leaguePointsEl.textContent =
                 Number.isFinite(lg.points)
-                    ? `${lg.points} points`
+                    ? `${Number(lg.points)
+                        .toLocaleString("en-US")} points`
                     : "— points";
             refs.leagueRatingEl.textContent =
                 Number.isFinite(lg.rating)

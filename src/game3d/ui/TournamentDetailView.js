@@ -507,6 +507,10 @@ const CSS = `
  -webkit-line-clamp:unset!important;overflow:visible!important}
 .px.p3d-tdet .b328-bracket-sec{display:none}
 .px.p3d-tdet .p3d-tdet__you{padding:12px 14px;gap:4px}
+/* Step435D: paid JOIN muted SOON while deposits off
+   (lobby/dialog pattern), never bright enabled. */
+.px.p3d-tdet .p3d-tdet__join--soon{background:linear-gradient(180deg,#8fae6b,#6f8f4e)!important;box-shadow:none!important;filter:saturate(.55);cursor:not-allowed;align-self:center;min-height:48px}
+.px.p3d-tdet .p3d-tdet__join-note{font:600 12.5px/1.35 var(--fb);color:var(--mu)}
 .px.p3d-tdet .p3d-tdet__list{gap:14px}
 .px.p3d-tdet .p3d-tdet__list-round{gap:6px}
 .px.p3d-tdet .p3d-tdet__list-row{min-height:47px;padding:8px 13px}
@@ -853,6 +857,25 @@ export default class TournamentDetailView {
                 payoutsEnabled: rails.payoutsEnabled === true }
             : null;
         this._paintBalance();
+        // Step435D: rails word also gates the JOIN button;
+        // repaint so a late rails read cannot leave a
+        // bright paid JOIN on screen.
+        if (this.tournament && this.element) this._render();
+    }
+
+    /**
+     * Step435D money-OFF gate: paid entry cannot be taken
+     * while deposits are off. Lobby reads JOIN \u00b7 SOON
+     * and the confirm dialog refuses (Step434D), but this
+     * detail button stayed bright JOIN KNOCKOUT enabled.
+     * Free brackets stay joinable; unknown rails mirror
+     * the lobby/dialog.
+     */
+    get entrySoon() {
+        return Boolean(this.tournament &&
+            this.tournament.entryFeeUnits) &&
+            Boolean(this.moneyRails) &&
+            this.moneyRails.depositsEnabled !== true;
     }
 
     _paintBalance() {
@@ -1679,11 +1702,28 @@ export default class TournamentDetailView {
         this.youEl.appendChild(el(
             "div", null, "You are not entered in this knockout."));
 
-        const join = el("button", "b l p3d-btn", "JOIN KNOCKOUT");
+        if (this.entrySoon) {
+            this.youEl.appendChild(el(
+                "div", "p3d-tdet__join-note",
+                "Paid entry is not open yet \u2014 " +
+                "no entry can be taken."));
+        }
+
+        const join = el("button",
+            "b l p3d-btn" +
+            (this.entrySoon ? " p3d-tdet__join--soon" : ""),
+            this.entrySoon
+                ? "JOIN KNOCKOUT \u00b7 SOON" : "JOIN KNOCKOUT");
 
         join.type = "button";
+        join.disabled = this.entrySoon;
+        if (this.entrySoon) {
+            join.setAttribute("aria-disabled", "true");
+        }
 
         join.addEventListener("click", () => {
+
+            if (this.entrySoon) return;
 
             // The SERVER's row is handed over, so the dialog shows
             // the server's fee, pool and count rather than
