@@ -509,6 +509,34 @@ export default class TournamentResultView {
         // Shared class first, view class second - the same order
         // _applyVisibility rebuilds them in.
         this.element = el("div", "p3d-scrim p3d-tres");
+        this.element.setAttribute?.("role", "dialog");
+        this.element.setAttribute?.("aria-modal", "true");
+        this.element.setAttribute?.(
+            "aria-label", "Tournament match result");
+
+        // Step441B: modal trap. show() left focus on BODY and
+        // Tab walked EXIT/rotate/phrases/power/spin/fine/ZOOM
+        // behind the scrim (same class as Step440B spectator).
+        // Tab cycles the card's own buttons; Escape closes
+        // here so the HUD leave sheet cannot open behind it.
+        this.element.addEventListener?.("keydown", (event) => {
+            if (!this.open || !event) return;
+            if (event.key === "Escape" || event.key === "Esc") {
+                event.preventDefault?.();
+                event.stopPropagation?.();
+                this.close();
+                return;
+            }
+            if (event.key !== "Tab") return;
+            const btns = this._cardButtons();
+            if (!btns.length) return;
+            event.preventDefault?.();
+            const i = btns.indexOf(this.doc?.activeElement);
+            const next = event.shiftKey
+                ? btns[(i <= 0 ? btns.length : i) - 1]
+                : btns[(i + 1) % btns.length];
+            next.focus?.();
+        });
 
         this.card = el("div", "p3d-panel p3d-tres__card");
 
@@ -518,6 +546,16 @@ export default class TournamentResultView {
 
         this.element.appendChild(this.card);
 
+    }
+
+    _cardButtons() {
+        return [this.playButton, this.bracketButton,
+            this.lobbyButton].filter((b) => b && !b.disabled);
+    }
+
+    _focusPrimary() {
+        const btns = this._cardButtons();
+        (btns[0] || this.bracketButton)?.focus?.();
     }
 
     mount(parent) {
@@ -575,6 +613,8 @@ export default class TournamentResultView {
 
         this._render();
 
+        this._focusPrimary();
+
         return true;
 
     }
@@ -610,6 +650,10 @@ export default class TournamentResultView {
         }
 
         this._render();
+
+        // Re-render replaced the buttons; restore focus into
+        // the card instead of dropping it to BODY.
+        this._focusPrimary();
 
         return true;
 

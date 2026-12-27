@@ -43,7 +43,7 @@ import {
 } from "./protoPage.js";
 import {
     INSTALL_SHEET_COPY, INSTALL_SNOOZE_DAYS,
-    runningAsApp, isAppleMobile
+    runningAsApp, isAppleMobile, isInAppBrowser
 } from "./InstallPrompt.js";
 import {
     STAKE_TIERS, getDisplayFeeBps
@@ -1901,6 +1901,12 @@ export class AddToHomeView extends TrustPage {
             prompt.deferred) {
             return "prompt";
         }
+        // Step441E: inside Facebook/Instagram/etc. webview
+        // there is no Share -> Add to Home Screen; saying so
+        // (open in Safari) beats impossible steps.
+        if (isAppleMobile(this.nav) && isInAppBrowser(this.nav)) {
+            return "webview";
+        }
         if ((prompt && prompt.mode === "ios") ||
             isAppleMobile(this.nav)) {
             return "ios";
@@ -2025,6 +2031,22 @@ export class AddToHomeView extends TrustPage {
             }
             this.installButton = button;
             actions.appendChild(button);
+        } else if (state === "webview") {
+            actions.appendChild(el("p",
+                "t m p3d-trust__install-webview",
+                "You're inside another app's browser, where " +
+                "Add to Home Screen isn't available. Open " +
+                "this page in Safari first, then use Share " +
+                "and Add to Home Screen. You can keep " +
+                "playing here - nothing is locked behind " +
+                "the app."));
+            if (typeof this.onBack === "function") {
+                const gotIt = protoButton(this.doc, "GOT IT",
+                    "l w p3d-trust__btn p3d-trust__got-it",
+                    () => this._dismiss());
+                this.gotItButton = gotIt;
+                actions.appendChild(gotIt);
+            }
         } else if (state === "ios") {
             const card = el("div", "cut pad c");
             const steps = el("div",

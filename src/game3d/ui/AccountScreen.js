@@ -180,8 +180,18 @@ const CSS = `
 .px.p3d-acct .p3d-acct__title,
 .px.p3d-acct .p3d-acct__hero--left .p3d-acct__title {
     margin: 0;
+    /* Step441A: display title italic Condensed 800 in own
+       CSS too (was straight outside #app typography). */
+    font-family: var(--fc, 'Barlow Condensed', sans-serif);
+    font-style: italic;
+    font-weight: 800;
     font-size: 32px;
     line-height: 1;
+}
+.px.p3d-acct .p3d-acct__step {
+    font-family: var(--fc, 'Barlow Condensed', sans-serif);
+    font-style: italic;
+    font-weight: 800;
 }
 .px.p3d-acct .p3d-acct__lead {
     margin: 0;

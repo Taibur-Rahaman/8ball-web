@@ -102,8 +102,14 @@ function safeSet(storage, key, value) {
 export function runningAsApp(win, nav) {
     try {
         if (win && typeof win.matchMedia === "function" &&
-            (win.matchMedia("(display-mode: standalone)").matches ||
-             win.matchMedia("(display-mode: fullscreen)").matches)) {
+            // Step441E: the manifest falls back to minimal-ui,
+            // so an installed app can run in minimal-ui (or
+            // window-controls-overlay) - counting only
+            // standalone/fullscreen offered INSTALL inside the
+            // already-installed app.
+            ["standalone", "fullscreen", "minimal-ui",
+             "window-controls-overlay"].some((mode) =>
+                win.matchMedia(`(display-mode: ${mode})`).matches)) {
             return true;
         }
     } catch {
@@ -113,6 +119,18 @@ export function runningAsApp(win, nav) {
 }
 
 /** An iPhone, iPod or iPad, including an iPad that reports itself as a Mac. */
+/**
+ * Inside another app's webview (Facebook/Instagram/Telegram
+ * etc.) there is no Share -> Add to Home Screen and no
+ * beforeinstallprompt: the honest instruction is to open the
+ * page in the real browser first. Step441E.
+ */
+export function isInAppBrowser(nav) {
+    const ua = String((nav && nav.userAgent) || "");
+    return /FBAN|FBAV|FB_IAB|Instagram|Telegram|Line\/|Twitter|Snapchat|Pinterest|MicroMessenger|wv\)/i
+        .test(ua);
+}
+
 export function isAppleMobile(nav) {
     if (!nav) return false;
     const ua = String(nav.userAgent || "");
@@ -193,7 +211,11 @@ export default class InstallPrompt {
             this._render();
         });
 
-        if (isAppleMobile(this.nav)) {
+        // Step441E: in an in-app webview the Safari Share
+        // steps cannot be followed - no banner with
+        // impossible instructions (the install page explains
+        // opening in Safari instead).
+        if (isAppleMobile(this.nav) && !isInAppBrowser(this.nav)) {
             this.mode = "ios";
         }
 
@@ -214,9 +236,13 @@ export default class InstallPrompt {
         // write is lost and Not now/Escape did nothing.
         if (this._snoozedSession) return false;
         const snoozed = Number(safeGet(this.storage, SNOOZE_KEY));
+        // Step441E: a future timestamp (clock change/corrupt
+        // storage) hid the card for as long as it was ahead -
+        // a year in the probe. Only a past snooze counts.
+        const age = this.now() - snoozed;
 
         return !(Number.isFinite(snoozed) && snoozed > 0 &&
-            this.now() - snoozed < INSTALL_SNOOZE_DAYS * DAY_MS);
+            age >= 0 && age < INSTALL_SNOOZE_DAYS * DAY_MS);
 
     }
 

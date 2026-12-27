@@ -418,6 +418,25 @@ button.p3d-chat__name {
  .px.p3d-chat .p3d-chat__gate-text{font-size:11px;line-height:1.2}
 }
 
+/* Step441C cycle12 (FinalChatP/L): sender names were
+   14px-tall tap targets and Wallet 18-19px; L showed
+   ~1.5 messages with the top one sliced. Name/Wallet
+   hit areas padded (negative margin keeps pitch);
+   L banner/composer compact for 2+ whole messages. */
+.px.p3d-chat button.p3d-chat__name{min-height:28px;
+ padding:6px 2px;margin:-6px 0}
+.px.p3d-chat .p3d-chat__head .wm{min-height:32px;
+ padding:4px 8px;align-items:center}
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-chat .p3d-chat__msg--challenge{padding:5px 11px}
+ .px.p3d-chat .p3d-chat__accept{min-height:34px}
+ .px.p3d-chat .p3d-chat__list{gap:4px}
+ .px.p3d-chat .p3d-chat__input{height:40px;min-height:40px}
+ .px.p3d-chat .p3d-chat__send{width:40px;height:40px;
+  min-height:40px}
+ .px.p3d-chat .p3d-chat__gate-text{font-size:10.5px}
+}
+
 `;
 
 function ensureStyle(doc) {

@@ -30,6 +30,12 @@
 const ASSET_CACHE = "arena-assets-v1";
 const PAGE_CACHE = "arena-pages-v1";
 const OFFLINE_URL = "/offline.html";
+// Step441E: the public legal pages are the one page a player
+// may need with no network (and the install sheet links
+// them). Network-first like every page, but the last copy
+// actually seen is kept, so offline they open instead of
+// the offline page. Nothing else is cached.
+const LEGAL_URLS = ["/terms.html", "/privacy.html"];
 const MAX_ASSETS = 80;
 
 const KEEP = [ASSET_CACHE, PAGE_CACHE];
@@ -88,15 +94,29 @@ function routeFor(request, origin) {
 async function pageFromNetwork(event) {
 
     const request = event.request;
+    let path = "";
+    try { path = new URL(request.url).pathname; } catch { /* */ }
+    const legal = LEGAL_URLS.includes(path);
 
     try {
         // Started by the browser while this worker woke up
         // (navigation preload), so a page is never slower for
         // passing through here.
         const preloaded = await event.preloadResponse;
-        return preloaded || await fetch(request);
+        const response = preloaded || await fetch(request);
+        if (legal && response && response.status === 200 &&
+                response.type === "basic") {
+            const cache = await caches.open(PAGE_CACHE);
+            event.waitUntil(
+                cache.put(path, response.clone()).catch(() => {}));
+        }
+        return response;
     } catch {
         const cache = await caches.open(PAGE_CACHE);
+        if (legal) {
+            const kept = await cache.match(path);
+            if (kept) return kept;
+        }
         const offline = await cache.match(OFFLINE_URL);
         return offline || Response.error();
     }
@@ -166,7 +186,9 @@ self.addEventListener("install", (event) => {
 
     event.waitUntil(
         caches.open(PAGE_CACHE)
-            .then((cache) => cache.add(new Request(OFFLINE_URL, { cache: "reload" })))
+            .then((cache) => cache.addAll(
+                [OFFLINE_URL, ...LEGAL_URLS].map(
+                    (url) => new Request(url, { cache: "reload" }))))
             .then(() => self.skipWaiting())
     );
 

@@ -1926,7 +1926,10 @@ html,body{background:radial-gradient(90% 34% at 50% -4%,rgba(255,214,140,.11),rg
  #app .px.p3d-hud .p3d-banner{top:46%}
  #app .px.p3d-hud .p3d-practice-tag{top:58px;left:50%;transform:translateX(-50%)}
  #app .p3d-emote{top:auto;bottom:54px;left:10px;right:auto}
- #app .p3d-emote .p3d-emote__list{top:auto;bottom:0;left:0;right:auto}
+ /* Step441B: quick-chat beside left rail, below cards;
+    was left:0 and rail/cards clipped QUICK CHAT/GOOD LUCK */
+ #app .p3d-emote .p3d-emote__list{top:auto;bottom:0;left:62px;right:auto;max-height:calc(100dvh - 104px);overflow-y:auto;padding:10px;gap:6px}
+ #app .p3d-emote .p3d-emote__phrase{min-height:36px}
 }
 /* ---- WIDE follows landscape ---- */
 @media (min-width:901px) and (orientation:landscape){
@@ -1965,7 +1968,8 @@ html,body{background:radial-gradient(90% 34% at 50% -4%,rgba(255,214,140,.11),rg
  #app .px.p3d-hud .p3d-banner__title{font-size:52px}
  #app .px.p3d-hud .p3d-practice-tag{top:84px;left:50%;transform:translateX(-50%)}
  #app .p3d-emote{top:auto;bottom:66px;left:16px;right:auto}
- #app .p3d-emote .p3d-emote__list{top:auto;bottom:0;left:0;right:auto}
+ #app .p3d-emote .p3d-emote__list{top:auto;bottom:0;left:62px;right:auto;max-height:calc(100dvh - 116px);overflow-y:auto;padding:10px;gap:6px}
+ #app .p3d-emote .p3d-emote__phrase{min-height:36px}
 }
 /* ---- Claude spec 334: table rects, presets popup, SHOOT off table ---- */
 #app .px.p3d-english .p3d-english__presets{width:272px;max-width:calc(100vw - 24px);padding:6px;border-radius:14px;border:1px solid #283528;background:rgba(15,21,15,.96);box-shadow:0 14px 34px rgba(0,0,0,.55);opacity:0;visibility:hidden;pointer-events:none;transform:translateY(8px) scale(.97);transition:opacity .18s ease,transform .18s ease,visibility .18s;z-index:70}

@@ -589,6 +589,12 @@ const CSS = `
  .px.p3d-trust-reconnect--opponent .p3d-trust__progress{margin-top:5px}
 }
 
+/* Step441C cycle12 (FinalStatsP/L): AVERAGE SHOT TIME
+   wrapped to 2 lines vs design 1, stretching its card
+   row. Stat labels one line, tighter tracking. */
+.px .p3d-trust__stat .lb{white-space:nowrap;
+ letter-spacing:.07em;font-size:11px}
+
 `;
 
 export function ensureTrustStyle(doc) {

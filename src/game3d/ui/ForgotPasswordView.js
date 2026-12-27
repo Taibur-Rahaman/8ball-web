@@ -58,8 +58,7 @@ ${S} .p3d-acct__back { width:46px; min-width:46px; height:46px; min-height:46px;
     color:#EEF1E8; justify-content:center; transition:border-color .15s, background .15s; }
 ${S} .p3d-acct__back:hover { border-color:#3d5238; background:#121a10; }
 ${S} .p3d-acct__back svg { width:20px !important; height:20px !important; }
-${S} .p3d-acct__title { margin:0; font:800 28px/1.15 ${DISPLAY};
-    font-style:normal; letter-spacing:.02em; color:#EEF1E8; }
+${S} .p3d-acct__title { margin:0; font:italic 800 28px/1.15 ${DISPLAY}; /* Step441A */ letter-spacing:.02em; color:#EEF1E8; }
 ${S} .p3d-acct__lead { margin:10px 0 0; font-size:14.5px; font-weight:400; line-height:23px; color:#A9B2A2; }
 ${S} .p3d-acct__form { gap:12px; padding-top:12px; }
 ${S} .p3d-acct__field { margin:0; }

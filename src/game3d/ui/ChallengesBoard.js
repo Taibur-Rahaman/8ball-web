@@ -486,6 +486,37 @@ const CSS = `
 @media (orientation:landscape) and (max-height:560px){
  .px.b328-chal .p3d-chal__tab{min-height:36px}
 }
+/* Step441A cycle12: L meta wrapped to 2 lines, pushing the
+   3rd open-board row under fixed NEW CHALLENGE and CANCEL
+   under the tab bar. Design meta is one line; ellipsise. */
+@media (orientation:landscape) and (max-height:560px){
+ .px.b328-chal .p3d-chal__meta{white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis}
+ .px.b328-chal .p3d-chal__card{min-height:44px}
+}
+
+/* Step441C cycle12: L fixed NEW CHALLENGE still painted
+   over the 3rd open-board row and SENT CANCEL sat under
+   the tab bar at first paint (912x420). Compact L pitch
+   further: 3 board rows whole above the CTA, CANCEL
+   whole above the tab bar; scroll reserve kept. */
+@media (orientation:landscape) and (max-height:560px){
+ .px.b328-chal .p3d-chal__topbar{min-height:42px}
+ .px.b328-chal .p3d-chal__section{font-size:10px}
+ .px.b328-chal .p3d-chal__card{min-height:44px;
+  padding:3px 10px}
+ .px.b328-chal .p3d-chal__disc{width:30px;height:30px;
+  font-size:13px}
+ .px.b328-chal .p3d-chal__title{font-size:12.5px}
+ .px.b328-chal .p3d-chal__meta{font-size:11px}
+ .px.b328-chal .p3d-chal__card .p3d-chal__row .b.l{
+  min-height:36px}
+ .px.b328-chal .p3d-chal__flowcard{padding:7px 11px;
+  gap:5px}
+ .px.b328-chal .p3d-chal__new{bottom:62px;min-height:38px}
+ .px.b328-chal .pbd{gap:4px}
+ .px.b328-chal .pn.on{gap:3px}
+}
 
 `;
 

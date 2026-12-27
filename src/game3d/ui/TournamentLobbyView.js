@@ -607,11 +607,24 @@ const CSS = `
    shows next venue art, not a bare text spine; L JOIN
    ends above the tab bar; P art trimmed so nav+JOIN fit. */
 .px.b328-ko .b328-ko__peek{position:relative;padding:0}
+/* Step441A cycle12: peek was 578px tall (whole featured
+   card+panel) with vertical spine text; design peek is
+   art-height only, name horizontal at its foot. */
+.px.b328-ko .b328-ko__carrow{align-items:flex-start}
+.px.b328-ko .b328-ko__peek{align-self:flex-start;
+ height:262px;writing-mode:horizontal-tb;
+ display:flex;align-items:flex-end}
+@media (orientation:portrait){
+ .px.b328-ko .b328-ko__peek{height:220px}}
+@media (orientation:landscape) and (max-height:560px){
+ .px.b328-ko .b328-ko__peek{display:none}}
 .px.b328-ko .b328-ko__peek img{position:absolute;inset:0;
  width:100%;height:100%;object-fit:cover;display:block}
 .px.b328-ko .b328-ko__peek span{position:relative;z-index:1;
- display:block;height:100%;padding:10px 0;
- background:linear-gradient(90deg,transparent,rgba(7,10,7,.72));
+ display:block;width:100%;padding:18px 4px 8px;
+ font:800 11px/1.15 var(--fc);color:#eef1e8;
+ white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+ background:linear-gradient(180deg,transparent,rgba(7,10,7,.82));
  text-shadow:0 1px 6px rgba(0,0,0,.9)}
 .px.b328-ko .b328-ko__nav{padding:2px 0}
 .px.b328-ko .b328-ko__arrow{width:40px;height:40px}

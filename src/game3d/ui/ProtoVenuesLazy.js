@@ -98,7 +98,9 @@ const VENUE_CSS = `
 }
 /* Step338 All venues: design card height/radius, filter row,
    entrance/press motion (mode row = Sir flow, kept). */
-.p3d-vcard{display:flex;flex-direction:column;justify-content:flex-end;min-height:162px;border-radius:18px;
+/* Step441A: venue-tone placeholder so undecoded art is
+   never a black card at first paint. */
+.p3d-vcard{display:flex;flex-direction:column;justify-content:flex-end;min-height:162px;border-radius:18px;background:linear-gradient(160deg,#24351f,#101a12 55%,#0b100b);
  transition:transform .16s cubic-bezier(.3,1.6,.5,1)}
 .p3d-vcard:active{transform:scale(.985);transition-duration:.06s}
 .px .pbd:has(.p3d-vcard) .vcardw{animation:p3d-vcard-rise .45s cubic-bezier(.2,.8,.2,1) backwards}
@@ -574,7 +576,13 @@ export class ProtoVenues {
                 // Step440A: landscape shows 8 cards (2 rows) in frame;
                 // lazy row 2 painted black. Eager the first 8.
                 img.setAttribute("loading", i < 8 ? "eager" : "lazy");
-                img.setAttribute("decoding", "async");
+                // Step441A cycle12: eager alone still painted
+                // landscape row 2 black at first paint (async
+                // decode, low priority). First 8 high priority.
+                img.setAttribute("fetchpriority",
+                    i < 8 ? "high" : "low");
+                img.setAttribute("decoding",
+                    i < 8 ? "auto" : "async");
                 if (img.dataset) {
                     img.dataset.brandSlot = effectiveSlot;
                 }

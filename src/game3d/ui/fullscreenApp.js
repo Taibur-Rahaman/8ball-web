@@ -52,6 +52,13 @@ export function fullscreenElement(doc) {
 }
 
 export function canRequestFullscreen(doc) {
+    // Step441E: fullscreenEnabled false (iframe without
+    // allowfullscreen, permissions policy) - the request can
+    // never succeed, so do not arm and retry on every tap.
+    if (doc && (doc.fullscreenEnabled === false ||
+            doc.webkitFullscreenEnabled === false)) {
+        return false;
+    }
     const el = doc && doc.documentElement;
     return Boolean(el &&
         (typeof el.requestFullscreen === "function" ||
@@ -167,6 +174,23 @@ export function armFirstTapFullscreen(options = {}) {
 
     async function onTap(event) {
         if (!armed || fullscreenElement(doc)) { return; }
+        // Step441E: right/middle click is not the arming tap,
+        // and a real link tap is leaving (legal/external/new
+        // tab) - fullscreening the page being left is wrong;
+        // the next in-app tap arms instead. Hash links stay.
+        if (event && typeof event.button === "number" &&
+                event.button > 0) { return; }
+        if (event && event.target &&
+                typeof event.target.closest === "function") {
+            try {
+                const link = event.target.closest("a[href]");
+                const href = link && (link.getAttribute
+                    ? link.getAttribute("href") : link.href);
+                if (href && !String(href).startsWith("#")) {
+                    return;
+                }
+            } catch { /* fall through */ }
+        }
         if (event && isFormField(event.target)) { return; }
         // Step440E: one physical tap fires touchend AND click.
         // If the touchend request was refused we re-arm, and the

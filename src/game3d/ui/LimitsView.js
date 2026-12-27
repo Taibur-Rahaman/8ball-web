@@ -89,7 +89,8 @@ const CSS = `
 .px .p3d-limits__primary[disabled] { opacity:.55; filter:saturate(.35); border-radius:14px; }
 .p3d-limits__ghost { min-height:44px; border-radius:12px; border:1px solid rgba(237,239,232,.18); background:transparent;
   color:inherit; font:700 14px/1 var(--arena-font-display,system-ui,sans-serif); letter-spacing:.08em; cursor:pointer; }
-.p3d-limits__link { align-self:flex-start; background:none; border:0; padding:4px 0; color:rgba(237,239,232,.6);
+/* Step441D: remove-limit link was a 14px-tall tap target */
+.p3d-limits__link { align-self:flex-start; background:none; border:0; padding:10px 0; min-height:44px; display:inline-flex; align-items:center; color:rgba(237,239,232,.6);
   font-size:13px; text-decoration:underline; cursor:pointer; }
 .p3d-limits__message { margin:0; font-size:13px; line-height:1.45; }
 .p3d-limits__message--ok { color:var(--arena-lime,#C6FF5A); }

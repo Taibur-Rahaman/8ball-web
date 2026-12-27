@@ -1128,7 +1128,8 @@ const FH_CSS = `
 .fh .fh-spin-t{font-family:'Barlow Condensed',sans-serif;font-style:italic;text-transform:uppercase;
  font-weight:800;font-size:calc(var(--u)*2.7);line-height:1}
 .fh .fh-spin-state{margin-top:calc(var(--u)*.3);font-family:'Barlow Condensed',sans-serif;
- font-style:italic;font-weight:700;font-size:calc(var(--u)*1.6);color:#F7D250;line-height:1.1}
+ /* Step441A: subheading straight, only DAILY SPIN display italic */
+ font-style:normal;font-weight:700;font-size:calc(var(--u)*1.6);color:#F7D250;line-height:1.1}
 .fh .fh-spin-sub{margin-top:calc(var(--u)*.2);font-size:calc(var(--u)*1.15);color:#A9B2A2}
 .fh .fh-season{display:none}
 .fh .fh-chat{flex:none;height:calc(var(--u)*5.2);display:flex;align-items:center;

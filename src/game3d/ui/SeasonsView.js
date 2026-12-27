@@ -219,6 +219,11 @@ const CSS = `
  .px .p3d-seasons .rw{padding:8px}
  .px .p3d-seasons__tier-frame{width:2.2em!important;height:2.2em!important}
 }
+/* Step441D cycle12: season id/end date/XP/reward numbers
+   were italic .h (font rule: numbers straight); L tier
+   pills scaled to 8.3px, floor at 11px. */
+.p3d-seasons .p3d-seasons__straight{font:800 var(--z,1.8em)/1 var(--fc,'Barlow Condensed',sans-serif);font-style:normal;text-transform:uppercase;letter-spacing:.03em}
+.p3d-seasons .tg{font-size:max(11px,1.05em);height:auto;min-height:20px}
 
 `;
 
@@ -564,7 +569,7 @@ export default class SeasonsView {
         headMid.style.minWidth = "16em";
         const titleRow = el("span", "r");
         setVar(titleRow, "--g", ".6em");
-        const title = el("span", "h p3d-seasons__line--big",
+        const title = el("span", "p3d-seasons__line--big p3d-seasons__straight",
             `Season ${this.season.seasonId || ""}`);
         setVar(title, "--z", "2.2em");
         titleRow.append(title, protoTag(this.doc,
@@ -593,7 +598,7 @@ export default class SeasonsView {
         const endsBox = el("div", "c");
         setVar(endsBox, "--g", ".4em");
         endsBox.style.alignItems = "flex-end";
-        const endsValue = el("span", "h",
+        const endsValue = el("span", "p3d-seasons__straight",
             ends || "—");
         setVar(endsValue, "--z", "1.6em");
         endsBox.append(endsValue); // value already reads "Ends …"
@@ -690,7 +695,7 @@ export default class SeasonsView {
             ["ball8", "Win a match (bonus)", XP_WIN_BONUS]
         ]) {
             const row = el("div", "li");
-            const value = el("span", "h lm", `+${xp} XP`);
+            const value = el("span", "lm p3d-seasons__straight", `+${xp} XP`);
             setVar(value, "--z", "1.6em");
             row.append(protoIcon(this.doc, icon, 3.2),
                 el("span", "f1 nm", label), value);
@@ -716,7 +721,7 @@ export default class SeasonsView {
             mine.appendChild(el("span", "lb",
                 "Your tier reward at season end"));
             const rewardLine = el("span",
-                "h go p3d-seasons__line p3d-seasons__gold",
+                "go p3d-seasons__line p3d-seasons__gold p3d-seasons__straight",
                 rewardText(me.reward));
             setVar(rewardLine, "--z", "1.7em");
             mine.appendChild(rewardLine);

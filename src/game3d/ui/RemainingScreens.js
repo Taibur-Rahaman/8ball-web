@@ -736,6 +736,12 @@ export class SupportView extends RemainingPage {
         this.supportClient = options.supportClient || null;
         this.onReportMatch = options.onReportMatch || null;
         this.category = null;
+        // Step441E: two rows share backend id "other" (shop /
+        // something else) - the chosen ROW is tracked too, or
+        // staff cannot tell them apart and a refresh checked
+        // both rows at once.
+        this._categoryEntry = null;
+        this._draft = "";
         this._busy = false;
         if (this.doc) this.refresh();
     }
@@ -765,18 +771,22 @@ export class SupportView extends RemainingPage {
             const row = this._el("button", "p3d345-row");
             row.type = "button";
             row.setAttribute("role", "radio");
+            const chosenEntry = this._categoryEntry ||
+                SUPPORT_CATEGORIES.find(
+                    (c) => c.id === this.category);
             row.setAttribute("aria-checked",
-                String(this.category === entry.id));
-            row.tabIndex = this.category === entry.id ||
+                String(entry === chosenEntry));
+            row.tabIndex = entry === chosenEntry ||
                 (!this.category &&
                     entry === SUPPORT_CATEGORIES[0]) ? 0 : -1;
-            if (this.category === entry.id) {
+            if (entry === chosenEntry) {
                 radio.className = "p3d345-radio on";
             }
             row.setAttribute("data-category", entry.id);
             row.append(radio, this._el("span", "nm", entry.label));
             row.addEventListener("click", () => {
                 this.category = entry.id;
+                this._categoryEntry = entry;
                 this._paintCategories(entry);
                 this._paintSend();
             });
@@ -796,6 +806,7 @@ export class SupportView extends RemainingPage {
                         rows.length) % rows.length];
                 if (!next) return;
                 this.category = next.entry.id;
+                this._categoryEntry = next.entry;
                 this._paintCategories(next.entry);
                 this._paintSend();
                 next.row.focus?.();
@@ -822,8 +833,13 @@ export class SupportView extends RemainingPage {
             "Tell us what happened");
         this._message.setAttribute("maxlength",
             String(SUPPORT_MESSAGE_MAX));
-        this._message.addEventListener("input",
-            () => this._paintSend());
+        // Step441E: a refresh (leaving and returning) wiped
+        // the typed draft; keep it until sent.
+        this._message.value = this._draft || "";
+        this._message.addEventListener("input", () => {
+            this._draft = String(this._message.value || "");
+            this._paintSend();
+        });
         side.appendChild(this._message);
 
         this._errorEl = this._el("p", "p3d345-error", "");
@@ -903,16 +919,25 @@ export class SupportView extends RemainingPage {
         }
         this._busy = true;
         this._paintSend();
+        // Step441E: rows sharing a backend id carry their
+        // label in the message, like Report's reason line,
+        // so staff see "shop" vs "something else".
+        const entry = this._categoryEntry;
+        const composed = entry &&
+                SUPPORT_CATEGORIES.filter(
+                    (c) => c.id === entry.id).length > 1
+            ? `${entry.label}\n${message}` : message;
         try {
             const result = await this.supportClient
                 .reportProblem({ category: this.category,
-                    message });
+                    message: composed });
             if (result && result.ok) {
                 this._sent = true;
                 this._setStatus(
                     "Message sent. Staff can see it under " +
                     "your reports.", "ok");
                 if (this._message) this._message.value = "";
+                this._draft = "";
                 return true;
             }
             this._setStatus(result && result.reason ===

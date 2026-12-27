@@ -353,8 +353,9 @@ const CSS = `
 .mp-spin-headline{font:italic 800 28px/1.05 "Barlow Condensed",sans-serif;text-transform:uppercase}
 .mp-spin-hero .mp-btn{width:100%;min-height:54px;border-radius:14px;font-size:22px}
 .mp-odds-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
+/* Step441D: Fair play link was 28px tall */
 .mp-odds-link{background:none;border:0;color:#C6FF5A;cursor:pointer;
- font:800 13px "Barlow",sans-serif;padding:6px 0}
+ font:800 13px "Barlow",sans-serif;padding:6px 0;min-height:40px;display:inline-flex;align-items:center}
 .mp-practice-hero{display:grid;grid-template-columns:minmax(0,1fr) auto;
  align-items:center;gap:8px;border-radius:18px}
 .mp-practice-hero .mp-robot{width:min(168px,42vw);margin:0}

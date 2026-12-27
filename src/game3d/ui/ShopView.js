@@ -82,7 +82,8 @@ const CSS = `
 .px.b328-shop .pn > .gd2 .tg { height:19px; padding:0 6px;
     border-radius:999px; font-size:9.5px; }
 .px.b328-shop .pn > .gd2 .i { width:42px; height:42px; }
-.px.b328-shop .pn > .gd2 .b.s { min-height:34px; padding:0 10px;
+/* Step441D: skins USE was 34px tall */
+.px.b328-shop .pn > .gd2 .b.s { min-height:40px; padding:0 10px;
     font-size:12px; border-radius:9px; clip-path:none; }
 .px.b328-shop .lst .li { min-height:48px; padding:7px 10px;
     border-radius:12px; background:#141b11; font-size:13px; }

@@ -93,6 +93,9 @@ function makeBrowser() {
                 const res = await fakeFetch(req);
                 store.set(keyOf(req), res);
             },
+            async addAll(reqs) {
+                for (const req of reqs) await this.add(req);
+            },
             async keys() { return [...store.keys()].map((url) => new FakeRequest(url)); },
             async delete(req) { return store.delete(keyOf(req)); }
         };
@@ -196,8 +199,14 @@ section("B. pages");
     check("B1 a page comes from the network", page.handled &&
         browser.fetches.includes(`${ORIGIN}/`) && /body of/.test(page.response.body));
 
-    check("B2 and is never cached (only the offline page is kept)",
-        pages.length === 1 && pages[0] === `${ORIGIN}/offline.html`, pages.join(" "));
+    // Step441E: offline + the two public legal pages are
+    // kept (legal network-first, last-seen copy offline);
+    // the app page itself is still never cached.
+    check("B2 and is never cached (only offline + legal pages are kept)",
+        pages.length === 3 && pages.includes(`${ORIGIN}/offline.html`) &&
+        pages.includes(`${ORIGIN}/terms.html`) &&
+        pages.includes(`${ORIGIN}/privacy.html`) &&
+        !pages.includes(`${ORIGIN}/`), pages.join(" "));
 
     browser.fetches.length = 0;
     const preloaded = await request(browser, "/", { mode: "navigate" },
@@ -211,6 +220,11 @@ section("B. pages");
 
     check("B4 with no network, the offline page", offline.response &&
         /offline\.html/.test(offline.response.url || offline.response.body));
+
+    const legalOffline = await request(browser, "/terms.html", { mode: "navigate" });
+    check("B4b with no network, the kept legal page (not the offline page)",
+        legalOffline.response &&
+        /terms\.html/.test(legalOffline.response.body));
 
     browser.setNetwork((r) => new FakeResponse("", { status: 403, url: r.url }));
     const gated = await request(browser, "/", { mode: "navigate" });

@@ -59,13 +59,13 @@ ${V} .p3d-acct__back {
 }
 ${V} .p3d-acct__back svg { width: 20px; height: 20px; }
 ${V} .p3d-acct__step {
-    font: normal 800 28px/34px var(--fc, 'Barlow Condensed', sans-serif);
+    font: italic 800 28px/34px /* Step441A display title */ var(--fc, 'Barlow Condensed', sans-serif);
     letter-spacing: 0.02em; color: #eef1e8; text-transform: uppercase;
 }
 ${V} .p3d-acct__hero { padding-top: 18px; gap: 6px; }
 ${V} .p3d-acct__title {
     margin: 0; align-self: stretch;
-    font: normal 800 30px/36px var(--fc, 'Barlow Condensed', sans-serif);
+    font: italic 800 30px/36px var(--fc, 'Barlow Condensed', sans-serif);
     letter-spacing: 0.02em; color: #eef1e8;
 }
 ${V} .p3d-acct__lead {

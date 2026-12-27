@@ -554,6 +554,15 @@ const CSS = `
  .p3d-profilecard__chip{min-height:36px;font-size:13px}
  .p3d-profilecard__note{font-size:11px;margin:6px 0 0}
 }
+
+/* Step441C cycle12: drawer Wallet pill 18-19px tall and
+   club-chat sender names 15px tap targets. Padded hit
+   areas, negative margin keeps message pitch. */
+.px.p3d-drawer .dh .wm{min-height:32px;padding:4px 8px;
+ align-items:center}
+.px.p3d-drawer button.p3d-drawer__name{min-height:28px;
+ padding:6px 2px;margin:-6px 0}
+
 `;
 
 function ensureStyle(doc) {

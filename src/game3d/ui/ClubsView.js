@@ -527,6 +527,26 @@ const CSS = `
  .px.p3d-clubs .p3d-clubs__members-card{gap:4px}
 }
 
+/* Step441C cycle12 (FinalClubMembersL): only 2.5
+   members showed in L (design 6 plain rows; ours carry
+   functional officer/kick rows). Compact L member +
+   manage pitch so 3 full members incl. admin rows sit
+   whole; tap heights stay >=30px in L density. */
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-clubs .p3d-clubs__member-card{padding:4px 9px;
+  gap:4px}
+ .px.p3d-clubs .p3d-clubs__members-list{gap:5px}
+ .px.p3d-clubs .p3d-clubs__member-row{min-height:36px;
+  padding:2px 0}
+ .px.p3d-clubs .p3d-clubs__member-row .avw{width:28px;
+  height:28px}
+ .px.p3d-clubs .p3d-clubs__member-manage{gap:6px}
+ .px.p3d-clubs .p3d-clubs__member-manage .b,
+ .px.p3d-clubs .p3d-clubs__member-act{min-height:30px;
+  font-size:10.5px;padding:0 8px}
+ .px.p3d-clubs .p3d-clubs__msg-btn{width:30px;height:30px}
+}
+
 `;
 
 function ensureStyle(doc) {

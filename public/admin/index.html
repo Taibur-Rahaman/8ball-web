@@ -919,6 +919,13 @@ async function brandingApi(path, init={}, retry=true){
     throw new Error(j.detail ? `${j.error}: ${j.detail}` : (j.error || `HTTP ${r.status}`));
   return j;
 }
+const normaliseHex = (raw) => {
+  const v = String(raw || "").trim().replace(/^#/, "");
+  if (/^[0-9a-fA-F]{6}$/.test(v)) return "#" + v.toUpperCase();
+  if (/^[0-9a-fA-F]{3}$/.test(v))
+    return "#" + [...v].map(ch => ch + ch).join("").toUpperCase();
+  return null;
+};
 const brandingPreview = (url) => !url ? null
   : (url.startsWith("/api/") ? apiOrigin() + url : url);
 state.brandingQ = "";
@@ -945,14 +952,29 @@ views.branding = async () => {
       <button class="btn sm" id="brandSaveColours">Save colours</button>
       <span class="cfg-status" id="brandColourStatus" role="status" aria-live="polite"></span></div></div>
   <div class="brand-grid" id="brandGrid"></div>`;
+  // Step441E: cards are built ONCE and the filter only
+  // hides them. Rebuilding innerHTML on every filter
+  // keystroke silently dropped a file the admin had just
+  // chosen (and any upload status) in a hidden card.
+  let slotsBuilt = false;
   const drawSlots = () => {
     const q = state.brandingQ.trim().toLowerCase();
-    const shown = slots.filter(s => !q ||
-      s.key.includes(q) || s.label.toLowerCase().includes(q) ||
-      s.screens.join(" ").toLowerCase().includes(q));
-    $("#brandGrid").innerHTML = shown.length ? shown.map(s => {
+    if (slotsBuilt) {
+      let shownCount = 0;
+      document.querySelectorAll("#brandGrid .brand-card").forEach(card => {
+        const hit = !q || card.dataset.search.includes(q);
+        card.style.display = hit ? "" : "none";
+        if (hit) shownCount += 1;
+      });
+      const empty = $("#brandEmpty");
+      if (empty) empty.style.display = shownCount ? "none" : "";
+      return;
+    }
+    slotsBuilt = true;
+    const shown = slots;
+    $("#brandGrid").innerHTML = (shown.length ? shown.map(s => {
       const url = brandingPreview(s.url);
-      return `<div class="brand-card">
+      return `<div class="brand-card" data-search="${esc((s.key + " " + s.label + " " + s.screens.join(" ")).toLowerCase())}">
         <div class="brand-preview">${url
           ? `<img src="${esc(url)}" alt="${esc(s.label)}" loading="lazy">`
           : `<span>text logo<br>(no image uploaded)</span>`}</div>
@@ -970,20 +992,22 @@ views.branding = async () => {
           </div>
           <div class="cfg-status" id="brandStatus-${s.key}" role="status" aria-live="polite" style="margin-top:6px"></div>
         </div></div>`;
-    }).join("") : `<div class="empty">No slots match that filter.</div>`;
+    }).join("") : "") + `<div class="empty" id="brandEmpty" style="display:none">No slots match that filter.</div>`;
     document.querySelectorAll("[data-brand-upload]").forEach(btn =>
       btn.onclick = () => brandUpload(btn.dataset.brandUpload, btn));
     document.querySelectorAll("[data-brand-reset]").forEach(btn =>
       btn.onclick = () => brandReset(btn.dataset.brandReset, btn));
   };
   drawSlots();
+  if (state.brandingQ) drawSlots();
   $("#brandQ").oninput = (e) => { state.brandingQ = e.target.value; drawSlots(); };
   colours.forEach(c => {
     const picker = $(`#brandColour-${c.key}`), hex = $(`#brandHex-${c.key}`);
     picker.oninput = () => { hex.value = picker.value.toUpperCase(); };
     hex.onchange = () => {
-      if (/^#[0-9a-fA-F]{6}$/.test(hex.value.trim()))
-        picker.value = hex.value.trim().toLowerCase();
+      const v = normaliseHex(hex.value);
+      if (v) { hex.value = v; picker.value = v.toLowerCase();
+        hex.removeAttribute("aria-invalid"); }
     };
   });
   document.querySelectorAll("[data-brand-reset-colour]").forEach(btn =>
@@ -994,7 +1018,24 @@ views.branding = async () => {
     });
   $("#brandSaveColours").onclick = async (e) => {
     const body = {};
-    for (const c of colours) body[c.key] = $(`#brandHex-${c.key}`).value.trim();
+    // Step441E: an invalid hex was PUT to the server as-is
+    // with no word to the admin. Validate here, name the
+    // field, send nothing until every colour parses.
+    for (const c of colours) {
+      const input = $(`#brandHex-${c.key}`);
+      const v = normaliseHex(input.value);
+      if (!v) {
+        const status = $("#brandColourStatus");
+        status.textContent = `"${c.label}" is not a colour - use a hex value like #C6FF5A. Nothing was saved.`;
+        status.className = "cfg-status bad";
+        input.setAttribute("aria-invalid", "true");
+        input.focus();
+        return;
+      }
+      input.removeAttribute("aria-invalid");
+      input.value = v;
+      body[c.key] = v;
+    }
     const btn = e.currentTarget; btn.disabled = true;
     const status = $("#brandColourStatus");
     status.textContent = "Saving…"; status.className = "cfg-status";

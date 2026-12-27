@@ -200,7 +200,12 @@ const CSS = `
 }
 @media (orientation:landscape) and (max-height:520px){
  .p3d-emote{top:auto;bottom:8px;left:8px;right:auto}
- .p3d-emote__list{top:auto;bottom:52px;left:0;right:auto}
+ /* Step441B: panel beside the left rail, below the player
+    cards. At left:0/bottom:52 its ~380px height ran under
+    the cards and the EXIT/rotate rail (higher z) clipped
+    QUICK CHAT and GOOD LUCK at 912x420 and 844x390. */
+ .p3d-emote__list{top:auto;bottom:0;left:64px;right:auto;
+  max-height:calc(100dvh - 64px);overflow-y:auto}
 }
 @media (min-width:901px){
  .p3d-emote{top:164px;left:16px;right:auto}

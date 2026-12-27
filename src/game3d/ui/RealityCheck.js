@@ -118,8 +118,13 @@ export default class RealityCheck {
         try {
             const raw = this.storage && this.storage.getItem(STORAGE_KEY);
             const saved = raw ? JSON.parse(raw) : null;
+            // Step441E: sessionStorage survives a restored tab
+            // days later - a 3-day-old start showed "playing
+            // for 72 h" at once. A start older than 12 h is a
+            // restored tab, not this session: start fresh.
             if (saved && saved.user === user && Number.isFinite(saved.at) &&
-                saved.at <= this.now()) {
+                saved.at <= this.now() &&
+                this.now() - saved.at <= 12 * 60 * 60_000) {
                 return saved.at;
             }
         } catch { /* storage is a convenience */ }
