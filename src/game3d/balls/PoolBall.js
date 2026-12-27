@@ -36,8 +36,8 @@ import {
 // rolling already works; deliberate spin (top/back/side) is a
 // later step.
 
-const SPHERE_SEGMENTS = 32;
-const SPHERE_RINGS = 24;
+const SPHERE_SEGMENTS = 64;
+const SPHERE_RINGS = 48;
 
 // One geometry shared by every ball - 16 identical spheres do not
 // need 16 buffers. Built lazily so importing this module in Node
@@ -130,14 +130,14 @@ export default class PoolBall {
             // Low roughness + tight clearcoat = the small,
             // bright, elongated gloss highlight of the owner
             // reference video, sitting on saturated colour.
-            roughness: 0.07,
+            roughness: 0.045,
             metalness: 0.0,
             // Born at the current quality rung's clearcoat
             // (1 normally, 0 on the low rungs - Wave 9).
             clearcoat: qualityClearcoat(),
             clearcoatRoughness: 0.03,
             specularIntensity: 1.15,
-            envMapIntensity: 1.35
+            envMapIntensity: 1.6
         });
 
         this.mesh = new THREE.Mesh(

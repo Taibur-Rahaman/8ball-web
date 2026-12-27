@@ -12,10 +12,10 @@
 // back UP when it plainly can, with enough hysteresis that
 // the picture never oscillates.
 //
-//   rung 0  High     1.5x, 1024 PCFSoft shadows, clearcoat
-//   rung 1  Balanced 1.25x, 1024 PCF shadows, clearcoat
-//   rung 2  Low      1.0x, 512 PCF shadows, no clearcoat
-//   rung 3  Minimum  0.75x, no shadows, no clearcoat,
+//   rung 0  High     3x (full phone DPR), 2048 PCFSoft, clearcoat
+//   rung 1  Balanced 2.25x, 1024 PCF shadows, clearcoat
+//   rung 2  Low      1.75x, 1024 PCF shadows, no clearcoat
+//   rung 3  Minimum  1.25x, no shadows, no clearcoat,
 //                    renders capped at 30 FPS (physics still
 //                    steps every animation frame; only the
 //                    draw is skipped)
@@ -93,15 +93,15 @@ export function normalizeQualityMode(value) {
 export const QUALITY_RUNGS = Object.freeze([
     Object.freeze({
         name: "high",
-        pixelRatioCap: 1.5,
-        shadowMapSize: 1024,
+        pixelRatioCap: 3,
+        shadowMapSize: 2048,
         shadowType: "pcfsoft",
         clearcoat: 1,
         renderCapFps: null
     }),
     Object.freeze({
         name: "balanced",
-        pixelRatioCap: 1.25,
+        pixelRatioCap: 2.25,
         shadowMapSize: 1024,
         shadowType: "pcf",
         clearcoat: 1,
@@ -109,15 +109,15 @@ export const QUALITY_RUNGS = Object.freeze([
     }),
     Object.freeze({
         name: "low",
-        pixelRatioCap: 1.0,
-        shadowMapSize: 512,
+        pixelRatioCap: 1.75,
+        shadowMapSize: 1024,
         shadowType: "pcf",
         clearcoat: 0,
         renderCapFps: null
     }),
     Object.freeze({
         name: "minimum",
-        pixelRatioCap: 0.75,
+        pixelRatioCap: 1.25,
         shadowMapSize: 0,
         shadowType: "pcf",
         clearcoat: 0,

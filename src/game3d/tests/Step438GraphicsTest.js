@@ -1,0 +1,24 @@
+// Step438 phone graphics: never default blurry.
+import { readFileSync } from "node:fs";
+import { QUALITY_RUNGS } from "../core/qualityLadder.js";
+let pass=0, fail=0;
+const check=(n,c)=>{ c?pass++:fail++; console.log((c?"PASS ":"FAIL ")+n); };
+const read=(p)=>readFileSync(new URL(p, import.meta.url),"utf8");
+check("high rung full phone DPR cap 3", QUALITY_RUNGS[0].pixelRatioCap===3);
+check("balanced >=2.25", QUALITY_RUNGS[1].pixelRatioCap>=2.25);
+check("minimum still >1 (never sub-native default)", QUALITY_RUNGS[3].pixelRatioCap>1);
+check("shadow 2048 high", QUALITY_RUNGS[0].shadowMapSize===2048);
+const pool=read("../core/Pool3D.js");
+check("renderer antialias+high-performance", /antialias: true/.test(pool)&&/powerPreference: "high-performance"/.test(pool));
+check("initial pixelRatio cap 3 not 1.5", /devicePixelRatio \|\| 1, 3\)/.test(pool)&&!/devicePixelRatio, 1\.5\)/.test(pool));
+const bt=read("../balls/BallTextures.js");
+check("ball texture 2048x1024", /WIDTH = 2048/.test(bt)&&/HEIGHT = 1024/.test(bt));
+check("ball anisotropy 16 srgb", /anisotropy = 16/.test(bt)&&/SRGBColorSpace/.test(bt));
+const pb=read("../balls/PoolBall.js");
+check("sphere 64x48 smooth silhouette", /SPHERE_SEGMENTS = 64/.test(pb)&&/SPHERE_RINGS = 48/.test(pb));
+check("glossy clearcoat low roughness", /roughness: 0\.045/.test(pb)&&/clearcoat:/.test(pb));
+const tm=read("../table/TableMaterials.js");
+check("cloth/wood 1024, cloth art 1024x2048, pocket 512", /size = 1024/.test(tm)&&/W = 1024/.test(tm)&&/H = 2048/.test(tm)&&/S = 512/.test(tm));
+check("table anisotropy 16", !/anisotropy = [48];/.test(tm));
+console.log(`\nStep438Graphics: ${pass} pass / ${fail} fail`);
+process.exit(fail?1:0);

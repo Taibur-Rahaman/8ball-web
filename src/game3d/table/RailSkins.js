@@ -1428,7 +1428,7 @@ function toTexture(canvas, layout, srgb) {
     texture.wrapT = THREE.ClampToEdgeWrapping;
     texture.repeat.set(place.repeat.x, place.repeat.y);
     texture.offset.set(place.offset.x, place.offset.y);
-    texture.anisotropy = 8;
+    texture.anisotropy = 16;
 
     if (srgb) {
         texture.colorSpace = THREE.SRGBColorSpace;

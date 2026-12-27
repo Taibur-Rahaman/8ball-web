@@ -68,9 +68,9 @@ check("A1 four rungs, high to minimum",
     QUALITY_RUNGS.length === 4 &&
     QUALITY_RUNGS[0].name === "high" &&
     QUALITY_RUNGS[3].name === "minimum");
-check("A2 rung 0 is exactly the shipped fixed caps",
-    QUALITY_RUNGS[0].pixelRatioCap === 1.5 &&
-    QUALITY_RUNGS[0].shadowMapSize === 1024 &&
+check("A2 rung 0 premium full-DPR caps (Step438)",
+    QUALITY_RUNGS[0].pixelRatioCap === 3 &&
+    QUALITY_RUNGS[0].shadowMapSize === 2048 &&
     QUALITY_RUNGS[0].shadowType === "pcfsoft" &&
     QUALITY_RUNGS[0].clearcoat === 1 &&
     QUALITY_RUNGS[0].renderCapFps === null);

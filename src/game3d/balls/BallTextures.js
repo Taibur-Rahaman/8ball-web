@@ -55,8 +55,8 @@ export const CUE_DOT_ANGLE = 0.44;
 // and pure white blows out under the overhead lamp.
 const BASE_WHITE = "#f4f1e4";
 
-const WIDTH = 1024;
-const HEIGHT = 512;
+const WIDTH = 2048;
+const HEIGHT = 1024;
 
 // Stripe band in texture v. v is polar angle / PI, so the band
 // edge sits at y = cos(v * PI) on the ball: v 0.30..0.70 puts

@@ -76,7 +76,7 @@ function finishTexture(canvas, repeat, srgb = true) {
         texture.colorSpace = THREE.SRGBColorSpace;
     }
 
-    texture.anisotropy = 8;
+    texture.anisotropy = 16;
 
     return texture;
 
@@ -92,7 +92,7 @@ function finishTexture(canvas, repeat, srgb = true) {
 
 function createClothTexture(palette) {
 
-    const size = 512;
+    const size = 1024;
     const canvas = createCanvas(size);
 
     if (!canvas) {
@@ -231,7 +231,7 @@ function createClothRoughness() {
 
 function createWoodTexture(base, dark, light, figure) {
 
-    const size = 512;
+    const size = 1024;
     const canvas = createCanvas(size);
 
     if (!canvas) {
@@ -694,8 +694,8 @@ export function createClothArtTexture() {
         return null;
     }
 
-    const W = 512;
-    const H = 1024;
+    const W = 1024;
+    const H = 2048;
     const canvas = document.createElement("canvas");
     const ctx = canvas && typeof canvas.getContext === "function"
         ? canvas.getContext("2d")
@@ -775,7 +775,7 @@ export function createClothArtTexture() {
 
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
-    texture.anisotropy = 8;
+    texture.anisotropy = 16;
 
     return texture;
 
@@ -793,7 +793,7 @@ export function createPocketHoleTexture(kind = "corner") {
         return null;
     }
 
-    const S = 256;
+    const S = 512;
     const R = S / 2;
     const canvas = document.createElement("canvas");
     const ctx = canvas && typeof canvas.getContext === "function"
@@ -848,7 +848,7 @@ export function createPocketHoleTexture(kind = "corner") {
 
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
-    texture.anisotropy = 4;
+    texture.anisotropy = 16;
 
     return texture;
 

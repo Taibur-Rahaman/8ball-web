@@ -255,16 +255,16 @@ export default class Pool3D {
     _createRenderer() {
 
         this.renderer = new THREE.WebGLRenderer({
-            antialias: true
+            antialias: true,
+            powerPreference: "high-performance"
         });
 
-        // Capped at 1.5 (was 2, 2026-12-14): at 2 a DPR-3 phone
-        // still shaded 4x its CSS pixels, which is what pushed
-        // mid phones / integrated GPUs under 30fps. 1.5 is 44%
-        // fewer pixels for a difference that is hard to see on
-        // a top-down table.
+        // Step438: full phone DPR (cap 3). The old 1.5 cap
+        // rendered a DPR-3 phone at half resolution - Sir
+        // verdict 27 Dec: table/balls blurry. Adaptive ladder
+        // steps down only if frame times prove it slow.
         this.renderer.setPixelRatio(
-            Math.min(window.devicePixelRatio, 1.5)
+            Math.min(window.devicePixelRatio || 1, 3)
         );
 
         // Step427A: cue tail is clipped at the rail limit
