@@ -34,6 +34,7 @@ import { ensureArenaTheme } from "./ui/arenaTheme.js";
 import { loadBranding } from "./ui/branding.js";
 import LoginView from "./ui/LoginView.js";
 import { trackLaunch } from "./analytics/launchAnalytics.js"; // Step410: OFF unless endpoint set + privacy named
+import { armFirstTapFullscreen } from "./ui/fullscreenApp.js"; // Step439: native-app fullscreen on first tap (Sir 27 Dec)
 import LobbyView, { NAV_ICONS } from "./ui/LobbyView.js";
 import LiveMatchCard from "./ui/LiveMatchCard.js";
 import AppShell from "./ui/AppShell.js";
@@ -528,6 +529,8 @@ const DEBUG_HELPERS = Boolean(import.meta.env && import.meta.env.DEV) ||
         /^(localhost|127\.0\.0\.1|staging\.)/.test(location.hostname || ""));
 
 async function startPractice(level, lobbyView) {
+
+    if (fullscreenHandle) { fullscreenHandle.rearm(); } // Step439
 
     refreshEquippedCue();
 
@@ -1896,6 +1899,10 @@ function stopWatching(text, { toFriends = true } = {}) {
 }
 
 function startNetworkMatch() {
+
+    // Step439: at the table is where fullscreen matters most;
+    // if the player had exited, one tap re-enters.
+    if (fullscreenHandle) { fullscreenHandle.rearm(); }
 
     // ---- MY OWN MATCH BEATS ONE I AM WATCHING ----
     //
@@ -7364,6 +7371,18 @@ function installDebugKeys(gameplay) {
     });
 
 }
+
+// Step439 (Sir, 27 Dec): phone entry kept the browser bar, so
+// the game never felt native. Browsers refuse fullscreen on
+// load (gesture required); the first tap anywhere enters it
+// seamlessly on touch devices that support it. Installed,
+// the manifest display:fullscreen does it from frame one.
+// iPhone Safari has no element fullscreen - standalone
+// install is its honest path, no nagging here. Orientation
+// lock follows the player's chosen presentation.
+let fullscreenHandle = armFirstTapFullscreen({
+    lockOrientation: () => appliedOrientation
+});
 
 boot();
 

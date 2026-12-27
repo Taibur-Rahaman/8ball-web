@@ -521,9 +521,10 @@ function pngSize(file) {
     const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, "public/manifest.webmanifest"), "utf8"));
     const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
 
-    check("I1 a name, a home-screen name short enough not to be cut, standalone",
+    check("I1 a name, a home-screen name short enough not to be cut, fullscreen (Step439 Sir native-app, standalone fallback)",
         manifest.name === "8BALLX" && manifest.short_name.length <= 12 &&
-        manifest.display === "standalone" && manifest.id === "/");
+        manifest.display === "fullscreen" &&
+        manifest.display_override.includes("standalone") && manifest.id === "/");
 
     const start = new URL(manifest.start_url, "https://arena.test");
 
