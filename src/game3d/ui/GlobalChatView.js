@@ -395,6 +395,23 @@ button.p3d-chat__name {
  .px.p3d-chat .p3d-chat__list{gap:8px}
  .px.p3d-chat .p3d-chat__hint{padding-top:0}
 }
+/* Step433C cycle7 (FinalChatL): challenge card +
+   rules line compact in landscape so two full
+   messages show above the composer (was ~1.5). */
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-chat .p3d-chat__msg--challenge{padding:7px 12px}
+ .px.p3d-chat .p3d-chat__accept{min-height:38px}
+ .px.p3d-chat .p3d-chat__challenge-body{font-size:13.5px}
+ .px.p3d-chat .p3d-chat__list{gap:6px}
+ .px.p3d-chat .bub{line-height:1.28}
+ .px.p3d-chat .p3d-chat__hint{font-size:11px}
+ .px.p3d-chat .p3d-chat__challenge-words{gap:0;line-height:1.15}
+ .px.p3d-chat .p3d-chat__challenge-kick{font-size:10.5px}
+ .px.p3d-chat .p3d-chat__input{height:44px;min-height:44px}
+ .px.p3d-chat .p3d-chat__send{width:44px;height:44px;min-height:44px}
+ .px.p3d-chat .p3d-chat__gate-text{font-size:11px;line-height:1.2}
+}
+
 `;
 
 function ensureStyle(doc) {

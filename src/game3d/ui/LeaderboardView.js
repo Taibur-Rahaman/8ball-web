@@ -679,6 +679,17 @@ const CSS = `
  .px.p3d-board .p3d-board__you{flex:1 1 auto;min-height:44px}
  .px.p3d-board .p3d-board__league{padding:8px 14px}
 }
+/* Step433C cycle7 (FinalRanksL): row pitch compact
+   in landscape toward design 5 rows (was 4). */
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-board .pbd{gap:6px}
+ .px.p3d-board .p3d-board__list .p3d-board__row{height:44px;min-height:44px;padding:4px 14px}
+ .px.p3d-board .p3d-board__league{padding:7px 14px}
+ .px.p3d-board .p3d-board__you{min-height:40px}
+ .px.p3d-board .ptitle{min-height:34px}
+ .px.p3d-board .p3d-board__list .p3d-board__row{height:42px;min-height:42px}
+}
+
 `;
 
 function ensureStyle(doc) {

@@ -209,6 +209,17 @@ const CSS = `
 .px.p3d-seasons .p3d-seasons__body{gap:6px}
 }
 
+/* Step433C cycle7 (no artboard): portrait tier
+   cards compact so EARN XP heading + first line
+   clear the fold (was heading only at the dock). */
+@media (orientation:portrait){
+ .px .p3d-seasons__body{gap:10px}
+ .px .p3d-seasons .rw{min-height:118px}
+ .px .p3d-seasons__card{padding:12px 16px}
+ .px .p3d-seasons .rw{padding:8px}
+ .px .p3d-seasons__tier-frame{width:2.2em!important;height:2.2em!important}
+}
+
 `;
 
 function ensureStyle(doc) {

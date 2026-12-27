@@ -695,9 +695,13 @@ const CSS = `
     background: rgba(6, 8, 10, 0.55);
     opacity: 0;
     pointer-events: none;
-    transition: opacity 280ms ease;
+    /* Step433B: opacity-only hiding left KEEP PLAYING /
+       LEAVE AND LOSE / REMATCH / RESET in the tab order
+       during live play (invisible but focusable). */
+    visibility: hidden;
+    transition: opacity 280ms ease, visibility 280ms;
 }
-.p3d-over--show { opacity: 1; pointer-events: auto; }
+.p3d-over--show { opacity: 1; pointer-events: auto; visibility: visible; }
 
 /* ---- CP310 F3: A HIDDEN GAME-OVER CARD MUST NOT TAKE TAPS ----
  *
@@ -2746,7 +2750,14 @@ export default class GameplayHUD {
             document.addEventListener("keydown", (e) => {
                 if (e.key === "Escape" &&
                     !this.root.classList.contains("p3d-hud--inactive")) {
-                    this.openExitSheet();
+                    // Step433B: Escape closes an open Leave
+                    // sheet instead of re-opening it.
+                    if (this.exitEl?.classList?.contains(
+                        "p3d-over--show")) {
+                        this.closeExitSheet();
+                    } else {
+                        this.openExitSheet();
+                    }
                 }
             });
         }
@@ -2754,6 +2765,7 @@ export default class GameplayHUD {
         this.exitEl = el("div", "p3d-over p3d-exit");
         const card = el("div", "p3d-over__card");
         card.setAttribute?.("role", "dialog");
+        card.setAttribute?.("aria-modal", "true");
         card.setAttribute?.("aria-label", "Exit match");
         this.exitTitleEl = el("div", "p3d-exit__title", EXIT_COPY.match.title);
         this.exitBodyEl = el("div", "p3d-exit__body", EXIT_COPY.match.body);
@@ -3007,10 +3019,42 @@ export default class GameplayHUD {
         if (stakeText !== null && !this._watching) this.exitStakeEl.textContent = stakeText;
         this._paintExitRows();
         this.exitEl.classList?.add("p3d-over--show");
+        // Step433B: dialog takes focus on the safe choice;
+        // it used to stay on EXIT behind the sheet. Deferred
+        // a tick: the sheet is visibility:hidden until the
+        // --show transition starts, and a synchronous focus()
+        // into a hidden subtree is dropped (probe-measured).
+        const focusStay = () => {
+            try {
+                if (this.exitEl?.classList?.contains(
+                    "p3d-over--show")) {
+                    this.exitStayBtn?.focus?.();
+                }
+            } catch { /* stub */ }
+        };
+        if (typeof setTimeout === "function") {
+            const t = setTimeout(focusStay, 60);
+            if (t && typeof t.unref === "function") t.unref();
+        } else {
+            focusStay();
+        }
     }
 
     closeExitSheet() {
-        if (this.exitEl) this.exitEl.classList?.remove("p3d-over--show");
+        if (!this.exitEl) return;
+        const wasShown = this.exitEl.classList?.contains(
+            "p3d-over--show");
+        this.exitEl.classList?.remove("p3d-over--show");
+        // Step433B: hand focus back to EXIT when it was
+        // inside the sheet, so keyboard play resumes there.
+        try {
+            const active = typeof document !== "undefined"
+                ? document.activeElement : null;
+            if (wasShown && active &&
+                this.exitEl.contains?.(active)) {
+                this.exitBtn?.focus?.();
+            }
+        } catch { /* stub */ }
     }
 
     /** Names the stake on the confirm sheet, e.g. "Stake at risk: 5 USDT". */

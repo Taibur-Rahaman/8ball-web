@@ -707,6 +707,20 @@ const CSS = `
   width:100%;max-width:100%;min-width:0;
   box-sizing:border-box}
 }
+/* Step433C cycle7 (FinalProfileP): portrait pitch
+   compact so the 3rd LAST MATCHES row clears the
+   dock (was half-clipped); design shows rows whole. */
+@media (orientation:portrait){
+ .px.p3d-profile .pbd{gap:7px}
+ .px.p3d-profile .two,.px.p3d-profile .two>.c{gap:7px}
+ .px .p3d-profile__identity{padding:11px 15px}
+ .px .p3d-profile__season{padding:11px 15px;gap:5px}
+ .px .p3d-profile__tier-chip{min-height:40px;padding:6px 4px}
+ .px [data-profile-section="stats"] .st{padding:6px}
+ .px .p3d-profile__action{min-height:60px;height:60px}
+ .px .p3d-history__row{min-height:44px;padding:7px 12px}
+}
+
 `;
 
 function ensureStyle(doc) {

@@ -145,5 +145,27 @@ export const TYPOGRAPHY_CSS = `
 /* No weight above 800 anywhere (design max) */
 #app .px .b.xl,#app .px .bdg,#app .px .rk,#app .px .vs,
 #app .px .clock,#app .px .step>b{font-weight:800!important}
+
+/* Step433A cycle7 batch A: auth social buttons + or-divider
+   are sentence-case straight Barlow in Claude
+   FinalSignIn/FinalCreateAccount ("Continue with Google",
+   "or use email"); the .b/.lb tokens above forced ALL-CAPS
+   condensed over LoginView's own drawn rules. Create title
+   is straight condensed on the board (LoginView draws
+   font-style:normal; the __title token slanted it). Bracket
+   round labels are straight subheadings, not display.
+   Venues PLAY/SELECTED chips are straight small labels. */
+#app .px.p3d-login .p3d-login__social-btn,
+#app .px.p3d-login .p3d-login__social-label{
+ font-family:var(--type-body)!important;font-weight:600!important;
+ font-style:normal!important;letter-spacing:0!important;
+ text-transform:none!important}
+#app .px.p3d-login .p3d-login__or .lb{
+ font-family:var(--type-body)!important;font-weight:400!important;
+ font-style:normal!important;letter-spacing:0!important;
+ text-transform:none!important}
+#app .px.p3d-login .p3d-login__title{font-style:normal!important}
+#app .px.p3d-tdet .sec .h{font-style:normal!important}
+#app .px .b.s.p3d-vcard__play{font-style:normal!important}
 `;
 export default TYPOGRAPHY_CSS;

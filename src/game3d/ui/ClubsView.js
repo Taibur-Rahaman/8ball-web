@@ -515,6 +515,18 @@ const CSS = `
  .px.p3d-clubs .p3d-clubs__members-card .p3d-clubs__member-row{min-height:46px;padding:4px 0}
  .px.p3d-clubs .p3d-clubs__member-act{min-height:36px}
 }
+/* Step433C cycle7 (FinalClubsL): member pitch
+   compact so the 3rd MEMBERS ONLINE row is whole
+   inside the card (was cut at the card bottom). */
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-clubs .p3d-clubs__members-card{padding:9px 12px;gap:6px}
+ .px.p3d-clubs .p3d-clubs__members-card .p3d-clubs__member-row{min-height:42px;padding:3px 0}
+ .px.p3d-clubs .p3d-clubs__member-act{min-height:34px}
+ .px.p3d-clubs .p3d-clubs__member-row .nm{font-size:13.5px;line-height:1.15}
+ .px.p3d-clubs .p3d-clubs__member-row .c{gap:0;line-height:1.2}
+ .px.p3d-clubs .p3d-clubs__members-card{gap:4px}
+}
+
 `;
 
 function ensureStyle(doc) {

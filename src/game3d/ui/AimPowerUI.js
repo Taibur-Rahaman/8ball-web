@@ -635,6 +635,10 @@ export default class AimPowerUI {
 
         if (key === "Escape" && this.isCharging) {
             event.preventDefault?.();
+            // Step433B: cancelling power must not also reach
+            // the HUD document Escape listener, which opened
+            // the Leave sheet on the same keypress.
+            event.stopPropagation?.();
             this.isCharging = false;
             this.power = 0;
             this.update(0);

@@ -391,6 +391,24 @@ export default class EmoteBar {
 
         root.append(button, list);
 
+        // Step433B: Escape while quick chat is open closes
+        // quick chat only. Capture on the document so it wins
+        // over the HUD bubble-phase Escape -> Leave sheet,
+        // wherever focus sits (the HUD phrases button that
+        // opened this bar is outside this root).
+        this._onEscape = (event) => {
+            if (event && event.key === "Escape" &&
+                this.active && this.open) {
+                event.preventDefault?.();
+                event.stopPropagation?.();
+                this.open = false;
+                this._paint();
+            }
+        };
+        if (doc && typeof doc.addEventListener === "function") {
+            doc.addEventListener("keydown", this._onEscape, true);
+        }
+
         const bubble = doc.createElement("div");
         bubble.className = "px p3d-emote__bubble";
         bubble.setAttribute("role", "status");

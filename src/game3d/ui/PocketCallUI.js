@@ -611,6 +611,15 @@ export default class PocketCallUI {
 
             attr(marker, "role", "button");
             attr(marker, "aria-label", this._label(index));
+            // Step433B: Claude focus order includes the table
+            // (pockets), but the rings were pointer-only -
+            // tabIndex -1, no key handler, no pressed state, so
+            // a keyboard player could not call a pocket at all.
+            // Tabbable only while shown+enabled+not previewing
+            // (synced in _applyShown); Enter/Space picks through
+            // the same _onPick gate as a tap.
+            attr(marker, "aria-pressed", "false");
+            marker.tabIndex = -1;
 
             const eight = document.createElement("span");
             eight.className = "p3d-call__eight";
@@ -620,7 +629,16 @@ export default class PocketCallUI {
 
             marker.addEventListener("pointerdown", handler);
 
-            this._handlers.push({ marker, handler });
+            const keyHandler = (event) => {
+                if (event && (event.key === "Enter" ||
+                    event.key === " " || event.key === "Spacebar")) {
+                    this._onPick(event, index);
+                }
+            };
+
+            marker.addEventListener("keydown", keyHandler);
+
+            this._handlers.push({ marker, handler, keyHandler });
 
             // Stored by canonical index, so markers[3] is pocket 3
             // whatever order they were appended in.
@@ -1172,8 +1190,11 @@ export default class PocketCallUI {
             return;
         }
 
-        for (const { marker, handler } of this._handlers) {
+        for (const { marker, handler, keyHandler } of this._handlers) {
             marker.removeEventListener("pointerdown", handler);
+            if (keyHandler) {
+                marker.removeEventListener("keydown", keyHandler);
+            }
         }
 
         this._handlers = [];
@@ -1193,7 +1214,7 @@ export default class PocketCallUI {
 
     _onPick(event, index) {
 
-        if (!this.visible || !this.enabled) {
+        if (!this.visible || !this.enabled || this.previewing) {
             return;
         }
 
@@ -1292,6 +1313,13 @@ export default class PocketCallUI {
         this.layer.classList.toggle(
             "p3d-call-layer--preview",
             Boolean(this.visible && this.previewing));
+        // Step433B: rings join the tab order only while they
+        // can actually be picked - never while hidden, placing
+        // (disabled) or showing the other player's preview.
+        const pickable = shown && !this.previewing;
+        for (const marker of this.markers || []) {
+            if (marker) marker.tabIndex = pickable ? 0 : -1;
+        }
         if (this.calledEl) {
             // Hint bar = uncalled instruction slot only
             // (Step426B); a made call shows as the on-table
@@ -1336,6 +1364,8 @@ export default class PocketCallUI {
 
             marker.classList.toggle(
                 "p3d-call__pocket--selected", i === this.selected);
+            attr(marker, "aria-pressed",
+                i === this.selected ? "true" : "false");
 
         }
 

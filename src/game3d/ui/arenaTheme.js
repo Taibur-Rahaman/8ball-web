@@ -105,9 +105,10 @@ textarea:focus-visible, [role="button"]:focus-visible,
 .p3d-over {
     position: absolute; inset: 0; display: grid; place-items: center;
     background: rgba(5, 6, 5, 0.72); backdrop-filter: blur(6px);
-    opacity: 0; pointer-events: none; transition: opacity var(--arena-motion-base, 200ms) ease;
+    opacity: 0; pointer-events: none; visibility: hidden;
+    transition: opacity var(--arena-motion-base, 200ms) ease, visibility var(--arena-motion-base, 200ms);
 }
-.p3d-over--show { opacity: 1; pointer-events: auto; }
+.p3d-over--show { opacity: 1; pointer-events: auto; visibility: visible; }
 .p3d-over__card, .p3d-panel {
     box-sizing: border-box; width: min(440px, 92vw); padding: clamp(18px, 3vw, 28px);
     background: ${CARD1};
