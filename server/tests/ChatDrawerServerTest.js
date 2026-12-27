@@ -76,7 +76,7 @@ check("B5 not seated may not type",
 // C emoji quick chat
 check("C1 emoji phrases exist by id",
     findEmote("clap")?.text === "👏" && findEmote("fire")?.text === "🔥" &&
-    EMOTES.length === 10);
+    EMOTES.length === 12);
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

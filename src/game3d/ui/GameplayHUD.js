@@ -1624,6 +1624,57 @@ const CSS = `
  .px.p3d-hud .p3d-player__status{margin:0}
 }
 
+
+/* ---- Step446D (Sir 27 Dec 21:21 items 13-16): board/panel
+   geometry. The panel NEVER overlaps the board: portrait keeps a
+   vertical rail on the right, landscape a horizontal panel along
+   the bottom, and the whose-move heading sits at the very top.
+   The board's reserved edges live in camera/hudSafeArea.js
+   (coordinator patch, step446D-summary.md) and MUST match these
+   numbers: portrait top108 right rail+6 bottom42 left4;
+   landscape-phone top54 bottom60 sides6. Doubled .px class beats
+   arenaTheme's #app rules regardless of injection order. */
+:root{--s446-rail:clamp(54px,15dvw,64px)}
+@media (orientation:portrait){
+ #app .px.px.p3d-hud .p3d-hud__players{top:32px!important;left:4px!important;right:calc(var(--s446-rail) + 10px)!important;padding:0!important;gap:6px!important}
+ #app .px.px.p3d-hud .p3d-player{height:68px!important}
+ #app .px.px.p3d-hud .p3d-hud__match{position:absolute;inset:0;pointer-events:none}
+ #app .px.px.p3d-hud .p3d-hud__match-line{position:absolute;top:4px;left:4px;right:calc(var(--s446-rail) + 10px);height:24px;display:flex!important;align-items:center;justify-content:center;font:italic 800 17px/1 "Barlow Condensed",sans-serif;letter-spacing:.06em;color:#EEF1E8;text-transform:uppercase;white-space:nowrap;overflow:hidden}
+ #app .px.px.p3d-hud .p3d-hud__match-turn--mine{color:#C6FF5A}
+ #app .px.px.p3d-hud .p3d-hud__match-turn--bad{color:#FF7A75}
+ #app .px.px.p3d-hud .p3d-hud__match-hint{display:none}
+ #app .px.px.p3d-hud button.p3d-btn.p3d-hud__exit{top:auto!important;bottom:4px!important;left:8px!important;width:76px;min-width:76px;height:34px!important;min-height:34px}
+ #app .px.px.p3d-hud .p3d-strip{top:auto!important;bottom:2px;left:92px!important;right:calc(var(--s446-rail) + 12px)!important;width:auto!important;height:38px;transform:none;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2px 8px;overflow:hidden}
+ #app .px.px.p3d-hud .p3d-strip:not(.p3d-strip--show){display:none}
+ #app .px.px.p3d-hud .p3d-hud__phrases{top:116px!important;bottom:auto!important;left:auto!important;right:calc((var(--s446-rail) - 38px)/2)!important;width:44px!important;height:44px!important}
+ #app .px.px.p3d-hud .p3d-hud__rotate{top:166px!important;bottom:auto!important;left:auto!important;right:calc((var(--s446-rail) - 38px)/2)!important;width:44px;height:44px}
+ #app .px.px.p3d-hud .p3d-hud__prize{position:fixed;top:216px;bottom:auto;left:auto;right:calc((var(--s446-rail) - 46px)/2);width:52px;height:48px;padding:4px 2px}
+ #app .px.px.p3d-hud .p3d-spectator{position:absolute;left:92px;right:calc(var(--s446-rail) + 12px);bottom:4px;top:auto;justify-content:center}
+ #app .px.px.p3d-hud .p3d-practice-tag{display:none!important}
+}
+@media (orientation:landscape) and (max-height:700px){
+ #app .px.px.p3d-hud .p3d-hud__players{top:5px!important;left:8px!important;right:8px!important;padding:0!important}
+ #app .px.px.p3d-hud .p3d-player{height:42px!important}
+ #app .px.px.p3d-hud .p3d-hud__match{position:absolute;inset:0;pointer-events:none}
+ #app .px.px.p3d-hud .p3d-hud__match-line{position:absolute;top:5px;left:272px;right:272px;height:42px;display:flex!important;align-items:center;justify-content:center;text-align:center;font:italic 800 18px/1.1 "Barlow Condensed",sans-serif;letter-spacing:.06em;color:#EEF1E8;text-transform:uppercase;overflow:hidden}
+ #app .px.px.p3d-hud .p3d-hud__match-turn--mine{color:#C6FF5A}
+ #app .px.px.p3d-hud .p3d-hud__match-turn--bad{color:#FF7A75}
+ #app .px.px.p3d-hud .p3d-hud__match-hint{display:none}
+ #app .px.px.p3d-hud .p3d-strip{top:5px!important;bottom:auto;left:272px!important;right:272px!important;width:auto!important;max-width:none;height:42px;transform:none;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2px 8px;overflow:hidden}
+ #app .px.px.p3d-hud .p3d-strip:not(.p3d-strip--show){display:none}
+ #app .px.px.p3d-hud button.p3d-btn.p3d-hud__exit{top:auto!important;bottom:4px!important;left:8px!important;width:60px;min-width:60px;height:42px!important;min-height:42px}
+ #app .px.px.p3d-hud .p3d-hud__rotate{top:auto!important;bottom:4px!important;left:74px!important;right:auto!important;width:36px;height:42px}
+ #app .px.px.p3d-hud .p3d-hud__phrases{top:auto!important;bottom:4px!important;left:116px!important;right:auto!important;width:40px!important;height:42px!important}
+ #app .px.px.p3d-hud .p3d-hud__prize{position:fixed;top:auto;bottom:4px;left:162px;right:auto;width:54px;height:42px;padding:3px 2px}
+ #app .px.px.p3d-hud .p3d-spectator{position:absolute;top:5px;left:272px;right:272px;bottom:auto;justify-content:center}
+ #app .px.px.p3d-hud .p3d-practice-tag{display:none!important}
+}
+@media (orientation:landscape) and (max-height:700px) and (max-width:800px){
+ #app .px.px.p3d-hud .p3d-hud__match-line{left:262px;right:262px;font-size:16px}
+ #app .px.px.p3d-hud .p3d-strip{left:262px!important;right:262px!important}
+ #app .px.px.p3d-hud .p3d-spectator{left:262px;right:262px}
+}
+
 `;
 
 // How long a shot banner stays up.
@@ -2861,6 +2912,17 @@ export default class GameplayHUD {
         });
         buttons.append(stay, go);
         card.appendChild(buttons);
+        // Step444B: backdrop tap did nothing and dropped
+        // focus to BODY (probe P+L); it is the safe
+        // choice, same as KEEP PLAYING/Escape. Card
+        // clicks (target inside) never dismiss.
+        this.exitEl.addEventListener("click", (event) => {
+            if (event && event.target === this.exitEl &&
+                this.exitEl.classList?.contains(
+                    "p3d-over--show")) {
+                this.closeExitSheet();
+            }
+        });
         this.exitEl.appendChild(card);
         this.root.appendChild(this.exitEl);
 
@@ -2892,7 +2954,7 @@ export default class GameplayHUD {
             this.root.appendChild(this.practiceTagEl);
         }
         if (this.practiceTagEl) {
-            this.practiceTagEl.textContent = on ? (info.label || "PRACTICE · MODEL") : "";
+            this.practiceTagEl.textContent = on ? (info.label || "PRACTICE") : "";
             this.practiceTagEl.style.display = on ? "block" : "none";
         }
         if (this.exitBtn) this.exitBtn.style.display = on ? "inline-flex" : "";
@@ -3122,8 +3184,13 @@ export default class GameplayHUD {
         try {
             const active = typeof document !== "undefined"
                 ? document.activeElement : null;
+            // Step444B: backdrop dismissal leaves focus
+            // on BODY; hand it back to EXIT like the
+            // inside-sheet path, without stealing focus
+            // from any other live control.
             if (wasShown && active &&
-                this.exitEl.contains?.(active)) {
+                (this.exitEl.contains?.(active) ||
+                    active === document.body)) {
                 this.exitBtn?.focus?.();
             }
         } catch { /* stub */ }
@@ -3802,7 +3869,7 @@ export default class GameplayHUD {
                 ? (practice.discloseComputer === false
                     ? "FREE GAME"
                     : `FREE PRACTICE · ${(practice.label ||
-                        "MODEL").replace(/^PRACTICE · /, "")}`)
+                        "COMPUTER").replace(/^PRACTICE · /, "")}`)
                 : "";
         }
         if (this.overRows) {

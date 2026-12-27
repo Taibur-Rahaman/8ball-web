@@ -487,7 +487,7 @@ export class StreakGoalsView extends BaseView {
         actions.appendChild(this._button(
             "Practice now", "ms-btn--lime",
             () => this.options.onPractice?.(),
-            "Against the MODEL computer, free."));
+            "Practice vs the computer, free."));
         this.wrap.appendChild(actions);
 
     }

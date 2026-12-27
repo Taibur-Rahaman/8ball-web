@@ -72,7 +72,8 @@ export {
 class TrustPage {
 
     constructor({ doc, title, onBack, onWallet,
-        onNotifications = null, topBar = true }) {
+        onNotifications = null, topBar = true,
+        escapeBack = true }) {
         this.doc = doc;
         this.onBack = onBack;
         this.element = null;
@@ -98,6 +99,33 @@ class TrustPage {
         this.element.className += " p3d-trust-page";
         this.backButton = this._page.backButton;
         this.bodyEl = this._page.body;
+
+        // Step444E cycle15: Escape was Back on Settings/
+        // FairPlay/install sheet but dead on Help/Report/
+        // Account/Support/Terms - same key, same job, on
+        // every task page. Never while typing (a draft
+        // must not vanish), only while on screen, and a
+        // subclass hook may consume it first (Account
+        // disarms its delete confirm instead of leaving).
+        if (escapeBack && doc &&
+                typeof doc.addEventListener === "function") {
+            this._onEscape = (event) => {
+                if (!event || event.key !== "Escape" ||
+                    typeof this.onBack !== "function") return;
+                const t = event.target;
+                if (t && (/^(INPUT|TEXTAREA|SELECT)$/
+                    .test(t.tagName || "") ||
+                    t.isContentEditable)) return;
+                const el = this.element;
+                if (!el || (typeof el.getClientRects ===
+                    "function" &&
+                    el.getClientRects().length === 0)) return;
+                if (typeof this._escapeConsumed === "function" &&
+                    this._escapeConsumed()) return;
+                this.onBack();
+            };
+            doc.addEventListener("keydown", this._onEscape);
+        }
     }
 
     mount(parent) {
@@ -1766,15 +1794,21 @@ export class HelpView extends TrustPage {
             });
             this.faqButtons[item.id] = row;
             faq.appendChild(row);
-            if (open) {
-                const panel = el("p",
-                    "t m p3d-trust__faq-a",
-                    this._answerText(item));
-                panel.setAttribute("id",
-                    `p3d-trust-faq-panel-${item.id}`);
-                panel.setAttribute("role", "region");
-                faq.appendChild(panel);
+            // Step444E: aria-controls named panels that
+            // only existed while open - assistive tech
+            // followed the reference to nothing. The
+            // panel is always in the DOM, hidden closed.
+            const panel = el("p",
+                "t m p3d-trust__faq-a",
+                this._answerText(item));
+            panel.setAttribute("id",
+                `p3d-trust-faq-panel-${item.id}`);
+            panel.setAttribute("role", "region");
+            if (!open) {
+                panel.hidden = true;
+                if (panel.style) panel.style.display = "none";
             }
+            faq.appendChild(panel);
         }
         this.bodyEl.appendChild(faq);
 
@@ -1865,8 +1899,11 @@ export class AddToHomeView extends TrustPage {
             document: doc =
                 (typeof document !== "undefined" ? document : null)
         } = options;
+        // escapeBack off: this sheet has its own Escape
+        // (dismiss = Not now); the base handler would
+        // fire Back a second time for one keypress.
         super({ doc, title: "Add to Home Screen", onBack, onWallet,
-            topBar: false });
+            topBar: false, escapeBack: false });
         this.win = win;
         this.nav = nav;
         this.installPrompt = installPrompt;

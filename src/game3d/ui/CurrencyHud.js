@@ -158,6 +158,27 @@ const CSS = `
  .px.p3d-chud .p3d-chud__amount{font-size:13.5px!important}
  .px.p3d-chud .ib{width:44px;height:44px;flex:none}
 }
+/* Step446A (Sir 21:21 items 2-4): deposit + is a real
+   button with a centred SVG. Before, the plus was a
+   span.px-ic inside the wallet button - portrait rules
+   (.pill .px-ic{display:none}) hid the glyph entirely
+   (empty circle, 0x0) and tapping it only opened wallet. */
+.px.p3d-chud .p3d-chud__wallet-wrap{display:flex;align-items:center;
+ gap:.6em}
+.px.p3d-chud .p3d-chud__bal-main{display:flex;align-items:center;
+ gap:.6em;padding:0;background:none;color:inherit;cursor:pointer;
+ min-height:44px}
+.px.p3d-chud .p3d-chud__deposit{display:grid;place-items:center;
+ flex:none;padding:0;cursor:pointer;color:#F7D250;
+ transition:transform .15s ease,background .15s ease}
+.px.p3d-chud .p3d-chud__deposit svg{display:block}
+.px.p3d-chud .p3d-chud__deposit:active,
+.px.p3d-chud .ib:active{transform:scale(.93)}
+.px.p3d-chud .ib{transition:transform .15s ease}
+.px.p3d-chud .p3d-chud__badge{pointer-events:none}
+@media (prefers-reduced-motion:reduce){
+ .px.p3d-chud .p3d-chud__deposit,.px.p3d-chud .ib{
+  transition:none!important}}
 `;
 
 function ensureStyle(doc) {
@@ -185,11 +206,14 @@ export default class CurrencyHud {
     constructor(options = {}) {
         const {
             onNavigate = null,
+            onDeposit = null,
             icons = {},
             document: doc =
                 (typeof document !== "undefined" ? document : null)
         } = options;
         this.onNavigate = onNavigate;
+        this.onDeposit = onDeposit;
+        this.moneyRails = null;
         this.doc = doc;
         this.visible = false;
         this.element = null;
@@ -247,8 +271,51 @@ export default class CurrencyHud {
         };
         const usdt = pill("coin", "USDT", "go", "wallet",
             "USDT balance, open wallet", "wallet");
-        this.usdtButton = usdt.button;
-        this.usdtButton.className += " p3d-chud__chip--usdt";
+        // Step446A: split the USDT pill into balance button
+        // + deposit (+) button inside the same pill shell.
+        // Balance keeps the wallet route; + opens deposit
+        // (onDeposit sheet when wired, else the wallet page
+        // with its honest Deposit SOON surface, money OFF).
+        const wrap = el("div",
+            "pill cut p3d-chud__chip p3d-chud__wallet-wrap " +
+            "p3d-chud__chip--usdt");
+        const balMain = el("button", "p3d-chud__bal-main", [
+            glossyIconEl(doc, "wallet", 2.8),
+            el("span", "c f1", [
+                el("span", "lb", "USDT"), usdt.amount
+            ], { style: { "--g": ".3em" } })
+        ], {
+            type: "button",
+            ariaLabel: "USDT balance, open wallet",
+            on: { click: go("wallet") }
+        });
+        const deposit = el("button",
+            "pls p3d-chud__plus p3d-chud__deposit", [], {
+                type: "button",
+                ariaLabel: "Deposit, coming soon",
+                on: { click: () => {
+                    if (typeof this.onDeposit ===
+                            "function") {
+                        this.onDeposit();
+                    } else if (typeof this.onNavigate ===
+                            "function") {
+                        this.onNavigate("wallet");
+                    }
+                } }
+            });
+        try {
+            deposit.innerHTML =
+                '<svg width="16" height="16" ' +
+                'viewBox="0 0 24 24" fill="none" ' +
+                'stroke="currentColor" stroke-width="2.6" ' +
+                'stroke-linecap="round" aria-hidden="true">' +
+                '<path d="M12 5v14M5 12h14"/></svg>';
+        } catch { /* fake DOMs */ }
+        if (deposit.dataset) deposit.dataset.soon = "true";
+        wrap.append(balMain, deposit);
+        this.usdtWrap = wrap;
+        this.depositButton = deposit;
+        this.usdtButton = balMain;
         this.usdtEl = usdt.amount;
         const coins = pill("chip", "Coins", "", "shop",
             "Coins balance, open shop");
@@ -286,7 +353,7 @@ export default class CurrencyHud {
         brand.addEventListener?.("click", go("menu"));
         this.element.append(brand, this.identityButton,
             el("span", "f1 sp p3d-chud__spacer"),
-            this.usdtButton, this.coinsButton,
+            this.usdtWrap, this.coinsButton,
             this.mailButton, this.settingsButton);
         if (typeof window !== "undefined") {
             watchProtoFit(this.element);
@@ -298,6 +365,25 @@ export default class CurrencyHud {
         if (this.element) {
             this.element.className = "px hud p3d-chud" +
                 (this.visible ? " p3d-chud--show" : "");
+        }
+    }
+
+    /** Money rails feed: deposit wording fail-closed SOON
+     *  until depositsEnabled is proven true. Never enables. */
+    setMoneyRails(rails) {
+        this.moneyRails = rails && typeof rails === "object"
+            ? { depositsEnabled:
+                    rails.depositsEnabled === true,
+                payoutsEnabled:
+                    rails.payoutsEnabled === true }
+            : null;
+        const open = Boolean(this.moneyRails) &&
+            this.moneyRails.depositsEnabled === true;
+        this.depositButton?.setAttribute?.("aria-label",
+            open ? "Deposit" : "Deposit, coming soon");
+        if (this.depositButton?.dataset) {
+            this.depositButton.dataset.soon =
+                open ? "false" : "true";
         }
     }
 

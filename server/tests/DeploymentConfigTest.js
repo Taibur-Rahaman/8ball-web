@@ -753,9 +753,10 @@ section("J. terms.html is a staging-accurate terms page (2026-12-18 Step 167)");
     check("J2 it is titled Terms of Use for the staging app",
         /<title>Terms of Use — 8Ball Pool Staging<\/title>/.test(body));
 
-    check("J3 it carries the staging host and contact email",
+    check("J3 staging host + in-app support, no mailbox (445C)",
         body.includes("https://staging.8ballx.site") &&
-        body.includes("mailto:arifmjaved5@gmail.com"));
+        body.includes("Message support in the app") &&
+        !body.includes("mailto:"));
 
     check("J4 it states deposits and payouts are OFF",
         /Deposits are OFF and payouts are OFF/.test(body));
@@ -776,10 +777,10 @@ section("J. terms.html is a staging-accurate terms page (2026-12-18 Step 167)");
         .map((m) => m[1]);
     const allowed = (ref) =>
         ref === "https://staging.8ballx.site" ||
-        ref === "mailto:arifmjaved5@gmail.com" ||
+        ref === "/" ||
         ref === "/privacy.html";
 
-    check("J8 no external src/href beyond staging, privacy, mailto",
+    check("J8 no external src/href beyond staging + privacy",
         refs.length > 0 && refs.every(allowed) &&
         !/<script/i.test(body),
         refs.filter((r) => !allowed(r)).join(", "));

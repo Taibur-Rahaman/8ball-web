@@ -5,6 +5,7 @@
 import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
 import { tabUid, paintTab, wireTabKeys, wireTabPanel }
     from "./tablist.js";
+import { paintFrame, isFrame } from "./frames.js";
 
 // ============================================================
 // CHAT DRAWER + LOBBY CHAT BAR (Wave24-A, 2026-12-17)
@@ -904,6 +905,22 @@ export default class ChatDrawer {
         const pHead = el("div", "p3d-profilecard__head");
         this.profileAvatar = el("span",
             "p3d-profilecard__ava", "P");
+        // Step445A: equipped season frame rings the card
+        // avatar. The overlay is painted only from a
+        // server-joined equippedFrame (weekly payload /
+        // tapped player), never guessed locally.
+        const avaWrap = el("span",
+            "p3d-profilecard__ava-wrap");
+        avaWrap.style.position = "relative";
+        avaWrap.style.flex = "none";
+        avaWrap.style.display = "inline-flex";
+        this.profileFrame = el("span",
+            "p3d-profilecard__frame");
+        this.profileFrame.style.position = "absolute";
+        this.profileFrame.style.inset = "-12%";
+        this.profileFrame.style.pointerEvents = "none";
+        avaWrap.append(this.profileAvatar, this.profileFrame);
+        this.profileAvatarWrap = avaWrap;
         const who = el("div", "p3d-profilecard__who");
         this.profileName = el("div",
             "h p3d-profilecard__name", "");
@@ -917,7 +934,7 @@ export default class ChatDrawer {
         dismiss.addEventListener("click",
             () => this.closeProfileCard());
         this.profileClose = dismiss;
-        pHead.append(this.profileAvatar, who, dismiss);
+        pHead.append(this.profileAvatarWrap, who, dismiss);
         const actions = el("div", "p3d-profilecard__actions");
         this.profileButtons = {};
         this.profileActionLabels = {};
@@ -1032,12 +1049,53 @@ export default class ChatDrawer {
         }
         this._dismissBound = true;
         this.doc.addEventListener("keydown", (event) => {
-            if (this.isOpen &&
-                    (event?.key === "Escape" ||
-                        event?.key === "Esc")) {
-                this.close();
+            if (!this.isOpen) return;
+            // Step444C cycle15: the player card claims
+            // aria-modal, but Escape closed the whole
+            // drawer and Tab escaped to the obscured chat
+            // behind it (probe P+L). Escape closes only
+            // the card; Tab cycles inside it.
+            const cardOpen = this.profilePlayer &&
+                this.profileCard?.className?.includes(
+                    "p3d-profilecard--open");
+            if (event?.key === "Escape" ||
+                    event?.key === "Esc") {
+                if (cardOpen) {
+                    event.preventDefault?.();
+                    event.stopPropagation?.();
+                    this.closeProfileCard();
+                } else {
+                    this.close();
+                }
+            } else if (event?.key === "Tab" && cardOpen &&
+                    this.profileCard.querySelectorAll) {
+                const items = [...this.profileCard
+                    .querySelectorAll("button,input," +
+                        "select,textarea,a[href],[tabindex]")]
+                    .filter((n) => !n.disabled &&
+                        n.getAttribute?.("tabindex") !==
+                            "-1" &&
+                        (!n.getClientRects ||
+                            n.getClientRects().length));
+                if (!items.length) return;
+                const at = items.indexOf(
+                    this.doc.activeElement);
+                let target = null;
+                if (at === -1) {
+                    target = event.shiftKey
+                        ? items[items.length - 1] : items[0];
+                } else if (event.shiftKey && at === 0) {
+                    target = items[items.length - 1];
+                } else if (!event.shiftKey &&
+                        at === items.length - 1) {
+                    target = items[0];
+                }
+                if (target) {
+                    event.preventDefault?.();
+                    target.focus?.();
+                }
             }
-        });
+        }, true);
         this.doc.addEventListener("click", (event) => {
             if (!this.isOpen || !event?.target) {
                 return;
@@ -1267,6 +1325,7 @@ export default class ChatDrawer {
             this.profileAvatar.textContent =
                 player.username.slice(0, 1).toUpperCase();
         }
+        this._paintProfileFrame(player.equippedFrame);
         if (this.profileMeta) {
             // Rating from the tap; the real week is
             // fetched below (Step421C1 endpoint).
@@ -1306,6 +1365,10 @@ export default class ChatDrawer {
                         this.profileMeta.textContent =
                             bits.join(" \u00b7 ");
                     }
+                    // Step445A: the weekly payload carries the
+                    // player's equipped frame (server-joined
+                    // against the grant row).
+                    this._paintProfileFrame(w.equippedFrame);
                 }).catch(() => {});
         }
         const hasMessage = typeof player.message === "string" &&
@@ -1329,7 +1392,19 @@ export default class ChatDrawer {
             this.profileCard.className =
                 "p3d-profilecard p3d-profilecard--open";
         }
+        // Step444C: aria-modal card takes focus on open.
+        this.profileClose?.focus?.();
         return true;
+    }
+
+    /** Step445A: paint / clear the card's avatar frame. */
+    _paintProfileFrame(frameId) {
+        if (!this.profileFrame) return;
+        if (isFrame(frameId)) {
+            paintFrame(this.profileFrame, frameId);
+        } else {
+            paintFrame(this.profileFrame, null);
+        }
     }
 
     _paintMuteLabel() {
@@ -1347,6 +1422,11 @@ export default class ChatDrawer {
         this.profilePlayer = null;
         if (this.profileCard) {
             this.profileCard.className = "p3d-profilecard";
+        }
+        // Step444C: never leave focus on the hidden card.
+        const active = this.doc?.activeElement;
+        if (active && this.profileCard?.contains?.(active)) {
+            active.blur?.();
         }
     }
 

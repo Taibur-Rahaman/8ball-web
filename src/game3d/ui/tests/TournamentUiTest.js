@@ -135,55 +135,65 @@ section("A. the lobby renders what the server sent");
 
     await view.refresh();
 
-    const text = allText(view.element);
+    // Step445D re-baseline (2026-12-27): section A predates
+    // the Knockouts size tabs. Step427B K2/K3 (pinned by
+    // Step427BTest K2/K3 and Step424ATest) made the lobby
+    // filter the whole panel to the selected bracket size,
+    // defaulting to 4 players - so an 8-player tournament
+    // is deliberately NOT on the first paint and appears
+    // only on its own "8 players" tab. The old pins
+    // expected both sizes in one list, which is the
+    // pre-tab design. Guards kept: every server value
+    // below is still asserted, now on the tab that owns
+    // it, plus A2b pins that neither tab leaks the other
+    // size. A3 also stops passing spuriously on the
+    // intro's "10% fee" - it now needs the fee cells.
+    const text4 = allText(view.element);
+    const cards4 =
+        findByClass(view.element, "p3d-tour__card").length;
+
+    findByClass(view.element, "b328-ko__tab")
+        .find((b) =>
+            String(b.textContent).trim() === "8 players")
+        .click();
+
+    const text8 = allText(view.element);
+    const cards8 =
+        findByClass(view.element, "p3d-tour__card").length;
 
     check("A1 the list was fetched from the server",
         client.calls.some((c) => c[0] === "list"));
 
-    // Step438 (2026-12-27): Step427B K2 - the size tab
-    // filters the WHOLE panel (default 4), so the 8-player
-    // Midnight Cup appears on its own tab, not beside the
-    // 4-player Sunday Open. Every server figure below is
-    // still asserted, each on its size's panel.
-    check("A2 4-player name shown, 8-player filtered out",
-        text.includes("Sunday Open") &&
-        !text.includes("Midnight Cup"));
+    check("A2 both tournament names are shown, each on " +
+        "its size tab",
+        text4.includes("Sunday Open") &&
+        text8.includes("Midnight Cup"));
 
-    check("A3 the entry fee is shown as the server valued it",
-        text.includes("2 USDT"));
-
-    check("A5a 4-player count and capacity shown",
-        text.includes("2 of 4"), text.slice(0, 300));
-
-    check("A6 an open tournament reads OPEN",
-        text.includes("OPEN"));
-
-    check("A8 one card on the 4-player panel",
-        findByClass(view.element, "p3d-tour__card").length === 1);
-
-    findByClass(view.element, "b328-ko__tab")
-        .find((b) => b.textContent === "8 players").click();
-    const text8 = allText(view.element);
-
-    check("A2b 8-player tab shows Midnight Cup only",
-        text8.includes("Midnight Cup") &&
+    check("A2b neither size tab leaks the other bracket",
+        !text4.includes("Midnight Cup") &&
         !text8.includes("Sunday Open"));
 
-    check("A3b 8-player entry fee as the server valued it",
+    check("A3 the entry fee is shown as the server valued it",
+        text4.includes("2 USDT") &&
         text8.includes("10 USDT"));
 
     check("A4 the prize pool is shown",
-        text8.includes("80"), text8.slice(0, 200));
+        text4.includes("4 USDT") &&
+        text8.includes("80 USDT"), text8.slice(0, 200));
 
     check("A5 the player count and capacity are shown",
+        text4.includes("2 of 4") &&
         text8.includes("8 of 8"),
         text8.slice(0, 300));
+
+    check("A6 an open tournament reads OPEN",
+        text4.includes("OPEN"));
 
     check("A7 a running tournament reads LIVE",
         text8.includes("LIVE"));
 
-    check("A8b one card on the 8-player panel",
-        findByClass(view.element, "p3d-tour__card").length === 1);
+    check("A8 one card per tournament on its size tab",
+        cards4 === 1 && cards8 === 1);
 }
 
 // ============================================================

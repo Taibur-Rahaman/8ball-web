@@ -131,13 +131,13 @@ check("8 settings gear ring + inner circle + teeth",
     glossy.includes("M12 2.8v2.8"));
 
 // 9 Legal placeholders honest, money OFF stated
-check("9 terms launch draft + placeholders + deposits OFF",
-    termsHtml.includes("launch draft, not in effect yet") &&
-    termsHtml.includes("[Sir/legal fill:") &&
+check("9 terms beta demo, no brackets, deposits OFF (445C)",
+    termsHtml.includes("beta demo terms") &&
+    !termsHtml.includes("[Sir/legal fill:") &&
     termsHtml.includes("Deposits are OFF and payouts are OFF"));
-check("9 privacy launch draft + placeholders + deposits off",
-    privacyHtml.includes("launch draft, not in effect yet") &&
-    privacyHtml.includes("[Sir/legal fill:") &&
+check("9 privacy beta demo, no brackets, deposits off (445C)",
+    privacyHtml.includes("beta demo privacy") &&
+    !privacyHtml.includes("[Sir/legal fill:") &&
     privacyHtml.includes("deposits and payouts off"));
 
 console.log(`\nStep430ETrustSettings: ${passed} passed, ${failed} failed`);

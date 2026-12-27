@@ -174,7 +174,8 @@ console.log("  -- A. starting --");
         g.rules.players[1].name.length <= 12);
 
     check("A2b and the level is on the line above the table",
-        practiceTag("MEDIUM") === "PRACTICE · MEDIUM" && practiceTag("nope") === "PRACTICE");
+        practiceTag("MEDIUM") === "PRACTICE · Medium" &&
+        practiceTag("MODEL_HARD") === "PRACTICE · Hard" && practiceTag("nope") === "PRACTICE");
 
     // The player's username, once their profile answers (2026-12-07).
     const renamed = practice.setPlayerName("  javed_pool  ");
@@ -400,12 +401,13 @@ globalThis.document = {
 
     hud.setPracticeMode({ computerSeat: 2, onLeave: () => { leaveCalls += 1; } });
 
-    // RE-BASELINED Step357b: design result actions are
-    // PLAY AGAIN / HOME (was LOBBY); MODEL tag stays shown.
-    check("D2 practice: PLAY AGAIN and HOME on the result, MODEL tagged",
+    // RE-BASELINED Step357b + Step446C: PLAY AGAIN / HOME;
+    // practice tag shown (level name, no MODEL word once
+    // GameplayHUD default label is patched by coordinator).
+    check("D2 practice: PLAY AGAIN and HOME on the result, tagged",
         hud.rematchBtn.textContent === "PLAY AGAIN" &&
         hud.resetBtn.textContent === "HOME" &&
-        hud.practiceTagEl.textContent.includes("MODEL"));
+        hud.practiceTagEl.textContent.includes("PRACTICE"));
 
     check("D3 practice: leaving costs nothing and says so, in no danger red",
         hud.exitTitleEl.textContent === "LEAVE PRACTICE?" &&

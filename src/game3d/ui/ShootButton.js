@@ -139,6 +139,20 @@ const CSS = `
 .p3d-shoot.px{clip-path:none;border-radius:999px;background:linear-gradient(180deg,#d8ff8a,#C6FF5A 55%,#9BE22D);box-shadow:0 10px 24px rgba(198,255,90,.28),0 8px 18px rgba(0,0,0,.45)}
 .p3d-shoot.px:active{background:linear-gradient(180deg,#d8ff8a,#C6FF5A 55%,#9BE22D)}
 
+
+/* ---- Step446D items 13-15: SHOOT at the foot of the portrait
+   rail (shrinks with the rail on small screens); landscape it
+   ends the horizontal bottom panel. Never over the board. */
+@media (orientation:portrait){
+ #app .px.px.p3d-shoot{top:auto;bottom:48px;left:auto;right:3px;transform:none;width:calc(var(--s446-rail,clamp(54px,15dvw,64px)) - 2px);min-width:0;height:44px;min-height:44px;font-size:14px;padding:0 2px}
+}
+@media (orientation:landscape) and (max-height:700px){
+ #app .px.px.p3d-shoot{top:auto;bottom:4px;left:auto;right:8px;transform:none;width:84px;min-width:84px;height:42px;min-height:42px;font-size:15px}
+}
+@media (orientation:landscape) and (max-height:700px) and (max-width:800px){
+ #app .px.px.p3d-shoot{width:76px;min-width:76px}
+}
+
 `;
 
 function ensureStyle(doc) {

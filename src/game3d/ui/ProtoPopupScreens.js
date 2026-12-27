@@ -1787,14 +1787,14 @@ export const protoPopupScreens = {
         const hero = this.el("div", "cut on pad r", [
             this.el("div", "c f1", [
                 this.el("span", "lb", "Practice"),
-                this.el("span", "h", "VS THE MODEL",
+                this.el("span", "h", "Practice vs the computer",
                     { style: { "--z": "3em" } }),
                 protoTag(doc, "Free · Unranked", "l"),
                 this.el("span", "t",
                     "30 s per shot"),
                 this.el("span", "t sm m",
                     "No USDT in, none out, no rating " +
-                    "change. The model never plays in " +
+                    "change. The computer never plays in " +
                     "money matches.")
             ], { style: { "--g": ".5em" } }),
             this.img("robot-practice-cpu", {
@@ -2935,9 +2935,9 @@ export const protoPopupScreens = {
     // with a real friend picker (friends list + player
     // search, presence from the payload), 2 ENTRY chips.
     // Entry values stay the server tiers 1/5/25/100 USDT;
-    // design chips read 1/2/4/8/16 - that is a money-tier
-    // decision for Sir, escalated in the batch summary,
-    // NOT changed here.
+    // design chips read 1/2/4/8/16 - that delta is NOT
+    // adopted (money-tier decision). Recorded Step445B
+    // in docs/ENTRY_TIERS_DECISION.md.
     // Step424B: a FREE chip leads the row. Paid entries are
     // refused by the money/compliance gate while money is OFF
     // (COMPLIANCE_NOT_AVAILABLE), so with only paid chips the
@@ -2978,9 +2978,17 @@ export const protoPopupScreens = {
         const short = free ? null : this._shortfall(entryUnits);
         const f2 = (u) => formatUsdt(u);
         const venues = this.state().venues || [];
+        // Step445B: name a venue only when its entry IS
+        // this chip's entry (indexing the venue ladder by
+        // chip showed Sydney 2 USDT under Silver 5, Lisbon
+        // 4 under Gold 25, Tokyo 8 under Diamond 100).
+        const matchedVenue = free ? null
+            : venues.find((v) =>
+                v && v.entryUnits === entryUnits);
         const venueName = free ? "Free practice"
-            : venues[local.tier - 1]?.name ||
-                `${tiers[local.tier][0]} tier`;
+            : matchedVenue?.name ||
+                `${tiers[local.tier][0]} tier \u00b7 ` +
+                `${stakeUsdt} USDT`;
         const friends = entry.data?.friends || null;
         const friendRow = (friend) => {
             const id = friend.id || friend.userId || null;
@@ -3153,7 +3161,8 @@ export const protoPopupScreens = {
                             }))),
                 this.el("span", "t sm m",
                     free ? "Free practice · nothing held"
-                        : `${venueName} · USDT`)
+                        : matchedVenue ? `${venueName} \u00b7 USDT`
+                        : venueName)
             ], { style: { "--g": ".5em" } }),
             this.el("div", "c p3d-nc-type", [
                 protoSeg(doc,

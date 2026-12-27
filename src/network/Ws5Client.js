@@ -28,6 +28,11 @@ const Ws5Client = {
     // ---- Seasons ----
     getSeason: () => request("/seasons"),
     getMySeason: () => request("/seasons/me"),
+    // Step445A: equip an owned season frame (null clears).
+    // The server refuses any frame without a grant row.
+    equipFrame: (frameId) => request("/seasons/me/frame", {
+        method: "POST", body: { frameId: frameId ?? null }
+    }),
 
     // ---- Missions + Coins ----
     getMissions: () => request("/missions"),

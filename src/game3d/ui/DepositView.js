@@ -831,6 +831,7 @@ export default class DepositView {
         const amountInput = this._el("input", "in");
         amountInput.type = "text";
         amountInput.value = String(this._designAmt);
+        amountInput.inputMode = "decimal";
         amountInput.disabled = true;
         amountInput.setAttribute("aria-label",
             "Amount in USDT");

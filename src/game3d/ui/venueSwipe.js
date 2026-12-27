@@ -583,6 +583,126 @@ export const VENUE_SWIPE_CSS = `
   .px .vs-hint--anim .vs-hint-chev{animation:none}
   .px .vs-card--peek,.px .vs-dot-mark,.px .vs-arrow{transition:none}
 }
+
+/* Step446B items 5-7 (Sir 21:21): 1v1 and Knockout are
+   DISTINCT flows on Choose-a-table, keyed on the existing
+   data-format-size state (entry.local.size / LobbyView
+   formatSize, which survives swipe, All-Venues detour and
+   back/refresh). 1v1 flow: only the 1v1 option, title and
+   CTA say 1v1, no 4/8/16 anywhere. Knockout flow: only
+   4/8/16 player tabs, knockout title/CTA, no 1v1 option.
+   Segment labels are CSS ::after (protoSeg text stays the
+   AT name); coordinator entry wiring sets formatSize=2 for
+   PLAY 1v1 and 4 for Knockout before opening play-setup. */
+.px .px-layer[data-go="play-setup"] .p3d-table-players .sg button{
+ font-size:0;transition:background .18s ease,color .18s ease,
+ transform .16s cubic-bezier(.3,1.6,.5,1)}
+.px .px-layer[data-go="play-setup"] .p3d-table-players .sg button::after{
+ font:italic 800 15px/1 var(--fc);letter-spacing:.04em;
+ text-transform:none;white-space:nowrap}
+.px .px-layer[data-go="play-setup"] .p3d-table-players .sg button.on{
+ animation:vs-seg-pop .22s cubic-bezier(.3,1.6,.5,1)}
+@keyframes vs-seg-pop{0%{transform:scale(.94)}100%{transform:scale(1)}}
+.px .p3d-table-players[data-format-size="2"] .sg button:nth-child(n+2){
+ display:none}
+.px .p3d-table-players[data-format-size="2"] .sg button:first-child::after{
+ content:"1v1 · 2 PLAYERS"}
+.px .p3d-table-players:not([data-format-size="2"]) .sg button:first-child{
+ display:none}
+.px .p3d-table-players:not([data-format-size="2"]) .sg button:nth-child(2)::after{
+ content:"4 PLAYERS"}
+.px .p3d-table-players:not([data-format-size="2"]) .sg button:nth-child(3)::after{
+ content:"8 PLAYERS"}
+.px .p3d-table-players:not([data-format-size="2"]) .sg button:nth-child(4)::after{
+ content:"16 PLAYERS"}
+.px .px-layer[data-go="play-setup"]:has(.p3d-table-players[data-format-size="2"])
+ .p3d-table-head .h,
+.px .px-layer[data-go="play-setup"]:has(.p3d-table-players:not([data-format-size="2"]))
+ .p3d-table-head .h{font-size:0}
+.px .px-layer[data-go="play-setup"] .p3d-table-head .h::after{
+ font:italic 800 26px/1 var(--fc);letter-spacing:0;
+ text-transform:none;white-space:nowrap}
+.px .px-layer[data-go="play-setup"]:has(.p3d-table-players[data-format-size="2"])
+ .p3d-table-head .h::after{content:"1v1 · CHOOSE TABLE"}
+.px .px-layer[data-go="play-setup"]:has(.p3d-table-players:not([data-format-size="2"]))
+ .p3d-table-head .h::after{content:"KNOCKOUT · TABLE"}
+.px .px-layer[data-go="play-setup"] .df .b.l.xl{font-size:0}
+.px .px-layer[data-go="play-setup"] .df .b.l.xl::after{
+ font:italic 800 25px/1 var(--fc);letter-spacing:.04em;
+ text-transform:none;white-space:nowrap}
+.px .px-layer[data-go="play-setup"]:has(.p3d-table-players[data-format-size="2"])
+ .df .b.l.xl::after{content:"PLAY 1v1"}
+.px .px-layer[data-go="play-setup"]:has(.p3d-table-players:not([data-format-size="2"]))
+ .df .b.l.xl::after{content:"JOIN KNOCKOUT"}
+/* Item 5: select animates in place - chip/panel ease in on
+   the refresh instead of a hard flash/reload look. */
+.px .px-layer[data-go="play-setup"] .p3d-table-mode,
+.px .px-layer[data-go="play-setup"] .p3d-table-selected{
+ animation:vs-flow-in .22s ease-out}
+@keyframes vs-flow-in{from{opacity:.35;transform:translateY(4px)}}
+/* Item 7: design progress track under the venue card
+   (track #283528, lime active pill, Final tokens) and
+   arrows vertically centred ON that track, 8px clear of
+   its ends, portrait and landscape. Portrait dots row is
+   margin-top 34 + height 44 (centre +56 below card);
+   arrow 44 + translateY(-50%) => bottom:-100 centres it.
+   Landscape dots margin-top 8 + height 24 (centre +20);
+   arrow 40 => bottom:-60. Horizontal: track is 220 wide
+   centred, so prev left = 50% - 110 - 8 - arrowWidth. */
+.px .px-layer[data-go="play-setup"] .vs-dots{position:relative}
+.px .px-layer[data-go="play-setup"] .vs-dots::before{
+ content:"";position:absolute;left:6px;right:6px;top:50%;
+ height:4px;transform:translateY(-50%);border-radius:999px;
+ background:#283528}
+.px .px-layer[data-go="play-setup"] .vs-dot{position:relative;z-index:1}
+.px .px-layer[data-go="play-setup"] .vs-dot-mark{
+ background:#3a4a3a;border-color:#2A362A}
+.px .px-layer[data-go="play-setup"] .vs-dot--on .vs-dot-mark{
+ background:#C6FF5A;border-color:#C6FF5A}
+/* Design scrollbar for the Choose-a-table scroller. */
+.px .px-layer[data-go="play-setup"] .db{
+ scrollbar-width:thin;scrollbar-color:#5E8A1C #10160f}
+.px .px-layer[data-go="play-setup"] .db::-webkit-scrollbar{
+ width:6px;height:6px}
+.px .px-layer[data-go="play-setup"] .db::-webkit-scrollbar-track{
+ background:#10160f;border-radius:999px}
+.px .px-layer[data-go="play-setup"] .db::-webkit-scrollbar-thumb{
+ background:linear-gradient(180deg,#9BE22D,#5E8A1C);
+ border-radius:999px}
+@media (orientation:portrait){
+ .px .px-layer[data-go="play-setup"] .vs-dots{margin-top:34px}
+ .px .px-layer[data-go="play-setup"] .vs-dot{height:44px}
+ .px .px-layer[data-go="play-setup"] .vs-arrow{bottom:-100px}
+ .px .px-layer[data-go="play-setup"] .vs-arrow--prev{
+  left:calc(50% - 162px)}
+ .px .px-layer[data-go="play-setup"] .vs-arrow--next{
+  left:calc(50% + 118px);right:auto}
+}
+@media (orientation:landscape) and (max-height:560px){
+ .px .px-layer[data-go="play-setup"] .p3d-table-players .sg button::after{
+  font-size:13.5px}
+ .px .px-layer[data-go="play-setup"] .p3d-table-head .h::after{
+  font-size:22px}
+ .px .px-layer[data-go="play-setup"] .df .b.l.xl::after{
+  font-size:21px}
+ /* Arrows sit below the viewport on the track row; the
+    wide-landscape overflow:hidden clipped them invisible
+    (rect + click worked, paint did not). Wrap still clips
+    peek bleed at the column edge. */
+ .px .px-layer[data-go="play-setup"] .vs-viewport{
+  overflow:visible}
+ .px .px-layer[data-go="play-setup"] .vs-arrow{
+  top:auto;bottom:-60px}
+ .px .px-layer[data-go="play-setup"] .vs-arrow--prev{
+  left:calc(50% - 158px)}
+ .px .px-layer[data-go="play-setup"] .vs-arrow--next{
+  left:calc(50% + 118px);right:auto}
+}
+@media (prefers-reduced-motion:reduce){
+ .px .px-layer[data-go="play-setup"] .p3d-table-players .sg button,
+ .px .px-layer[data-go="play-setup"] .p3d-table-mode,
+ .px .px-layer[data-go="play-setup"] .p3d-table-selected{
+  animation:none!important;transition:none!important}}
 `;
 
 let cssDone = false;

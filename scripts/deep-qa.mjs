@@ -98,7 +98,7 @@ export const VIEWPORT_MATRIX = Object.freeze([
         .map((w) => vp(`B-w${w}`, w, 800, "boundary")),
     // boundary sweeps: height breakpoints (landscape split)
     ...[499, 500, 501, 519, 520, 521, 559, 560, 561, 599, 600,
-        601, 699, 700, 701].map((h) => vp(`B-h${h}`, 900, h, "boundary")),
+        601, 699, 700, 701, 799, 800, 801].map((h) => vp(`B-h${h}`, 900, h, "boundary")), // Step446C practice max-height:800
     // dynamic variants the harness never emulated
     vp("P-420-safearea", 420, 912, "portrait",
         { safeArea: { top: 59, bottom: 34, left: 0, right: 0 } }),

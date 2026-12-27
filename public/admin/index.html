@@ -257,6 +257,19 @@ let rendering = false, queuedRender = null;
 async function render(silent){
   if (rendering) { queuedRender = { silent: queuedRender ? queuedRender.silent && silent : silent }; return; }
   rendering = true;
+  // Step444E cycle15: a re-render (upload/reset/save/
+  // poll) replaced main and dropped keyboard focus to
+  // BODY and scroll to the top - an admin deep in the
+  // 77 branding slots lost their place every action.
+  // Remember the focused control (id, else aria-label)
+  // and, on silent re-renders, the scroll position.
+  const ae = document.activeElement;
+  const focusKey = ae && main.contains(ae)
+    ? (ae.id ? "#" + ae.id
+       : ae.getAttribute && ae.getAttribute("aria-label")
+         ? `[aria-label="${CSS.escape(ae.getAttribute("aria-label"))}"]` : null)
+    : null;
+  const keepScroll = silent ? window.scrollY : null;
   try {
     do {
       queuedRender = null;
@@ -265,6 +278,9 @@ async function render(silent){
       silent = queuedRender ? queuedRender.silent : silent;
     } while (queuedRender);
   } finally { rendering = false; }
+  if (keepScroll !== null) window.scrollTo(0, keepScroll);
+  if (focusKey) { const el = main.querySelector(focusKey);
+    if (el && !el.disabled) el.focus({ preventScroll: true }); }
 }
 
 views.overview = async () => {
@@ -950,10 +966,20 @@ const normaliseHex = (raw) => {
 const brandingPreview = (url) => !url ? null
   : (url.startsWith("/api/") ? apiOrigin() + url : url);
 state.brandingQ = "";
+// Step444E: unsaved colour edits lived only in the DOM,
+// so any re-render (tab switch, slot upload/reset, poll)
+// silently reverted them to the server colours. Drafts
+// survive re-renders until Save colours succeeds.
+state.brandColourDraft = {};
 views.branding = async () => {
   const b = await brandingApi("/admin/branding");
   const slots = Object.values(b.slots);
   const colours = Object.values(b.colours);
+  const draftOf = (c) => state.brandColourDraft[c.key] ?? c.value;
+  const unsaved = colours.filter(c =>
+    state.brandColourDraft[c.key] &&
+    normaliseHex(state.brandColourDraft[c.key]) !==
+      normaliseHex(c.value));
   const overridden = slots.filter(s => s.overridden).length;
   main.innerHTML = `<div class="head"><div><h2>Branding</h2>
     <div class="sub">Replace any image (logo included) and change the theme colours · version ${b.version} · ${overridden} of ${slots.length} images overridden · uploads are stored outside the release tree (${esc(b.storageDir || "")}) so deploys keep them</div></div>
@@ -963,15 +989,15 @@ views.branding = async () => {
     <div class="cfg-grid">${colours.map(c => `<div>
       <label for="brandHex-${c.key}">${esc(c.label)} ${c.overridden ? `<span class="tag warn">changed</span>` : ""}</label>
       <div style="display:flex;gap:8px;align-items:center">
-        <input type="color" id="brandColour-${c.key}" aria-label="${esc(c.label)} colour picker" value="${esc(c.value.toLowerCase())}" style="width:52px;height:40px;padding:2px">
-        <input type="text" id="brandHex-${c.key}" aria-label="${esc(c.label)} hex value" value="${esc(c.value)}" spellcheck="false" style="flex:1">
+        <input type="color" id="brandColour-${c.key}" aria-label="${esc(c.label)} colour picker" value="${esc((normaliseHex(draftOf(c)) || c.value).toLowerCase())}" style="width:52px;height:40px;padding:2px">
+        <input type="text" id="brandHex-${c.key}" aria-label="${esc(c.label)} hex value" value="${esc(draftOf(c))}" spellcheck="false" style="flex:1">
         <button class="btn ghost sm" data-brand-reset-colour="${c.key}" aria-label="Reset ${esc(c.label)} to design default" data-default="${esc(c.defaultValue)}">Default</button>
       </div>
       <div style="color:var(--ink3);font-size:12px;margin-top:4px">design default ${esc(c.defaultValue)}</div>
     </div>`).join("")}</div>
     <div style="padding:0 16px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
       <button class="btn sm" id="brandSaveColours">Save colours</button>
-      <span class="cfg-status" id="brandColourStatus" role="status" aria-live="polite"></span></div></div>
+      <span class="cfg-status" id="brandColourStatus" role="status" aria-live="polite">${unsaved.length ? `Unsaved colour changes kept (${unsaved.map(c => esc(c.label)).join(", ")}) - press Save colours.` : ""}</span></div></div>
   <div class="brand-grid" id="brandGrid"></div>`;
   // Step441E: cards are built ONCE and the filter only
   // hides them. Rebuilding innerHTML on every filter
@@ -1024,10 +1050,13 @@ views.branding = async () => {
   $("#brandQ").oninput = (e) => { state.brandingQ = e.target.value; drawSlots(); };
   colours.forEach(c => {
     const picker = $(`#brandColour-${c.key}`), hex = $(`#brandHex-${c.key}`);
-    picker.oninput = () => { hex.value = picker.value.toUpperCase(); };
+    picker.oninput = () => { hex.value = picker.value.toUpperCase();
+      state.brandColourDraft[c.key] = hex.value; };
+    hex.oninput = () => { state.brandColourDraft[c.key] = hex.value; };
     hex.onchange = () => {
       const v = normaliseHex(hex.value);
       if (v) { hex.value = v; picker.value = v.toLowerCase();
+        state.brandColourDraft[c.key] = v;
         hex.removeAttribute("aria-invalid"); }
     };
   });
@@ -1036,6 +1065,7 @@ views.branding = async () => {
       const key = btn.dataset.brandResetColour;
       $(`#brandHex-${key}`).value = btn.dataset.default;
       $(`#brandColour-${key}`).value = btn.dataset.default.toLowerCase();
+      state.brandColourDraft[key] = btn.dataset.default;
     });
   $("#brandSaveColours").onclick = async (e) => {
     const body = {};
@@ -1064,6 +1094,7 @@ views.branding = async () => {
       await brandingApi("/admin/branding/colours", {
         method:"PUT", headers:{ "Content-Type":"application/json" },
         body: JSON.stringify({ colours: body }) });
+      state.brandColourDraft = {};
       toast("Colours saved. Players pick them up at next app load.");
       render(true);
     } catch (err) {

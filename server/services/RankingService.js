@@ -94,6 +94,25 @@ const FEATURED_BADGE_JOIN = `
     ) fb ON TRUE
 `;
 
+/**
+ * The player's equipped season frame (Step445A), beside
+ * their avatar on the profile and the player card. The
+ * choice lives in users.preferences.frame (063); the join
+ * only resolves it while a user_season_frames grant row
+ * (073) proves the player earned that frame, so a stored
+ * choice can never dress a player in a frame they do not
+ * own. Cosmetic only.
+ */
+const EQUIPPED_FRAME_JOIN = `
+    LEFT JOIN LATERAL (
+        SELECT frame_id AS equipped_frame
+        FROM user_season_frames
+        WHERE user_id = users.id
+          AND frame_id = users.preferences ->> 'frame'
+        LIMIT 1
+    ) ef ON TRUE
+`;
+
 /** Hard ceiling on one leaderboard page. */
 export const MAX_PAGE_SIZE = 50;
 
@@ -493,8 +512,10 @@ export default class RankingService {
         }
 
         const result = await db.query(
-            `SELECT ${PUBLIC_COLUMNS}, fb.featured_badge
+            `SELECT ${PUBLIC_COLUMNS}, fb.featured_badge,
+                    ef.equipped_frame
              FROM users ${FEATURED_BADGE_JOIN}
+             ${EQUIPPED_FRAME_JOIN}
              WHERE users.id = $1`,
             [userId]
         );
@@ -1123,6 +1144,12 @@ export default class RankingService {
         d.setUTCDate(d.getUTCDate() - dow);
         const { rows } = await db.query(
             `SELECT u.username, u.rating,
+                    (SELECT f.frame_id
+                       FROM user_season_frames f
+                      WHERE f.user_id = u.id
+                        AND f.frame_id =
+                            u.preferences ->> 'frame'
+                      LIMIT 1) AS equipped_frame,
                     count(m.id) FILTER (
                         WHERE m.winner_id = u.id)::int AS wins,
                     count(m.id) FILTER (
@@ -1137,12 +1164,14 @@ export default class RankingService {
                 AND m.status = 'FINISHED'
                 AND m.finished_at >= $2
               WHERE lower(u.username) = lower($1)
-              GROUP BY u.id, u.username, u.rating`,
+              GROUP BY u.id, u.username, u.rating,
+                     u.preferences`,
             [username, d]);
         if (!rows.length) return null;
         return {
             username: rows[0].username,
             rating: rows[0].rating,
+            equippedFrame: rows[0].equipped_frame || null,
             weekStart: d.toISOString().slice(0, 10),
             wins: rows[0].wins,
             losses: rows[0].losses
@@ -1240,6 +1269,13 @@ export default class RankingService {
             // the player features nothing.
             ...(row.featured_badge !== undefined
                 ? { featuredBadge: row.featured_badge || null }
+                : {}),
+
+            // The equipped season frame (Step445A), only when
+            // the query joined for it - same rule as the
+            // featured badge above.
+            ...(row.equipped_frame !== undefined
+                ? { equippedFrame: row.equipped_frame || null }
                 : {}),
 
             ...restExtra

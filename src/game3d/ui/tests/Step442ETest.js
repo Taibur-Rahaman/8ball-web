@@ -234,9 +234,9 @@ function fsEnv(mm) {
     check("19 SW legal precache best-effort, offline must-have",
         sw.includes("Promise.allSettled") &&
         !sw.includes("cache.addAll"));
-    check("20 legal placeholders + money OFF untouched, no 900",
-        (read("public/terms.html").match(/\[Sir\/legal fill:/g) || [])
-            .length >= 10 &&
+    check("20 legal beta no brackets + money OFF, no 900 (445C)",
+        !read("public/terms.html").includes("[Sir/legal fill:") &&
+        /beta demo/.test(read("public/terms.html")) &&
         !/font-weight:\s*900/.test(
             read("src/game3d/ui/ProtoAdminView.js") +
             read("src/game3d/ui/SettingsView.js") +

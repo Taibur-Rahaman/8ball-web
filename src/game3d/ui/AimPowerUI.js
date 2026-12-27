@@ -278,6 +278,23 @@ const CSS = `
    theme's ::before as well. */
 .px.p3d-power__label::before{content:none}
 
+
+/* ---- Step446D items 13-15: POWER in the portrait rail; in
+   landscape the panel is horizontal, so the meter lies flat in
+   the bottom panel and fills left-to-right (drag right, see
+   _powerAt). Label above the bar, inside the panel strip. */
+@media (orientation:portrait){
+ #app .px.px.p3d-power{top:352px;bottom:auto;left:auto;right:calc((var(--s446-rail,clamp(54px,15dvw,64px)) - 22px)/2);width:28px;height:min(300px,calc(100dvh - 550px));min-height:110px}
+ #app .px.px.p3d-power__label{top:332px;bottom:auto;left:auto;right:calc((var(--s446-rail,clamp(54px,15dvw,64px)) - 46px)/2);width:52px;min-width:0}
+}
+@media (orientation:landscape) and (max-height:700px){
+ #app .px.px.p3d-power{top:auto;bottom:12px;left:396px;right:auto;width:calc(100dvw - 496px);min-width:90px;height:26px;min-height:26px;border-radius:13px}
+ #app .px.px.p3d-power .p3d-power__track{inset:3px;border-radius:10px;background:repeating-linear-gradient(90deg,rgba(238,241,232,.10) 0,rgba(238,241,232,.10) 1px,transparent 1px,transparent 20%)}
+ #app .px.px.p3d-power .p3d-power__fill{height:100%!important;width:calc(var(--p,0)*100%);background:linear-gradient(to right,#78B81C,#C6FF5A 55%,#F7D250 85%,#FF7A7A)}
+ #app .px.px.p3d-power .p3d-power__grip{left:calc(var(--p,0)*(100% - 12px) + 1px);right:auto;top:50%;width:10px;height:34px;margin:-17px 0 0 0;border-radius:5px}
+ #app .px.px.p3d-power__label{top:auto;bottom:44px;left:396px;right:auto;width:calc(100dvw - 496px);min-width:90px;text-align:left}
+}
+
 `;
 
 function ensureStyle() {
@@ -373,6 +390,8 @@ export default class AimPowerUI {
         // far it must travel for full power. Set on press.
         this._pointerId = null;
         this._startY = 0;
+        this._startX = 0;
+        this._horizontal = false;
         this._travel = FULL_TRAVEL_MAX;
 
         this.onPowerStart = null;
@@ -432,14 +451,18 @@ export default class AimPowerUI {
      * Relative, so the press itself is always zero (see the note
      * at the top of the file).
      */
-    _powerAt(clientY) {
+    _powerAt(clientY, clientX) {
 
         const travel = this._travel > 0 ? this._travel : FULL_TRAVEL_MAX;
 
-        // PULL DOWN to charge (2026-12-08): the thumb draws back
-        // toward the player, as a hand draws a cue back. It used
-        // to be a push up the meter.
-        const slid = (clientY - this._startY) / travel;
+        // Step446D: in the landscape horizontal panel the meter
+        // lies flat, so the pull is to the RIGHT along it. The
+        // portrait rail keeps the pull-down (2026-12-08: the
+        // thumb draws back toward the player, as a hand draws a
+        // cue back). Relative either way: the press is zero.
+        const slid = this._horizontal
+            ? ((Number(clientX) || 0) - this._startX) / travel
+            : (clientY - this._startY) / travel;
 
         return Math.max(0, Math.min(1, slid));
 
@@ -449,6 +472,12 @@ export default class AimPowerUI {
     _fullTravel() {
 
         const rect = this.root.getBoundingClientRect();
+
+        // Step446D: flat meter, travel is its width.
+        if (this._horizontal) {
+            const width = rect && rect.width > 0 ? rect.width : 200;
+            return Math.max(90, Math.min(320, width));
+        }
 
         const height = rect && rect.height > 0 ? rect.height : FULL_TRAVEL_MAX;
 
@@ -540,6 +569,13 @@ export default class AimPowerUI {
         this.isCharging = true;
         this._pointerId = event.pointerId ?? null;
         this._startY = event.clientY;
+        this._startX = event.clientX;
+        // Step446D: the panel orientation decides the pull axis;
+        // measured from the meter's own shape, not a device list.
+        const rect = this.root.getBoundingClientRect?.();
+        this._horizontal = Boolean(rect && rect.width > rect.height);
+        this.root.setAttribute?.("aria-orientation",
+            this._horizontal ? "horizontal" : "vertical");
         this._travel = this._fullTravel();
         this.power = 0;
 
@@ -559,7 +595,7 @@ export default class AimPowerUI {
             return;
         }
 
-        this.power = this._powerAt(event.clientY);
+        this.power = this._powerAt(event.clientY, event.clientX);
 
         if (this.onPower) {
             this.onPower(this.power);

@@ -3,6 +3,9 @@
 // chip colours = ball colours, avatar disc inset, SHOOT/power
 // anchored on short phones, wide HUD stage scale, Offline
 // splash (FinalOffline). Geometry through the real camera.
+// Step446 re-baseline (Sir 27 Dec 2026): panel never overlaps
+// board; P390 rail64.5 board 321.5x578.7@4,165.65, L844
+// heading54/panel60/sides6 board 496.8x276@173.6,54.
 // Run: node src/game3d/ui/tests/Step412BoardPhoneTest.js
 import { readFileSync } from "node:fs";
 import * as THREE from "three";
@@ -42,17 +45,20 @@ function frame(width, height) {
 const near = (a, b, tol = 2) => Math.abs(a - b) <= tol;
 
 console.log("\nSTEP412 BOARD/PHONE\n");
-// Design P table 10,187,304,560; residual is aspect only
-// (outer 6.0x10.8 = 1:1.8 vs design 304x560 = 1:1.842).
+// Step446 P390x844: band 321.5x694 (left4 rail64.5 top108
+// bottom42), width-limited max board, spare height split.
 const P = frame(390, 844);
-check("A1 P table x/w exact design slot", near(P.x, 8) && near(P.w, 358), JSON.stringify(P));
-check("A2 P table centred in band, dh aspect-only -12.8",
-    near(P.y, 121.8) && near(P.h, 644.4), JSON.stringify(P));
-// Design L table 122,56,600,326.
+check("A1 P Step446 table x4 w321.5 exact", near(P.x, 4, 0.5) && near(P.w, 321.5, 0.5), JSON.stringify(P));
+check("A2 P Step446 centred y165.65 h578.7, clear heading/bar",
+    near(P.y, 165.65, 0.5) && near(P.h, 578.7, 0.5) &&
+    P.y >= 108 && P.y + P.h <= 844 - 42, JSON.stringify(P));
+// Step446 L844x390: band 832x276 (sides6 top54 bottom60),
+// height-limited max board above the horizontal panel.
 const L = frame(844, 390);
-check("A3 L table y/h exact design slot", near(L.y, 36) && near(L.h, 350), JSON.stringify(L));
-check("A4 L table centred, dw aspect-only -13.2",
-    near(L.x, 107) && near(L.w, 630), JSON.stringify(L));
+check("A3 L Step446 table y54 h276 exact, panel zero overlap",
+    near(L.y, 54, 0.5) && near(L.h, 276, 0.5) && near(L.y + L.h, 390 - 60, 0.5), JSON.stringify(L));
+check("A4 L Step446 centred x173.6 w496.8",
+    near(L.x, 173.6, 0.5) && near(L.w, 496.8, 0.5), JSON.stringify(L));
 const W = frame(1920, 1080);
 check("A5 wide table fills insets (was dy-35 dw-57)",
     near(W.y, 72) && near(W.h, 936) && near(W.w, 1684.8), JSON.stringify(W));

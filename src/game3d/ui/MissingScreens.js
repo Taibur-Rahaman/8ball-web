@@ -471,7 +471,7 @@ export class LossCareView extends BaseView {
             return b;
         };
         options.appendChild(option("◎", "Free practice",
-            "Against the MODEL computer. No USDT in or out.",
+            "Practice vs the computer. No USDT in or out.",
             () => this.options.onPractice?.()));
         if (lower) {
             options.appendChild(option("▦", lower.name,

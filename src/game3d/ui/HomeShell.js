@@ -87,7 +87,7 @@ export const REACHABILITY = Object.freeze([
     ["CueShop (hidden in Profile)", "CUES home icon -> profile Cues section + SHOP + drawer"],
     ["RewardsView (hidden in Profile)", "FREE REWARDS home icon -> profile Rewards section + SHOP + drawer"],
     ["Deposit (lobby header)", "SHOP icon (DEPOSIT SOON while rail is OFF) + USDT chip + wallet"],
-    ["Practice vs computer (lobby card)", "Home practice card + PLAY SPECIAL"],
+    ["Practice vs the computer (lobby card)", "Home practice card + PLAY SPECIAL"],
     ["Practice online queue (lobby)", "Home practice card (unchanged)"],
     ["PLAY AGAIN (lobby)", "Home (unchanged)"],
     ["WATCH LIVE strip (lobby)", "Home live strip (unchanged)"],

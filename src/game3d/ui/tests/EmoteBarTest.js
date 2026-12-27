@@ -36,7 +36,7 @@ function make({ muted = false } = {}) {
 }
 
 console.log("A. the phrases");
-check("A1 six phrases + four emoji (Wave24-A), plain ids", EMOTES.length === 10 && EMOTES.every((e) => /^[a-z]{2,8}$/.test(e.id) && e.text.length <= 12));
+check("A1 eight phrases + four emoji (Wave24-A), plain ids", EMOTES.length === 12 && EMOTES.every((e) => /^[a-z]{2,9}$/.test(e.id) && e.text.length <= 14));
 check("A2 none of them can be read as an insult", !/noob|loser|easy|trash|bad|lol/i.test(EMOTES.map((e) => e.text).join(" ")));
 check("A3 an id is looked up exactly", findEmote("nice").text === "Nice shot" && findEmote("NICE") === null && findEmote("constructor") === null && findEmote(5) === null && findEmote("<b>") === null);
 check("A4 one phrase every three seconds", EMOTE_COOLDOWN_MS === 3000 && emoteAllowed(undefined, 0) && emoteAllowed(1000, 4000) && !emoteAllowed(1000, 3999));
@@ -50,8 +50,8 @@ console.log("B. the bar");
     check("B3 no phrase can be sent while hidden", m.b.send("gl") === false && m.sent.length === 0);
     m.b.setActive(true);
     m.b.toggle();
-    check("B4 in a match the button opens phrase+emoji list", m.b.element.className.includes("--open") && m.b.phraseButtons.length === 10 && allText(m.b.element).includes("Good luck"));
-    m.b.phraseButtons[1].click();
+    check("B4 in a match the button opens phrase+emoji list", m.b.element.className.includes("--open") && m.b.phraseButtons.length === 12 && allText(m.b.element).includes("Good luck"));
+    m.b.phraseButtons[3].click(); // Step446 order: niceplay, excellent, gl, nice
     check("B5 a tap hands on the id, not the words, and closes the list", m.sent.join() === "nice" && m.b.open === false);
     check("B6 nothing is shown until the server relays it", !m.b.bubbleEl.className.includes("--on"));
     m.b.send("gg"); m.b.send("gl");

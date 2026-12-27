@@ -574,6 +574,57 @@ const CSS = `
  .px.b328-chal .p3d-chal__king{margin-top:64px}
  .px.b328-chal .p3d-chal__new{min-height:44px}
 }
+/* Step444A cycle15: L post-challenge row (select/fee/
+   POST) was 32px - smallest tap row on the page. 40px;
+   summary hidden L + King below fold, NEW fixed, so
+   nothing below is pushed into the CTA/dock. */
+@media (orientation:landscape) and (max-height:560px){
+ .px.b328-chal .p3d-chal__form select,
+ .px.b328-chal .p3d-chal__form input{height:40px}
+ .px.b328-chal .p3d-chal__form .b{min-height:40px}
+}
+/* Step446A (Sir 21:21 items 1-5): selection animates in
+   place (no full-board rebuild flash), wallet + is a real
+   centred deposit button (was a ::after text glyph, ink
+   ~2px left of its circle), bell/deposit always respond. */
+.px.b328-chal .p3d-chal__bal::after{content:none}
+.px.b328-chal .p3d-chal__bal{gap:8px;padding:0 8px 0 15px}
+.px.b328-chal .p3d-chal__bal-main{display:flex;align-items:center;
+ min-height:44px;padding:0;color:inherit;font:inherit;cursor:pointer}
+.px.b328-chal .p3d-chal__deposit{width:30px;height:30px;flex:none;
+ display:grid;place-items:center;border:1.5px solid #8a7428;
+ border-radius:50%;background:none;color:#f7d250;cursor:pointer;
+ padding:0;transition:transform .15s ease,background .15s ease}
+.px.b328-chal .p3d-chal__deposit svg{display:block}
+.px.b328-chal .p3d-chal__deposit:active,
+.px.b328-chal .p3d-chal__bell:active{transform:scale(.93)}
+.px.b328-chal .p3d-chal__bell{transition:transform .15s ease,
+ background .15s ease}
+.px.b328-chal .p3d-chal__bell svg{display:block;pointer-events:none}
+.px.b328-chal .pn.on{animation:p446-pane-in .28s
+ cubic-bezier(.22,1,.36,1) both}
+@keyframes p446-pane-in{from{opacity:0;transform:translateY(8px)}
+ to{opacity:1;transform:none}}
+.px.b328-chal .p3d-chal__tab{transition:color .18s ease,
+ background .18s ease,transform .15s ease}
+.px.b328-chal .p3d-chal__tab:active{transform:scale(.96)}
+.px.b328-chal .sg button{transition:background .18s ease,
+ color .18s ease,border-color .18s ease,transform .15s ease}
+.px.b328-chal .sg button:active{transform:scale(.96)}
+.px.b328-chal .p3d-chal__grid.is-filtering{animation:p446-grid-in
+ .25s cubic-bezier(.22,1,.36,1) both}
+@keyframes p446-grid-in{from{opacity:.35;transform:translateY(6px)}
+ to{opacity:1;transform:none}}
+.px.b328-chal .p3d-chal__new{transition:transform .16s ease,
+ filter .16s ease}
+.px.b328-chal .p3d-chal__new.is-pressed{transform:scale(.97);
+ filter:brightness(1.08)}
+@media (prefers-reduced-motion:reduce){
+ .px.b328-chal .pn.on,.px.b328-chal .p3d-chal__grid.is-filtering{
+  animation:none!important}
+ .px.b328-chal .p3d-chal__deposit,.px.b328-chal .p3d-chal__bell,
+ .px.b328-chal .p3d-chal__tab,.px.b328-chal .sg button,
+ .px.b328-chal .p3d-chal__new{transition:none!important}}
 `;
 
 function ensureStyle(doc) {
@@ -854,6 +905,7 @@ export default class ChallengesBoard {
             onEnterMatch = null,
             wallet = null,
             onWallet = null,
+            onDeposit = null,
             onNotifications = null,
             onNewChallenge = null,
             document: doc =
@@ -878,6 +930,7 @@ export default class ChallengesBoard {
         this.onEnterMatch = onEnterMatch;
         this.wallet = wallet;
         this.onWallet = onWallet;
+        this.onDeposit = onDeposit;
         this.onNotifications = onNotifications;
         this.onNewChallenge = onNewChallenge;
         this.tab = "open";
@@ -990,18 +1043,53 @@ export default class ChallengesBoard {
         brand.setAttribute?.("aria-hidden", "true");
         brand.append(el("span", null, "8BALL"),
             el("span", "p3d-chal__brand-x", "X"));
-        const bal = el(typeof this.onWallet === "function"
-            ? "button" : "span", "p3d-chal__bal");
-        bal.type = "button";
-        bal.setAttribute?.("aria-label", "Wallet");
-        if (typeof this.onWallet === "function") {
-            bal.addEventListener("click",
-                () => this.onWallet());
-        }
+        // Step446A: balance and deposit are separate real
+        // buttons. The + was a ::after text glyph inside the
+        // wallet button: not tappable as deposit, and its ink
+        // sat off-centre. SVG + in a grid-centred circle.
+        const bal = el("div", "p3d-chal__bal");
+        const balMain = el("button", "p3d-chal__bal-main");
+        balMain.type = "button";
+        balMain.setAttribute?.("aria-label", "Wallet");
+        balMain.addEventListener("click", () => {
+            if (typeof this.onWallet === "function") {
+                this.onWallet();
+            } else if (this.status) {
+                this._setStatus("Wallet is not available " +
+                    "here yet.");
+            }
+        });
+        this.balanceAmount = el("span", "p3d-chal__bal-amount");
+        balMain.appendChild(this.balanceAmount);
+        const deposit = el("button", "p3d-chal__deposit");
+        deposit.type = "button";
+        try {
+            deposit.innerHTML = "<svg width=\"16\" " +
+                "height=\"16\" viewBox=\"0 0 24 24\" " +
+                "fill=\"none\" stroke=\"currentColor\" " +
+                "stroke-width=\"2.6\" stroke-linecap=\"round\" " +
+                "aria-hidden=\"true\">" +
+                "<path d=\"M12 5v14M5 12h14\"/></svg>";
+        } catch { /* fake DOMs */ }
+        deposit.addEventListener("click", () => {
+            if (typeof this.onDeposit === "function") {
+                this.onDeposit();
+            } else if (typeof this.onWallet === "function") {
+                // No deposit route wired: wallet page carries
+                // the honest Deposit SOON surface (money OFF).
+                this.onWallet();
+            } else if (this.status) {
+                this._setStatus("Deposits are coming soon " +
+                    "\u2014 money is off in this demo beta.");
+            }
+        });
+        this.depositButton = deposit;
+        bal.append(balMain, deposit);
         this.balancePill = bal;
+        this.balanceButton = balMain;
         this._paintBalance();
         bar.append(brand, el("span", "f1"), bal);
-        if (typeof this.onNotifications === "function") {
+        {
             const bell = el("button", "p3d-chal__bell");
             try {
                 bell.innerHTML = "<svg width=\"22\" " +
@@ -1014,8 +1102,16 @@ export default class ChallengesBoard {
             } catch { /* fake DOMs */ }
             bell.type = "button";
             bell.setAttribute?.("aria-label", "Notifications");
-            bell.addEventListener("click",
-                () => this.onNotifications());
+            bell.addEventListener("click", () => {
+                if (typeof this.onNotifications ===
+                        "function") {
+                    this.onNotifications();
+                } else if (this.status) {
+                    this._setStatus("Notifications are not " +
+                        "available here yet.");
+                }
+            });
+            this.notificationsButton = bell;
             bar.appendChild(bell);
         }
         return bar;
@@ -1056,9 +1152,24 @@ export default class ChallengesBoard {
         const text = raw
             ? (/USDT$/i.test(raw) ? raw : `${raw} USDT`)
             : "USDT";
-        this.balancePill.textContent = live || !raw ||
-                /^demo\b/i.test(text)
+        const shown = live || !raw || /^demo\b/i.test(text)
             ? text : `Demo ${text}`;
+        if (this.balanceAmount) {
+            this.balanceAmount.textContent = shown;
+        } else {
+            this.balancePill.textContent = shown;
+        }
+        if (this.depositButton) {
+            const depositsOpen = Boolean(this.moneyRails) &&
+                this.moneyRails.depositsEnabled === true;
+            this.depositButton.setAttribute?.("aria-label",
+                depositsOpen ? "Deposit"
+                    : "Deposit, coming soon");
+            if (this.depositButton.dataset) {
+                this.depositButton.dataset.soon =
+                    depositsOpen ? "false" : "true";
+            }
+        }
     }
 
     /** Real balance from main3d's wallet feed. */
@@ -1110,17 +1221,47 @@ export default class ChallengesBoard {
     }
 
     _paintTabs() {
+        // Step446A: in-place tab select. Nodes are never
+        // rebuilt; only the .on class moves (pane entrance
+        // animation in CSS), and unchanged classes are not
+        // rewritten, so no flicker/restart on re-paint.
         for (const id of ["open", "mine"]) {
             for (const b of this._tabButtonSets?.[id] || []) {
-                b.className = "p3d-chal__tab" +
+                const cls = "p3d-chal__tab" +
                     (this.tab === id ? " on" : "");
+                if (b.className !== cls) b.className = cls;
                 paintTab(b, this.tab === id);
             }
             if (this.panes?.[id]) {
-                this.panes[id].className = "pn" +
+                const cls = "pn" +
                     (this.tab === id ? " on" : "");
+                if (this.panes[id].className !== cls) {
+                    this.panes[id].className = cls;
+                }
             }
         }
+    }
+
+    _reducedMotion() {
+        try {
+            return typeof window !== "undefined" &&
+                typeof window.matchMedia === "function" &&
+                window.matchMedia(
+                    "(prefers-reduced-motion: reduce)").matches;
+        } catch { return false; }
+    }
+
+    // Step446A: category (1v1 Duel/Bracket/King/Practice)
+    // select updates only what it changes - summary + bracket
+    // size visibility. It used to call _render(), rebuilding
+    // flow/king/tiers/filters/both grids (the refresh flash).
+    _syncCategory() {
+        if (this.sizeSelect && this.categorySelect) {
+            this.sizeSelect.style.display =
+                this.categorySelect.value === "BRACKET"
+                    ? "" : "none";
+        }
+        this._renderCreateSummary();
     }
 
     _build() {
@@ -1170,15 +1311,31 @@ export default class ChallengesBoard {
         }
         this.categorySelect.addEventListener?.("change",
             () => { this._formTouched = true;
-                this._render(); });
+                this._syncCategory(); });
         this.feeInput = el("input", "in");
         this.feeInput.type = "number";
         this.feeInput.min = "0";
         this.feeInput.max = "32768";
         this.feeInput.step = "1";
-        this.feeInput.value = "2";
+        // Step445B: default to the lowest preset entry tier
+        // (1/5/25/100, docs/ENTRY_TIERS_DECISION.md), not
+        // the design ladder's 2. Custom whole-USDT entries
+        // stay allowed (server rule); presets are offered
+        // as datalist suggestions only.
+        this.feeInput.value = "1";
         this.feeInput.placeholder = "Entry USDT";
         this.feeInput.setAttribute("aria-label", "Entry fee in USDT");
+        this.feeInput.setAttribute("list",
+            "p3d-chal-entry-tiers");
+        const feeTiers = el("datalist");
+        feeTiers.id = "p3d-chal-entry-tiers";
+        for (const preset of [1, 5, 25, 100]) {
+            const opt = el("option");
+            opt.value = String(preset);
+            opt.label = `${preset} USDT entry tier`;
+            feeTiers.appendChild(opt);
+        }
+        this.feeTierList = feeTiers;
         this.sizeSelect = el("select", "in");
         for (const size of [4, 8]) {
             const option = el("option", null, `${size} players`);
@@ -1204,7 +1361,8 @@ export default class ChallengesBoard {
         this.sizeSelect.addEventListener?.("change",
             () => this._renderCreateSummary());
         form.append(
-            this.categorySelect, this.feeInput, this.sizeSelect,
+            this.categorySelect, this.feeInput, this.feeTierList,
+            this.sizeSelect,
             this.createButton, this.createSummary);
         this.throwForm = form;
 
@@ -1259,17 +1417,37 @@ export default class ChallengesBoard {
             "b l p3d-chal__new", "NEW CHALLENGE");
         this.newChallengeButton.type = "button";
         this.newChallengeButton.addEventListener("click", () => {
-            // Step421B1: opens the New Challenge page when
-            // main3d wired it; the inline form stays the
-            // fallback (practice / custom entry).
-            if (typeof this.onNewChallenge === "function" &&
-                    this.onNewChallenge() !== false) {
-                return;
+            // Step446A: animate in place first, then route -
+            // the tap used to swap the whole page instantly,
+            // reading as a refresh. Reduced motion: no wait.
+            if (this._newChallengePending) return;
+            const go = () => {
+                this._newChallengePending = false;
+                this.newChallengeButton.classList?.remove(
+                    "is-pressed");
+                // Step421B1: opens the New Challenge page
+                // when main3d wired it; inline form fallback.
+                if (typeof this.onNewChallenge ===
+                        "function" &&
+                        this.onNewChallenge() !== false) {
+                    return;
+                }
+                this.tab = "open"; this._paintTabs();
+                this.throwForm?.scrollIntoView?.({
+                    behavior: this._reducedMotion()
+                        ? "auto" : "smooth",
+                    block: "center" });
+                this.categorySelect?.focus?.();
+            };
+            this.newChallengeButton.classList?.add(
+                "is-pressed");
+            if (this._reducedMotion() ||
+                    typeof setTimeout !== "function") {
+                go();
+            } else {
+                this._newChallengePending = true;
+                setTimeout(go, 140);
             }
-            this.tab = "open"; this._paintTabs();
-            this.throwForm?.scrollIntoView?.(
-                { behavior: "smooth", block: "center" });
-            this.categorySelect?.focus?.();
         });
         body.append(this.status, this.flowEl,
             this.panes.open, this.panes.mine,
@@ -1348,14 +1526,35 @@ export default class ChallengesBoard {
             return { ok: false, reason: this.error };
         }
 
-        this.challenges = open.challenges || [];
-        this.mine = mine && mine.ok ? (mine.challenges || []) : [];
+        const nextChallenges = open.challenges || [];
+        const nextMine = mine && mine.ok
+            ? (mine.challenges || []) : [];
         // Plan P4: the record rides the same payload. A
         // failed/absent stats read clears it rather than
         // leaving a stale record over fresh rows.
-        this.mineStats = mine && mine.ok &&
+        const nextStats = mine && mine.ok &&
             mine.stats && typeof mine.stats === "object"
             ? mine.stats : null;
+        // Step446A: the 5s flow poll re-rendered the whole
+        // board even when the server payload was identical -
+        // every card re-mounted and its entrance animation
+        // replayed, reading as a page refresh. Quiet poll +
+        // unchanged payload = keep every node (countdowns
+        // keep ticking in place). Any change re-renders.
+        let signature = null;
+        try {
+            signature = JSON.stringify(
+                [nextChallenges, nextMine, nextStats]);
+        } catch { signature = null; }
+        if (quiet && signature !== null &&
+                signature === this._payloadSignature &&
+                this.state === "idle") {
+            return { ok: true, unchanged: true };
+        }
+        this._payloadSignature = signature;
+        this.challenges = nextChallenges;
+        this.mine = nextMine;
+        this.mineStats = nextStats;
         this.state = "idle";
         this.error = null;
         this._render();
@@ -2172,7 +2371,12 @@ export default class ChallengesBoard {
                 if (this.categorySelect) {
                     this.categorySelect.value = "KING";
                 }
-                this._render();
+                this._formTouched = true;
+                this._syncCategory();
+                this.throwForm?.scrollIntoView?.({
+                    behavior: this._reducedMotion()
+                        ? "auto" : "smooth",
+                    block: "center" });
             });
             this.kingEl.appendChild(throwKing);
         }
@@ -2212,8 +2416,24 @@ export default class ChallengesBoard {
                     value === current ? "on" : "", value);
                 b.type = "button";
                 b.addEventListener("click", () => {
+                    // Step446A: paint the chip in place and
+                    // re-filter only the open grid (surviving
+                    // cards keep their nodes). Full _render()
+                    // rebuilt flow/king/tiers/filters/grids
+                    // on every select - the refresh flash.
                     pick(value);
-                    this._render();
+                    for (const sib of wrap.children || []) {
+                        const on = sib === b;
+                        if (sib.classList) {
+                            sib.classList.toggle("on", on);
+                        } else {
+                            sib.className = on ? "on" : "";
+                        }
+                        sib.setAttribute?.("aria-pressed",
+                            on ? "true" : "false");
+                    }
+                    this._renderOpenGrid({ animate: true,
+                        reuseCards: true });
                 });
                 wrap.appendChild(b);
             }
@@ -2269,6 +2489,53 @@ export default class ChallengesBoard {
         this._renderKing();
         this._renderTiers();
         this._renderFilters();
+        this._renderOpenGrid();
+        this._renderList(this.mineGrid, this.mine, true,
+            "Challenges you throw or join will show " +
+            "here. Throw one from the open board to " +
+            "get started.");
+
+    }
+
+    _renderList(grid, list, mine, emptyText, reuseCards) {
+        if (!grid) return;
+        const nodes = [];
+        if (list.length === 0) {
+            const emp = this._el("div", "emp");
+            emp.append(
+                this._el("div", "h",
+                    mine ? "No challenges yet"
+                        : "No open challenges"),
+                this._el("div", "t m p3d-chal__meta",
+                    emptyText));
+            nodes.push(emp);
+        } else {
+            // Step446A: filter-only updates reuse surviving
+            // card nodes (no re-mount, no entrance replay on
+            // cards that never left). Full renders rebuild
+            // fresh so figures/buttons are never stale.
+            if (!mine && (!reuseCards ||
+                    !this._openCardNodes)) {
+                this._openCardNodes = new Map();
+            }
+            for (const challenge of list) {
+                const key = `${mine ? "m" : "o"}:` +
+                    `${challenge.id}`;
+                let node = reuseCards
+                    ? this._openCardNodes.get(key) : null;
+                if (!node) {
+                    node = this._card(challenge, mine);
+                    if (!mine) {
+                        this._openCardNodes.set(key, node);
+                    }
+                }
+                nodes.push(node);
+            }
+        }
+        grid.replaceChildren(...nodes);
+    }
+
+    _renderOpenGrid(options = {}) {
         const filtered = this.challenges.filter((c) =>
             (this.typeFilter === "All" ||
                 (CATEGORY_LABELS[c.category] || "")
@@ -2282,35 +2549,19 @@ export default class ChallengesBoard {
                 (filtered.length
                     ? ` \u00b7 ${filtered.length}` : "");
         }
-        const renderList = (grid, list, mine, emptyText) => {
-            grid.replaceChildren();
-            if (list.length === 0) {
-                const emp = this._el("div", "emp");
-                emp.append(
-                    this._el("div", "h",
-                        mine ? "No challenges yet"
-                            : "No open challenges"),
-                    this._el("div", "t m p3d-chal__meta",
-                        emptyText));
-                grid.appendChild(emp);
-                return;
-            }
-            for (const challenge of list) {
-                grid.appendChild(this._card(challenge, mine));
-            }
-        };
-
-        renderList(this.openGrid, filtered, false,
+        this._renderList(this.openGrid, filtered, false,
             this.challenges.length
                 ? "Try different filters, or throw a " +
                     "challenge of your own below."
                 : "Throw the first one below and wait " +
-                    "for a player to join.");
-        renderList(this.mineGrid, this.mine, true,
-            "Challenges you throw or join will show " +
-            "here. Throw one from the open board to " +
-            "get started.");
-
+                    "for a player to join.",
+            options.reuseCards === true);
+        if (options.animate && this.openGrid?.classList) {
+            this.openGrid.classList.remove("is-filtering");
+            // Restart the entrance on the grid only.
+            void this.openGrid.offsetWidth;
+            this.openGrid.classList.add("is-filtering");
+        }
     }
 
 }

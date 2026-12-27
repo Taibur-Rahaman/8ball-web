@@ -294,6 +294,8 @@ const CSS = `
 .px .p3d-settings__switch[aria-checked="true"]::after{left:23px;
  background:#ffffff}
 .px .p3d-settings__switch[disabled]{opacity:.55;cursor:not-allowed}
+/* Step444E: 32px-tall switch, 44px+ hit area, same look */
+.px .p3d-settings__switch::before{content:"";position:absolute;inset:-8px 0}
 .p3d-settings__row--stack{flex-direction:column;align-items:stretch}
 .px .p3d-settings__segment{display:flex;gap:4px;background:#0a0e0a;
  border:1px solid #283528;border-radius:14px;padding:4px}
@@ -944,6 +946,16 @@ export default class SettingsView {
         button.setAttribute("aria-checked",
             this.preferences[toggle.key] ? "true" : "false");
         button.addEventListener("click", () => {
+            this._change({
+                [toggle.key]: !this.preferences[toggle.key]
+            });
+        });
+        // Step444E: only the 52x32 switch was tappable;
+        // tapping the row words (the big target a thumb
+        // aims at) did nothing. Words toggle too - the
+        // switch stays the one keyboard/AT control.
+        if (words.style) words.style.cursor = "pointer";
+        words.addEventListener("click", () => {
             this._change({
                 [toggle.key]: !this.preferences[toggle.key]
             });

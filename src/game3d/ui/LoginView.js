@@ -928,6 +928,12 @@ const CSS = `
     .px.p3d-login:not(.p3d-login--register)
         .p3d-login__terms {
         bottom: 14px; font-size: 12.5px; line-height: 1.4; }
+    /* Step444A cycle15: Terms 44px hit box overlapped
+       the invite input's bottom 7px in L (tap stolen
+       by the link). Age row +8px top margin; switch
+       link still ends ~363 < 420. */
+    .px.p3d-login.p3d-login--register .p3d-check {
+        margin-top: -2px; }
     .px.p3d-login:not(.p3d-login--register)
         .p3d-login__social { bottom: 100px; gap: 8px; }
     .px.p3d-login:not(.p3d-login--register)

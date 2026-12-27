@@ -936,6 +936,10 @@ export default class ShopView {
                     (isFeatured ? " — featured" : "")
                 : `${badge.name} — locked. ${badge.howToEarn || ""}`);
             if (isOwned) {
+                // Step444D: featured is a toggle; say so
+                // programmatically, not only in the label.
+                card.setAttribute("aria-pressed",
+                    String(isFeatured));
                 card.addEventListener("click",
                     () => this._toggleBadge(id));
             } else {

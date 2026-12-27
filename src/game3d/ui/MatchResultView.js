@@ -2339,8 +2339,19 @@ export default class MatchResultView {
                 });
             }
             if (this.skipButton) {
+                // Step444B: SKIP hides itself on tap (and
+                // on the auto-settle timer); focus fell to
+                // BODY (probe P+L). Hand it to REMATCH,
+                // the primary next step, when SKIP held it.
+                const skipHeldFocus = stage >= 2 &&
+                    typeof document !== "undefined" &&
+                    document.activeElement === this.skipButton;
                 this.skipButton.style.display =
                     stage >= 2 ? "none" : "";
+                if (skipHeldFocus) {
+                    (this.playAgainButton ||
+                        this.lobbyButton)?.focus?.();
+                }
             }
             if (stage >= 1 && !this._sequenceCoinsStarted &&
                     this.won && this.balanceEl &&

@@ -19,6 +19,9 @@
 // the only way to add one.
 
 export const EMOTES = Object.freeze([
+    // Step446 Sir presets, his order.
+    Object.freeze({ id: "niceplay", text: "Nice play" }),
+    Object.freeze({ id: "excellent", text: "Excellent shot" }),
     Object.freeze({ id: "gl", text: "Good luck" }),
     Object.freeze({ id: "nice", text: "Nice shot" }),
     Object.freeze({ id: "unlucky", text: "Unlucky" }),

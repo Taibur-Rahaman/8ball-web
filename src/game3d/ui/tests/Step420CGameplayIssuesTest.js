@@ -1,6 +1,7 @@
 // Step420C: Sir gameplay issues 6,7,8,9,10,17 (26 Dec), both
 // portrait 420x912 and landscape 912x420. Pins + invariants:
-// glossy balls untouched, MODEL label, reconnect 120, masking,
+// glossy balls untouched, computer/Easy-Medium-Hard label
+// (Step446, Sir 27 Dec: no MODEL word, never human), reconnect 120, masking,
 // money OFF (no money code in the changed surfaces).
 // Run: node src/game3d/ui/tests/Step420CGameplayIssuesTest.js
 import { readFileSync } from "node:fs";
@@ -12,7 +13,7 @@ import { aimHoldMs, CALL_PREVIEW_MS, AIM_SWEEP_MS, AIM_HOLD_MS } from "../../pra
 import { CUE } from "../../gameplay/CueController3D.js";
 import GameplayCamera from "../../camera/GameplayCamera.js";
 import { CAMERA_SETTINGS, CameraModes } from "../../camera/CameraModes.js";
-import { hudSafeArea, PORTRAIT_INSETS, LANDSCAPE_COLUMN } from "../../camera/hudSafeArea.js";
+import { hudSafeArea, PORTRAIT_INSETS, LANDSCAPE_COLUMN, LANDSCAPE_TOP, LANDSCAPE_BOTTOM } from "../../camera/hudSafeArea.js";
 import { TABLE } from "../../table/PoolTable.js";
 import { RECONNECT_WINDOW_SECONDS } from "../ReconnectOverlay.js";
 import { maskUsername } from "../../../../shared/identity/maskUsername.js";
@@ -62,7 +63,7 @@ console.log("\nSTEP420C GAMEPLAY ISSUES 6,7,8,9,10,17\n");
         scene.includes("this.pocketCallUI.setEnabled(!placing && !preview)"));
 }
 
-// 8: bot/MODEL shoots only after 2200ms popup ends
+// 8: bot/computer shoots only after 2200ms popup ends
 {
     // Step427A: actual sweep elapsed is 512 (33 steps, first
     // immediate), so hold is 1720 and fire is >=2232 (2200+32 margin) for
@@ -108,18 +109,24 @@ function frame(width, height) {
     check("9b landscape avatar32 chip15 compact card (Step427A h42)",
         block.includes("height:42px") &&
         (block.match(/width:32px;height:32px/g) || []).length >= 2);
-    check("17a insets P/L", PORTRAIT_INSETS.top === 118 && PORTRAIT_INSETS.right === 24 &&
-        PORTRAIT_INSETS.bottom === 74 && PORTRAIT_INSETS.left === 8 && LANDSCAPE_COLUMN === 84);
+    // Step446: P top108/right69@420/bottom42/left4; L heading54/panel60/sides6.
+    check("17a Step446 insets P/L exact", PORTRAIT_INSETS.top === 108 && PORTRAIT_INSETS.right === 69 &&
+        PORTRAIT_INSETS.bottom === 42 && PORTRAIT_INSETS.left === 4 &&
+        LANDSCAPE_COLUMN === 6 && LANDSCAPE_TOP === 54 && LANDSCAPE_BOTTOM === 60 &&
+        hudSafeArea(420, 912).right === 69 && hudSafeArea(390, 844).right === 64.5 &&
+        hudSafeArea(360, 800).right === 60);
     const P = frame(420, 912), L = frame(912, 420), W = frame(1920, 1080);
     console.log("  P420x912", JSON.stringify(P));
     console.log("  L912x420", JSON.stringify(L));
     console.log("  W1920x1080", JSON.stringify(W));
-    check("17b P full-bleed 388x698 x8, gaps L8 R24",
-        Math.abs(P.w - 388) < 2 && Math.abs(P.h - 698.4) < 2 && Math.abs(P.x - 8) < 2 &&
-        Math.abs(420 - P.right - 24) < 2, JSON.stringify(P));
-    check("17c L full-bleed 684x380 y36, side gaps 114",
-        Math.abs(L.w - 684) < 2 && Math.abs(L.h - 380) < 2 && Math.abs(L.y - 36) < 2 &&
-        Math.abs(L.x - 114) < 2, JSON.stringify(L));
+    check("17b Step446 P max board 347x624.6@4,176.7, rail gap69, zero overlap",
+        Math.abs(P.w - 347) < 0.5 && Math.abs(P.h - 624.6) < 0.5 &&
+        Math.abs(P.x - 4) < 0.5 && Math.abs(P.y - 176.7) < 0.5 &&
+        Math.abs(420 - P.right - 69) < 0.5 && Math.abs(P.bottom - 801.3) < 0.5, JSON.stringify(P));
+    check("17c Step446 L max board 550.8x306@180.6,54, above panel60",
+        Math.abs(L.w - 550.8) < 0.5 && Math.abs(L.h - 306) < 0.5 &&
+        Math.abs(L.y - 54) < 0.5 && Math.abs(L.x - 180.6) < 0.5 &&
+        Math.abs(L.right - 731.4) < 0.5 && Math.abs(L.bottom - 360) < 0.5, JSON.stringify(L));
     check("17d W unchanged fills insets", Math.abs(W.h - 936) < 2 && Math.abs(W.w - 1684.8) < 2);
 }
 
@@ -132,7 +139,13 @@ function frame(width, height) {
 
 // invariants
 {
-    check("I1 MODEL label kept", read("../../practice/practiceLevels.js").includes('"MODEL MEDIUM"'));
+    // Step446: caption + Easy/Medium/Hard only, no MODEL label, never human.
+    const levels = read("../../practice/practiceLevels.js");
+    check("I1 Step446 computer/Easy-Medium-Hard labelling, no MODEL word",
+        levels.includes('PRACTICE_CAPTION = "Practice vs the computer"') &&
+        levels.includes('label: "Easy"') && levels.includes('label: "Medium"') &&
+        levels.includes('label: "Hard"') && !levels.includes('label: "MODEL') &&
+        levels.includes('return "COMPUTER"'));
     check("I2 reconnect 120 kept", RECONNECT_WINDOW_SECONDS === 120);
     check("I3 masking kept", maskUsername("Rakibul") !== "Rakibul");
     const changed = ["../HudModel.js", "../PocketFlash.js", "../../camera/hudSafeArea.js"]

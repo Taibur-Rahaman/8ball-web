@@ -286,10 +286,12 @@ export default class AffiliateView {
             return;
         }
 
+        let copyAttempted = false;
         try {
 
             if (this.nav && this.nav.clipboard &&
                 typeof this.nav.clipboard.writeText === "function") {
+                copyAttempted = true;
                 await this.nav.clipboard.writeText(link);
                 this.message = "Invite link copied.";
             } else if (this.nav &&
@@ -305,8 +307,15 @@ export default class AffiliateView {
             }
 
         } catch {
-            // Share sheet dismissed: not an error worth naming.
-            this.message = "";
+            // Step444D: a refused clipboard write used to
+            // fail silently (empty message), leaving the
+            // player believing the link was copied. Show
+            // the link to copy by hand. A dismissed share
+            // sheet stays silent, as before.
+            this.message = copyAttempted
+                ? "Couldn't copy automatically - copy " +
+                    "this link: " + link
+                : "";
         }
 
         this._render();

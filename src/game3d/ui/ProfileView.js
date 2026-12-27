@@ -7,6 +7,7 @@ import CueShop from "./CueShop.js";
 import RewardsView from "./RewardsView.js";
 import { AVATARS, AVATAR_IDS, isAvatar, paintAvatar } from "./avatars.js";
 import { paintBadge } from "./badges.js";
+import { paintFrame, isFrame } from "./frames.js";
 import { BADGE_IDS } from "../../../shared/badges/badgeCatalogue.js";
 import { slotUrl, guardBrandImage } from "./branding.js";
 import { settingsGearEl } from "./glossyIcons.js";
@@ -1339,6 +1340,26 @@ export default class ProfileView {
             }
         }
         avFrame.appendChild(this.avatarEl);
+        // Step445A: the equipped season frame rings the
+        // avatar. p.equippedFrame is server-joined only
+        // while the grant row proves ownership, and
+        // paintFrame draws nothing for an unknown id - so
+        // no frame here can be one the player never earned.
+        // The overlay sits outside the cut frame so the
+        // crown/laurel art is never clipped.
+        this.avatarFrameEl = null;
+        if (isFrame(p.equippedFrame)) {
+            avFrame.style.position = "relative";
+            const frameArt = el("span",
+                "p3d-profile__avatar-frame");
+            frameArt.style.position = "absolute";
+            frameArt.style.inset = "-10%";
+            frameArt.style.pointerEvents = "none";
+            frameArt.style.zIndex = "2";
+            paintFrame(frameArt, p.equippedFrame);
+            this.avatarFrameEl = frameArt;
+            avFrame.appendChild(frameArt);
+        }
         avWrap.appendChild(avFrame);
 
         const level = Number.isFinite(p.level)

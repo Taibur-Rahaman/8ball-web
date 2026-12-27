@@ -153,6 +153,35 @@ const CSS = `
 @media (prefers-reduced-motion: reduce) {
     .p3d-pagenav * { transition: none !important;
         animation: none !important; } }
+/* Step446E (Sir 21:22): every logo/brand instance is a Home
+   door; the central chip is the explicit exit on the one
+   page with no back/logo of its own (Affiliate). Chip sits
+   above the dock, thumb side, never over the top HUD. */
+.p3d-logo-home { cursor: pointer; }
+.p3d-logo-home:focus-visible { outline: 2px solid #C6FF5A;
+    outline-offset: 2px; border-radius: 8px; }
+.p3d-homechip {
+    position: fixed; left: 12px; z-index: 45;
+    bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+    display: inline-flex; align-items: center; gap: 6px;
+    min-height: 44px; padding: 0 16px 0 10px;
+    border-radius: 999px; cursor: pointer;
+    border: 1px solid rgba(198,255,90,0.55);
+    background: linear-gradient(180deg, #161F16 0%, #0D120D 100%);
+    color: #EEF1E8;
+    box-shadow: 0 10px 26px rgba(0,0,0,0.55);
+    font: 700 14px/1 "Barlow Condensed", "Barlow", system-ui, sans-serif;
+    letter-spacing: 0.08em; text-transform: uppercase;
+    -webkit-tap-highlight-color: transparent;
+}
+.p3d-homechip svg { width: 18px; height: 18px; color: #C6FF5A; }
+.p3d-homechip:active { transform: scale(.96); }
+.p3d-homechip:focus-visible { outline: 2px solid #C6FF5A;
+    outline-offset: 2px; }
+@media (orientation: landscape), (min-width: 1000px) {
+    .p3d-homechip {
+        bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+}
 `;
 
 
@@ -367,4 +396,249 @@ export default class PageNav {
 
     }
 
+}
+
+// ============================================================
+// CENTRAL NAVIGATION (Step446E, Sir 27 Dec 21:22)
+// ============================================================
+//
+// 18. Logo click anywhere -> Home. Every page paints its own
+//     brand (plain spans in protoPage/ms/mp topbars, buttons
+//     on Home and the CurrencyHud that used to open the menu,
+//     hand-built headers on Challenges/Bracket/Settings/
+//     FairPlay/NewChallenge). One delegated handler in the
+//     shell covers every instance, present and future, so no
+//     page file needs its own logo wiring.
+// 19. Generic PLAY from inside any page/option -> Home only;
+//     PLAY again while on clean Home -> play options open.
+//     playNavDecision() is the single rule; main3d, the dock,
+//     the drawer and the harness all ask it.
+// 20. Every view's exit inventory below. The one page with
+//     no back and no logo of its own (Affiliate: dock + HUD
+//     only) gets the explicit central Home chip.
+//
+// Preserved semantics: LOGIN logo stays (no Home before
+// sign-in, persistent login untouched), MATCH/SEARCHING
+// logos are inert (board EXIT / search Cancel own leaving,
+// a locked stake is never abandoned by a logo tap), modal
+// close/back buttons are untouched (only logo targets are
+// intercepted). The handler is click-only and never touches
+// touchstart/touchend, so the first-tap fullscreen gesture
+// (window capture, fullscreenApp.js) still fires first.
+
+/** Every logo/brand instance a player can see and tap. */
+export const LOGO_SELECTORS = Object.freeze([
+    ".fh-brand",              // Home header (was: menu)
+    ".p3d-home-brand",        // legacy lobby header
+    ".pbrand",                // protoPage topbar + chat full
+    ".ms-brand", ".mp-brand", // missing-screens topbars
+    ".p3d-chal__brand",       // Challenges header
+    ".p3d-tdet__brand",       // bracket header
+    ".p3d-chud__brand",       // CurrencyHud (was: menu)
+    ".p3d-fair__brand",       // FairPlay header
+    ".p3d-settings__brand",   // Settings header
+    ".p3d-nc-brand",          // NewChallenge popup topbar
+    ".p3d-login__wordmark",   // sign-in (inert, see below)
+    "[data-brand-logo]"       // admin-uploaded logo image
+]);
+export const LOGO_SELECTOR = LOGO_SELECTORS.join(",");
+
+/** Views where a logo tap must NOT navigate Home. */
+export const LOGO_INERT_VIEWS = Object.freeze([
+    "LOGIN",     // no Home before sign-in
+    "MATCH",     // board EXIT owns leaving a live match
+    "SEARCHING"  // Cancel owns leaving a locked stake
+]);
+
+/** "home" | "inert" for a logo tap on the given view. */
+export function logoNavDecision(view) {
+    return LOGO_INERT_VIEWS.includes(view) ? "inert" : "home";
+}
+
+/**
+ * Generic PLAY rule (Sir 21:22): inside any page, or with a
+ * popup/option open over Home, the first PLAY lands on clean
+ * Home only; PLAY on clean Home opens the play options.
+ * Returns "home" | "options".
+ */
+export function playNavDecision(view, popupOpen = false) {
+    if (view !== "LOBBY" || popupOpen) return "home";
+    return "options";
+}
+
+/**
+ * Per-view exit inventory (item 20 audit, Step446E).
+ * back: own visible back/exit control (hidden = in the page
+ * but display:none live because the dock replaces it).
+ * dock: PageNav tab bar shown (PLAY = Home-first exit).
+ * logo: brand instance present (central handler -> Home).
+ * chip: central Home chip shown (no back/logo of its own).
+ */
+export const PAGE_EXIT_INVENTORY = Object.freeze({
+    LOGIN:           { back: "register/forgot only", dock: false, logo: "wordmark (inert)", chip: false },
+    LOBBY:           { back: "is Home", dock: "home dock", logo: true, chip: false },
+    SEARCHING:       { back: "Cancel", dock: false, logo: "inert", chip: false },
+    MATCH:           { back: "EXIT", dock: false, logo: "inert", chip: false },
+    RESULT:          { back: "HOME button", dock: false, logo: false, chip: false },
+    PROFILE:         { back: "hidden (dock)", dock: true, logo: true, chip: false },
+    LEADERBOARD:     { back: "hidden (dock)", dock: true, logo: true, chip: false },
+    WALLET:          { back: true, dock: false, logo: true, chip: false },
+    TOURNAMENT:      { back: true, dock: false, logo: true, chip: false },
+    TOURNAMENT_DETAIL:{ back: true, dock: false, logo: true, chip: false },
+    FRIENDS:         { back: "hidden (dock)", dock: true, logo: true, chip: false },
+    CHALLENGES:      { back: "hidden (dock)", dock: true, logo: true, chip: false },
+    SEASONS:         { back: "hidden (dock)", dock: true, logo: true, chip: false },
+    CLUBS:           { back: "hidden (dock)", dock: true, logo: true, chip: false },
+    REPLAYS:         { back: true, dock: false, logo: true, chip: false },
+    COACH:           { back: "hidden (dock)", dock: true, logo: true, chip: false },
+    NOTIFICATIONS:   { back: true, dock: false, logo: true, chip: false },
+    AFFILIATE:       { back: false, dock: true, logo: "HUD only", chip: true },
+    SETTINGS:        { back: true, dock: true, logo: true, chip: false },
+    SHOP:            { back: true, dock: false, logo: true, chip: false },
+    VENUES:          { back: true, dock: false, logo: true, chip: false },
+    ADMIN_REPORTS:   { back: true, dock: true, logo: true, chip: false },
+    YOUR_GAME:       { back: true, dock: false, logo: true, chip: false },
+    MATCH_HISTORY:   { back: true, dock: false, logo: true, chip: false },
+    REPORT_PROBLEM:  { back: true, dock: false, logo: true, chip: false },
+    HELP:            { back: true, dock: false, logo: true, chip: false },
+    ADD_TO_HOME:     { back: true, dock: false, logo: true, chip: false },
+    LOSS_CARE:       { back: true, dock: false, logo: true, chip: false },
+    STREAK_GOALS:    { back: true, dock: true, logo: true, chip: false },
+    PRIVATE_LOUNGE:  { back: true, dock: false, logo: true, chip: false },
+    BUY_AVATAR:      { back: true, dock: false, logo: true, chip: false },
+    DAILY_SPIN:      { back: true, dock: true, logo: true, chip: false },
+    FIRST_GAME:      { back: "back/skip", dock: false, logo: true, chip: false },
+    INCOMING_CHALLENGE:{ back: "back/decline", dock: false, logo: true, chip: false },
+    CHALLENGE_SENT:  { back: "back/cancel", dock: false, logo: true, chip: false },
+    PRACTICE:        { back: true, dock: true, logo: true, chip: false },
+    ACCOUNT:         { back: true, dock: false, logo: true, chip: false },
+    SUPPORT:         { back: true, dock: false, logo: true, chip: false },
+    BLOCKED:         { back: true, dock: false, logo: true, chip: false },
+    TERMS_PRIVACY:   { back: true, dock: false, logo: true, chip: false }
+});
+
+/** True when the central Home chip should show on a view. */
+export function needsHomeChip(view) {
+    const row = PAGE_EXIT_INVENTORY[view];
+    return Boolean(row && row.chip);
+}
+
+/**
+ * The explicit Home chip for pages with no back/logo of
+ * their own. show(view) toggles it per the inventory.
+ */
+export function createHomeChip(doc, onHome) {
+    ensureStyle(doc);
+    const element = doc.createElement("button");
+    element.type = "button";
+    element.className = "p3d-homechip";
+    element.setAttribute?.("aria-label", "Back to Home");
+    element.setAttribute?.("data-action", "home-chip");
+    element.innerHTML =
+        '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" ' +
+        'stroke="currentColor" stroke-width="2.6" ' +
+        'stroke-linecap="round" stroke-linejoin="round">' +
+        '<path d="M14.5 5.5 8 12l6.5 6.5"/></svg><span>Home</span>';
+    element.style.display = "none";
+    element.addEventListener("click", () => {
+        if (typeof onHome === "function") onHome();
+    });
+    return {
+        element,
+        show(view) {
+            element.style.display =
+                needsHomeChip(view) ? "" : "none";
+            return element.style.display !== "none";
+        }
+    };
+}
+
+/**
+ * Make plain-span logos real, labelled Home doors (role,
+ * tabindex, aria) without touching page files. Native
+ * buttons keep button semantics; only their label is
+ * corrected from "menu" to "home". Idempotent; safe to call
+ * on every view change and after lazy pages render.
+ * Returns how many logo targets were enhanced.
+ */
+export function enhanceLogoTargets(doc, view) {
+    if (!doc || typeof doc.querySelectorAll !== "function") {
+        return 0;
+    }
+    if (logoNavDecision(view) === "inert") return 0;
+    let count = 0;
+    for (const el of doc.querySelectorAll(LOGO_SELECTOR)) {
+        if (!el || el.dataset?.logoHome === "1") {
+            if (el) count += 1;
+            continue;
+        }
+        // Decorative backdrops/share cards are not doors.
+        const cls = String(el.className || "");
+        if (cls.includes("behind") ||
+                cls.includes("sharecard")) continue;
+        if (el.dataset) el.dataset.logoHome = "1";
+        el.classList?.add?.("p3d-logo-home");
+        el.removeAttribute?.("aria-hidden");
+        const tag = String(el.tagName || "").toUpperCase();
+        if (tag !== "BUTTON" && tag !== "A") {
+            el.setAttribute?.("role", "button");
+            el.setAttribute?.("tabindex", "0");
+        }
+        el.setAttribute?.("aria-label", "8BallX home");
+        count += 1;
+    }
+    return count;
+}
+
+/**
+ * Install the one delegated logo handler. Capture phase so
+ * a brand button's own menu handler never also fires;
+ * window-level first-tap fullscreen capture still runs
+ * before this (window before document), so logo/Play taps
+ * remain the fullscreen gesture. Keyboard: Enter/Space on
+ * an enhanced span logo. Returns a dispose function.
+ */
+export function installCentralNavigation(doc, hooks = {}) {
+    if (!doc || typeof doc.addEventListener !== "function") {
+        return () => {};
+    }
+    const { getView, goHome } = hooks;
+    const onClick = (event) => {
+        const target = event && event.target;
+        if (!target || typeof target.closest !== "function") {
+            return;
+        }
+        let logo = null;
+        try { logo = target.closest(LOGO_SELECTOR); }
+        catch { return; }
+        if (!logo) return;
+        const cls = String(logo.className || "");
+        if (cls.includes("behind") ||
+                cls.includes("sharecard")) return;
+        const view = typeof getView === "function"
+            ? getView() : null;
+        if (logoNavDecision(view) !== "home") return;
+        event.preventDefault?.();
+        event.stopPropagation?.();
+        if (typeof goHome === "function") goHome();
+    };
+    const onKey = (event) => {
+        if (!event || (event.key !== "Enter" &&
+                event.key !== " ")) return;
+        const target = event.target;
+        if (!target || target.dataset?.logoHome !== "1") return;
+        const tag = String(target.tagName || "").toUpperCase();
+        if (tag === "BUTTON" || tag === "A") return;
+        const view = typeof getView === "function"
+            ? getView() : null;
+        if (logoNavDecision(view) !== "home") return;
+        event.preventDefault?.();
+        if (typeof goHome === "function") goHome();
+    };
+    doc.addEventListener("click", onClick, true);
+    doc.addEventListener("keydown", onKey, true);
+    return () => {
+        doc.removeEventListener?.("click", onClick, true);
+        doc.removeEventListener?.("keydown", onKey, true);
+    };
 }

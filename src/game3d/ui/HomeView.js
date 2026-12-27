@@ -1442,12 +1442,21 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
     }
     brandLogo.style.maxHeight = "calc(var(--u) * 3)";
     brandLogo.style.width = "auto";
+    // Step446E (Sir 21:22): logo click -> Home, never the
+    // menu. On Home that means clean Home (popups/drawer
+    // closed by the shell's goHome); the drawer keeps its
+    // own doors (gear/profile/dock + drawer HOME row).
     refs.brandButton = el("button", "fh-brand", [
         brandText, brandLogo
     ], {
-        type: "button", ariaLabel: "8BallX menu",
-        dataset: { go: "menu" },
-        on: { click: open("menu") }
+        type: "button", ariaLabel: "8BallX home",
+        dataset: { go: "home" },
+        on: { click: () => {
+            if (actions.home) actions.home();
+            else if (actions.navigate) {
+                actions.navigate("home");
+            }
+        } }
     });
     refs.nameEl = el("span", "fh-hidden", "—");
     refs.levelEl = el("span", "fh-hidden", "Level —");
@@ -1659,7 +1668,7 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
     refs.playFreeEl = el("section", "fh-card fh-free", [
         el("span", "fh-free-kick",
             "PLAY FREE WHILE YOU DECIDE"),
-        freeRow("Practice against the computer",
+        freeRow("Practice vs the computer",
             "Free, unranked, any time",
             open("practice"), "practice"),
         freeRow("Friendly game with a friend",

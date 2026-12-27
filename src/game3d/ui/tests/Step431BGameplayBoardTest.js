@@ -3,7 +3,8 @@
 // P390x844/L844x390 + iPhone 420x912/912x420 side-by-side,
 // harness step431B-qa (18 scenes). Fixes: BIH tip covered
 // fine aim; power meter had no slider role/aria/keyboard.
-// Deliberate deltas kept: money OFF, MODEL labelled never
+// Deliberate deltas kept: money OFF, computer/Easy-Medium-Hard
+// labelled, no MODEL word (Step446 Sir 27 Dec), never
 // human/paid bots, masking first3+###, reconnect 120s,
 // preset chat only, SHOOT off-table, small cards, target
 // ring off, bot-after-2200ms-popup, CALLED chip, glossy
@@ -74,13 +75,18 @@ check("7 pocket animation 300/450/12 at drop start",
     flash.includes("export const FLASH_MS = 300;") &&
     flash.includes("export const BURST_MS = 450;") &&
     flash.includes("export const BURST_COUNT = 12;"));
-check("8 bot/MODEL only after 2200ms call popup",
+check("8 bot/computer only after 2200ms call popup",
     practice.includes("export const CALL_PREVIEW_MS = 2200;") &&
     practice.includes("BOT_FIRE_MARGIN_MS") &&
     practice.includes("aimHoldRemainingMs"));
-check("9 MODEL labelled, never human name",
-    computerName("MODEL_MEDIUM") === "MODEL MEDIUM" &&
-    practiceTag("MODEL_MEDIUM") === "PRACTICE · MODEL MEDIUM");
+check("9 Step446 COMPUTER + Easy/Medium/Hard, no MODEL, never human",
+    computerName("MODEL_MEDIUM") === "COMPUTER" &&
+    practiceTag("MODEL_EASY") === "PRACTICE · Easy" &&
+    practiceTag("MODEL_MEDIUM") === "PRACTICE · Medium" &&
+    practiceTag("MODEL_HARD") === "PRACTICE · Hard" &&
+    !/MODEL/.test(computerName("MODEL_MEDIUM") +
+        practiceTag("MODEL_EASY") + practiceTag("MODEL_MEDIUM") +
+        practiceTag("MODEL_HARD")));
 check("10 cue butt clipped at rail, true-scale, tip unmoved",
     CUE.BUTT_LIMIT_X === 2.9 && CUE.BUTT_LIMIT_Z === 5.3 &&
     cueRailLength({ x: 0, z: 4.6 }, { x: 0, z: -1 }) <
@@ -112,17 +118,23 @@ check("17 glossy ball: clearcoat physical material, " +
     ball.includes("MeshPhysicalMaterial") &&
     ball.includes("clearcoat: qualityClearcoat()") &&
     ball.includes("this.mesh.quaternion.set(r.x, r.y, r.z, r.w)"));
-check("18 iPhone table fill: P insets + L column budgeted",
-    PORTRAIT_INSETS.top === 118 && PORTRAIT_INSETS.bottom === 74 &&
-    LANDSCAPE_COLUMN === 84 &&
-    hudSafeArea(420, 912, { top: 59, bottom: 34 }).top <= 132 &&
-    hudSafeArea(912, 420, { left: 59, right: 59 }).left <= 114);
+check("18 Step446 iPhone insets exact: P108/69/42/4 notch122/50, L54/60/36 budgeted",
+    PORTRAIT_INSETS.top === 108 && PORTRAIT_INSETS.right === 69 &&
+    PORTRAIT_INSETS.bottom === 42 && PORTRAIT_INSETS.left === 4 &&
+    LANDSCAPE_COLUMN === 6 &&
+    hudSafeArea(420, 912, { top: 59, bottom: 34 }).top === 122 &&
+    hudSafeArea(420, 912, { top: 59, bottom: 34 }).bottom === 50 &&
+    hudSafeArea(420, 912, { top: 59, bottom: 34 }).right === 69 &&
+    hudSafeArea(912, 420, { left: 59, right: 59, bottom: 21 }).top === 54 &&
+    hudSafeArea(912, 420, { left: 59, right: 59, bottom: 21 }).bottom === 60 &&
+    hudSafeArea(912, 420, { left: 59, right: 59, bottom: 21 }).left === 36 &&
+    hudSafeArea(912, 420, { left: 59, right: 59, bottom: 21 }).right === 36);
 check("19 fonts: title italic tokens, names/numbers straight",
     typo.includes('title: "italic 800 28px') &&
     typo.includes('titleLandscape: "italic 800 24px') &&
     typo.includes('[class*="__name"]') &&
     typo.includes("font-style:normal!important;font-weight:800!important;"));
-check("20 FreeResult: MODEL eyebrow, no money/rating move",
+check("20 FreeResult: practice eyebrow, no money/rating move",
     hud.includes("FREE PRACTICE · ") &&
     hud.includes('["USDT", "None in, none out"]') &&
     hud.includes('["Rating", "No change"]'));

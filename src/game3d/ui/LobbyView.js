@@ -1907,11 +1907,20 @@ export default class LobbyView {
                         this.onOpenDailySpin();
                     } else if (id === "practice") {
                         this.openPractice();
+                    } else if (id === "play-setup") {
+                        // Step446B: PLAY 1v1 = 1v1 flow only,
+                        // never a stale knockout size.
+                        const mode = findMode("2x");
+                        if (mode) this._applyMode(mode);
+                        this._syncProtoHome();
+                        this.protoPopups.open(id, param);
                     } else {
                         this.protoPopups.open(id, param);
                     }
                 },
                 navigate: (id) => this._goHome(id),
+                // Step446E: logo -> clean Home.
+                home: () => this.goHomeClean(),
                 copyUid: () =>
                     this.protoPopups.open("copy-uid"),
                 format: (size) => {
@@ -2847,13 +2856,13 @@ export default class LobbyView {
         practiceInfo.appendChild(
             el("span", "p3d-lobby__practice-label", "PRACTICE"));
         practiceInfo.appendChild(
-            el("span", "p3d-lobby__practice-title", "vs the computer"));
+            el("span", "p3d-lobby__practice-title", "Practice vs the computer"));
         practiceInfo.appendChild(
             el("span", "p3d-lobby__practice-sub", "Free · no USDT · not ranked"));
 
         const levels = el("div", "p3d-lobby__practice-levels");
         levels.setAttribute?.("role", "group");
-        levels.setAttribute?.("aria-label", "Practice against the computer");
+        levels.setAttribute?.("aria-label", "Practice vs the computer");
 
         for (const level of PRACTICE_LEVELS) {
 
@@ -2861,7 +2870,7 @@ export default class LobbyView {
                 "button", "p3d-btn p3d-lobby__practice-level", level.label);
             button.type = "button";
             button.setAttribute?.(
-                "aria-label", `Practice against the computer, ${level.label.toLowerCase()}`);
+                "aria-label", `Practice vs the computer, ${level.label.toLowerCase()}`);
             button.addEventListener("click", () => this._onPracticeClicked(level.id));
 
             this.practiceButtons.set(level.id, button);
@@ -3282,7 +3291,8 @@ export default class LobbyView {
             if (action === "play.1v1") {
                 this.selectMode("2x");
             } else {
-                this.showModes();
+                // Step446E: legacy brand logo -> clean Home.
+                this.goHomeClean();
             }
             return true;
         }
@@ -4920,9 +4930,39 @@ export default class LobbyView {
      * onNavigate by id - the same handler, and the same
      * no-stake-can-pass rule, as the old rail.
      */
+    /**
+     * Step446E (Sir 21:22): clean Home - every popup layer
+     * and the drawer closed, modes showing. Logo taps and
+     * first PLAY taps land here; play options open only on
+     * a PLAY tap made while already on clean Home (dock).
+     */
+    goHomeClean() {
+        if (this.protoPopups) this.protoPopups.closeAll();
+        if (this.drawer) this.drawer.close();
+        this.showModes();
+        return true;
+    }
+
+    /** PLAY on clean Home: the play options (Choose table). */
+    openPlayOptions() {
+        // Step446B: PLAY on Home opens the 1v1 flow.
+        const mode = findMode("2x");
+        if (mode) this._applyMode(mode);
+        return this.openChooseTable();
+    }
+
+    /** True while a popup/option layer sits over Home. */
+    playOptionsOpen() {
+        return Boolean(this.protoPopups &&
+            this.protoPopups.stack &&
+            this.protoPopups.stack.length > 0);
+    }
+
     _goHome(id, payload = null) {
-        if (id === "play") {
-            this.showModes();
+        if (id === "home" || id === "play") {
+            // Logo, and generic PLAY from inside an option
+            // (drawer/legacy nav): Home only, options closed.
+            this.goHomeClean();
             return;
         }
         if (id === "special") {

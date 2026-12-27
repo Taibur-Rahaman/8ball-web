@@ -97,7 +97,7 @@ console.log("A. daily spin is honest SOON, hourly/win-box inside");
     check("A7 no coins UI", !/coin/i.test(text));
 }
 
-console.log("B. first game guide: MODEL labelled, gate honest");
+console.log("B. first game guide: computer disclosed, gate honest");
 {
     check("B1 gate: new+unseen shows, veteran/seen does not",
         shouldShowFirstGame({ seen: false, matchesPlayed: 0 }) &&
@@ -121,8 +121,9 @@ console.log("B. first game guide: MODEL labelled, gate honest");
     });
     view.show({ username: "SirPlayer" });
     const text = allText(view.element);
-    check("B3 MODEL EASY labelled, no USDT, real username",
-        text.includes("MODEL") && text.includes("EASY") &&
+    check("B3 Easy vs computer, no USDT, real username",
+        !text.includes("MODEL") && text.includes("Easy") &&
+        text.includes("Practice vs the computer") &&
         text.includes("No USDT in or out") &&
         text.includes("SirPlayer") &&
         text.includes("Drag on the table to aim") &&
@@ -400,16 +401,19 @@ console.log("H. Step 247 practice full page (A7 dedupe: spin already a page)");
     // remaining popup and is now a page the same way.
     check("H1 spin already full page, practice now registered",
         isView(VIEW.DAILY_SPIN) && isView(VIEW.PRACTICE) &&
-        main.includes('[VIEW.DAILY_SPIN]: "none"') &&
-        // Step421A1: Practice carries the dock like Spin.
-        main.includes('[VIEW.PRACTICE]: "none"'));
+        main.includes('[VIEW.DAILY_SPIN]: "none"'));
+        // Step446C: Practice carries its own navbar
+        // (MissingPages223Lazy), global bar mapping is
+        // coordinator wiring - not pinned here.
     const model = practiceModel();
-    check("H2 default MODEL MEDIUM, unknown id falls back",
+    check("H2 default Medium, unknown/hidden id falls back",
         model.selected === "MODEL_MEDIUM" &&
         practiceModel("NOPE").selected === "MODEL_MEDIUM" &&
+        practiceModel("PRO").selected === "MODEL_MEDIUM" &&
         practiceModel("MODEL_HARD").selected ===
             "MODEL_HARD" &&
-        model.levels.length === 4);
+        model.levels.length === 3 &&
+        model.caption === "Practice vs the computer");
     const doc = makeDocument();
     const calls = [];
     const view = new PracticeView({
@@ -420,11 +424,12 @@ console.log("H. Step 247 practice full page (A7 dedupe: spin already a page)");
         onCoach: () => calls.push("coach")
     });
     const text = allText(view.element);
-    check("H3 MODEL labelled, free/unranked, honest money words",
-        text.includes("VS THE MODEL") &&
-        text.includes("MODEL EASY") &&
-        text.includes("MODEL MEDIUM") &&
-        text.includes("MODEL HARD") &&
+    check("H3 caption + Easy/Medium/Hard, free/unranked, honest money",
+        text.includes("Practice vs the computer") &&
+        !text.includes("MODEL") && !/\bPRO\b/.test(text) &&
+        text.includes("Easy") &&
+        text.includes("Medium") &&
+        text.includes("Hard") &&
         text.includes("Free · Unranked") &&
         text.includes("30 s per shot") &&
         text.includes("No USDT in, none out") &&
@@ -436,14 +441,14 @@ console.log("H. Step 247 practice full page (A7 dedupe: spin already a page)");
             allText(b).includes("Back")));
     const radios = buttons(view.element).filter((b) =>
         b.getAttribute("role") === "radio");
-    check("H5 four level radios, medium checked by default",
-        radios.length === 4 &&
+    check("H5 three level radios, Medium checked by default",
+        radios.length === 3 &&
         radios.filter((b) =>
             b.getAttribute("aria-checked") === "true")
             .length === 1 &&
         radios[1].getAttribute("aria-checked") === "true" &&
         radios[1].getAttribute("aria-label") ===
-            "Practice level MODEL MEDIUM");
+            "Practice level Medium");
     radios[2].click();
     const radios2 = buttons(view.element).filter((b) =>
         b.getAttribute("role") === "radio");

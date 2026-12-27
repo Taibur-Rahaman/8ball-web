@@ -5,6 +5,9 @@
 // hold >=2200 all shot types, subheading sweep, Barlow
 // weights, landscape card chips/overlap, cue clip not squash.
 // Money OFF. Run: node src/game3d/ui/tests/Step427ATest.js
+// Step446 re-baseline (Sir 27 Dec): notch budgeting inside new
+// reserves - P420 board stays 347x624.6 (y179.7 notched vs
+// 176.7 env0), L912 board stays 550.8x306@180.6,54.
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import * as THREE from "three";
 import PocketFlash, { FLASH_MS, BURST_MS }
@@ -128,12 +131,14 @@ function frame(width, height, device) {
     const L = frame(912, 420, { left: 59, right: 59, bottom: 21 });
     console.log("  P iPhone", JSON.stringify(P));
     console.log("  L iPhone", JSON.stringify(L));
-    check("2a P 420x912 iPhone insets: table fills width",
-        P.w >= 386 && P.h >= 694 &&
-        420 - P.right <= 26 && P.x <= 10, JSON.stringify(P));
-    check("2b L 912x420 iPhone insets: table fills height",
-        L.h >= 378 && L.w >= 680 &&
-        Math.abs(L.x - (912 - L.right)) < 2, JSON.stringify(L));
+    check("2a Step446 P 420x912 iPhone insets: board 347x624.6@4,179.7 exact",
+        Math.abs(P.w - 347) < 0.5 && Math.abs(P.h - 624.6) < 0.5 &&
+        Math.abs(P.x - 4) < 0.5 && Math.abs(P.y - 179.7) < 0.5 &&
+        Math.abs(P.right - 351) < 0.5 && Math.abs(P.bottom - 804.3) < 0.5, JSON.stringify(P));
+    check("2b Step446 L 912x420 iPhone insets: board 550.8x306@180.6,54 exact",
+        Math.abs(L.h - 306) < 0.5 && Math.abs(L.w - 550.8) < 0.5 &&
+        Math.abs(L.x - 180.6) < 0.5 && Math.abs(L.y - 54) < 0.5 &&
+        Math.abs(L.right - 731.4) < 0.5 && Math.abs(L.bottom - 360) < 0.5, JSON.stringify(L));
     check("2c budget caps", DEVICE_INSET_BUDGET.portraitTop === 14 &&
         DEVICE_INSET_BUDGET.portraitBottom === 8 &&
         DEVICE_INSET_BUDGET.landscapeSide === 30 &&
@@ -146,10 +151,14 @@ function frame(width, height, device) {
         block.includes("min(env(safe-area-inset-bottom,0px),8px)") &&
         block.includes("min(env(safe-area-inset-left,0px),30px)") &&
         !block.includes("calc(82px + env(safe-area-inset-top,0px))"));
-    // env0 geometry unchanged
+    // Step446 env0 geometry; notch keeps size, shifts y +3 only
+    // (budgeted top+14/bottom+8 inside heading108/bar42).
     const P0 = frame(420, 912, {});
-    check("2e env0 P unchanged 388x698",
-        Math.abs(P0.w - 388) < 2 && Math.abs(P0.h - 698.4) < 2);
+    check("2e Step446 env0 P 347x624.6@4,176.7, notch same size y+3",
+        Math.abs(P0.w - 347) < 0.5 && Math.abs(P0.h - 624.6) < 0.5 &&
+        Math.abs(P0.x - 4) < 0.5 && Math.abs(P0.y - 176.7) < 0.5 &&
+        Math.abs(P.w - P0.w) < 0.5 && Math.abs(P.h - P0.h) < 0.5 &&
+        Math.abs(P.y - P0.y - 3) < 0.5);
 }
 
 // ---- 3 venues race / refetch / keep-last ----

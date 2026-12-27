@@ -2403,6 +2403,17 @@ html,body{background:radial-gradient(90% 34% at 50% -4%,rgba(255,214,140,.11),rg
  #app .px.p3d-hud .p3d-strip__hint{display:block}
 }
 
+/* Step446D coordinator: CALLED chip + sound clear of new rail/panel */
+@media (orientation:portrait) and (max-width:700px){
+ #app .px.px.p3d-call__called{left:92px;right:calc(var(--s446-rail,54px) + 12px);bottom:2px;height:38px;width:auto}
+ #app .px.px.p3d-hud .p3d-sound{top:auto;bottom:4px;left:auto;right:calc(var(--s446-rail,54px) * 0.5 - 17px);width:34px;height:34px}
+}
+@media (orientation:landscape) and (max-height:700px){
+ #app .px.px.p3d-hud .p3d-sound{top:9px;left:auto;right:276px;width:34px;height:34px}
+}
+@media (orientation:landscape) and (max-height:700px) and (max-width:800px){
+ #app .px.px.p3d-hud .p3d-sound{right:262px}
+}
 ${TYPOGRAPHY_CSS}
 `;
 

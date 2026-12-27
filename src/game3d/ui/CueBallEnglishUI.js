@@ -284,6 +284,21 @@ const CSS = `
  .px.p3d-english .p3d-english__presets{left:0;right:auto;justify-content:flex-start}
 }
 
+
+/* ---- Step446D items 13-15: SPIN in the portrait rail under the
+   prize; landscape it stands in the horizontal bottom panel,
+   label above inside the panel strip. Preset popup anchors to
+   the rail/panel (transient menu). */
+@media (orientation:portrait){
+ #app .px.px.p3d-english{top:272px;bottom:auto;left:auto;right:calc((var(--s446-rail,clamp(54px,15dvw,64px)) - 40px)/2);width:46px;height:46px}
+ #app .px.px.p3d-english .p3d-english__presets{top:272px;bottom:auto;left:auto;right:calc(var(--s446-rail,clamp(54px,15dvw,64px)) + 12px)}
+}
+@media (orientation:landscape) and (max-height:700px){
+ #app .px.px.p3d-english{top:auto;bottom:4px;left:222px;right:auto;width:42px;height:42px}
+ #app .px.px.p3d-english::before{top:-16px;bottom:auto}
+ #app .px.px.p3d-english .p3d-english__presets{top:auto;bottom:66px;left:222px;right:auto}
+}
+
 `;
 
 function ensureStyle() {
@@ -461,6 +476,16 @@ export default class CueBallEnglishUI {
                     "p3d-english--presets-open")) {
                 return;
             }
+            // Step444B: Leave modal sits above the preset
+            // popup (EXIT tapped with presets open);
+            // Escape closes Leave first, not the popup
+            // beneath it (probe P+L).
+            try {
+                if (document.querySelector?.(
+                        ".p3d-exit.p3d-over--show")) {
+                    return;
+                }
+            } catch { /* stub */ }
             event.preventDefault?.();
             event.stopPropagation?.();
             const focusInside = typeof document !==

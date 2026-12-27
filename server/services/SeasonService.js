@@ -25,8 +25,9 @@
 // user_season_frames by the rollover (grantSeasonFrameGuarded
 // below) and read back own-user only
 // (listOwnedSeasonFrames); SeasonsView names the owned
-// frames. Equip UI does not exist yet - that design is
-// Sir's. A frame is cosmetic only - never a stat.
+// frames and equips one (Step445A: the choice persists in
+// users.preferences.frame, honoured only while the grant
+// row exists). A frame is cosmetic only - never a stat.
 
 export const SEASON_BASE_RATING = 1000;
 
@@ -321,6 +322,127 @@ export async function listOwnedSeasonFrames(db, userId) {
 
         if (error && error.code === "42P01") {
             return [];
+        }
+        throw error;
+
+    }
+
+}
+
+const FRAME_ID_PATTERN = /^[a-z0-9-]{1,48}$/;
+
+/**
+ * The frame this player has equipped (Step445A), or null.
+ * The choice lives in users.preferences.frame (migration 063
+ * JSONB - the boardDesign pattern, no new column) and is
+ * honoured only while a user_season_frames row proves the
+ * player earned that frame: a stored choice without the
+ * grant reads as no frame, never as ownership. A pre-063/073
+ * database reads as null rather than failing the screen.
+ */
+export async function equippedSeasonFrame(db, userId) {
+
+    if (!db || typeof db.query !== "function" ||
+        typeof userId !== "string" || !UUID_PATTERN.test(userId)) {
+        return null;
+    }
+
+    try {
+
+        const result = await db.query(
+            `
+            SELECT f.frame_id
+            FROM users u
+            JOIN user_season_frames f
+              ON f.user_id = u.id
+             AND f.frame_id = u.preferences ->> 'frame'
+            WHERE u.id = $1
+            LIMIT 1
+            `,
+            [userId]);
+
+        return result.rows.length
+            ? result.rows[0].frame_id : null;
+
+    } catch (error) {
+
+        if (error && (error.code === "42P01" ||
+            error.code === "42703")) {
+            return null;
+        }
+        throw error;
+
+    }
+
+}
+
+/**
+ * Equips an owned season frame, or clears it with null
+ * (Step445A). One statement, BoardDesignService.equip's
+ * pattern: the choice is written only if the grant row
+ * exists at that moment, so no request can equip a frame
+ * the player never earned. Cosmetic only - no money, rating
+ * or match value reads it.
+ *
+ * @returns {Promise<{ok: boolean, equipped?: string|null,
+ *   error?: string}>}
+ */
+export async function equipSeasonFrame(db, userId, frameId) {
+
+    if (!db || typeof db.query !== "function" ||
+        typeof userId !== "string" || !UUID_PATTERN.test(userId)) {
+        return { ok: false, error: "UNAUTHENTICATED" };
+    }
+
+    if (frameId !== null &&
+        (typeof frameId !== "string" ||
+            !FRAME_ID_PATTERN.test(frameId))) {
+        return { ok: false, error: "UNKNOWN_FRAME" };
+    }
+
+    try {
+
+        const result = frameId === null
+            ? await db.query(
+                `
+                UPDATE users
+                SET preferences =
+                        COALESCE(preferences, '{}'::jsonb) - 'frame',
+                    updated_at = NOW()
+                WHERE id = $1
+                RETURNING id
+                `,
+                [userId])
+            : await db.query(
+                `
+                UPDATE users
+                SET preferences =
+                        COALESCE(preferences, '{}'::jsonb) ||
+                        jsonb_build_object('frame', $2::text),
+                    updated_at = NOW()
+                WHERE id = $1
+                AND EXISTS (
+                    SELECT 1 FROM user_season_frames
+                    WHERE user_id = $1 AND frame_id = $2
+                )
+                RETURNING id
+                `,
+                [userId, frameId]);
+
+        if (result.rows.length === 0) {
+            return { ok: false, error: frameId === null
+                ? "PLAYER_NOT_FOUND" : "FRAME_NOT_OWNED" };
+        }
+
+        return { ok: true, equipped: frameId };
+
+    } catch (error) {
+
+        // Pre-073 (no grant table) nobody owns a frame yet;
+        // pre-063 (no preferences) the choice cannot persist.
+        if (error && (error.code === "42P01" ||
+            error.code === "42703")) {
+            return { ok: false, error: "FRAME_NOT_OWNED" };
         }
         throw error;
 

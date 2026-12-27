@@ -347,6 +347,16 @@ export default class LimitsView {
 
     /** What the form holds, as a limit, or null when it holds none. */
     formLimit() {
+        // Step444D: plain decimal only. Number() alone
+        // accepted "1e5" (=100000) and "0x10" (=16), so a
+        // pasted/typed exponent could silently set a far
+        // larger cap than the player read on screen; more
+        // than 6 fraction digits also rounded sub-unit
+        // precision away without saying so.
+        if (!/^\d+(\.\d{1,6})?$/.test(
+                String(this.amountText || "").trim())) {
+            return null;
+        }
         const usdt = Number(this.amountText);
         if (!PERIODS.includes(this.period) || !Number.isFinite(usdt) ||
             usdt < MIN_LIMIT_USDT || usdt > MAX_LIMIT_USDT) {
@@ -403,6 +413,11 @@ export default class LimitsView {
     render() {
         const root = this.element;
         const { limit, pending, usage } = this.limits || {};
+        // Step444D: a re-render (SAVE landing, time-check
+        // tap) detached the focused control and dropped
+        // focus to <body>. Capture it, restore the rebuilt
+        // equivalent (or the status message) below.
+        const focusKey = this._captureFocus();
         root.replaceChildren();
 
         root.appendChild(this._el("h2", "p3d-limits__title", "LIMITS AND TIME CHECK"));
@@ -589,6 +604,7 @@ export default class LimitsView {
                 isBad ? "alert" : "status");
             messageEl.setAttribute?.("aria-live",
                 isBad ? "assertive" : "polite");
+            this.messageEl = messageEl;
             card.appendChild(messageEl);
         }
 
@@ -790,6 +806,65 @@ export default class LimitsView {
             "right move. These tools are here so you decide " +
             "the rules before you play."));
         root.appendChild(this._backButton());
+        this._restoreFocus(focusKey);
+    }
+
+    _captureFocus() {
+        const doc = this.doc;
+        const a = doc && doc.activeElement;
+        if (!a || a === doc.body || !this.element ||
+                typeof this.element.contains !== "function" ||
+                !this.element.contains(a)) {
+            return null;
+        }
+        return {
+            label: typeof a.getAttribute === "function"
+                ? a.getAttribute("aria-label") : null,
+            text: (a.textContent || "").trim(),
+            period: a.dataset ? a.dataset.period : null,
+            isInput: a.tagName === "INPUT"
+        };
+    }
+
+    _restoreFocus(key) {
+        if (!key || !this.element ||
+                typeof this.element.querySelectorAll !==
+                    "function") {
+            return;
+        }
+        const doc = this.doc;
+        if (doc && doc.activeElement &&
+                doc.activeElement !== doc.body) {
+            return;
+        }
+        const items = [...this.element.querySelectorAll(
+            "button, input")].filter((n) => !n.disabled);
+        let target = key.isInput
+            ? items.find((n) => n.tagName === "INPUT")
+            : items.find((n) =>
+                (key.period && n.dataset &&
+                    n.dataset.period === key.period) ||
+                (key.label && typeof n.getAttribute ===
+                    "function" &&
+                    n.getAttribute("aria-label") ===
+                        key.label) ||
+                (key.text &&
+                    (n.textContent || "").trim() ===
+                        key.text));
+        if (!target) {
+            // The control is gone/disabled now (SAVE after
+            // saving the current limit): land on the
+            // status message instead of <body>.
+            target = this.messageEl || this.inputEl || null;
+            if (target && typeof target.setAttribute ===
+                    "function" &&
+                    target.tagName !== "INPUT") {
+                target.setAttribute("tabindex", "-1");
+            }
+        }
+        if (target && typeof target.focus === "function") {
+            target.focus();
+        }
     }
 
     /** Sends a limit (or null: remove) and draws the server's answer. */

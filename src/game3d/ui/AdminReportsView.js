@@ -258,6 +258,7 @@ export default class AdminReportsView {
         if (this.doc) {
             ensureStyle(this.doc);
             this.element = this._el("div", "p3d-admin-reports");
+            this._wireEscape();
             this._render();
         }
     }
@@ -499,10 +500,88 @@ export default class AdminReportsView {
         return row;
     }
 
+
+    // Step444E cycle15: Escape is Back here too (dead
+    // before, unlike Settings/FairPlay), never while
+    // typing, only while on screen. And a re-render
+    // (refresh/load/filter) dropped keyboard focus to
+    // BODY: remember the focused control by label and
+    // give focus back to its replacement - kept pending
+    // across the disabled loading render until an
+    // enabled replacement exists.
+    _wireEscape() {
+        if (!this.doc ||
+                typeof this.doc.addEventListener !==
+                "function") return;
+        this._onEscape = (event) => {
+            if (!event || event.key !== "Escape" ||
+                typeof this.onBack !== "function") return;
+            const t = event.target;
+            if (t && (/^(INPUT|TEXTAREA|SELECT)$/
+                .test(t.tagName || "") ||
+                t.isContentEditable)) return;
+            const el = this.element;
+            if (!el || (typeof el.getClientRects ===
+                "function" &&
+                el.getClientRects().length === 0)) return;
+            this.onBack();
+        };
+        this.doc.addEventListener("keydown", this._onEscape);
+    }
+
+    _captureFocus() {
+        try {
+            const active = this.doc &&
+                this.doc.activeElement;
+            const inside = active && this.element &&
+                typeof this.element.contains === "function" &&
+                this.element.contains(active);
+            if (inside && active !== this.element) {
+                const label = (active.getAttribute &&
+                    active.getAttribute("aria-label")) ||
+                    (active.textContent || "").trim();
+                if (label) {
+                    this._pendingFocus =
+                        `${active.tagName}|${label}`;
+                }
+            } else if (active && active.tagName &&
+                    active.tagName !== "BODY") {
+                this._pendingFocus = null; // user moved on
+            }
+            if (this._pendingFocus &&
+                    typeof queueMicrotask === "function") {
+                queueMicrotask(() => this._restoreFocus());
+            }
+        } catch { /* focus restore is best-effort */ }
+    }
+
+    _restoreFocus() {
+        try {
+            if (!this._pendingFocus || !this.element ||
+                    typeof this.element.querySelectorAll !==
+                    "function") return;
+            const [tag, label] =
+                this._pendingFocus.split("|");
+            const hit = [...this.element
+                .querySelectorAll("button,input,select")]
+                .find((e) => e.tagName === tag &&
+                    !e.disabled &&
+                    (((e.getAttribute &&
+                        e.getAttribute("aria-label")) ||
+                        (e.textContent || "").trim()) ===
+                        label));
+            if (hit && typeof hit.focus === "function") {
+                hit.focus();
+                this._pendingFocus = null;
+            }
+        } catch { /* best-effort */ }
+    }
+
     _render() {
         if (!this.element) {
             return;
         }
+        this._captureFocus();
         const el = (t, c, x) => this._el(t, c, x);
         this.element.replaceChildren();
 

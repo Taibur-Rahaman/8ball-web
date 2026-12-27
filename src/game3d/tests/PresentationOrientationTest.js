@@ -227,22 +227,22 @@ section("F. safe area letterbox rules");
         JSON.stringify(native) === JSON.stringify(forcedSame));
 
     const letterbox = hudSafeArea(390, 844, {}, "landscape");
-    check("F2 letterbox reserves top and bottom bars",
-        letterbox.top >= 100 && letterbox.bottom >= 100,
+    // Step446 (Sir 27 Dec): letterbox heading54 / panel60 / sides6.
+    check("F2 letterbox reserves heading54 and panel60 bars (Step446)",
+        letterbox.top === 54 && letterbox.bottom === 60,
         JSON.stringify(letterbox));
-    check("F3 letterbox keeps the sides narrow",
-        letterbox.left <= 8 && letterbox.right <= 8);
+    check("F3 letterbox sides exactly 6 (Step446)",
+        letterbox.left === 6 && letterbox.right === 6);
     check("F4 letterbox centres the band",
         letterbox.alignY === 0.5 && letterbox.tight === true);
 
     const pillarbox = hudSafeArea(1920, 1080, {}, "portrait");
-    // RE-BASELINED 2026-12-23 (Step 334, FinalMatch same-to-same):
-    // portrait insets are now {top:187,right:76,bottom:97,left:10}
-    // - the board sits between the FinalMatch HUD rows. All four
-    // sides pinned (was top+right only).
-    check("F5 pillarbox uses the portrait insets",
-        pillarbox.top === 118 && pillarbox.right === 24 &&
-        pillarbox.bottom === 74 && pillarbox.left === 8,
+    // RE-BASELINED Step446 (Sir 27 Dec 2026): pillarbox portrait
+    // insets top108 bottom42 left4, right rail reserve clamped
+    // 64+6=70 at wide widths. All four sides pinned exactly.
+    check("F5 pillarbox Step446 insets 108/70/42/4",
+        pillarbox.top === 108 && pillarbox.right === 70 &&
+        pillarbox.bottom === 42 && pillarbox.left === 4,
         JSON.stringify(pillarbox));
     check("F6 pillarbox centres the column",
         pillarbox.alignX === 0.5);

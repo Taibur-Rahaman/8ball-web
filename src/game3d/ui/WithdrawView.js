@@ -630,6 +630,7 @@ export default class WithdrawView {
         const amtInput = el("input", "in");
         amtInput.type = "text";
         amtInput.value = "10";
+        amtInput.inputMode = "decimal";
         amtInput.setAttribute("aria-label",
             "Amount in USDT");
         off(amtInput);
@@ -664,6 +665,9 @@ export default class WithdrawView {
         const addr = el("input", "in");
         addr.type = "text";
         addr.placeholder = "Your wallet address";
+        // Step444D: placeholder was the only name.
+        addr.setAttribute("aria-label",
+            "Your wallet address");
         addr.autocomplete = "off";
         addr.spellcheck = false;
         off(addr);

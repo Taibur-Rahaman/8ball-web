@@ -62,7 +62,7 @@ check("6 manifest screenshots sources exist, money-OFF copy",
     /deposits and payouts are off/i.test(manifest.description));
 
 // ---- legal / offline / admin / index native dark ----
-for (const [name, minFill] of [["terms", 10], ["privacy", 8]]) {
+for (const name of ["terms", "privacy"]) {
     const html = read(`public/${name}.html`);
     check(`7 ${name}: dark theme, theme-color, safe-area, back link`,
         html.includes('name="theme-color" content="#0a0d10"') &&
@@ -71,9 +71,9 @@ for (const [name, minFill] of [["terms", 10], ["privacy", 8]]) {
         html.includes("env(safe-area-inset-top)") &&
         html.includes('href="/"') &&
         html.includes("background:#0a0d10"));
-    check(`8 ${name}: placeholders + money OFF + draft intact`,
-        (html.match(/\[Sir\/legal fill:/g) || []).length >= minFill &&
-        /launch draft, not in effect yet/.test(html) &&
+    check(`8 ${name}: beta demo, no brackets, money OFF (445C)`,
+        !html.includes("[Sir/legal fill:") &&
+        /beta demo/.test(html) &&
         /deposits (are|and payouts are) OFF|deposits and payouts off/i.test(html));
 }
 check("9 index+offline+admin declare color-scheme dark",

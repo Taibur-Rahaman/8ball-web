@@ -162,29 +162,50 @@ export const LEVEL_TUNING = Object.freeze({
         thinkMs: Object.freeze([900, 1500]),
         breakPower: 0.95
     }),
-    // MODEL tiers (2026-12-18): PRO planning (Monte Carlo +
-    // Expectimax) for all three; the hand's error is what
-    // separates them. Calibrated by analytic simulation vs a
-    // MEDIUM baseline (scripts/practice-model-sim.mjs) — see
-    // hidden_files/practice-model-tiers-summary.md for the
-    // measured win rates. Practice only, labelled MODEL.
+    // The three visible computer levels (Step446C, Sir
+    // 27 Dec 2026): Easy / Medium / Hard, calibrated to AI
+    // win targets 30% / 50% / 70% against an average player
+    // (practiceLevels PRACTICE_WIN_TARGET). Shot selection
+    // AND the hand separate them, like real players:
+    //   Easy   plain scoring, loose pick (often the second
+    //          or third ball a person would fancy), no
+    //          throw/scratch/position foresight, wide aim
+    //          wander, occasional loose stroke, slow look.
+    //   Medium plain scoring, best obvious ball, throw and
+    //          scratch foresight, no position play, mid
+    //          wander.
+    //   Hard   depth-2 Monte Carlo/Expectimax planning
+    //          (planShotPro, position play, bank/trick
+    //          bonus) with a small but real hand error -
+    //          strong, never exact. Exact is Pro (hidden).
+    // Calibrated with scripts/practice-model-sim.mjs (the
+    // analytic full-game sim vs its average-player proxy);
+    // measured rates + limits in the Step446C summary.
+    // Practice only, free, disclosed computer opponent.
     [PRACTICE_LEVEL.MODEL_EASY]: Object.freeze({
-        aimSigmaDeg: 0.4, powerSigma: 0.09, throw: true,
-        scratch: true, position: true, rankSigmaDeg: 0.4,
-        pick: "best", thinkMs: Object.freeze([900, 1500]),
-        breakPower: 0.95, breakSigmaDeg: 0.4
+        planning: "plain",
+        aimSigmaDeg: 1.45, powerSigma: 0.2, throw: false,
+        scratch: false, position: false, rankSigmaDeg: 1.3,
+        pick: "loose", thinkMs: Object.freeze([1600, 2600]),
+        breakPower: 0.8, breakSigmaDeg: 1.2,
+        breakPowerSigma: 0.06,
+        looseStrokeChance: 0.12, looseStrokeScale: 2.2
     }),
     [PRACTICE_LEVEL.MODEL_MEDIUM]: Object.freeze({
-        aimSigmaDeg: 0.08, powerSigma: 0.02, throw: true,
-        scratch: true, position: true, rankSigmaDeg: 0.1,
-        pick: "best", thinkMs: Object.freeze([900, 1500]),
-        breakPower: 0.95, breakSigmaDeg: 0.15
+        planning: "plain",
+        aimSigmaDeg: 0.96, powerSigma: 0.11, throw: true,
+        scratch: true, position: false, rankSigmaDeg: 0.85,
+        pick: "best", thinkMs: Object.freeze([1200, 2000]),
+        breakPower: 0.88, breakSigmaDeg: 0.7,
+        breakPowerSigma: 0.04
     }),
     [PRACTICE_LEVEL.MODEL_HARD]: Object.freeze({
-        aimSigmaDeg: 0, powerSigma: 0, throw: true,
-        scratch: true, position: true, rankSigmaDeg: 0.2,
+        planning: "pro",
+        aimSigmaDeg: 0.52, powerSigma: 0.05, throw: true,
+        scratch: true, position: true, rankSigmaDeg: 0.45,
         pick: "best", thinkMs: Object.freeze([900, 1500]),
-        breakPower: 0.98, breakSigmaDeg: 0,
+        breakPower: 0.95, breakSigmaDeg: 0.35,
+        breakPowerSigma: 0.02,
         proSamples: 48, proShortlist: 10
     })
 });
@@ -1773,13 +1794,17 @@ export function planShot(table, {
 
     }
 
-    // PRO: Monte Carlo + depth-2 Expectimax, exact execution.
-    if (level === PRACTICE_LEVEL.PRO || isModelLevel(level)) {
+    // Depth-2 Monte Carlo + Expectimax planning: Pro
+    // (hidden, exact execution) and Hard. Easy/Medium use
+    // the plain candidate scoring below, like a person
+    // picking the obvious ball (Step446C calibration).
+    if (level === PRACTICE_LEVEL.PRO ||
+            tuning.planning === "pro") {
         const pro = planShotPro(table, { random,
             samples: tuning.proSamples, shortlist: tuning.proShortlist,
             potFirst: level === PRACTICE_LEVEL.MODEL_HARD,
-            trickBonus: level === PRACTICE_LEVEL.MODEL_HARD ? 0.12
-                : level === PRACTICE_LEVEL.MODEL_MEDIUM ? 0.04 : 0 });
+            trickBonus: level === PRACTICE_LEVEL.MODEL_HARD
+                ? 0.12 : 0 });
         if (pro && pro.value >= 0.02 && pro.mc.potRate >= 0.05) {
             const choice = pro.candidate;
             // MODEL tiers: sentiment style (spin / fast / slow /
@@ -1815,7 +1840,11 @@ export function planShot(table, {
         const floor = level === PRACTICE_LEVEL.HARD ? 0.12 : 0.02;
 
         if (choice && choice.score >= floor) {
-            return {
+            // Sentiment style (spin / fast / slow / normal)
+            // varies execution + timing only, as on the
+            // planning path; legacy levels are a no-op in
+            // stylePlannedShot.
+            return stylePlannedShot({
                 kind: "POT",
                 number: choice.number,
                 pocket: choice.pocket,
@@ -1826,7 +1855,7 @@ export function planShot(table, {
                 englishY: choice.englishY || 0,
                 // Every shot names its pocket (call-shot, 2026-12-08).
                 calledPocket: choice.pocket
-            };
+            }, { level, context: styleContext, random });
         }
     }
 
@@ -1869,17 +1898,21 @@ export function execute(plan, { level = PRACTICE_LEVEL.MEDIUM, random = Math.ran
     if (plan.kind === "BREAK") {
         // PRO breaks exactly too: no intentional error in this mode.
         sigma = tuning.breakSigmaDeg ?? (level === PRACTICE_LEVEL.PRO ? 0 : 0.6);
-        powerSigma = level === PRACTICE_LEVEL.PRO ||
-            level === PRACTICE_LEVEL.MODEL_HARD ? 0 : 0.03;
+        powerSigma = tuning.breakPowerSigma ??
+            (level === PRACTICE_LEVEL.PRO ? 0 : 0.03);
     } else if (level === PRACTICE_LEVEL.EASY && random() < 0.15) {
         sigma *= 3;
+    } else if (tuning.looseStrokeChance &&
+            random() < tuning.looseStrokeChance) {
+        // Easy now and then plays a much looser stroke,
+        // like a casual player rushing one.
+        sigma *= tuning.looseStrokeScale || 2;
     }
 
     // Sentiment style scales the tier's OWN error width: a
     // FAST/SPIN stroke wanders more, a SLOW one less. Tier
-    // ordering is preserved (EASY stays missable; MODEL_HARD's
-    // base sigma is 0, so its variation is spin/power, not
-    // aim wander).
+    // ordering is preserved (Easy stays missable, Hard's
+    // small base wander only scales a little either way).
     if (plan.kind !== "BREAK" && isModelLevel(level)) {
         if (Number.isFinite(plan.aimSigmaMultiplier)) {
             sigma *= plan.aimSigmaMultiplier;

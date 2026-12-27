@@ -172,7 +172,7 @@ const CSS = `
 .p3d-rewards{padding-bottom:calc(var(--p3d-pagenav-clear,90px) + 18px + env(safe-area-inset-bottom,0px));color:#EEF1E8;font-family:"Barlow",system-ui,sans-serif}
 .p3d-rewards__head{display:flex;align-items:center;gap:12px;margin-bottom:12px}
 .px .p3d-rewards .p3d-rewards__back,.p3d-rewards .p3d-rewards__back{width:46px;height:46px;min-height:46px;flex:none;display:grid;place-items:center;padding:0;text-align:center;box-sizing:border-box;border:1px solid #283528;border-radius:14px;background:#141b11;color:#EEF1E8;font:800 24px/1 "Barlow Condensed",sans-serif;cursor:pointer}
-.p3d-rewards__title{font:italic 800 30px/1 "Barlow Condensed",sans-serif;letter-spacing:.02em;text-transform:uppercase;flex:1;min-width:0;margin:0}
+.p3d-rewards__title{font:italic 800 28px/1 "Barlow Condensed",sans-serif;letter-spacing:.02em;text-transform:uppercase;flex:1;min-width:0;margin:0}
 .p3d-rewards__bal{flex:none;display:flex;align-items:center;min-height:44px;padding:0 15px;border:1px solid #5A4C16;border-radius:22px;background:#1A1608;color:#F7D250;font:700 15px/1 "Barlow",sans-serif}
 .p3d-rewards__balance{gap:8px;margin-bottom:12px}
 .p3d-rewards__balance span{border:1px solid #283528;border-radius:999px;padding:7px 12px;background:#0d120d;font-size:13px;font-weight:700}
@@ -203,11 +203,20 @@ const CSS = `
 .p3d-rewards__soon-btn{margin-left:auto}
 .p3d-rewards__daily{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:14px;align-items:center}
 .p3d-rewards__daily .p3d-rewards__claim{grid-row:1/span 2;grid-column:2}
-.p3d-rewards__balance{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+.p3d-rewards__balance{display:flex;flex-wrap:wrap}
 .p3d-rewards__back{font-size:0!important}
 .p3d-rewards__back::after{content:"";width:10px;height:10px;border-top:2.5px solid #EEF1E8;border-left:2.5px solid #EEF1E8;transform:rotate(-45deg);margin-left:4px}
 .p3d-rewards__balance span{white-space:nowrap;flex:none}
 @media (max-width:480px){.p3d-rewards__daily{grid-template-columns:minmax(0,1fr)}.p3d-rewards__daily .p3d-rewards__claim{grid-row:auto;grid-column:1;width:100%}}
+/* Step445B (no artboard, token polish): SOON rows use the
+   daily card's grid so the button stays right on the same
+   row in portrait (Hourly wrapped below its text, row
+   99px vs Daily spin 76px); stat chips wrap instead of
+   scrolling/clipping at narrow widths. */
+.p3d-rewards__soon{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:14px;align-items:center}
+.p3d-rewards__soon .p3d-rewards__name{grid-column:1;grid-row:1}
+.p3d-rewards__soon .p3d-rewards__sub{grid-column:1;grid-row:2}
+.p3d-rewards__soon .p3d-rewards__soon-btn{grid-column:2;grid-row:1/span 2;margin-left:0}
 
 `;
 

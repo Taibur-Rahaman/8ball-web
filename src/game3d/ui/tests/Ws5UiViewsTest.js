@@ -320,8 +320,9 @@ section("B. SeasonsView render + failure + no hidden data");
 
 // ============================================================
 {
-    // Owned season frames (migration 073): named, display
-    // only, no equip control, adversarial fields ignored.
+    // Owned season frames (migration 073): named, equip
+    // offered on owned rows only (Step445A supersedes the
+    // old display-only pin), adversarial fields ignored.
     const view = new SeasonsView({
         ws5Client: makeSeasonsClient({
             me: {
@@ -343,14 +344,16 @@ section("B. SeasonsView render + failure + no hidden data");
     });
     await view.refresh();
     const text = allText(view.element);
-    check("B10 owned frames render by name + season, display only",
+    check("B10 owned frames render by name + season, equip on owned only",
         text.includes("YOUR FRAMES") &&
         text.includes("Gold profile frame · Season 2026-11") &&
         text.includes("Silver profile frame · Season 2026-10") &&
         !text.includes("frame-gold") &&
         !text.includes("OTHER-USER-SENTINEL") &&
         !text.includes("Diamond profile frame · Season") &&
-        !/equip/i.test(text));
+        findByClass(view.element,
+            "p3d-seasons__frame-equip").length === 2 &&
+        !text.includes("IN USE"));
     check("B10b ownedFrameText refuses malformed rows",
         ownedFrameText(null) === "" &&
         ownedFrameText({ seasonId: "2026-13",

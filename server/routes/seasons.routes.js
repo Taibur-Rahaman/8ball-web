@@ -5,7 +5,10 @@
 //   GET  /api/seasons       current season, ends-at, rewards
 //   GET  /api/seasons/me   my visible rating, my tier, the
 //                          reward that tier earns at season end,
-//                          and my owned season frames (073)
+//                          my owned season frames (073) and the
+//                          one I have equipped (Step445A)
+//   POST /api/seasons/me/frame  equip an owned frame, or
+//                          clear it with { frameId: null }
 //
 // Signed-in players only. Read-only: the rollover itself is
 // a scheduled job, not a route - there is no admin role to
@@ -20,7 +23,8 @@ import authenticate from "../middleware/authenticate.js";
 import RankingService from "../services/RankingService.js";
 import {
     currentSeason, tierForRating, rewardForTier,
-    listOwnedSeasonFrames
+    listOwnedSeasonFrames, equippedSeasonFrame,
+    equipSeasonFrame
 } from "../services/SeasonService.js";
 
 /**
@@ -34,12 +38,21 @@ import {
  *   listOwnedSeasonFrames. Always called with the
  *   authenticated req.userId - never a request-supplied id,
  *   so no player can read another's frames here.
+ * @param {Function} [options.getEquippedFrame] - (db, userId)
+ *   => equipped frame id or null. Defaults to
+ *   equippedSeasonFrame; authenticated id only, as above.
+ * @param {Function} [options.equipFrame] - (db, userId,
+ *   frameId|null) => { ok, equipped } / { ok:false, error }.
+ *   Defaults to equipSeasonFrame, which refuses any frame
+ *   without a grant row for this player.
  * @param {() => number} [options.now]
  */
 export function createSeasonsRouter({
     db = pool,
     getProfile = RankingService.getProfile,
     getOwnedFrames = listOwnedSeasonFrames,
+    getEquippedFrame = equippedSeasonFrame,
+    equipFrame = equipSeasonFrame,
     now = () => Date.now()
 } = {}) {
 
@@ -105,8 +118,25 @@ export function createSeasonsRouter({
             rating,
             tier,
             reward: rewardForTier(tier),
-            ownedFrames: await getOwnedFrames(db, req.userId)
+            ownedFrames: await getOwnedFrames(db, req.userId),
+            equippedFrame: await getEquippedFrame(db, req.userId)
         };
+
+    }));
+
+    // Step445A: equip / clear my profile frame. The frame id
+    // is the only request input; who is equipping always
+    // comes from the token, and the service writes the choice
+    // only while a grant row proves ownership.
+    router.post("/me/frame", guarded(async (req) => {
+
+        const frameId = req.body ? req.body.frameId : undefined;
+
+        if (frameId !== null && typeof frameId !== "string") {
+            return { ok: false, error: "UNKNOWN_FRAME" };
+        }
+
+        return equipFrame(db, req.userId, frameId);
 
     }));
 

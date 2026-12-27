@@ -2,6 +2,9 @@
 // (2) cue tail past rail/screen edge. Both orientations
 // P420x912 + L912x420. Invariants: glossy balls, small player
 // cards, target ring off, bot-after-popup kept.
+// Step446 re-baseline: I1 glossy pin updated to current
+// PoolBall roughness 0.045 (was 0.07, glossier; investigated
+// 27 Dec - not a MODEL-string change).
 // Run: node src/game3d/ui/tests/Step424CTest.js
 import { readFileSync } from "node:fs";
 import * as THREE from "three";
@@ -217,8 +220,9 @@ for (const [label, w, h] of [["P420x912", 420, 912],
 // ---- invariants kept ----
 {
     const ball = read("../../balls/PoolBall.js");
-    check("I1 glossy balls kept",
-        ball.includes("roughness: 0.07") &&
+    check("I1 glossy balls kept (Step446 pin: roughness 0.045)",
+        ball.includes("roughness: 0.045") &&
+        ball.includes("clearcoat: qualityClearcoat()") &&
         ball.includes("clearcoatRoughness: 0.03"));
     const theme = read("../arenaTheme.js");
     const block = theme.slice(theme.indexOf("Step420C gameplay issues"));

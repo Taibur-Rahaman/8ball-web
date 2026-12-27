@@ -680,6 +680,34 @@ const CSS = `
  .px.b328-ko .b328-ko__mine{min-height:44px}
  .px.b328-ko .b328-ko__close{width:44px;height:44px;min-width:44px;min-height:44px}
  .px.b328-ko .b328-ko__arrow{width:44px;height:44px}}
+/* Step444D cycle15: narrow portrait (344) and short
+   landscape (780x360) pushed the close button past the
+   right edge (302-348 / 742-786) and wrapped MY BRACKET
+   to two lines. Shrink gaps/title/pill, keep close 44. */
+@media (max-width:380px){
+ .px.b328-ko .pt{gap:8px;padding-inline:12px}
+ .px.b328-ko .pt .h{font-size:24px;min-width:0}
+ .px.b328-ko .b328-ko__mine{padding:0 10px;font-size:12px;white-space:nowrap}
+ .px.b328-ko .b328-ko__close{width:44px;height:44px;min-width:44px;min-height:44px}}
+@media (orientation:landscape) and (max-height:560px) and (max-width:840px){
+ .px.b328-ko .pt{gap:8px;padding-right:12px}
+ .px.b328-ko .pt .h{font-size:22px;min-width:0}
+ .px.b328-ko .b328-ko__mine{padding:0 10px;font-size:12px;white-space:nowrap}}
+
+/* Step446B items 5-6: Knockout flow is its own page -
+   4/8/16 player tabs only (never 1v1), tab select
+   animates in place, JOIN stays SOON+disabled while
+   deposits are off (Step444A fail-closed, kept). */
+.px.b328-ko .b328-ko__tab{transition:background .18s ease,
+ color .18s ease,transform .16s cubic-bezier(.3,1.6,.5,1)}
+.px.b328-ko .b328-ko__tab.on{
+ animation:b328-ko-tab-pop .22s cubic-bezier(.3,1.6,.5,1)}
+@keyframes b328-ko-tab-pop{0%{transform:scale(.94)}100%{transform:scale(1)}}
+.px.b328-ko .b328-ko__carousel{animation:b328-ko-in .22s ease-out}
+@keyframes b328-ko-in{from{opacity:.35;transform:translateY(4px)}}
+@media (prefers-reduced-motion:reduce){
+ .px.b328-ko .b328-ko__tab,.px.b328-ko .b328-ko__carousel{
+  animation:none!important;transition:none!important}}
 `;
 
 function ensureStyle(doc) {
@@ -1189,6 +1217,15 @@ export default class TournamentLobbyView {
         if (![4, 8, 16].includes(this._koSize)) {
             this._koSize = 4;
         }
+        // Step446B item 6: knockout state is explicit and
+        // survives refresh/back (instance state, no reload).
+        if (this.element.dataset) {
+            this.element.dataset.flow = "knockout";
+            this.element.dataset.koSize = String(this._koSize);
+        }
+        this.element.setAttribute?.("data-flow", "knockout");
+        this.element.setAttribute?.("data-ko-size",
+            String(this._koSize));
         this._renderKoTabs();
         // Step427B K3: size-aware intro (design line):
         // rounds + winner multiple from the shared fee
@@ -1317,6 +1354,11 @@ export default class TournamentLobbyView {
         const sizes = [4, 8, 16];
         const tabs = [];
         const select = (size, focus = false) => {
+            // Step446B item 5: re-tapping the current size
+            // is a no-op, not a refresh/flash.
+            if (size === this._koSize && this.state !== "idle") {
+                return;
+            }
             this._koSize = size;
             this._koIndex = 0;
             this._render();
@@ -1605,9 +1647,13 @@ export default class TournamentLobbyView {
         // Step434D: confirm now truly refuses - dialog
         // JOIN \u00b7 SOON disabled + confirm() gated on
         // entrySoon, fed the same rails word via main3d.
+        // Step444A cycle15: fail closed - unknown rails
+        // (null, not yet fed / fetch failed) are deposits
+        // OFF, like every other surface. Was: null rails
+        // rendered a plain enabled JOIN with no SOON.
         const joinSoon = Boolean(tournament.entryFeeUnits) &&
-            this.moneyRails &&
-            this.moneyRails.depositsEnabled !== true;
+            !(this.moneyRails &&
+            this.moneyRails.depositsEnabled === true);
         const canOpenMine = mine && !submitting;
 
         const joinButton = el(
@@ -1629,7 +1675,11 @@ export default class TournamentLobbyView {
         );
 
         joinButton.type = "button";
-        joinButton.disabled = !(canJoin || canOpenMine);
+        // Step444A: no JOIN enabled while deposits off
+        // (detail-view pattern); VIEW/bracket stay open,
+        // mine/free unaffected.
+        joinButton.disabled = !(canJoin || canOpenMine) ||
+            (joinSoon && !canOpenMine);
 
         if (canOpenMine) {
             joinButton.addEventListener("click", () => {

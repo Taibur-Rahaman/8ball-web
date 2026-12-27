@@ -145,7 +145,11 @@ import { hudSafeArea as tableSafeArea, readDeviceInsets } from "./camera/hudSafe
 import CuesClient from "../network/CuesClient.js";
 import RewardsClient from "../network/RewardsClient.js";
 import ScreenAwake from "./ui/screenAwake.js";
-import PageNav, { applyPageNavInset } from "./ui/PageNav.js";
+import PageNav, {
+    applyPageNavInset, playNavDecision,
+    installCentralNavigation, enhanceLogoTargets,
+    createHomeChip
+} from "./ui/PageNav.js";
 import CurrencyHud from "./ui/CurrencyHud.js";
 import NavDrawer from "./ui/NavDrawer.js";
 // ShopView is LAZY since Step 259 (backlog A11 phase 4):
@@ -4374,6 +4378,17 @@ async function boot() {
                     // destinations Spin/Goals use.
                     onWallet: trustWallet,
                     onNotifications: trustNotifications,
+                    // Step446C navbar: PLAY -> Home, rest lobby nav.
+                    onNavigate: (id) => {
+                        if (id === "play") {
+                            viewState.show(VIEW.LOBBY);
+                            return;
+                        }
+                        if (typeof lobbyView.onNavigate ===
+                                "function") {
+                            lobbyView.onNavigate(id);
+                        }
+                    },
                     onBack: () => viewState.show(
                         trustBack[VIEW.PRACTICE] || VIEW.LOBBY),
                     onStart: (levelId) => {
@@ -4685,6 +4700,9 @@ async function boot() {
                 return new ChallengesBoard({
                     challengeClient: ChallengeClient,
                     onWallet: trustWallet,
+                    // Step446A wiring: deposit + opens the
+                    // honest SOON sheet while money is OFF.
+                    onDeposit: () => openDepositFromLobby(),
                     onNotifications: trustNotifications,
                     // Step 214 (36/37): waiting card -> private lounge.
                     onOpenLounge: (challenge, inviteeName) => {
@@ -5352,7 +5370,7 @@ async function boot() {
 
         // Step424A: Knockouts is built below this read;
         // hold the rails word and hand it over there.
-        const moneyRailsHolder = { result: null, koView: null, joinView: null };
+        const moneyRailsHolder = { result: null, koView: null, joinView: null, hudView: null };
         LobbyClient.getMoneyRails()
             .then((result) => {
                 if (result && result.ok) {
@@ -5380,6 +5398,12 @@ async function boot() {
                     // Step426A: challenges + bracket pills
                     // label the demo balance too.
                     challengesBoard.setMoneyRails?.(result);
+                    // Step446A wiring: HUD deposit label
+                    // follows the same server rails.
+                    if (moneyRailsHolder.hudView) {
+                        moneyRailsHolder.hudView
+                            .setMoneyRails?.(result);
+                    }
                     tournamentDetailView
                         .setMoneyRails?.(result);
                 }
@@ -6263,6 +6287,14 @@ async function boot() {
         viewState.register(
             VIEW.TOURNAMENT_DETAIL, tournamentDetailView.element);
 
+        // Step446E (Sir 21:22): clean Home from anywhere -
+        // popup stack, both drawers and chat closed, modes
+        // showing. Reassigned once the page chrome exists.
+        let goHomeCentral = () => {
+            lobbyView.goHomeClean();
+            viewState.show(VIEW.LOBBY);
+        };
+
         // Sidebar navigation. Each screen refetches on entry -
         // a profile is stale the moment a match ends, and a
         // cached one would show a rating the server has moved.
@@ -6271,14 +6303,32 @@ async function boot() {
             // Wave 24-B home ids. PLAY is home itself; SPECIAL
             // opens the panel on home; CUES / FREE REWARDS land
             // on their profile sections; SHOP is its own screen.
+            // Step446E: logo/HOME and generic PLAY from
+            // inside any page/option land on clean Home
+            // only; PLAY on clean Home opens play options.
+            if (id === "home") {
+                goHomeCentral();
+                return;
+            }
+
             if (id === "play") {
-                viewState.show(VIEW.LOBBY);
-                lobbyView.showModes();
+                if (playNavDecision(
+                        viewState.getCurrentView(),
+                        lobbyView.playOptionsOpen()) ===
+                        "options") {
+                    lobbyView.openPlayOptions();
+                } else {
+                    goHomeCentral();
+                }
                 return;
             }
 
             if (id === "special") {
-                viewState.show(VIEW.LOBBY);
+                if (viewState.getCurrentView() !==
+                        VIEW.LOBBY) {
+                    goHomeCentral();
+                    return;
+                }
                 lobbyView.openPlaySpecial();
                 return;
             }
@@ -6489,8 +6539,15 @@ async function boot() {
 
         const currencyHud = new CurrencyHud({
             icons: NAV_ICONS,
-            onNavigate: (id) => lobbyView.onNavigate(id)
+            onNavigate: (id) => lobbyView.onNavigate(id),
+            // Step446A wiring: honest SOON while money OFF.
+            onDeposit: () => openDepositFromLobby()
         });
+        moneyRailsHolder.hudView = currencyHud;
+        if (moneyRailsHolder.result) {
+            currencyHud.setMoneyRails?.(
+                moneyRailsHolder.result);
+        }
         if (currencyHud.element) {
             document.body.appendChild(currencyHud.element);
         }
@@ -6692,10 +6749,9 @@ async function boot() {
             icons: NAV_ICONS,
             onMore: () => pageDrawer.show(),
             onNavigate: (id) => {
-                if (id === "play") {
-                    viewState.show(VIEW.LOBBY);
-                    return;
-                }
+                // Step446E: dock PLAY inside a page goes
+                // Home only (stale popups closed); the
+                // next PLAY on Home opens play options.
                 lobbyView.onNavigate(id);
             }
         });
@@ -6703,6 +6759,28 @@ async function boot() {
         if (pageNav.element) {
             document.body.appendChild(pageNav.element);
         }
+
+        // Step446E central navigation (Sir 21:22): one
+        // delegated logo handler covers every brand
+        // instance (incl. ChallengesBoard span + CurrencyHud
+        // menu brand in non-owned files); the Home chip is
+        // the explicit exit on Affiliate (no back/logo).
+        const homeChip = createHomeChip(
+            document, () => goHomeCentral());
+        document.body.appendChild(homeChip.element);
+        goHomeCentral = () => {
+            pageDrawer.close();
+            if (chatDrawer &&
+                    typeof chatDrawer.close === "function") {
+                chatDrawer.close();
+            }
+            lobbyView.goHomeClean();
+            viewState.show(VIEW.LOBBY);
+        };
+        installCentralNavigation(document, {
+            getView: () => viewState.getCurrentView(),
+            goHome: () => goHomeCentral()
+        });
 
         // Wave 24-B: every sub-page shows the 5-entry bar;
         // only CLUBS/FRIENDS/SHOP light their own entry, the
@@ -6740,7 +6818,7 @@ async function boot() {
             // Step421A1: FirstShot is a teach surface with
             // no dock (design); Practice carries the dock.
             [VIEW.FIRST_GAME]: null,
-            [VIEW.PRACTICE]: "none",
+            [VIEW.PRACTICE]: null, // Step446C page carries own navbar
             [VIEW.INCOMING_CHALLENGE]: null, // Step339: chrome.json overlay, no tab bar (DECLINE was under dock)
             [VIEW.CHALLENGE_SENT]: null, // Step353 batch3 FinalWaiting: no tab bar, cancel pinned
             [VIEW.VENUES]: null,
@@ -6785,6 +6863,13 @@ async function boot() {
             }
 
             pageNav.show(page);
+            // Step446E: chip per exit inventory; plain-span
+            // logos become labelled Home doors (again after
+            // lazy pages render their headers).
+            homeChip.show(name);
+            enhanceLogoTargets(document, name);
+            setTimeout(() =>
+                enhanceLogoTargets(document, name), 450);
             // Wave24-A integration point: chat bar lives on
             // the lobby only; leaving closes the drawer.
             chatDrawer.setLobbyVisible(name === VIEW.LOBBY);

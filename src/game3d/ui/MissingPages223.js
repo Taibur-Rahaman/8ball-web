@@ -11,7 +11,7 @@
 //     purchase. Coins stay hidden (daily coin claim dormant).
 //   FirstGameView       13/14  had no dedicated screen, only
 //     the practice flow. Teach page before the first free
-//     practice: MODEL EASY labelled (never "human"/paid),
+//     practice: Easy vs the computer (never "human"/paid),
 //     no USDT in or out, Skip for players who know pool.
 //   IncomingChallengeView 66/67 was a board card state only.
 //     Dedicated page: real challenge, real expiry countdown,
@@ -21,7 +21,7 @@
 //     over Home (Step 247, backlog A7; 223a #3 named Spin +
 //     Practice, but Daily Spin already became a full page
 //     above, so practice was the remaining popup). Full
-//     page now with the same content: MODEL levels labelled
+//     page now with the same content: Easy/Medium/Hard
 //     (never human/paid), free/unranked, 30 s clock, fixed
 //     shot-clock/aim-guide switches, practice-online queue
 //     and coach doors. The popup stays only as LobbyView's
@@ -33,7 +33,7 @@
 //     delay is added.
 //
 // Standing kept: deposits/payouts OFF (nothing here sells),
-// MODEL labelled, coins hidden, reconnect 120s untouched,
+// computer disclosed, coins hidden, reconnect 120s,
 // no fake counters/rewards/prices, images via slotUrl().
 // ============================================================
 
@@ -181,7 +181,7 @@ export class FirstGameView extends BasePage {
         // Step353 batch7 (FinalFirstShotP/L): on-table
         // overlay teach surface - top bar, VS row, table
         // stage with callouts + rail labels, bottom note.
-        // MODEL labelling stays explicit (deliberate).
+        // Computer disclosure stays explicit (deliberate).
         const top = this._el("div", "mp-first-top");
         const skipTop = this._button("Skip, I know pool",
             "mp-first-skip", () => this.options.onSkip?.());
@@ -211,7 +211,7 @@ export class FirstGameView extends BasePage {
         cpuWords.append(
             this._el("b", null, "Computer"),
             this._el("span", "mp-seat-sub",
-                "MODEL EASY"));
+                "Easy"));
         cpu.append(cpuWords,
             this._el("span", "mp-seat-ava", "8"));
         vs.append(you, this._el("span", "mp-vs", "VS"), cpu);
@@ -280,7 +280,7 @@ export class FirstGameView extends BasePage {
             "mp-first-note",
             "Your first game is free practice against " +
             "the computer. Tips show up only when they " +
-            "help. The MODEL computer is labelled, " +
+            "help. Your opponent is the computer, " +
             "never a human, and practice is never a " +
             "paid match."));
 
@@ -292,7 +292,7 @@ export class FirstGameView extends BasePage {
         actions.append(
             this._button("Start free practice", "mp-btn--lime",
                 () => this.options.onStart?.(),
-                "Against the MODEL computer \u00b7 EASY first"));
+                "Practice vs the computer \u00b7 Easy first"));
         this.wrap.appendChild(actions);
         this._restoreFocus();
     }
@@ -792,8 +792,26 @@ export class ChallengeSentView extends BasePage {
                 notifyState === "granted" ? "ON" : "TURN ON",
                 "mp-waiting-turnon",
                 () => this._turnOnNotifications());
-            turnOn.disabled = this._notifyBusy ||
-                notifyState === "granted";
+            // Step444B: label flips TURN ON -> ON, so the
+            // label-keyed focus restore missed its twin
+            // and parked focus on Back (probe P+L, ring
+            // visible top-left). Stable focus key, and
+            // granted ON stays focusable (aria-disabled;
+            // the handler already no-ops unless default)
+            // so focus lands back on ON. Busy still
+            // disables + parks, then restores here.
+            turnOn.disabled = this._notifyBusy;
+            turnOn.setAttribute?.("data-focus-key",
+                "waiting-turn-on");
+            if (notifyState === "granted") {
+                turnOn.setAttribute?.("aria-disabled",
+                    "true");
+                // Same muted look the [disabled] rule gave.
+                if (turnOn.style) {
+                    turnOn.style.opacity = ".65";
+                    turnOn.style.cursor = "default";
+                }
+            }
             turnOn.setAttribute?.("aria-pressed",
                 String(notifyState === "granted"));
             turnOn.setAttribute?.("data-surface",

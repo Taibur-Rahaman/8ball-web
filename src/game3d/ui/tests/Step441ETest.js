@@ -157,9 +157,9 @@ function fsEnv() {
     check("16 branding invalid hex blocked client-side, #RGB normalised",
         admin.includes("normaliseHex") &&
         admin.includes("Nothing was saved"));
-    check("17 legal placeholders + money OFF untouched",
-        (read("public/terms.html").match(/\[Sir\/legal fill:/g) || [])
-            .length >= 10 &&
+    check("17 legal beta no brackets + money OFF (445C)",
+        !read("public/terms.html").includes("[Sir/legal fill:") &&
+        /beta demo/.test(read("public/terms.html")) &&
         /deposits/i.test(read("public/terms.html")));
     check("18 no weight-900 in touched UI files",
         !/font-weight:\s*900|fontWeight:\s*900/.test(

@@ -137,6 +137,27 @@ export default class NavDrawer {
             }
         });
         body.appendChild(this.profileButton);
+        // Step446E (Sir 21:22): explicit HOME door at the top
+        // of the menu - the drawer opens from inside pages,
+        // and PLAY 1v1 alone did not read as "go Home".
+        this.homeButton = el("button",
+            "li p3d-navdrawer__item p3d-navdrawer__home", [
+                el("span", "nm f1", "HOME")
+            ], {
+                type: "button",
+                style: { minHeight: "4.4em" },
+                on: {
+                    click: () => {
+                        this.close();
+                        if (typeof this.onNavigate ===
+                            "function") {
+                            this.onNavigate("home");
+                        }
+                    }
+                }
+            });
+        this.items.home = this.homeButton;
+        body.appendChild(this.homeButton);
         for (const group of DRAWER_GROUPS) {
             body.appendChild(el("div",
                 "lb p3d-navdrawer__group", group));

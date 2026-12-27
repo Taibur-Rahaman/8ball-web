@@ -14,12 +14,16 @@
 // incoming challenge / boot splash); the shared mp-*
 // sheet and BasePage live in missingPages223Shared.js.
 // Standing kept: deposits/payouts OFF (nothing here
-// sells), MODEL labelled, coins hidden, no fake counters
-// or prices, images via slotUrl().
+// sells), computer opponent disclosed, coins hidden, no
+// fake counters or prices, images via slotUrl().
+// Step446C (Sir): caption "Practice vs the computer",
+// levels Easy/Medium/Hard only, Pro hidden (code kept),
+// and the practice page carries the app navbar itself.
 
 import { formatUsdt } from "../../shared/money.js";
-import { PRACTICE_LEVELS }
+import { PRACTICE_CAPTION, PRACTICE_LEVELS }
     from "../practice/practiceLevels.js";
+import { PAGE_NAV_ITEMS } from "./PageNav.js";
 import { BasePage } from "./missingPages223Shared.js";
 
 /* ------------------------------------------------------------
@@ -43,11 +47,10 @@ export function spinModel() {
 }
 
 /**
- * Practice-page model (Step 247). Levels and wording are
- * the popup's own (ProtoPopups A15): MODEL tiers labelled,
- * PRO kept, default is the popup's default (second level,
- * MODEL MEDIUM). An unknown level id falls back to that
- * default - never to a level the table does not know.
+ * Practice-page model (Step 247; Step446C). Visible levels
+ * are Easy / Medium / Hard only - Pro is hidden and an
+ * unknown or hidden id falls back to the default (Medium),
+ * never to a level the picker does not show.
  */
 const PRACTICE_SUBS = Object.freeze({
     MODEL_EASY: "Misses often, leaves you easy shots",
@@ -61,6 +64,7 @@ export function practiceModel(levelId = null) {
     const selected = PRACTICE_LEVELS.some(
         (level) => level.id === levelId) ? levelId : fallback;
     return {
+        caption: PRACTICE_CAPTION,
         levels: PRACTICE_LEVELS.map((level) => ({
             id: level.id,
             label: level.label,
@@ -256,13 +260,125 @@ export class DailySpinView extends BasePage {
    7/8 Practice (full page, Step 247 - was a Home popup)
    ------------------------------------------------------------ */
 
+/* ------------------------------------------------------------
+   Practice navbar (Step446C, Sir: "Practice page navbar
+   needed"). The page carries the app navbar itself - same
+   five entries as PageNav (PAGE_NAV_ITEMS, single source),
+   portrait full-width bar, landscape floating dock - so it
+   is present however the page was opened. main3d wiring:
+   pass onNavigate (play -> lobby, else lobbyView.onNavigate)
+   and set PAGE_OF_VIEW[VIEW.PRACTICE] = null so the global
+   bar does not double this one. Without onNavigate the bar
+   falls back to this page's existing callbacks only
+   (Home/Coach/Wallet/Mail) - every link still works.
+   ------------------------------------------------------------ */
+
+const PRACTICE_NAV_STYLE_ID = "pool3d-practice-nav-style";
+const PRACTICE_NAV_CSS = `
+.mp-page.mp-screen-practice .mp-wrap{
+ padding-bottom:calc(104px + env(safe-area-inset-bottom,0px))}
+.mp-screen-practice .mp-practice-vs{text-transform:none}
+.mp-screen-practice .mp-level-name{text-transform:none}
+.mp-screen-practice .mp-practice-start{
+ bottom:calc(86px + env(safe-area-inset-bottom,0px))}
+.mp-practice-nav{position:fixed;left:0;right:0;bottom:0;z-index:45;
+ display:grid;grid-template-columns:repeat(5,minmax(0,1fr));
+ align-items:end;gap:2px;box-sizing:border-box;
+ height:calc(70px + env(safe-area-inset-bottom,0px));
+ padding:0 6px calc(8px + env(safe-area-inset-bottom,0px));
+ border-top:1px solid rgba(198,255,90,.28);
+ background:linear-gradient(180deg,#10180C 0%,#070906 100%);
+ box-shadow:0 -10px 26px rgba(0,0,0,.5);
+ font-family:"Barlow Condensed","Barlow",system-ui,sans-serif}
+.mp-practice-nav__item{min-height:56px;min-width:0;display:flex;
+ flex-direction:column;align-items:center;justify-content:center;
+ gap:4px;padding:0;border:0;background:none;cursor:pointer;
+ color:#A9B2A2;font:700 12px/1 "Barlow Condensed","Barlow",sans-serif;
+ letter-spacing:.06em;text-transform:uppercase;
+ -webkit-tap-highlight-color:transparent}
+.mp-practice-nav__item:active{transform:scale(.96)}
+.mp-practice-nav__item:focus-visible{outline:2px solid #C6FF5A;
+ outline-offset:-2px;border-radius:8px}
+.mp-practice-nav__item--play{align-self:end;margin-top:-20px;
+ height:70px;min-height:70px;border-radius:16px 16px 12px 12px;
+ background:linear-gradient(180deg,#E6FFA0 0%,#C6FF5A 40%,#9BE22D 100%);
+ color:#0A1205;box-shadow:0 0 22px rgba(198,255,90,.5),
+ inset 0 1px 0 rgba(255,255,255,.6),0 4px 0 #5E8A1C;
+ font:italic 800 20px/1 "Barlow Condensed","Barlow",sans-serif;
+ letter-spacing:.02em}
+@media (orientation:landscape),(min-width:1000px){
+ .mp-page.mp-screen-practice .mp-wrap{
+  padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+ .mp-practice-nav{left:50%;right:auto;transform:translateX(-50%);
+  width:min(860px,calc(100% - 24px));height:56px;
+  padding:0 10px 4px;
+  bottom:calc(8px + env(safe-area-inset-bottom,0px));
+  border:1px solid rgba(198,255,90,.32);border-radius:18px;
+  background:linear-gradient(180deg,#161F16 0%,#0D120D 100%);
+  box-shadow:0 14px 34px rgba(0,0,0,.55)}
+ .mp-practice-nav__item{min-height:48px;flex-direction:row;
+  border-radius:12px}
+ .mp-practice-nav__item--play{margin-top:0;height:48px;
+  min-height:48px;font-size:22px;border-radius:14px}}
+@media (orientation:portrait) and (max-height:800px){
+ /* Small portrait (360x740): compact so Start clears the
+    navbar at first paint, not only after scrolling. */
+ .mp-page.mp-screen-practice .mp-wrap{gap:8px;padding-top:10px}
+ .mp-screen-practice .mp-title{font-size:24px}
+ .mp-screen-practice .mp-practice-hero{padding:10px 12px}
+ .mp-screen-practice .mp-practice-vs{font-size:29px}
+ .mp-screen-practice .mp-practice-hero .mp-note{display:none}
+ .mp-screen-practice .mp-robot{width:min(96px,26vw)}
+ .mp-screen-practice .mp-practice-levels{padding:10px 12px;gap:6px}
+ .mp-screen-practice .mp-level{min-height:42px;padding:6px 10px}
+ .mp-screen-practice .mp-practice-note{display:none}
+ .mp-screen-practice .mp-practice-fixed{padding:8px 12px;gap:6px}
+ .mp-screen-practice .mp-practice-start{min-height:48px}}
+@media (prefers-reduced-motion:reduce){
+ .mp-practice-nav *{transition:none!important;animation:none!important}}
+`;
+
+function ensurePracticeNavStyle(doc) {
+    if (!doc || !doc.head ||
+            doc.getElementById(PRACTICE_NAV_STYLE_ID)) return;
+    const style = doc.createElement("style");
+    style.id = PRACTICE_NAV_STYLE_ID;
+    style.textContent = PRACTICE_NAV_CSS;
+    doc.head.appendChild(style);
+}
+
+/**
+ * Navbar entries for the practice page. With onNavigate:
+ * the app navbar verbatim (PAGE_NAV_ITEMS). Without it:
+ * only destinations this page already has callbacks for.
+ */
+export function practiceNavItems(options = {}) {
+    if (typeof options.onNavigate === "function") {
+        return PAGE_NAV_ITEMS.map((item) => ({
+            id: item.id, label: item.label,
+            play: item.id === "play",
+            go: () => options.onNavigate(item.id)
+        }));
+    }
+    const fallback = [
+        ["home", "Home", options.onBack],
+        ["coach", "Coach", options.onCoach],
+        ["wallet", "Wallet", options.onWallet],
+        ["notifications", "Mail", options.onNotifications]
+    ].filter(([, , go]) => typeof go === "function");
+    return fallback.map(([id, label, go]) => ({
+        id, label, play: id === "home", go: () => go()
+    }));
+}
+
 export class PracticeView extends BasePage {
 
     /**
      * Options: onBack, onStart(levelId) (the lobby's own
      * practice start), onPracticeQueue (free online queue),
-     * onCoach. show() resets the level to the popup's
-     * default, exactly as re-opening the popup did.
+     * onCoach, onNavigate(id) (app navbar; see
+     * practiceNavItems). show() resets the level to the
+     * default (Medium), exactly as re-opening did.
      */
     constructor(options = {}) {
         super(options);
@@ -348,15 +464,15 @@ export class PracticeView extends BasePage {
             "mp-card--lime mp-practice-hero");
         const words = this._el("div", "mp-practice-words");
         words.append(
-            this._el("span", "mp-kicker", "Practice"),
+            this._el("span", "mp-kicker", "Free practice"),
             this._el("span", "mp-practice-vs",
-                "VS THE MODEL"),
+                model.caption),
             this._el("span", "mp-tag mp-tag--lime",
                 "Free · Unranked"),
             this._el("span", "mp-note", "30 s per shot"),
             this._el("p", "mp-note",
                 "No USDT in, none out, no rating change. " +
-                "The model never plays in money matches."));
+                "The computer never plays in money matches."));
         hero.appendChild(words);
         const robot = this._img(
             "robot-practice-cpu", "mp-robot");
@@ -436,7 +552,43 @@ export class PracticeView extends BasePage {
         grid.appendChild(side);
 
         this.wrap.appendChild(grid);
+        this._renderNav();
         this._restoreFocus();
+    }
+
+    /** App navbar, fixed to the foot; the wrap keeps room
+     *  above it (PRACTICE_NAV_CSS) so nothing is covered. */
+    _renderNav() {
+        ensurePracticeNavStyle(this.doc);
+        const items = practiceNavItems(this.options);
+        if (!items.length || !this.element) return;
+        const nav = this._el("nav", "mp-practice-nav");
+        if (nav.style) {
+            nav.style.gridTemplateColumns =
+                `repeat(${items.length},minmax(0,1fr))`;
+        }
+        nav.setAttribute?.("aria-label", "Main menu");
+        for (const item of items) {
+            const button = this._el("button",
+                "mp-practice-nav__item" +
+                (item.play ? " mp-practice-nav__item--play" : ""),
+                item.label);
+            button.type = "button";
+            button.setAttribute?.("data-nav", item.id);
+            button.setAttribute?.("data-focus-key",
+                `practice-nav-${item.id}`);
+            button.addEventListener("click", item.go);
+            nav.appendChild(button);
+        }
+        // Outside the scrolling wrap: fixed to the viewport
+        // foot like PageNav, never scrolled away or covered
+        // by page content. _clear() only empties the wrap,
+        // so drop the previous bar first.
+        if (this._navEl && this._navEl.parentNode) {
+            this._navEl.parentNode.removeChild(this._navEl);
+        }
+        this._navEl = nav;
+        this.element.appendChild(nav);
     }
 
 }

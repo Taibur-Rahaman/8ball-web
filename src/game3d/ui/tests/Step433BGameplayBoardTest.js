@@ -7,7 +7,8 @@
 // Escape opened Leave instead of closing quick chat; exit
 // dialog no focus/aria-modal/Escape-close and hidden
 // .p3d-over buttons tabbable during live play.
-// Deltas kept: money OFF, MODEL labelled, masking
+// Deltas kept: money OFF, computer/Easy-Medium-Hard labelled,
+// no MODEL word (Step446 Sir 27 Dec), masking
 // first3+###, reconnect 120s, preset chat only, small
 // cards, target ring off, bot after 2200ms popup.
 // Run: node src/game3d/ui/tests/Step433BGameplayBoardTest.js
@@ -88,14 +89,25 @@ check("13 cue butt clamp constants kept",
     typeof cueRailLength === "function" && CUE &&
     JSON.stringify(CUE).length > 2 &&
     read("../../gameplay/CueController3D.js").includes("BUTT_LIMIT_X"));
-check("14 hud safe-area insets kept",
-    PORTRAIT_INSETS && LANDSCAPE_COLUMN &&
-    typeof hudSafeArea === "function");
+check("14 Step446 hud safe-area insets exact P108/69/42/4 L54/60/6",
+    PORTRAIT_INSETS.top === 108 && PORTRAIT_INSETS.right === 69 &&
+    PORTRAIT_INSETS.bottom === 42 && PORTRAIT_INSETS.left === 4 &&
+    LANDSCAPE_COLUMN === 6 &&
+    hudSafeArea(420, 912).right === 69 && hudSafeArea(390, 844).right === 64.5 &&
+    hudSafeArea(360, 800).right === 60 &&
+    hudSafeArea(912, 420).top === 54 && hudSafeArea(912, 420).bottom === 60 &&
+    hudSafeArea(912, 420).left === 6 && hudSafeArea(912, 420).right === 6 &&
+    hudSafeArea(1920, 1080, {}, "portrait").right === 70);
 check("15 masking first3+###",
     maskUsername("Rafiqul") === "Raf###");
-check("16 MODEL labelled, never human",
-    computerName("MODEL_MEDIUM") === "MODEL MEDIUM" &&
-    practiceTag("MODEL_MEDIUM") === "PRACTICE · MODEL MEDIUM");
+check("16 Step446 COMPUTER + Easy/Medium/Hard, no MODEL, never human",
+    computerName("MODEL_MEDIUM") === "COMPUTER" &&
+    practiceTag("MODEL_EASY") === "PRACTICE · Easy" &&
+    practiceTag("MODEL_MEDIUM") === "PRACTICE · Medium" &&
+    practiceTag("MODEL_HARD") === "PRACTICE · Hard" &&
+    !/MODEL/.test(computerName("MODEL_MEDIUM") +
+        practiceTag("MODEL_EASY") + practiceTag("MODEL_MEDIUM") +
+        practiceTag("MODEL_HARD")));
 check("17 reconnect 120s words kept",
     hud.includes("held for 120 seconds"));
 check("18 pocket flash/burst constants sane",

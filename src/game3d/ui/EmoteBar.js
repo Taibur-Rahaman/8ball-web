@@ -69,10 +69,6 @@ const CSS = `
 .p3d-emote__phrase { min-height:40px; padding:0 10px; border-radius:10px; border:1px solid rgba(237,239,232,.16);
   background:rgba(0,0,0,.3); color:var(--arena-text,#EDEFE8); text-align:left; cursor:pointer;
   font:600 13px/1 var(--arena-font-body,system-ui,sans-serif); }
-.p3d-emote__textrow { display:none; gap:6px; }
-.p3d-emote__textrow--on { display:flex; }
-.p3d-emote__text { flex:1; min-width:0; min-height:40px; border-radius:10px; border:1px solid rgba(237,239,232,.2); background:rgba(0,0,0,.35); color:var(--arena-text,#EDEFE8); padding:0 10px; font:600 13px/1 var(--arena-font-body,system-ui,sans-serif); }
-.p3d-emote__send { min-height:40px; padding:0 12px; border-radius:10px; border:1px solid rgba(198,255,90,.4); background:none; color:var(--arena-lime,#C6FF5A); cursor:pointer; font:700 12px/1 var(--arena-font-body,system-ui,sans-serif); }
 .p3d-emote__mute { min-height:40px; padding:0 10px; border:0; background:none; color:rgba(237,239,232,.6); text-align:left;
   cursor:pointer; font:500 12px/1 var(--arena-font-body,system-ui,sans-serif); text-decoration:underline; }
 .p3d-emote__bubble { position:absolute; z-index:6; left:50%; top:calc(var(--pad, 12px) + 118px); transform:translateX(-50%);
@@ -97,11 +93,7 @@ const CSS = `
      rather than run off the bottom. */
   .p3d-emote__list { gap:4px; padding:6px; max-height:calc(100vh - 56px); overflow-y:auto; }
   .p3d-emote__phrase { min-height:40px; }
-  .p3d-emote__textrow { display:none; gap:6px; }
-.p3d-emote__textrow--on { display:flex; }
-.p3d-emote__text { flex:1; min-width:0; min-height:40px; border-radius:10px; border:1px solid rgba(237,239,232,.2); background:rgba(0,0,0,.35); color:var(--arena-text,#EDEFE8); padding:0 10px; font:600 13px/1 var(--arena-font-body,system-ui,sans-serif); }
-.p3d-emote__send { min-height:40px; padding:0 12px; border-radius:10px; border:1px solid rgba(198,255,90,.4); background:none; color:var(--arena-lime,#C6FF5A); cursor:pointer; font:700 12px/1 var(--arena-font-body,system-ui,sans-serif); }
-.p3d-emote__mute { min-height:40px; }
+  .p3d-emote__mute { min-height:40px; }
   .p3d-emote { top:46px; right:max(6px, env(safe-area-inset-right)); }
   .p3d-emote__button { width:40px; height:40px; }
   .p3d-emote__button svg { width:17px; height:17px; }
@@ -153,17 +145,6 @@ const CSS = `
 }
 .p3d-emote__note { font: 600 12px/1.4 "Barlow", system-ui, sans-serif;
   color: #A3AC9C; }
-.p3d-emote.px .p3d-emote__text {
-    border-radius: 2px; background: #070907;
-    border-color: rgba(237,239,232,0.16);
-}
-.p3d-emote.px .p3d-emote__send {
-    border: 0; border-radius: 0;
-    clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px),
-        calc(100% - 6px) 100%, 0 100%, 0 6px);
-    background: rgba(198,255,90,0.09);
-    font-family: "Barlow Condensed", sans-serif; letter-spacing: 0.05em;
-}
 .p3d-emote__bubble.px {
     border: 0; border-radius: 0;
     clip-path: polygon(0 0, 100% 0, 100% calc(100% - 6px),
@@ -210,6 +191,27 @@ const CSS = `
 @media (min-width:901px){
  .p3d-emote{top:164px;left:16px;right:auto}
  .p3d-emote__list{top:0;left:56px;right:auto}
+}
+
+
+/* ---- Step446D items 13/17: bubble rides the heading/strip slot
+   (never the board); the preset list is a transient menu anchored
+   to the rail/panel edge. No typing input exists (dead text-row
+   CSS removed with this step). */
+@media (orientation:portrait){
+ #app .p3d-emote.p3d-emote{top:116px;right:calc((var(--s446-rail,clamp(54px,15dvw,64px)) - 38px)/2);left:auto}
+ #app .p3d-emote.p3d-emote .p3d-emote__list{top:0;right:52px;left:auto;width:min(320px,calc(100dvw - var(--s446-rail,54px) - 28px));max-height:calc(100dvh - 128px);overflow-y:auto}
+ #app .p3d-emote__bubble.p3d-emote__bubble{top:auto;bottom:2px;left:92px;right:calc(var(--s446-rail,clamp(54px,15dvw,64px)) + 12px);height:38px;transform:none;max-width:none}
+}
+@media (orientation:landscape) and (max-height:700px){
+ #app .p3d-emote.p3d-emote{top:auto;bottom:4px;left:116px;right:auto}
+ #app .p3d-emote.p3d-emote .p3d-emote__list{top:auto;bottom:52px;left:0;right:auto;width:min(340px,calc(100dvw - 24px));max-height:calc(100dvh - 116px);overflow-y:auto;padding:10px;gap:6px}
+ #app .p3d-emote.p3d-emote .p3d-emote__phrase{min-height:34px}
+ #app .p3d-emote.p3d-emote .p3d-emote__phrase--emoji{min-height:38px}
+ #app .p3d-emote__bubble.p3d-emote__bubble{top:5px;left:272px;right:272px;height:42px;transform:none;max-width:none}
+}
+@media (orientation:landscape) and (max-height:700px) and (max-width:800px){
+ #app .p3d-emote__bubble.p3d-emote__bubble{left:262px;right:262px}
 }
 
 `;
@@ -416,8 +418,16 @@ export default class EmoteBar {
                 this._returnFocus();
                 return;
             }
+            // Step444B: the Leave sheet is a modal ABOVE
+            // this panel (EXIT tapped with quick chat
+            // open). Escape belongs to the topmost layer:
+            // yield so the HUD closes Leave, instead of
+            // consuming Escape on the panel beneath it
+            // (probe P+L: chat closed, Leave stayed).
             if (event && event.key === "Escape" &&
-                this.active && this.open) {
+                this.active && this.open &&
+                !this.doc?.querySelector?.(
+                    ".p3d-exit.p3d-over--show")) {
                 event.preventDefault?.();
                 event.stopPropagation?.();
                 this.open = false;

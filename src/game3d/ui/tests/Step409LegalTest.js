@@ -34,17 +34,17 @@ const privacyText = PRIVACY_SECTIONS.map(
 const allLegal = `${termsText}\n${privacyText}`;
 
 // ---- draft honesty ----
-check("terms+privacy are launch drafts, not in effect",
-    termsText.includes("launch draft") &&
-    privacyText.includes("launch draft") &&
-    allLegal.includes("not in effect"));
-check("fill markers present for entity/jurisdiction/law/contact",
-    (allLegal.match(/\[Sir\/legal fill:/g) || []).length >= 15 &&
-    allLegal.includes("[Sir/legal fill: legal entity") &&
-    allLegal.includes("[Sir/legal fill: governing law") &&
-    allLegal.includes("[Sir/legal fill: support email"));
+check("terms+privacy are honest beta, no brackets (Step445C)",
+    termsText.includes("beta/staging demo") &&
+    privacyText.includes("staging/demo service") &&
+    !allLegal.includes("[Sir/legal fill"));
+check("no invented entity/jurisdiction/mailbox (Step445C)",
+    allLegal.includes("Message support in the app") &&
+    allLegal.includes("no published support mailbox") &&
+    allLegal.includes("no published privacy mailbox") &&
+    !allLegal.includes("arifmjaved5@gmail.com"));
 check("money OFF stated, no payout promise",
-    termsText.includes("deposits are OFF") &&
+    /deposits are OFF/i.test(termsText) &&
     termsText.includes("payouts are OFF") &&
     termsText.includes("no cash value"));
 check("18+ everywhere, under-13 staging copy gone",
@@ -54,14 +54,14 @@ check("18+ everywhere, under-13 staging copy gone",
 check("fair play + responsible + refund + KYC/AML + geo covered",
     ["Fair play", "Responsible play", "refunds",
         "KYC and anti-money-laundering",
-        "allowed countries", "self-exclusion",
+        "any country or region", "self-exclusion",
         "deposit limit", "24 hours", "120 seconds",
         "never placed undisclosed in paid matches"]
         .every((w) => termsText.includes(w)));
 check("privacy: rights, deletion request, retention markers",
     privacyText.includes("Your rights") &&
     privacyText.includes("does not delete anything by itself") &&
-    privacyText.includes("retention periods"));
+    privacyText.includes("How long we keep it"));
 
 // ---- public pages mirror in-app ----
 for (const [file, sections] of [
@@ -69,11 +69,11 @@ for (const [file, sections] of [
     ["../../../../public/privacy.html", PRIVACY_SECTIONS]
 ]) {
     const html = read(file);
-    check(`${file} mirrors every section title + draft banner`,
+    check(`${file} mirrors titles + beta banner, no brackets`,
         sections.every((s) => html.includes(
             s.title.replace(/&/g, "&amp;"))) &&
-        html.includes("launch draft, not in effect yet") &&
-        html.includes("[Sir/legal fill:"));
+        html.includes("beta demo") &&
+        !html.includes("[Sir/legal fill:"));
 }
 
 // ---- legal config: fail closed ----

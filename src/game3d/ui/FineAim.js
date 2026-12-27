@@ -106,6 +106,20 @@ const CSS = `
  .p3d-fineaim{left:max(14px,env(safe-area-inset-left));bottom:calc(max(10px,env(safe-area-inset-bottom)) + 56px)}
 }
 
+
+/* ---- Step446D items 13-15: FINE AIM at the foot of the portrait
+   rail; landscape it lies flat in the horizontal panel (three
+   buttons in a row, label above inside the panel strip). */
+@media (orientation:portrait){
+ #app .p3d-fineaim.p3d-fineaim{display:flex;flex-direction:column;top:auto;bottom:94px;left:auto;right:calc((var(--s446-rail,clamp(54px,15dvw,64px)) - 38px)/2);width:44px;height:92px}
+ #app .p3d-fineaim.p3d-fineaim::before{top:-16px}
+}
+@media (orientation:landscape) and (max-height:700px){
+ #app .p3d-fineaim.p3d-fineaim{display:flex;flex-direction:row;top:auto;bottom:4px;left:268px;right:auto;width:120px;height:42px}
+ #app .p3d-fineaim.p3d-fineaim .p3d-fineaim__btn{width:auto;flex:1 1 0;min-height:42px}
+ #app .p3d-fineaim.p3d-fineaim::before{top:-16px;left:50%;transform:translateX(-50%)}
+}
+
 `;
 
 function ensureStyle(doc) {

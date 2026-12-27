@@ -60,6 +60,25 @@ export const VENUE_TIERS = Object.freeze(
 export function venueTier(index) {
     return VENUE_TIERS[1 + Math.min(3, Math.floor(index / 4))];
 }
+/**
+ * Step446B item 6 (Sir biggest mistake): 1v1 and Knockout
+ * are distinct flows, never one page with 2/4/8/16 mixed.
+ * Size 2 is the 1v1 flow (only the 1v1 option); 4/8/16 is
+ * the Knockout flow (only player tabs). The flow is derived
+ * from the shared modeSize state, so it survives venue
+ * swipe/selection, the All-Venues detour and back/refresh.
+ */
+export function venueFlow(size) {
+    return size === 2 ? "1v1" : "knockout";
+}
+export function venueFlowModes(size) {
+    return venueFlow(size) === "1v1"
+        ? LOBBY_MODES.filter((m) => m.size === 2)
+        : LOBBY_MODES.filter((m) => m.size > 2);
+}
+export function venueFlowLabel(size) {
+    return size === 2 ? "1v1 \u00b7 2 PLAYERS" : `${size} PLAYERS`;
+}
 const VENUE_STYLE_ID = "p3d-venues-style";
 const VENUE_CSS = `
 .p3d-vcard { position:relative; overflow:hidden; text-align:left;
@@ -255,6 +274,34 @@ const VENUE_CSS = `
  .p3d-venues-match{display:inline}
  .p3d-venues-tier{flex:0 1 520px;margin-left:auto}
 }
+
+/* Step446B items 5-6: distinct 1v1 / Knockout flows +
+   in-place select animation (no flash on tab switch). */
+#app .px .pbd:has(.p3d-vcard) .p3d-venues-left .sg button{
+ transition:background .18s ease,color .18s ease,
+ transform .16s cubic-bezier(.3,1.6,.5,1);
+ text-transform:none;white-space:nowrap}
+#app .px .p3d-vcard__play{text-transform:none}
+.px .p3d-venues-left .sg button.on{
+ animation:p3d-venues-seg-pop .22s cubic-bezier(.3,1.6,.5,1)}
+@keyframes p3d-venues-seg-pop{0%{transform:scale(.94)}100%{transform:scale(1)}}
+.px .p3d-vcard__play{white-space:nowrap}
+/* Title keeps Sir's 1v1 small-v (no uppercase transform). */
+.px.p3d-venues-page .ptitle>.h{text-transform:none}
+@media (orientation:landscape) and (max-height:560px){
+ /* Flow labels are words now, not 2X: the old fixed 52px
+    segment width clipped "1v1 - 2 PLAYERS"/"16 PLAYERS". */
+ .px .pbd:has(.p3d-vcard) .p3d-venues-left .sg button{
+  width:auto;min-width:96px;padding:0 12px}
+ .px.p3d-venues-page[data-flow="1v1"] .pbd:has(.p3d-vcard)
+  .p3d-venues-left .sg button{min-width:156px}}
+.px .p3d-vcard__money.p3d-venues-money-in{
+ animation:p3d-venues-money-in .22s ease-out}
+@keyframes p3d-venues-money-in{from{opacity:.3;transform:translateY(3px)}}
+@media (prefers-reduced-motion:reduce){
+ .px .p3d-venues-left .sg button,
+ .px .p3d-vcard__money.p3d-venues-money-in{
+  animation:none!important;transition:none!important}}
 `;
 function ensureVenueStyle(doc) {
     if (!doc || !doc.head ||
@@ -440,14 +487,133 @@ export class ProtoVenues {
     setMode(size) {
         if ([2, 4, 8, 16].includes(size)) {
             const changed = size !== this.modeSize;
+            const sameFlow = venueFlow(size) ===
+                venueFlow(this.modeSize);
             this.modeSize = size;
-            this._render();
+            // Step446B item 5: a Knockout tab switch (4/8/16)
+            // updates in place - same card nodes, animated
+            // segment + money rows, no rebuild flash. A flow
+            // change (entry from 1v1 vs Knockout) re-renders
+            // the distinct page.
+            if (changed && sameFlow && this.doc &&
+                    this._cardRefs && this._cardRefs.length) {
+                this._paintFlow();
+            } else if (this.doc) {
+                this._render();
+            }
             // Step427A: mode change refetches - the newly shown
             // mode's counts must not sit a poll cycle stale.
             // (Entry setMode with the same size does not fetch;
             // main's entry refresh covers it.)
             if (changed) this.refreshActivity();
         }
+    }
+
+    /** Flow state on the root + title, for CSS/tests. */
+    _paintFlowChrome() {
+        const flow = venueFlow(this.modeSize);
+        if (this.element) {
+            if (this.element.dataset) {
+                this.element.dataset.flow = flow;
+                this.element.dataset.modeSize =
+                    String(this.modeSize);
+            }
+            this.element.setAttribute?.("data-flow", flow);
+            this.element.setAttribute?.("data-mode-size",
+                String(this.modeSize));
+        }
+        const title = this._titleEl();
+        if (title) {
+            title.textContent = flow === "1v1"
+                ? "1v1 VENUES" : "KNOCKOUT VENUES";
+        }
+        return flow;
+    }
+
+    _titleEl() {
+        const walk = (node, inTitleRow) => {
+            if (!node) return null;
+            const cls = String(node.className || "");
+            const here = inTitleRow || cls.includes("ptitle");
+            if (here && cls.split(/\s+/).includes("h")) {
+                return node;
+            }
+            for (const child of node.children || []) {
+                const found = walk(child, here);
+                if (found) return found;
+            }
+            return null;
+        };
+        return walk(this.element, false);
+    }
+
+    /** In-place repaint after a same-flow size switch. */
+    _paintFlow() {
+        this._paintFlowChrome();
+        for (const b of this._modeButtons || []) {
+            const on = b._venueSize === this.modeSize;
+            b.className = on ? "on" : "";
+            b.setAttribute?.("aria-pressed", String(on));
+        }
+        for (const ref of this._cardRefs || []) {
+            this._paintCard(ref, true);
+        }
+    }
+
+    /** Crowd + winner + chip + aria for one card, in place. */
+    _paintCard(ref, animate = false) {
+        const { tier, card, crowdDot, crowdText,
+            winText, chip } = ref;
+        const flow = venueFlow(this.modeSize);
+        const counts = this._counts(tier);
+        if (crowdDot) {
+            crowdDot.className =
+                `dot${counts && counts.playing ? " on" : ""}`;
+        }
+        if (crowdText) {
+            crowdText.textContent = counts === null
+                ? "\u2014 playing \u00b7 \u2014 waiting"
+                : `${fmtNum(counts.playing)} playing \u00b7 ` +
+                    `${fmtNum(counts.waiting)} waiting` +
+                    (this._activityStale ? " \u00b7 last known" : "");
+        }
+        if (winText) {
+            winText.textContent = fkPrizeUnits(
+                modePrizeUnits(tier.entryFeeUnits, this.modeSize));
+        }
+        if (chip) {
+            const need = this._need(tier);
+            chip.textContent = tier.id === this.selectedId
+                ? "SELECTED"
+                : need > 0 ? "DEPOSIT SOON"
+                : flow === "1v1" ? "PLAY 1v1" : "KNOCKOUT";
+            chip.className = "b s p3d-vcard__play " +
+                (need > 0 && tier.id !== this.selectedId
+                    ? "y" : "l");
+        }
+        if (card) {
+            card.setAttribute("aria-label",
+                `${flow === "1v1" ? "1v1" : "Knockout"} ` +
+                `${titleCase(tier.name)}: entry ` +
+                `${formatUsdt(tier.entryFeeUnits, { group: true })}, ` +
+                `winner gets ${formatUsdt(
+                    modePrizeUnits(tier.entryFeeUnits, this.modeSize),
+                    { group: true })}` +
+                (this._moneyLive() ? "" : " in demo balance") +
+                (tier.id === this.selectedId ? ", selected" : "") +
+                (typeof this.onSelect === "function"
+                    ? ". Select and return to Choose a table"
+                    : ""));
+            card.setAttribute("aria-pressed",
+                String(tier.id === this.selectedId));
+        }
+        if (animate && ref.moneyRow && ref.moneyRow.classList) {
+            ref.moneyRow.classList.remove(
+                "p3d-venues-money-in");
+            void ref.moneyRow.offsetWidth;
+            ref.moneyRow.classList.add("p3d-venues-money-in");
+        }
+        return ref;
     }
 
     /**
@@ -485,19 +651,30 @@ export class ProtoVenues {
         clearNode(body);
         const el = (t, c, x) => pel(doc, t, c, x);
         this.cards = {};
-
-        const mode = LOBBY_MODES.find((m) => m.size === this.modeSize)
-            || LOBBY_MODES[0];
+        this._cardRefs = [];
+        this._paintFlowChrome();
 
         const controls = el("div", "p3d-venues-controls");
         const left = el("div", "p3d-venues-left");
         const sgMode = el("div", "sg");
-        for (const m of LOBBY_MODES) {
+        sgMode.setAttribute?.("role", "group");
+        sgMode.setAttribute?.("aria-label",
+            venueFlow(this.modeSize) === "1v1"
+                ? "1v1" : "Knockout player count");
+        this._modeButtons = [];
+        // Step446B item 6: only this flow's options render -
+        // 1v1 flow has no 4/8/16, Knockout has no 1v1/2X.
+        for (const m of venueFlowModes(this.modeSize)) {
             const b = el("button",
-                m.size === this.modeSize ? "on" : "", m.label);
+                m.size === this.modeSize ? "on" : "",
+                venueFlowLabel(m.size));
             b.type = "button";
+            b._venueSize = m.size;
+            b.setAttribute?.("aria-pressed",
+                String(m.size === this.modeSize));
             b.addEventListener("click", () => this.setMode(m.size));
             sgMode.appendChild(b);
+            this._modeButtons.push(b);
         }
         // Step427A subheading sweep: no step label, no mode
         // caption - the segment row speaks for itself.
@@ -611,17 +788,11 @@ export class ProtoVenues {
             // line (right), and PLAY / DEPOSIT SOON sits
             // inline on the money row, as FinalVenues draws
             // it ("Entry 1 USDT Winner gets 1.80 [PLAY]").
-            const counts = this._counts(tier);
             const crowd = el("span", "r t sm p3d-vcard__crowd");
             setVar(crowd, "--g", ".4em");
-            crowd.append(el("span",
-                `dot${counts && counts.playing ? " on" : ""}`),
-                el("span", null, counts === null
-                    ? "— playing · — waiting"
-                    : `${fmtNum(counts.playing)} playing · ` +
-                        `${fmtNum(counts.waiting)} waiting` +
-                        (this._activityStale
-                            ? " · last known" : "")));
+            const crowdDot = el("span", "dot");
+            const crowdText = el("span", null, "");
+            crowd.append(crowdDot, crowdText);
             const roomRow = el("span",
                 "r sb wr t sm p3d-vcard__room");
             setVar(roomRow, "--g", ".5em");
@@ -635,26 +806,23 @@ export class ProtoVenues {
                 fkUnits(tier.entryFeeUnits));
             entryAmt.appendChild(el("span",
                 "p3d-vcard__unit", " USDT"));
-            const winAmt = el("span", "go p3d-vcard__wamt",
-                fkPrizeUnits(modePrizeUnits(
-                    tier.entryFeeUnits, this.modeSize)));
-            winAmt.appendChild(el("span",
+            const winAmt = el("span", "go p3d-vcard__wamt");
+            const winText = el("span", null, "");
+            winAmt.append(winText, el("span",
                 "p3d-vcard__unit", " USDT"));
+            const chip = el("span",
+                "b s l p3d-vcard__play", "");
             moneyRow.append(
                 el("span", "m", "Entry"),
                 entryAmt,
                 el("span", "m p3d-vcard__wlab",
                     "Winner gets"),
-                winAmt,
-                tier.id === this.selectedId
-                    ? el("span", "b s l p3d-vcard__play",
-                        "SELECTED")
-                    : need > 0
-                        ? el("span", "b s y p3d-vcard__play",
-                            "DEPOSIT SOON")
-                        : el("span", "b s l p3d-vcard__play",
-                            "PLAY"));
+                winAmt, chip);
             card.appendChild(moneyRow);
+            const ref = { tier, index: i, card, crowdDot,
+                crowdText, winAmt, winText, chip, moneyRow };
+            this._cardRefs.push(ref);
+            this._paintCard(ref);
 
             card.addEventListener("click", () => {
                 this.selectedId = tier.id;

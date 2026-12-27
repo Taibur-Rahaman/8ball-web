@@ -311,10 +311,11 @@ const tick = (ms = 10) => new Promise((r) => setTimeout(r, ms));
         m.display_override.includes("standalone") &&
         m.orientation === "any" && missing.length === 0,
         missing.join(","));
-    check("18 money OFF copy in manifest + legal placeholders",
+    check("18 money OFF copy in manifest + legal beta (445C)",
         /deposits and payouts are off/.test(m.description) &&
-        /Sir\/legal fill/.test(read("public/terms.html")) &&
-        /Sir\/legal fill/.test(read("public/privacy.html")) &&
+        !read("public/terms.html").includes("[Sir/legal fill:") &&
+        !read("public/privacy.html").includes("[Sir/legal fill:") &&
+        /beta demo/.test(read("public/terms.html")) &&
         /120 seconds/.test(read("public/terms.html")) &&
         /MODEL/.test(read("public/terms.html")) &&
         /first 3 characters plus ###/

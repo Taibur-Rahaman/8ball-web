@@ -64,10 +64,11 @@ check("no innerHTML in RemainingScreens",
         !text.includes("pat@example.com") &&
         text.includes("CONFIRMED") &&
         text.includes("Signed in as Pat_1"));
-    check("delete unwired is honest SOON disabled + email route",
+    check("delete unwired honest SOON + in-app support (445C)",
         one(view.element, "p3d345-delete").disabled === true &&
         text.includes("DELETE ACCOUNT · SOON") &&
-        text.includes("arifmjaved5@gmail.com"));
+        text.includes("Message support in the app") &&
+        !text.includes("arifmjaved5@gmail.com"));
     check("maskEmailLine first letter only",
         maskEmailLine("javed@x.io") === "j•••••@x.io");
     const bare = new AccountView({ doc: makeDocument() });

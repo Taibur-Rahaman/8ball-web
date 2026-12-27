@@ -7,7 +7,7 @@ import { hudSafeArea } from "../camera/hudSafeArea.js";
 const HERE=path.dirname(fileURLToPath(import.meta.url));
 const read=r=>fs.readFileSync(path.join(HERE,r),"utf8");
 let p=0,f=0; const check=(n,c)=>{c?p++:f++;console.log((c?" PASS ":" FAIL ")+n)};
-check("L1 MODEL HARD seat name unmasked",displaySeatName("MODEL HARD",2,1)==="MODEL HARD");
+check("L1 COMPUTER seat name unmasked",displaySeatName("COMPUTER",2,1)==="COMPUTER");
 check("L2 practice tag + forced EXIT in HUD",/p3d-practice-tag/.test(read("../ui/GameplayHUD.js"))&&/p3d-hud--practice \.p3d-hud__exit/.test(read("../ui/GameplayHUD.js")));
 check("L3 Escape opens practice exit",/Escape/.test(read("../ui/GameplayHUD.js")));
 check("L4 refusal retry bounded in PracticeMatch",/_refusals <= 5/.test(read("../practice/PracticeMatch.js")));

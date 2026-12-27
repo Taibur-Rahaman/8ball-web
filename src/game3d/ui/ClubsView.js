@@ -867,25 +867,81 @@ export default class ClubsView {
         const close = el("button", "x", "\u2715");
         close.type = "button";
         close.setAttribute?.("aria-label", "Close");
-        close.addEventListener("click", () => {
-            wrap.className =
-                "ly ov p3d-clubs__pop p3d-clubs__pop--hide";
-        });
+        close.addEventListener("click", () =>
+            this._hidePopup(pop));
         head.append(titleEl, close);
         const body = el("div", "db");
         const foot = el("div", "df");
         dlg.append(head, body, foot);
         wrap.appendChild(dlg);
-        return { wrap, titleEl, body, foot };
+        const pop = { wrap, titleEl, body, foot, close };
+        return pop;
+    }
+
+    // Step444C cycle15: apply/create claim aria-modal but
+    // had no initial focus, Tab escaped to the obscured
+    // page/dock and Escape did nothing (probe P+L).
+    _popupFocusables(pop) {
+        if (!pop?.wrap?.querySelectorAll) return [];
+        return [...pop.wrap.querySelectorAll(
+            "button,input,select,textarea,a[href]," +
+            "[tabindex]")].filter((n) => !n.disabled &&
+            n.getAttribute?.("tabindex") !== "-1" &&
+            (!n.getClientRects || n.getClientRects().length));
     }
 
     _showPopup(pop) {
         pop.wrap.className = "ly ov p3d-clubs__pop";
+        this._openPop = pop;
+        if (!this._popKeysBound &&
+                typeof this.doc?.addEventListener ===
+                    "function") {
+            this._popKeysBound = true;
+            this.doc.addEventListener("keydown", (event) => {
+                const open = this._openPop;
+                if (!open) return;
+                if (event?.key === "Escape" ||
+                        event?.key === "Esc") {
+                    event.preventDefault?.();
+                    event.stopPropagation?.();
+                    this._hidePopup(open);
+                } else if (event?.key === "Tab") {
+                    const items =
+                        this._popupFocusables(open);
+                    if (!items.length) return;
+                    const at = items.indexOf(
+                        this.doc.activeElement);
+                    let target = null;
+                    if (at === -1) {
+                        target = event.shiftKey
+                            ? items[items.length - 1]
+                            : items[0];
+                    } else if (event.shiftKey && at === 0) {
+                        target = items[items.length - 1];
+                    } else if (!event.shiftKey &&
+                            at === items.length - 1) {
+                        target = items[0];
+                    }
+                    if (target) {
+                        event.preventDefault?.();
+                        target.focus?.();
+                    }
+                }
+            }, true);
+        }
+        const items = this._popupFocusables(pop);
+        (items.find((n) => n.tagName === "INPUT") ||
+            items[0])?.focus?.();
     }
 
     _hidePopup(pop) {
         pop.wrap.className =
             "ly ov p3d-clubs__pop p3d-clubs__pop--hide";
+        if (this._openPop === pop) this._openPop = null;
+        const active = this.doc?.activeElement;
+        if (active && pop.wrap.contains?.(active)) {
+            active.blur?.();
+        }
     }
 
     _build() {

@@ -409,7 +409,8 @@ function ensureStyle(doc) {
 class RemainingPage {
 
     constructor({ doc, title, onBack, onWallet,
-        onNotifications = null, topBar = true }) {
+        onNotifications = null, topBar = true,
+        escapeBack = true }) {
         this.doc = doc;
         this.onBack = onBack;
         this.element = null;
@@ -436,6 +437,33 @@ class RemainingPage {
         this.element.className += " p3d-trust-page p3d345-page";
         this.backButton = this._page.backButton;
         this.bodyEl = this._page.body;
+
+        // Step444E cycle15: Escape was Back on Settings/
+        // FairPlay/install sheet but dead on Help/Report/
+        // Account/Support/Terms - same key, same job, on
+        // every task page. Never while typing (a draft
+        // must not vanish), only while on screen, and a
+        // subclass hook may consume it first (Account
+        // disarms its delete confirm instead of leaving).
+        if (escapeBack && doc &&
+                typeof doc.addEventListener === "function") {
+            this._onEscape = (event) => {
+                if (!event || event.key !== "Escape" ||
+                    typeof this.onBack !== "function") return;
+                const t = event.target;
+                if (t && (/^(INPUT|TEXTAREA|SELECT)$/
+                    .test(t.tagName || "") ||
+                    t.isContentEditable)) return;
+                const el = this.element;
+                if (!el || (typeof el.getClientRects ===
+                    "function" &&
+                    el.getClientRects().length === 0)) return;
+                if (typeof this._escapeConsumed === "function" &&
+                    this._escapeConsumed()) return;
+                this.onBack();
+            };
+            doc.addEventListener("keydown", this._onEscape);
+        }
     }
 
     mount(parent) {
@@ -606,8 +634,7 @@ export class AccountView extends RemainingPage {
             "Sending the request does not delete anything " +
             "by itself: staff check for a balance or an " +
             "open match and confirm with you first. Or " +
-            "email arifmjaved5@gmail.com from your " +
-            "account email."));
+            "ask through Message support in the app."));
         if (this.deleteState === "sent") {
             danger.appendChild(this._status(
                 "Delete request sent. Your account is not " +
@@ -659,6 +686,15 @@ export class AccountView extends RemainingPage {
                 () => this.onTerms()));
         }
         this.bodyEl.appendChild(danger);
+    }
+
+    /** Step444E: Escape disarms the delete confirm
+     *  first; only a second Escape leaves the page. */
+    _escapeConsumed() {
+        if (this.deleteState !== "confirm") return false;
+        this.deleteState = "idle";
+        this.refresh();
+        return true;
     }
 
     /** Two taps: arm, then file the request. Never deletes. */
@@ -1192,57 +1228,61 @@ export class BlockedView extends RemainingPage {
 // TERMS AND PRIVACY (FinalTermsP/L)
 // ============================================================
 
-/** Launch-draft terms (Step 409), mirrored in public/terms.html.
- * Bracketed [Sir/legal fill: ...] items are launch blockers:
- * no entity, jurisdiction or licence is invented here. */
+/** Beta terms (Step445C), mirrored in public/terms.html.
+ * Honest beta wording only: demo, money OFF, no cash
+ * value, 18+, contact via in-app Message support. No
+ * entity, address, mailbox or jurisdiction is invented;
+ * remaining Sir/legal fills live in
+ * docs/LEGAL_BETA_FILLS_STEP445C.md, not user-facing. */
 export const TERMS_SECTIONS = Object.freeze([
-    ["1. Who we are, and the status of this draft",
-        "This game is operated by [Sir/legal fill: legal entity name, registration number and registered address]. This text is a launch draft: it is not in effect yet, and every bracketed item must be completed and approved before real-money play opens. Until then this is a staging/demo service: deposits are OFF and payouts are OFF, no real-money play is offered, and any demo balance, coin or credit has no cash value and cannot be withdrawn or exchanged."],
+    ["1. Beta status: demo only",
+        "This is a beta/staging demo service. Deposits are OFF and payouts are OFF, no real-money play is offered, and any demo balance, coin, credit or prize has no cash value and cannot be withdrawn, exchanged or transferred for money. Real-money play, if it ever opens, will need updated terms published in the app and accepted by you before any deposit; nothing in this beta text promises that it will open."],
     ["2. Who may play: age and place",
-        "You must be at least 18 years old, or older where the law where you live sets a higher age for real-money skill gaming: [Sir/legal fill: minimum age per market]. Real-money play is offered only in [Sir/legal fill: allowed countries/regions list]; it is not offered in [Sir/legal fill: blocked countries/regions list]. You must not use a VPN or false details to get around an age or place restriction. Ticking the 18+ box when you create an account is your declaration; we may ask for proof of age before deposits or withdrawals (see section 8)."],
+        "You must be at least 18 years old to use this beta, or older where the law where you live requires a higher age. Because money is off, this beta does not offer real-money play in any country or region. Do not use a VPN or false details to get around an age or place restriction that applies to you. Ticking the 18+ box when you create an account is your declaration that you meet the age requirement."],
     ["3. Your account",
-        "One account per person. Keep your sign-in details safe; activity under your account is your responsibility. Tell support at once if you think someone else is using your account. We may suspend or close an account that breaks these terms, and we will say why unless the law stops us: [Sir/legal fill: suspension/closure and appeal process]."],
-    ["4. Matches, entries and the fee",
-        "In a paid match both players pay the entry shown before the match starts; the two entries make the pot. The platform fee is [Sir/legal fill: confirm fee percent - the app currently displays the server-configured fee, 10% by default] of the pot, taken from the winner's side, and the exact prize is shown before you enter. The server runs every shot and decides the result. If a match is cancelled or void under the game rules (for example both players disconnect and do not return within 120 seconds), entries are returned and no fee is taken. Practice against a labelled computer opponent (MODEL) is free and moves no money; computer opponents are never placed undisclosed in paid matches."],
+        "One account per person. Keep your sign-in details safe; activity under your account is your responsibility. Tell us through Message support in the app at once if you think someone else is using your account. We may suspend or close an account that breaks these beta terms, and we will say why unless the law stops us. You can ask us to review a suspension or closure through Message support."],
+    ["4. Matches, entries and demo balances",
+        "In beta matches, any entry, pot, prize or fee shown is in demo balance only and moves no real money. The exact demo entry and demo prize are shown before you enter. The server runs every shot and decides the result. If a match is cancelled or void under the game rules (for example both players disconnect and do not return within 120 seconds), demo entries are returned and no demo fee is taken. Practice against a labelled computer opponent is free and moves no money; computer opponents are never placed undisclosed in paid matches, and there are no paid matches while money is off."],
     ["5. Fair play",
-        "Play fairly. You must not cheat, use exploits or bugs for advantage, use automated tools or bots to play for you except where the game itself provides and labels them, collude with another player, play against yourself on a second account, interfere with another player's game, or try to disrupt or gain unauthorised access to the service. We keep server records of matches and may void a match, withhold a prize, or suspend or close accounts where these rules are broken: [Sir/legal fill: sanctions ladder and evidence/appeal process]."],
+        "Play fairly. You must not cheat, use exploits or bugs for advantage, use automated tools or bots to play for you except where the game itself provides and labels them, collude with another player, play against yourself on a second account, interfere with another player's game, or try to disrupt or gain unauthorised access to the service. We keep server records of matches and may void a match, remove a demo prize, or suspend or close accounts where these rules are broken. You can ask for a review through Message support."],
     ["6. Responsible play",
-        "Set a deposit limit in Limits and time check: lowering a limit applies at once, and raising or removing one waits 24 hours. A time check reminds you how long you have been playing. You can ask to be excluded from paid play for a set period through Message support (self-exclusion request); staff action the request and confirm it, and an exclusion cannot be ended early: [Sir/legal fill: self-exclusion durations, marketing suppression and reinstatement rules]. Never play with money you cannot afford to lose. Help organisations: [Sir/legal fill: responsible-play help links per market]."],
+        "Money is off in this beta, so you cannot deposit or lose real money here. Limits and time check still help you manage play: lowering a deposit limit applies at once, and raising or removing one waits 24 hours. A time check reminds you how long you have been playing. You can ask to be excluded from play for a set period through Message support (self-exclusion request); staff action the request and confirm it, and an exclusion cannot be ended early. If play stops feeling like a game, take a break and consider contacting a responsible-play help organisation in your country."],
     ["7. Deposits, withdrawals and refunds",
-        "Deposits and withdrawals use [Sir/legal fill: payment provider(s), asset/network and limits]. Network and provider fees, minimums and processing times are shown before you confirm: [Sir/legal fill: fees, minimums and times]. A withdrawal may be checked by a person before it is sent, and may be refused or delayed where section 8 checks are not complete. Refunds: [Sir/legal fill: refund policy - unused deposits, mistaken payments, chargebacks and time limits]. Money credited in error may be reversed. A support report about a payment is a message to staff, not by itself a refund."],
+        "Deposits are OFF and payouts are OFF in this beta. There is nothing to deposit, withdraw or refund, and demo balances have no cash value. Do not send money to anyone claiming they can unlock deposits, withdrawals or prizes for this beta. If real-money play ever opens, the payment provider, fees, limits, withdrawal checks and refunds rules will be stated in updated terms before any deposit is accepted."],
     ["8. Identity, KYC and anti-money-laundering checks",
-        "We may ask you to verify your identity, age, address or source of funds before deposits, withdrawals or continued play, and we may refuse or close an account where checks fail or information is false: [Sir/legal fill: KYC/AML provider, documents accepted, thresholds and retention]. Do not deposit or withdraw using an account or wallet that is not yours. We may report suspicious activity where the law requires it."],
+        "While money is off, we do not ask for payment or identity documents for demo play, and you should not send identity documents through chat or support. We may still ask you to confirm account details to protect your account or investigate abuse, and we may refuse or close an account where information is false. Any KYC and anti-money-laundering checks needed for real-money play would be explained in updated terms and privacy information before deposits open."],
     ["9. Chat and conduct",
         "Be respectful. Do not harass, threaten or abuse other players, and do not post spam, scams, personal data of others, or unlawful content. We may remove content and suspend or close accounts for conduct that breaks this section. Blocking a player hides their chat; it does not stop matchmaking."],
     ["10. Closing or deleting your account",
-        "You can request account deletion in Account settings or by emailing [Sir/legal fill: support email] (interim staging contact: arifmjaved5@gmail.com). Sending a request does not delete the account by itself: staff check for a balance, open matches or legal holds, then confirm with you. Some records may be kept after deletion where the law or accounting requires it (see Privacy)."],
+        "You can request account deletion in Account settings or through Message support in the app. Sending a request does not delete the account by itself: staff check for open matches or legal holds, then confirm with you. Some records may be kept after deletion where the law or accounting requires it (see Privacy)."],
     ["11. Availability, content and liability",
-        "The service may change, be interrupted or be unavailable; features may be added, changed or removed. The game, its name, artwork and sounds belong to their respective owners; using the service gives you no ownership or licence to copy or redistribute them. [Sir/legal fill: liability limits, consumer rights that cannot be excluded, and dispute process]. Nothing in these terms limits rights the law does not allow to be limited."],
-    ["12. Changes, governing law and contact",
-        "We may update these terms when the game changes; the effective date will be updated and material changes will be announced in the app before they apply: [Sir/legal fill: notice period]. These terms are governed by [Sir/legal fill: governing law and courts/arbitration]. Effective date: [Sir/legal fill: effective date]. Questions: [Sir/legal fill: support email and postal address] (interim staging contact: arifmjaved5@gmail.com). Full text at /terms.html."]
+        "The beta service may change, be interrupted or be unavailable; features may be added, changed or removed, and demo progress or balances may be reset during testing. The game, its name, artwork and sounds belong to their respective owners; using the service gives you no ownership or licence to copy or redistribute them. To the extent the law allows, the beta is provided as-is and we are not liable for loss of demo balance, progress or access during beta testing. Nothing in these beta terms limits rights the law does not allow to be limited."],
+    ["12. Changes and contact",
+        "We may update these beta terms when the game changes; material changes will be announced in the app before they apply, and the current version will be published at /terms.html. Questions about these beta terms: use Message support in the app. There is no published support mailbox or postal address for this beta, so do not send account or payment details to an address someone else gives you. Full text at /terms.html."]
 ].map(([title, body]) => Object.freeze({ title, body })));
 
 
-/** Launch-draft privacy (Step 409), mirrored in public/privacy.html. */
+/** Beta privacy (Step445C), mirrored in
+ * public/privacy.html. Same honesty rule as terms. */
 export const PRIVACY_SECTIONS = Object.freeze([
     ["1. Who is responsible for your data",
-        "The data controller is [Sir/legal fill: legal entity name and registered address]. Privacy contact: [Sir/legal fill: privacy email / data protection officer] (interim staging contact: arifmjaved5@gmail.com). This text is a launch draft and is not in effect yet; the bracketed items must be completed before real-money play opens."],
+        "This beta is run as a staging/demo service with deposits and payouts off. We have not published a separate privacy mailbox for the beta: questions about this policy or your data go through Message support in the app, from the account concerned where possible. If real-money play ever opens, updated privacy information naming the responsible operator and privacy contact will be published before deposits are accepted."],
     ["2. Information we collect",
-        "Account: username, email address, password hash, age declaration (18+ tick and when), and sign-in provider identifiers if you use Google or Facebook sign-in (basic profile only; we never receive that password). Gameplay: matches, results, ratings, leaderboard entries, friends, chat and reports, and wallet balances and ledger entries. Technical: IP address, device/browser information and server logs. Support: messages you send us. Payments and identity checks, when real-money play opens: [Sir/legal fill: payment/KYC data collected and provider]. We do not knowingly collect payment card numbers in the app."],
+        "Account: username, email address, password hash, age declaration (18+ tick and when), and sign-in provider identifiers if you use Google or Facebook sign-in (basic profile only; we never receive that password). Gameplay: matches, results, ratings, leaderboard entries, friends, chat and reports, and demo wallet balances and ledger entries. Technical: IP address, device/browser information and server logs. Support: messages you send us. While deposits and payouts are off, we do not collect payment card numbers, bank details or identity documents for demo play, and you should not send them through chat or support."],
     ["3. How we use it",
-        "To create and run your account and matches; to operate the wallet, entries, prizes and withdrawals; to enforce fair play, age/place restrictions and responsible-play limits; to answer support requests; to keep the service secure and fix faults; and to meet legal, tax and anti-money-laundering duties. Legal bases: [Sir/legal fill: legal bases per purpose]. We do not sell your personal information and do not use it for third-party advertising."],
+        "To create and run your account and matches; to operate demo balances, entries and prizes; to enforce fair play, age restrictions and responsible-play limits; to answer support requests; to keep the service secure and fix faults; and to meet legal duties that apply to us. We use your information only for those purposes: running the service you asked to use, keeping it secure and fair, answering you, and meeting those legal duties. We do not sell your personal information and do not use it for third-party advertising."],
     ["4. Who we share it with",
-        "Only as needed to run the service: hosting provider [Sir/legal fill: hosting provider and region]; sign-in providers you choose (Google/Facebook, under their own policies); payment provider [Sir/legal fill: payment provider]; identity-check provider [Sir/legal fill: KYC provider]; and authorities where the law requires it. Other players see your username (masked as first 3 characters plus ### in match contexts), avatar, ratings and match results."],
+        "Only as needed to run the service: the hosting and infrastructure providers that run the app and its database; sign-in providers you choose (Google/Facebook, under their own policies); and authorities where the law requires it. While money is off, no payment or identity-check provider receives your data for demo play. Other players see your username (masked as first 3 characters plus ### in match contexts), avatar, ratings and match results."],
     ["5. How long we keep it",
-        "Account and gameplay data while your account is active. After a deletion request is completed, data is deleted or anonymised except records we must keep: [Sir/legal fill: retention periods for ledger/tax/AML records, support reports, chat, logs and backups]. Server logs are kept for [Sir/legal fill: log retention period]."],
+        "Account and gameplay data while your account is active. After a deletion request is completed, data is deleted or anonymised except records we must keep for security, legal or accounting reasons. Support, chat, match and server-log records are kept only as long as needed for safety, dispute handling, security and fixing faults, then deleted or anonymised. Demo balances have no cash value and are not money owed to you after deletion."],
     ["6. Your rights and deleting your account",
-        "You may ask to access, correct or delete your personal data, or object to or restrict some uses: [Sir/legal fill: rights per market and response time]. To request deletion, use Account settings (delete request) or email [Sir/legal fill: privacy email] from the email address linked to your account. Sending a request does not delete anything by itself; staff check identity, balance and legal holds, then confirm once deletion is done."],
+        "You may ask to access, correct or delete your personal data, or object to or restrict some uses, through Message support in the app or the delete request in Account settings. Sending a request does not delete anything by itself; staff check identity, open matches and legal holds, then confirm once deletion is done. We will answer as promptly as we reasonably can and tell you if we need more information to verify the account."],
     ["7. Children",
-        "This service is for adults only (18+, or higher where local law requires). We do not knowingly collect personal information from anyone under that age; if you believe a minor has an account, contact us and we will close it and delete its data."],
+        "This service is for adults only (18+, or higher where local law requires). We do not knowingly collect personal information from anyone under that age; if you believe a minor has an account, tell us through Message support in the app and we will close it and delete its data."],
     ["8. Security and storage on your device",
-        "We use HTTPS, hashed passwords and access controls, but no internet service can guarantee complete security; keep your password and sign-in accounts safe. The app stores sign-in and preference data on your device (local storage / cookies): [Sir/legal fill: cookie/storage list and any analytics]."],
+        "We use HTTPS, hashed passwords and access controls, but no internet service can guarantee complete security; keep your password and sign-in accounts safe. The app stores sign-in, preference and gameplay-display data on your device (local storage / session storage) so you stay signed in and your settings are remembered; we do not use that storage for third-party advertising. The app contains first-party launch-event hooks that send nothing unless an analytics endpoint is configured; no third-party analytics or advertising tracker is used in this beta, and this policy will be updated before any analytics collector is switched on."],
     ["9. Transfers, changes and contact",
-        "Data may be processed in [Sir/legal fill: countries where data is processed and transfer safeguards]. We may update this policy when the game changes; the effective date will be updated and the current version published at /privacy.html. Effective date: [Sir/legal fill: effective date]. Questions about this policy or your data: [Sir/legal fill: privacy email] (interim staging contact: arifmjaved5@gmail.com)."]
+        "Because this is an online beta, your data is processed on the servers that host the app and its database, which may be in a different country from you. We share data only as described in section 4. We may update this policy when the game changes; material changes will be announced in the app and the current version published at /privacy.html. Questions about this policy or your data: use Message support in the app. There is no published privacy mailbox for this beta."]
 ].map(([title, body]) => Object.freeze({ title, body })));
 
 export class TermsPrivacyView extends RemainingPage {
@@ -1258,6 +1298,13 @@ export class TermsPrivacyView extends RemainingPage {
 
     refresh() {
         if (!this.bodyEl) return;
+        // Step444E: switching Terms<->Privacy threw away
+        // the reader's place (scroll 400 -> 0). Keep one
+        // scroll position per tab and restore it.
+        if (this._legalEl && this._renderedTab) {
+            (this._legalScroll ||= {})[this._renderedTab] =
+                this._legalEl.scrollTop || 0;
+        }
         this._clear();
 
         // Step421E1: sections left, tabs/facts/DONE right
@@ -1357,16 +1404,20 @@ export class TermsPrivacyView extends RemainingPage {
             legal.appendChild(node);
         }
         main.appendChild(legal);
+        this._legalEl = legal;
+        this._renderedTab = this._tab;
+        legal.scrollTop =
+            (this._legalScroll || {})[this._tab] || 0;
 
         side.appendChild(this._el("p", "t sm m p3d421-note",
             this._tab === "terms"
-                ? "Terms of Use \u2014 launch draft, not in " +
-                    "effect yet. Bracketed items must be " +
-                    "completed before real-money play. " +
+                ? "Terms of Use \u2014 beta demo terms. " +
+                    "Deposits and payouts are off and " +
+                    "demo balances have no cash value. " +
                     "Full text at /terms.html."
-                : "Privacy Policy \u2014 launch draft, not " +
-                    "in effect yet. Bracketed items must " +
-                    "be completed before real-money play. " +
+                : "Privacy Policy \u2014 beta demo. " +
+                    "Questions go through Message " +
+                    "support in the app. " +
                     "Full text at /privacy.html."));
         const done = protoButton(this.doc, "DONE",
             "l p3d345-send", () => {

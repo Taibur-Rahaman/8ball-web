@@ -259,6 +259,24 @@ const CSS = `
  .px .p3d-seasons__body{gap:6px}
  .px .p3d-seasons__card{padding:10px 16px}
 }
+/* Step445B (no artboard, token polish): tier cards in a
+   row share one height (Gold 2-line reward made its card
+   98px vs Diamond 78px in portrait); landscape pitch
+   tightened so the Gold card clears the dock (bottom
+   359 vs dock top 356, reward 2nd line under it).
+   Landscape back stays design chrome 38px (protoPage). */
+.px.p3d-seasons .trk2{align-items:stretch}
+.px.p3d-seasons .tier{display:flex;flex-direction:column}
+.px.p3d-seasons .tier .rw{flex:1}
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-seasons__card{padding:4px 14px}
+ .px.p3d-seasons .tier .no{padding:2px 4px}
+ .px.p3d-seasons .rw .h{font-size:14px}
+ .px.p3d-seasons .rw .p3d-seasons__line{font-size:11px!important}
+ .px.p3d-seasons .p3d-seasons__tier-frame{width:.9em!important;height:.9em!important}
+ .px.p3d-seasons .rw{padding:2px 8px}
+ .px.p3d-seasons .tier .no{padding:1px 4px}
+}
 `;
 
 function ensureStyle(doc) {
@@ -439,6 +457,7 @@ export default class SeasonsView {
         this.error = null;
         this.meError = null;
         this._pending = null;
+        this._frameBusy = false;
 
         this.element = null;
 
@@ -569,6 +588,48 @@ export default class SeasonsView {
             this._pending = null;
         });
         return this._pending;
+    }
+
+    /**
+     * Step445A: equip / clear the profile frame. The server
+     * is the only judge of ownership - this sends the id and
+     * renders the answer; a refusal leaves the current frame
+     * exactly as it was and says so in the status line.
+     */
+    async _equipFrame(frameId) {
+        if (this._frameBusy || !this.ws5Client ||
+            typeof this.ws5Client.equipFrame !== "function") {
+            return { ok: false, reason: "NO_CLIENT" };
+        }
+        this._frameBusy = true;
+        this._render();
+        let result = null;
+        try {
+            result = await this.ws5Client.equipFrame(frameId);
+        } catch {
+            result = null;
+        }
+        this._frameBusy = false;
+        if (!result || !result.ok) {
+            const reason = (result && (result.reason ||
+                result.error)) || "REQUEST_FAILED";
+            this._status(reason === "FRAME_NOT_OWNED"
+                ? "That frame is not in your collection."
+                : `Could not change your frame: ${reason}`,
+            "bad");
+            this._render();
+            return { ok: false, reason };
+        }
+        if (this.me) {
+            this.me = { ...this.me,
+                equippedFrame: result.equipped ?? frameId };
+        }
+        this._status(frameId
+            ? "Frame equipped - it now rings your profile " +
+              "avatar."
+            : "Frame removed from your profile avatar.", "");
+        this._render();
+        return { ok: true, equipped: frameId };
     }
 
     _render() {
@@ -814,8 +875,50 @@ export default class SeasonsView {
                     paintFrame(art, frame.frameId);
                     wrap.append(disc, art);
                     row.append(wrap,
-                        el("span", "f1 nm", line),
-                        protoTag(this.doc, "Ended", "m"));
+                        el("span", "f1 nm", line));
+                    // Step445A: every row here is a frame the
+                    // server says this player earned, so each
+                    // can be equipped; the one in use says so
+                    // and can be removed. No row, no button -
+                    // an unearned frame is never offered.
+                    const equippedId = me &&
+                        typeof me.equippedFrame === "string"
+                        ? me.equippedFrame : null;
+                    const canEquip = this.ws5Client &&
+                        typeof this.ws5Client.equipFrame ===
+                            "function";
+                    if (frame.frameId === equippedId) {
+                        row.className +=
+                            " p3d-seasons__frame--in-use";
+                        row.appendChild(protoTag(
+                            this.doc, "IN USE", "g"));
+                        const remove = el("button",
+                            "b q p3d-seasons__frame-btn " +
+                            "p3d-seasons__frame-remove",
+                            "REMOVE");
+                        remove.type = "button";
+                        remove.disabled = this._frameBusy ||
+                            !canEquip;
+                        remove.setAttribute?.("aria-label",
+                            `Remove ${line} from your avatar`);
+                        remove.addEventListener("click",
+                            () => this._equipFrame(null));
+                        row.appendChild(remove);
+                    } else {
+                        const equip = el("button",
+                            "b q p3d-seasons__frame-btn " +
+                            "p3d-seasons__frame-equip",
+                            "EQUIP");
+                        equip.type = "button";
+                        equip.disabled = this._frameBusy ||
+                            !canEquip;
+                        equip.setAttribute?.("aria-label",
+                            `Equip ${line} on your avatar`);
+                        equip.addEventListener("click",
+                            () => this._equipFrame(
+                                frame.frameId));
+                        row.appendChild(equip);
+                    }
                     list.appendChild(row);
                 }
                 right.appendChild(list);

@@ -281,7 +281,7 @@ function ensureBatchHCss(doc) {
  .px-popups .p3d-nc-type button{min-height:36px}
  .px-popups .p3d-nc-friend .avw{width:34px;height:34px}
  .px-popups .p3d-nc-top{min-height:44px;padding:2px 14px}
- .px-popups .p3d-nc-back{width:38px;height:38px}
+ .px-popups .p3d-nc-back{width:40px;height:40px}
  .px-popups .p3d-nc-title{font-size:22px}
  .px-popups .p3d-nc-friend{min-height:36px}
  .px-popups .p3d-nc-money .kv{font-size:11px;padding:2px 0;flex-direction:row;justify-content:space-between;align-items:center;gap:6px}
@@ -295,7 +295,7 @@ function ensureBatchHCss(doc) {
 }
 @media (orientation:landscape) and (max-height:560px){
  .px-popups .p3d-nc-top{margin:0 -16px;padding:4px 14px}
- .px-popups .p3d-nc-back{width:38px;height:38px}
+ .px-popups .p3d-nc-back{width:40px;height:40px}
  .px-popups .p3d-nc-bell{width:44px;height:44px}
  .px-popups .p3d-nc-titlerow{grid-column:1/-1}
 }
@@ -586,8 +586,31 @@ export default class ProtoPopups {
         const at = items.indexOf(active);
         let target = null;
         if (at === -1) {
-            target = event.shiftKey
-                ? items[items.length - 1] : items[0];
+            // Step444C cycle15: a scrollable .db body is
+            // natively tabbable in landscape but is not in
+            // _focusables, so Tab from it reset to Close
+            // and footer JOIN/CANCEL were unreachable
+            // (challenge-join L probe). From inside the
+            // layer, move to the next focusable in DOM
+            // order instead of restarting.
+            const inside = active && entry.layer.contains &&
+                entry.layer.contains(active);
+            if (inside &&
+                    typeof active.compareDocumentPosition ===
+                        "function") {
+                const after = items.filter((n) =>
+                    (active.compareDocumentPosition(n) &
+                        4) !== 0);
+                target = event.shiftKey
+                    ? (items.filter((n) =>
+                        (active.compareDocumentPosition(n) &
+                            2) !== 0).pop() ||
+                        items[items.length - 1])
+                    : (after[0] || items[0]);
+            } else {
+                target = event.shiftKey
+                    ? items[items.length - 1] : items[0];
+            }
         } else if (event.shiftKey && at === 0) {
             target = items[items.length - 1];
         } else if (!event.shiftKey &&

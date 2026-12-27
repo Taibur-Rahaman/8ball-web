@@ -66,7 +66,11 @@
 // a 76px column, and the called strip owns only the bottom 74.
 // 420x912: table 388x698 at x8 (was 334x601) - full-bleed, no
 // space gaps. 390x844 fits its band almost exactly (358x644).
-export const PORTRAIT_INSETS = Object.freeze({ top: 118, right: 24, bottom: 74, left: 8 });
+// Step446D: heading y4 + cards to ~100, bottom EXIT/strip bar 42,
+// right rail clamp(54px,15dvw,64px) never overlaps board (Sir 13-15).
+// right here is the 420px nominal; hudSafeArea computes it per width.
+export const PORTRAIT_INSETS = Object.freeze({ top: 108, right: 69, bottom: 42, left: 4 });
+export const portraitRailReserve = (width) => Math.min(64, Math.max(54, 0.15 * width)) + 6;
 
 /**
  * Sideways on a phone: the screen is this tall or less (the same
@@ -77,8 +81,11 @@ export const LANDSCAPE_PHONE_HEIGHT = 520;
 // Step420C landscape: 84px control columns, cards overlay only
 // the top rail (table top 36, corner pockets stay visible below
 // the 44-48px cards). 912x420: table 684x380 (was 641x356).
-export const LANDSCAPE_COLUMN = 84;
-export const LANDSCAPE_TOP = 36;
+// Step446D landscape: horizontal bottom panel 60, heading/cards top 54,
+// sides 6 - panel never overlaps board (Sir 13-15).
+export const LANDSCAPE_COLUMN = 6;
+export const LANDSCAPE_TOP = 54;
+export const LANDSCAPE_BOTTOM = 60;
 
 /** Step427A: how much of each device inset may move the table. */
 export const DEVICE_INSET_BUDGET = Object.freeze({
@@ -139,10 +146,10 @@ export function hudSafeArea(width, height, device = {},
     // presentation CSS (camera/presentationOrientation.js).
     if (forcedOrientation === "landscape" && height > width) {
         return {
-            top: 112 + extraTop,
-            right: 4 + extraRight,
-            bottom: 112 + extraBottom,
-            left: 4 + extraLeft,
+            top: 54 + extraTop,
+            right: 6 + extraRight,
+            bottom: 60 + extraBottom,
+            left: 6 + extraLeft,
             alignX: 0.5,
             alignY: 0.5,
             tight: true
@@ -158,7 +165,7 @@ export function hudSafeArea(width, height, device = {},
     if (forcedOrientation === "portrait" && width >= height) {
         return {
             top: PORTRAIT_INSETS.top + extraTop,
-            right: PORTRAIT_INSETS.right + extraRight,
+            right: portraitRailReserve(width) + extraRight,
             bottom: PORTRAIT_INSETS.bottom + extraBottom,
             left: PORTRAIT_INSETS.left + extraLeft,
             alignX: 0.5,
@@ -169,7 +176,7 @@ export function hudSafeArea(width, height, device = {},
     if (height > width) {
         return {
             top: PORTRAIT_INSETS.top + extraTop,
-            right: PORTRAIT_INSETS.right + extraRight,
+            right: portraitRailReserve(width) + extraRight,
             bottom: PORTRAIT_INSETS.bottom + extraBottom,
             left: PORTRAIT_INSETS.left + extraLeft,
             // With device insets any leftover slack is split
@@ -187,7 +194,7 @@ export function hudSafeArea(width, height, device = {},
         return {
             top: LANDSCAPE_TOP,
             right: LANDSCAPE_COLUMN + sideExtra("right"),
-            bottom: 4 + Math.min(inset("bottom"),
+            bottom: LANDSCAPE_BOTTOM + Math.min(inset("bottom"),
                 DEVICE_INSET_BUDGET.landscapeBottom),
             left: LANDSCAPE_COLUMN + sideExtra("left"),
             // nothing floats over the table here, so it needs no air
