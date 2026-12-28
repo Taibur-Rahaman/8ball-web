@@ -1108,7 +1108,7 @@ export default class TournamentLobbyView {
         }
 
         this._registering.add(tournamentId);
-        this._render();
+        this._renderPreserving();
 
         try {
 
@@ -1120,7 +1120,7 @@ export default class TournamentLobbyView {
                 this.error = (result && result.reason) ||
                     "REGISTRATION_FAILED";
 
-                this._render();
+                this._renderPreserving();
 
                 return result;
 
@@ -1151,7 +1151,7 @@ export default class TournamentLobbyView {
         } finally {
 
             this._registering.delete(tournamentId);
-            this._render();
+            this._renderPreserving();
 
         }
 
@@ -1224,18 +1224,45 @@ export default class TournamentLobbyView {
             typeof this.element.querySelector === "function"
             ? this.element.querySelector(".pbd") : null;
         const top = scroller ? scroller.scrollTop : null;
-        const activeId = this.doc && this.doc.activeElement
-            ? this.doc.activeElement.id : null;
+        const active = this.doc && this.doc.activeElement;
+        const activeId = active ? active.id : null;
+        const label = active && this.element &&
+            typeof this.element.contains === "function" &&
+            this.element.contains(active)
+            ? (active.getAttribute?.("aria-label") ||
+                (active.textContent || "").trim()) : null;
+        // Step452A: retain the label across a busy render
+        // (registering disables JOIN) like ChallengesBoard.
+        const want = label || this._pendingFocusLabel || null;
         this._render();
         if (scroller && top !== null) scroller.scrollTop = top;
-        if (activeId && this.doc &&
-                typeof this.doc.getElementById === "function") {
-            const again = this.doc.getElementById(activeId);
-            if (again && typeof again.focus === "function" &&
-                    this.doc.activeElement !== again) {
+        if (this.doc && this.element &&
+                !(typeof this.element.contains === "function" &&
+                    this.element.contains(
+                        this.doc.activeElement))) {
+            let again = activeId &&
+                typeof this.doc.getElementById === "function"
+                ? this.doc.getElementById(activeId) : null;
+            if ((!again || again.disabled) && want &&
+                    typeof this.element.querySelectorAll ===
+                        "function") {
+                again = [...this.element.querySelectorAll(
+                    "button,a,input,select")]
+                    .find((b) => !b.disabled &&
+                        (b.getAttribute?.("aria-label") ||
+                            (b.textContent || "").trim()) ===
+                            want) || null;
+            }
+            if (again && !again.disabled &&
+                    typeof again.focus === "function") {
+                this._pendingFocusLabel = null;
                 try { again.focus({ preventScroll: true }); }
                 catch { again.focus(); }
+            } else if (want) {
+                this._pendingFocusLabel = want;
             }
+        } else if (label) {
+            this._pendingFocusLabel = null;
         }
     }
 
@@ -1357,7 +1384,7 @@ export default class TournamentLobbyView {
                 peek.addEventListener("click", () => {
                     this._koIndex =
                         (this._koIndex + 1) % inSize.length;
-                    this._render();
+                    this._renderPreserving();
                     // Step443D: keep focus on the rebuilt
                     // peek button, not <body>.
                     const again = this.element &&
@@ -1366,7 +1393,12 @@ export default class TournamentLobbyView {
                         ? this.element.querySelector(
                             ".b328-ko__peek") : null;
                     if (again && typeof again.focus ===
-                            "function") again.focus();
+                            "function") {
+                        try {
+                            again.focus(
+                                { preventScroll: true });
+                        } catch { again.focus(); }
+                    }
                 });
                 row.appendChild(peek);
             }
@@ -1425,7 +1457,9 @@ export default class TournamentLobbyView {
             }
             this._koSize = size;
             this._koIndex = 0;
-            this._render();
+            // Step452A: tab switch kept the tab node but
+            // reset .pbd scroll 200 -> 0 (probe P+L).
+            this._renderPreserving();
             if (focus) {
                 // _render rebuilt the tabs; focus the new
                 // selected one so keyboard users are not
@@ -1433,7 +1467,11 @@ export default class TournamentLobbyView {
                 const next = this.koTabsEl.children[
                     sizes.indexOf(size)];
                 if (next && typeof next.focus === "function") {
-                    next.focus();
+                    // Step452A: plain focus() scrolled .pbd
+                    // back to the tab (200 -> 0, probe P+L).
+                    try {
+                        next.focus({ preventScroll: true });
+                    } catch { next.focus(); }
                 }
             }
         };
@@ -1473,6 +1511,22 @@ export default class TournamentLobbyView {
         const el = (t, c, x) => this._el(t, c, x);
         const mine = this.tournaments.find(
             (t) => t.you && t.you.registered);
+        // Step452A: paint the existing pill in place - it
+        // was rebuilt on every render, dropping focus.
+        const existingPill = this.myBracketButton;
+        if (existingPill && this.koMineEl &&
+                existingPill.parentNode === this.koMineEl) {
+            existingPill.disabled = !mine;
+            if (!mine) {
+                existingPill.setAttribute?.(
+                    "aria-disabled", "true");
+            } else if (typeof existingPill
+                    .removeAttribute === "function") {
+                existingPill.removeAttribute("aria-disabled");
+            }
+            this._koMine = mine || null;
+            return;
+        }
         if (this.koMineEl) this.koMineEl.replaceChildren();
         // Step420D: MY BRACKET always in the head (design);
         // disabled until the server says you are entered.
@@ -1481,9 +1535,11 @@ export default class TournamentLobbyView {
         pill.type = "button";
         pill.disabled = !mine;
         if (!mine) pill.setAttribute?.("aria-disabled", "true");
+        this._koMine = mine || null;
         pill.addEventListener("click", () => {
-            if (mine && typeof this.onOpen === "function") {
-                this.onOpen(mine.id);
+            if (this._koMine &&
+                    typeof this.onOpen === "function") {
+                this.onOpen(this._koMine.id);
             }
         });
         this.myBracketButton = pill;
@@ -1500,7 +1556,7 @@ export default class TournamentLobbyView {
         prev.addEventListener("click", () => {
             this._koIndex =
                 (this._koIndex - 1 + count) % count;
-            this._render();
+            this._renderPreserving();
             // Step443D: refocus the rebuilt arrow.
             const again = this.element &&
                 typeof this.element.querySelector ===
@@ -1520,7 +1576,7 @@ export default class TournamentLobbyView {
         next.setAttribute?.("aria-label", "Next knockout");
         next.addEventListener("click", () => {
             this._koIndex = (this._koIndex + 1) % count;
-            this._render();
+            this._renderPreserving();
             const again = this.element &&
                 typeof this.element.querySelector === "function"
                 ? this.element.querySelector(

@@ -195,6 +195,11 @@ const CSS = `
 @media (orientation:landscape) and (max-height:700px){
  #app .px.px.p3d-shoot{bottom:4px!important;right:var(--s448-colx,2px)!important;width:48px!important;min-width:48px!important;height:40px!important;min-height:40px!important}
 }
+
+
+/* Step452B rail inside */
+@media (orientation:portrait){#app .px.px.p3d-shoot{right:4px!important;width:46px!important;min-width:46px!important}}
+
 `;
 
 function ensureStyle(doc) {

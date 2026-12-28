@@ -38,9 +38,11 @@
 // straight back down and do not retry that rung for a while.
 // Hence the asymmetry:
 //
-//   down  average frame > 24 ms (< ~42 FPS) over a 1.5 s
-//         window. Fast, because slow play is the complaint.
-//         A severe window (> 40 ms, < 25 FPS) drops two
+//   down  average frame > 22 ms (< ~45 FPS) over a 1.5 s
+//         window (Step452F: Sir's phone felt slow at the old
+//         24 ms floor). Fast, because slow play is the
+//         complaint. A severe window (> 34 ms, < ~29 FPS)
+//         drops two
 //         rungs at once rather than spending another window
 //         still unplayable.
 //   hold  17.8-24 ms. The hysteresis band: playable, not
@@ -50,7 +52,7 @@
 //         time, and never back into a rung that just failed
 //         for 45 s.
 //
-// After any change, samples are discarded for a 3 s cooldown:
+// After any change, samples are discarded for a 2 s cooldown (Step452F: 3 s left a slow phone slow through two rungs):
 // changing pixel ratio / shadow type recompiles shaders and
 // reallocates buffers, and that hitch must not be read as
 // the new rung failing.
@@ -93,15 +95,17 @@ export function normalizeQualityMode(value) {
 export const QUALITY_RUNGS = Object.freeze([
     Object.freeze({
         name: "high",
-        pixelRatioCap: 3,
-        shadowMapSize: 2048,
+        anisotropy: 8,
+        pixelRatioCap: 2.5,
+        shadowMapSize: 1024,
         shadowType: "pcfsoft",
         clearcoat: 1,
         renderCapFps: null
     }),
     Object.freeze({
         name: "balanced",
-        pixelRatioCap: 2.25,
+        anisotropy: 4,
+        pixelRatioCap: 2,
         shadowMapSize: 1024,
         shadowType: "pcf",
         clearcoat: 1,
@@ -109,15 +113,17 @@ export const QUALITY_RUNGS = Object.freeze([
     }),
     Object.freeze({
         name: "low",
+        anisotropy: 2,
         pixelRatioCap: 1.75,
-        shadowMapSize: 1024,
+        shadowMapSize: 512,
         shadowType: "pcf",
         clearcoat: 0,
         renderCapFps: null
     }),
     Object.freeze({
         name: "minimum",
-        pixelRatioCap: 1.25,
+        anisotropy: 1,
+        pixelRatioCap: 1.5,
         shadowMapSize: 0,
         shadowType: "pcf",
         clearcoat: 0,
@@ -129,15 +135,15 @@ export const QUALITY_THRESHOLDS = Object.freeze({
     /** Evaluation window of accumulated frame time. */
     EVAL_MS: 1500,
     /** Average frame above this steps down. */
-    DOWN_AVG_MS: 24,
+    DOWN_AVG_MS: 22,
     /** Average frame above this drops two rungs. */
-    SEVERE_AVG_MS: 40,
+    SEVERE_AVG_MS: 34,
     /** Average frame at or below this counts as headroom. */
     UP_AVG_MS: 17.8,
     /** Consecutive headroom windows before stepping up. */
     UP_WINDOWS: 6,
     /** Samples discarded after a change (recompile hitch). */
-    COOLDOWN_MS: 3000,
+    COOLDOWN_MS: 2000,
     /** No return to a rung that just failed, for this long. */
     BLOCKED_RETURN_MS: 45000,
     /** Frames longer than this are a tab switch / stall, not

@@ -162,6 +162,12 @@ const CSS = `
 @media (orientation:landscape) and (max-height:700px){
  #app .p3d-fineaim.p3d-fineaim{bottom:44px!important;left:calc(var(--s448-colx,2px) + 2px)!important;height:80px!important}
 }
+
+
+/* Step452B FINE AIM label inside 44px rail */
+.p3d-fineaim::before{width:44px!important;left:50%!important;transform:translateX(-50%)!important;font-size:8.5px!important;letter-spacing:0!important;text-align:center!important;overflow:hidden!important}
+@media (orientation:portrait){#app .p3d-fineaim.p3d-fineaim{right:6px!important}}
+
 `;
 
 function ensureStyle(doc) {

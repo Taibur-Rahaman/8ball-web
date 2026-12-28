@@ -539,9 +539,13 @@ async function startPractice(level, lobbyView) {
 
     refreshEquippedCue();
 
-    // Nobody to talk to at a practice table.
+    // Step452F: practice chat works locally (phrases, emoji
+    // and keyboard shown as your own bubble; nothing sent).
+    // It was setActive(false) while the HUD chat button stayed
+    // visible, so Sir's tap did nothing.
     if (emoteBar) {
-        emoteBar.setActive(false);
+        emoteBar.setLocalMode(true);
+        emoteBar.setActive(true);
     }
 
 
@@ -634,12 +638,12 @@ async function startBotMatch({ matchId, bot, botUserId, players }) {
 
     refreshEquippedCue();
 
-    // Nobody to send a phrase to at a bot table, so the quick
-    // chat button and list stay hidden; the opponent's pre-set
-    // lines still show in the same speech bubble (Step 182,
-    // onBotChat below).
+    // Step452F: bot table chat is local like practice (see
+    // startPractice); the opponent's pre-set lines still show
+    // in the same speech bubble (Step 182, onBotChat below).
     if (emoteBar) {
-        emoteBar.setActive(false);
+        emoteBar.setLocalMode(true);
+        emoteBar.setActive(true);
     }
 
     const humanUserId = AuthClient.userId;
@@ -932,6 +936,19 @@ function applyOrientationNow(orientation) {
         window.innerWidth || 1, window.innerHeight || 1, document);
     const width = (app && app.clientWidth) || window.innerWidth || 1;
     const height = (app && app.clientHeight) || window.innerHeight || 1;
+
+    // Step452F (Sir phone): rotating by button changes no
+    // physical viewport, so no window resize fires. Without
+    // this the renderer kept the portrait buffer/aspect inside
+    // the rotated landscape container and CSS stretched it:
+    // squashed narrow strip, ellipse pockets, overlapping
+    // controls. _onResize re-measures the swapped container
+    // dims and its hook re-seeds camera aspect + safe area.
+    if (pool && typeof pool._onResize === "function") {
+        pool._onResize();
+        if (typeof pool._scheduleResize === "function") pool._scheduleResize();
+    }
+    if (gameplay && gameplay.gameplayCamera && typeof gameplay.gameplayCamera.setAspect === "function") gameplay.gameplayCamera.setAspect(width / height);
 
     if (gameplay && gameplay.gameplayCamera) {
 
@@ -1503,6 +1520,7 @@ if (typeof document !== "undefined") {
         // changePreference applies the fallback at once via
         // applyOrientationNow; a successful lock + physical
         // turn removes it on resize.
+        if (emoteBar) emoteBar.close();
         rotateWholeScreen(target).catch(() => {});
         changePreference({ orientation: target });
     });
@@ -1807,6 +1825,7 @@ function beginWatching(payload) {
     // Emote-only watchers (§9): the fixed phrases, no free text.
     if (emoteBar) {
         emoteBar.setWatcherMode(true);
+        emoteBar.setLocalMode(false);
         emoteBar.setActive(true);
     }
 
@@ -2014,6 +2033,7 @@ function startNetworkMatch() {
     // Quick chat is for a table with another person at it.
     if (emoteBar) {
         emoteBar.setWatcherMode(false);
+        emoteBar.setLocalMode(false);
         emoteBar.setActive(true);
         // Wave24-A: server decides friend/clubmate typing.
         if (network.socket) {
@@ -6679,7 +6699,7 @@ async function boot() {
                             level: prof.level ?? null,
                             xp: prog.intoLevel ?? prof.xp ?? null,
                             xpNext: prog.levelSpan ?? null,
-                            uid: prof.id ?? null };
+                            uid: prof.publicUid ?? prof.id ?? null };
                         currencyHud.setIdentity(identity);
                         lobbyView.setIdentity(identity);
                         // Step421B1: Search/Vs "you" card -

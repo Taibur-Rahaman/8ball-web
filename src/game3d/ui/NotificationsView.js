@@ -1009,10 +1009,66 @@ export default class NotificationsView {
     }
 
     _renderNotifications(notifications) {
+        // Step452C: rebuilding the list dropped the focused
+        // row to BODY, and Mark-all-read disabling itself
+        // while focused did the same (probe P+L). Capture
+        // both and restore after the rebuild.
+        const active0 = this.doc?.activeElement;
+        const focusRowId = active0 && this.listEl &&
+                this.listEl.contains?.(active0)
+            ? active0.getAttribute?.(
+                "data-notification-id") ||
+                active0.closest?.(
+                    "[data-notification-id]")
+                    ?.getAttribute?.(
+                        "data-notification-id")
+            : null;
+        const focusMarkAll = Boolean(active0 &&
+            active0 === this.markAllButton);
+        const focusDetailOpen = Boolean(active0 &&
+            this.detailEl &&
+            this.detailEl.contains?.(active0));
         this.notifications = Array.isArray(notifications)
             ? notifications.slice(0, 50)
             : [];
         this._setBadge();
+        const restoreFocus = () => {
+            const active = this.doc?.activeElement;
+            // Disabling the focused Mark-all button leaves
+            // it as activeElement in Chrome, then focus
+            // falls to BODY - treat disabled/detached as
+            // already lost.
+            if (active && active !== this.doc.body &&
+                    !active.disabled &&
+                    active.isConnected !== false) return;
+            let target = null;
+            if (focusRowId && this.listEl?.querySelector) {
+                target = this.listEl.querySelector(
+                    `[data-notification-id="${focusRowId}"]`);
+            }
+            if (!target && focusDetailOpen) {
+                target = this.detailOpenButton || null;
+            }
+            if (!target && focusMarkAll) {
+                // All read: the button disables itself.
+                // Land on the visible selected tab, never
+                // the sr-only badge (invisible focus).
+                target = this.markAllButton &&
+                        !this.markAllButton.disabled
+                    ? this.markAllButton
+                    : (this._tabButtonSets?.[this.tab] || [])
+                        .find((n) => !n.getClientRects ||
+                            n.getClientRects().length) ||
+                        this.backButton || null;
+            }
+            if (target && typeof target.focus ===
+                    "function") {
+                try {
+                    target.focus({ preventScroll: true });
+                } catch { target.focus(); }
+            }
+        };
+        this._restoreNotifFocus = restoreFocus;
         if (!this.listEl) {
             return;
         }
@@ -1036,6 +1092,7 @@ export default class NotificationsView {
                           "here."));
             this.listEl.appendChild(emp);
             this._renderDetail(null);
+            restoreFocus();
             return;
         }
         let group = null;
@@ -1052,6 +1109,7 @@ export default class NotificationsView {
         }
         this._renderDetail(visible.find(
             (n) => n.id === this.selectedId) || visible[0]);
+        restoreFocus();
     }
 
     _renderDetail(notification) {
@@ -1103,6 +1161,8 @@ export default class NotificationsView {
             (selected ? " me" : ""));
         node.setAttribute?.("role", "button");
         node.setAttribute?.("tabindex", "0");
+        node.setAttribute?.("data-notification-id",
+            String(notification.id ?? ""));
         // Only the known keys are rendered: title, body, kind,
         // createdAt. A payload carrying a hidden point, a
         // balance or any other field renders none of it.

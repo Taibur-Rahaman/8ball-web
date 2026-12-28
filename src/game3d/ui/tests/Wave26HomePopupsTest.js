@@ -300,7 +300,7 @@ check("A9 Part A screen list complete",
 
 // B. Real data sync into proto home.
 lobby.setIdentity({ username: "rakib", level: 12, xp: 40,
-    xpNext: 100, uid: "u-9" });
+    xpNext: 100, uid: "a3f90c1b" });
 lobby.setCoins(1250);
 lobby.setMoneyRails({ depositsEnabled: false,
     payoutsEnabled: false, demoTopupEnabled: true });
@@ -320,7 +320,7 @@ await lobby.refreshBalance();
 check("B1 identity/coins/balance sync",
     home.refs.nameEl.textContent === "rakib" &&
     home.refs.levelEl.textContent === "Level 12" &&
-    home.refs.uidText.textContent === "UID u-9" &&
+    home.refs.uidText.textContent === "UID A3F90C1B" &&
     home.refs.coinsEl.textContent === "1,250" &&
     home.refs.usdtEl.textContent.includes("25"));
 check("B2 league/season/mail/collect sync",
@@ -578,7 +578,7 @@ lobby.drawer.close();
         onLogout: () => { loggedOut = true; }
     });
     drawer.setIdentity({ username: "rakib", level: 12,
-        uid: "u-9" });
+        uid: "a3f90c1b" });
     drawer.setNotificationUnread(2);
     drawer.show();
     check("H1 drawer proto classes + profile + badge",

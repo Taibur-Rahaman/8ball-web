@@ -149,7 +149,7 @@ console.log("\nWAVE 25 HOME\n");
     // Real data in, real figures out (updateHome contract).
     lobby.updateHome({
         profile: { username: "rakib", level: 12,
-            xp: 40, xpNext: 100, uid: "u-9" },
+            xp: 40, xpNext: 100, uid: "a3f90c1b" },
         wallet: { coins: 1250 },
         league: {
             weekEnd: "2099-01-04",
@@ -168,7 +168,7 @@ console.log("\nWAVE 25 HOME\n");
     check("B9 updateHome feeds profile/coins/league/collect",
         lobby.identityLevelEl.textContent === "LEVEL 12" &&
         lobby.xpTextEl.textContent === "40/100 XP" &&
-        lobby.uidEl.textContent === "UID u-9" &&
+        lobby.uidEl.textContent === "UID A3F90C1B" &&
         lobby.coinsButton.textContent.includes("1,250") &&
         lobby.leaguePointsEl.textContent === "77" &&
         allText(lobby.leagueRowsEl).includes("rakib (you)") &&

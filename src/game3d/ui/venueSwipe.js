@@ -634,12 +634,17 @@ export const VENUE_SWIPE_CSS = `
  .df .b.l.xl::after{content:"PLAY 1v1"}
 .px .px-layer[data-go="play-setup"]:has(.p3d-table-players:not([data-format-size="2"]))
  .df .b.l.xl::after{content:"JOIN KNOCKOUT"}
-/* Item 5: select animates in place - chip/panel ease in on
-   the refresh instead of a hard flash/reload look. */
-.px .px-layer[data-go="play-setup"] .p3d-table-mode,
-.px .px-layer[data-go="play-setup"] .p3d-table-selected{
- animation:vs-flow-in .22s ease-out}
-@keyframes vs-flow-in{from{opacity:.35;transform:translateY(4px)}}
+/* Step452G: money OFF - knockout JOIN reads SOON and is
+   disabled (paintFoot adds .vs-soon), same PLAY-JOIN area,
+   size and font as PLAY 1v1, muted by the disabled .b
+   tokens. */
+.px .px-layer[data-go="play-setup"]:has(.p3d-table-players:not([data-format-size="2"]))
+ .df .b.l.xl.vs-soon::after{
+ content:"JOIN KNOCKOUT \u00b7 SOON"}
+/* Step452G (Sir: refresh OFF first): no fade/slide-in on
+   the mode row or panel. A venue/size change paints the
+   same nodes in place; the only motion left is the
+   carousel track transition and the segment pop. */
 /* Item 7: design progress track under the venue card
    (track #283528, lime active pill, Final tokens) and
    arrows vertically centred ON that track, 8px clear of
@@ -715,9 +720,7 @@ export const VENUE_SWIPE_CSS = `
  .px .px-layer[data-go="play-setup"] .vs-dot{height:36px}
  .px .px-layer[data-go="play-setup"] .vs-arrow{bottom:-54px}}
 @media (prefers-reduced-motion:reduce){
- .px .px-layer[data-go="play-setup"] .p3d-table-players .sg button,
- .px .px-layer[data-go="play-setup"] .p3d-table-mode,
- .px .px-layer[data-go="play-setup"] .p3d-table-selected{
+ .px .px-layer[data-go="play-setup"] .p3d-table-players .sg button{
   animation:none!important;transition:none!important}}
 `;
 

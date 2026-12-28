@@ -230,6 +230,29 @@ export default class AffiliateView {
             ensureStyle(this.doc);
             this.element = this._el(
                 "div", "px p3d-section p3d-affiliate");
+            // Step452E: Escape is Back here too (dead
+            // before, unlike Settings/Replays/Admin),
+            // never while typing, only while on screen.
+            this.doc.addEventListener?.("keydown",
+                (event) => {
+                    if (!event || event.key !== "Escape" ||
+                        typeof this.onBack !==
+                            "function") return;
+                    const tag = event.target?.tagName;
+                    if (tag === "INPUT" ||
+                        tag === "TEXTAREA" ||
+                        tag === "SELECT" ||
+                        event.target?.isContentEditable) {
+                        return;
+                    }
+                    const elx = this.element;
+                    if (!elx ||
+                        (typeof elx.getClientRects ===
+                            "function" &&
+                        elx.getClientRects().length ===
+                            0)) return;
+                    this.onBack();
+                });
             this._render();
         }
 

@@ -1119,11 +1119,18 @@ export class BasePage {
     }
 
     setMoneyRails(rails) {
-        this.moneyRails = rails && typeof rails === "object"
+        const next = rails && typeof rails === "object"
             ? { depositsEnabled: rails.depositsEnabled === true,
                 payoutsEnabled: rails.payoutsEnabled === true }
             : null;
-        if (typeof this._render === "function") this._render();
+        // Step452A: same-value re-read must not rebuild
+        // the page under the player (waiting/incoming).
+        const same = JSON.stringify(next) ===
+            JSON.stringify(this.moneyRails || null);
+        this.moneyRails = next;
+        if (!same && typeof this._render === "function") {
+            this._render();
+        }
         return this._moneyLive();
     }
 
@@ -1281,13 +1288,25 @@ export class BasePage {
                 String(active.textContent || "").trim() ||
                 String(active.className || "");
             // A retained key (control temporarily disabled
-            // while acting) outranks the Back fallback it
-            // was parked on, so focus returns to the
-            // original control when it re-enables.
+            // while acting) outranks the park fallback it
+            // was left on, so focus returns to the
+            // original control when it re-enables. Step452A:
+            // the park node is tracked by identity - the
+            // old "__back"-only rule lost the key when the
+            // back chip was display:none (Incoming with
+            // DECLINE offered) and focus parked elsewhere
+            // or on <body> (real-browser probe P+L).
             if (retained && retained !== "__back" &&
-                this._pendingFocusKey === "__back") {
+                (this._pendingFocusKey === "__back" ||
+                 active === this._parkedFocusNode)) {
                 this._pendingFocusKey = retained;
             }
+            this._parkedFocusNode = null;
+        } else if (retained) {
+            // Step452A: focus fell to <body> (park target
+            // was hidden/disabled); the retained key is
+            // still owed to the re-enabling render.
+            this._pendingFocusKey = retained;
         }
         if (this.wrap) this.wrap.replaceChildren();
     }
@@ -1338,11 +1357,16 @@ export class BasePage {
         }
         const match = anyMatch && !anyMatch.disabled
             ? anyMatch : null;
+        // Step452A: never park on a display:none control
+        // (focus() on it is a no-op in a real browser).
+        const visible = (node) => !node.disabled &&
+            !(node.style && node.style.display === "none");
         const target = match ||
             candidates.find((node) =>
-                keyOf(node) === "__back" && !node.disabled) ||
-            candidates.find((node) => !node.disabled);
+                keyOf(node) === "__back" && visible(node)) ||
+            candidates.find(visible);
         if (target && typeof target.focus === "function") {
+            if (!match) this._parkedFocusNode = target;
             try { target.focus(); } catch { /* noop */ }
         }
     }

@@ -1,4 +1,6 @@
 import RankingService from "./RankingService.js";
+import { classifyUidQuery }
+    from "../../shared/identity/publicUid.js";
 import CoinsService from "./CoinsService.js";
 import {
     NOTIFICATION_KINDS,
@@ -72,7 +74,7 @@ export const UUID_PATTERN =
 // The columns RankingService.toPublicProfile reads, from the other
 // player's row (aliased `u` in every query below).
 const CARD_COLUMNS = `
-    u.id, u.username, u.avatar, u.level, u.exp, u.rating,
+    u.id, u.public_uid, u.username, u.avatar, u.level, u.exp, u.rating,
     u.wins, u.losses, u.matches_played, u.current_streak,
     u.best_streak, u.total_winnings, u.highest_stake, u.created_at
 `;
@@ -99,6 +101,7 @@ function card(row) {
 
     return {
         id: p.id,
+        publicUid: p.publicUid,
         username: p.username,
         avatar: p.avatar,
         rating: p.rating,
@@ -367,8 +370,13 @@ export default class FriendshipService {
     }
 
     /**
-     * Players whose username starts with `query`, with how each
-     * relates to the caller. Never includes the caller.
+     * Players whose username starts with `query` - or, since
+     * Step452H, the one player whose UID it is: the 8-digit
+     * capital hex UID (any case typed), or the OLD UID (full
+     * UUID / 32 hex, no hyphens) for anyone holding an old
+     * copy. An 8-hex string is also a legal username, so both
+     * sides match and the exact UID hit ranks first. With how
+     * each relates to the caller; never includes the caller.
      */
     static async search(db, userId, query) {
 
@@ -377,14 +385,22 @@ export default class FriendshipService {
         }
 
         const q = typeof query === "string" ? query.trim() : "";
+        const uidQuery = classifyUidQuery(q);
 
-        if (!SEARCH_PATTERN.test(q)) {
+        if (!uidQuery && !SEARCH_PATTERN.test(q)) {
             return fail("INVALID_QUERY");
         }
 
         // The pattern admits no % or \, but _ is a LIKE wildcard
-        // and a legal username character, so it is escaped.
-        const prefix = q.replace(/_/g, "\\_") + "%";
+        // and a legal username character, so it is escaped. A
+        // UID-only query (old UUID form) sends no username
+        // prefix at all - null never ILIKE-matches.
+        const prefix = SEARCH_PATTERN.test(q)
+            ? q.replace(/_/g, "\\_") + "%" : null;
+        const publicUid = uidQuery && uidQuery.kind === "public"
+            ? uidQuery.uid : null;
+        const legacyUuid = uidQuery && uidQuery.kind === "legacy"
+            ? uidQuery.uuid : null;
 
         const result = await db.query(
             `
@@ -396,12 +412,21 @@ export default class FriendshipService {
                        LEAST(u.id, $1::uuid)
                AND GREATEST(f.requester_id, f.addressee_id) =
                        GREATEST(u.id, $1::uuid)
-            WHERE u.username ILIKE $2
+            WHERE (u.username ILIKE $2
+                OR ($4::text IS NOT NULL
+                    AND u.public_uid = $4)
+                OR ($5::uuid IS NOT NULL AND u.id = $5::uuid))
             AND u.id <> $1
-            ORDER BY lower(u.username) ASC, u.id ASC
+            ORDER BY
+                CASE WHEN ($4::text IS NOT NULL
+                        AND u.public_uid = $4)
+                    OR ($5::uuid IS NOT NULL
+                        AND u.id = $5::uuid)
+                    THEN 0 ELSE 1 END,
+                lower(u.username) ASC, u.id ASC
             LIMIT $3
             `,
-            [userId, prefix, SEARCH_LIMIT]
+            [userId, prefix, SEARCH_LIMIT, publicUid, legacyUuid]
         );
 
         return {
@@ -434,16 +459,32 @@ export default class FriendshipService {
         }
 
         const name = typeof username === "string" ? username.trim() : "";
+        // Step452H: the ask target may be a username, the
+        // 8-digit hex UID, or the old full-UUID UID. A name
+        // that is both a username and a UID resolves to the
+        // UID owner first - that is what the search row the
+        // player tapped was showing.
+        const uidQuery = classifyUidQuery(name);
 
-        if (!USERNAME_PATTERN.test(name)) {
+        if (!uidQuery && !USERNAME_PATTERN.test(name)) {
             return fail("INVALID_USERNAME");
         }
 
         const target = await db.query(
             `SELECT ${CARD_COLUMNS} FROM users u
-             WHERE lower(u.username) = lower($1)
+             WHERE ($2::text IS NOT NULL AND u.public_uid = $2)
+                OR ($3::uuid IS NOT NULL AND u.id = $3::uuid)
+                OR lower(u.username) = lower($1)
+             ORDER BY CASE WHEN ($2::text IS NOT NULL
+                        AND u.public_uid = $2)
+                    OR ($3::uuid IS NOT NULL AND u.id = $3::uuid)
+                    THEN 0 ELSE 1 END
              LIMIT 1`,
-            [name]
+            [name,
+             uidQuery && uidQuery.kind === "public"
+                 ? uidQuery.uid : null,
+             uidQuery && uidQuery.kind === "legacy"
+                 ? uidQuery.uuid : null]
         );
 
         if (!target.rows.length) {

@@ -16,6 +16,8 @@ import { ensureOverlayStyles } from "./overlayPrimitive.js";
 import { uiTicker } from "./uiTicker.js";
 
 import { initialsFor } from "./initials.js";
+import { displayUid }
+    from "../../../shared/identity/publicUid.js";
 import { paintBadge } from "./badges.js";
 import {
     partnerBadgeLabel
@@ -4958,7 +4960,27 @@ export default class LobbyView {
             this.protoPopups.stack.length > 0);
     }
 
+    /**
+     * Step452G (Sir priority): Knockouts is the SAME
+     * Choose-a-table page as 1v1 - identical layout,
+     * cards, carousel, arrows, scrollbar and PLAY/JOIN
+     * area; the only difference is the top option row
+     * (4/8/16 players, no 2). The old TournamentLobby
+     * page is no longer a Knockouts door.
+     */
+    openKnockouts() {
+        const cur = this.currentMode().size;
+        const size = cur > 2 ? cur : 4;
+        return this.openChooseTable(
+            this.activeVenueIndex(), size);
+    }
+
     _goHome(id, payload = null) {
+        if (id === "tournament" || id === "tournaments" ||
+                id === "knockouts") {
+            this.openKnockouts();
+            return;
+        }
         if (id === "home" || id === "play") {
             // Logo, and generic PLAY from inside an option
             // (drawer/legacy nav): Home only, options closed.
@@ -5092,9 +5114,13 @@ export default class LobbyView {
                     : "0%";
             }
         }
-        if (uid !== null && uid !== undefined &&
-            String(uid).trim()) {
-            this._uid = String(uid).trim();
+        // Step452H: whatever shape arrives (stored 8-hex,
+        // old full UUID), the UID shown/copied everywhere is
+        // the 8-digit capital hex form.
+        const shownUid = displayUid(
+            typeof uid === "string" ? uid : null);
+        if (shownUid) {
+            this._uid = shownUid;
         }
         if (this.uidEl) {
             this.uidEl.textContent =

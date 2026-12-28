@@ -84,11 +84,13 @@ const STYLE_ID = "pool3d-pocketcall-style";
 /** A marker is never smaller than a comfortable fingertip. */
 const MIN_MARKER = 44;
 
-/** Nor so large that two of them meet on a small screen. */
-const MAX_MARKER = 84;
+/** Step452F (Sir phone 360px): was 84 + breathe scale 1.24
+ * at inset -7 = ~122px visual, huge and clipped at both
+ * rails. 58 keeps a 44px+ tap target and clears the hole. */
+const MAX_MARKER = 58;
 
 /** Room around the drawn hole, so the ring sits outside it. */
-const MARKER_PAD = 14;
+const MARKER_PAD = 8;
 
 const _v = new THREE.Vector3();
 
@@ -186,7 +188,7 @@ const CSS = `
 .p3d-call__pocket::before {
     content: "";
     position: absolute;
-    inset: -7px;
+    inset: -3px;
     border-radius: 50%;
     border: 2px solid rgba(198, 255, 90, 0.6);
     opacity: 0;
@@ -199,7 +201,7 @@ const CSS = `
 
 @keyframes p3d-call-breathe {
     0% { opacity: 0.9; transform: scale(0.84); }
-    100% { opacity: 0; transform: scale(1.24); }
+    100% { opacity: 0; transform: scale(1.10); }
 }
 
 /* Once one is named the others step back. They still take a tap,
@@ -1078,6 +1080,9 @@ export default class PocketCallUI {
             return false;
         }
 
+        this._overlayW = width;
+        this._overlayH = height;
+
         if (typeof camera.updateMatrixWorld === "function") {
             camera.updateMatrixWorld();
         }
@@ -1151,8 +1156,17 @@ export default class PocketCallUI {
                 MIN_MARKER,
                 2 * (Number.isFinite(p.r) ? p.r : 0) + MARKER_PAD)));
 
-            const left = Math.round(p.x - size / 2);
-            const top = Math.round(p.y - size / 2);
+            // Step452F: clamp the whole ring inside the
+            // overlay - corner pockets sit near the rail, so
+            // an unclamped ring ran off the phone edge.
+            const maxLeft = this._overlayW > size
+                ? this._overlayW - size - 2 : 2;
+            const maxTop = this._overlayH > size
+                ? this._overlayH - size - 2 : 2;
+            const left = Math.round(Math.min(maxLeft,
+                Math.max(2, p.x - size / 2)));
+            const top = Math.round(Math.min(maxTop,
+                Math.max(2, p.y - size / 2)));
 
             const last = this._boxes[i];
 

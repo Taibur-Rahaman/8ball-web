@@ -893,6 +893,11 @@ export default class ClubsView {
     _showPopup(pop) {
         pop.wrap.className = "ly ov p3d-clubs__pop";
         this._openPop = pop;
+        // Step452C: remember the opener - Escape/Cancel
+        // blurred to BODY (probe P+L), losing the place.
+        const opener = this.doc?.activeElement;
+        pop._opener = opener && opener !== this.doc.body &&
+            !pop.wrap.contains?.(opener) ? opener : null;
         if (!this._popKeysBound &&
                 typeof this.doc?.addEventListener ===
                     "function") {
@@ -940,7 +945,89 @@ export default class ClubsView {
         if (this._openPop === pop) this._openPop = null;
         const active = this.doc?.activeElement;
         if (active && pop.wrap.contains?.(active)) {
-            active.blur?.();
+            const opener = pop._opener;
+            pop._opener = null;
+            if (opener && opener.isConnected !== false &&
+                    typeof opener.focus === "function") {
+                try { opener.focus({ preventScroll: true }); }
+                catch { opener.focus(); }
+            } else {
+                active.blur?.();
+            }
+        }
+    }
+
+    // Step452C: _render() rebuilds bodyEl on every tab /
+    // search / refresh - the focused search input dropped
+    // to BODY while typing (probe P+L) and a club-chat
+    // draft vanished on refresh. Capture the focused
+    // control (input draft + selection, or button label)
+    // and restore its rebuilt equivalent.
+    _captureRenderFocus() {
+        if (this.chatInput &&
+                typeof this.chatInput.value === "string" &&
+                this.chatInput.value) {
+            this._chatDraft = this.chatInput.value;
+        }
+        const a = this.doc?.activeElement;
+        if (!a || a === this.doc.body || !this.bodyEl ||
+                !this.bodyEl.contains?.(a)) {
+            return this._pendingRenderFocus || null;
+        }
+        const tag = String(a.tagName || "").toUpperCase();
+        if (tag === "INPUT" || tag === "TEXTAREA" ||
+                tag === "SELECT") {
+            return { kind: "input",
+                label: a.getAttribute?.("aria-label") ||
+                    a.placeholder || "",
+                value: a.value || "",
+                start: a.selectionStart ?? null };
+        }
+        return { kind: "button",
+            label: a.getAttribute?.("aria-label") ||
+                (a.textContent || "").trim() };
+    }
+
+    _restoreRenderFocus(cap) {
+        if (!cap || !this.bodyEl?.querySelectorAll) return;
+        const active = this.doc?.activeElement;
+        if (active && active !== this.doc.body &&
+                this.bodyEl.contains?.(active)) {
+            this._pendingRenderFocus = null;
+            return;
+        }
+        let target = null;
+        if (cap.kind === "input") {
+            target = [...this.bodyEl.querySelectorAll(
+                "input,textarea,select")].find((n) =>
+                (n.getAttribute?.("aria-label") ||
+                    n.placeholder || "") === cap.label) || null;
+            if (target && cap.value &&
+                    !target.value) {
+                target.value = cap.value;
+            }
+        } else if (cap.label) {
+            target = [...this.bodyEl.querySelectorAll(
+                "button")].find((n) => !n.disabled &&
+                (n.getAttribute?.("aria-label") ||
+                    (n.textContent || "").trim()) ===
+                    cap.label) || null;
+        }
+        if (target && typeof target.focus === "function") {
+            this._pendingRenderFocus = null;
+            try { target.focus({ preventScroll: true }); }
+            catch { target.focus(); }
+            if (cap.kind === "input" &&
+                    Number.isInteger(cap.start) &&
+                    typeof target.setSelectionRange ===
+                        "function") {
+                try {
+                    target.setSelectionRange(
+                        cap.start, cap.start);
+                } catch { /* noop */ }
+            }
+        } else {
+            this._pendingRenderFocus = cap;
         }
     }
 
@@ -1627,6 +1714,7 @@ export default class ClubsView {
             return;
         }
         this.chatInput.value = "";
+        this._chatDraft = "";
         await this._refreshChat();
         this._render();
     }
@@ -1848,6 +1936,7 @@ export default class ClubsView {
             return;
         }
         const el = (t, c, x) => this._el(t, c, x);
+        const cap = this._captureRenderFocus();
         this._paintTabs();
         this.bodyEl.replaceChildren();
 
@@ -1855,6 +1944,7 @@ export default class ClubsView {
             this.bodyEl.appendChild(el("div",
                 "t m p3d-clubs__line p3d-clubs__dim",
                 "Loading clubs\u2026"));
+            this._pendingRenderFocus = cap;
             return;
         }
 
@@ -1880,6 +1970,7 @@ export default class ClubsView {
                 this._retryFocus = false;
                 this.retryButton.focus?.();
             }
+            this._restoreRenderFocus(cap);
             return;
         }
 
@@ -1897,6 +1988,7 @@ export default class ClubsView {
         else if (this.tab === "leaderboard") {
             this._renderLeaderboardTab(el);
         } else this._renderFindTab(el);
+        this._restoreRenderFocus(cap);
     }
 
     /**
@@ -2273,6 +2365,13 @@ export default class ClubsView {
         this.chatInput.placeholder = "Message your club… (max 200 characters)";
         this.chatInput.setAttribute?.("aria-label", "Message club chat");
         this.chatInput.setAttribute?.("maxlength", "200");
+        // Step452C: draft survives a refresh rebuild.
+        if (this._chatDraft) {
+            this.chatInput.value = this._chatDraft;
+        }
+        this.chatInput.addEventListener?.("input", () => {
+            this._chatDraft = this.chatInput.value || "";
+        });
         this.chatInput.addEventListener("keydown", (event) => {
             if (event && event.key === "Enter") {
                 this._sendChat();

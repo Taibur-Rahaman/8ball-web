@@ -333,7 +333,8 @@ section("B8 profile");
             async getMyProfile() {
                 return { ok: true,
                     profile: {
-                        id: "me-1", username: "PlayerOne",
+                        id: "me-1", publicUid: "A3F90C1B",
+                        username: "PlayerOne",
                         rating: 1372, level: 3, xp: 350,
                         matchesPlayed: 25, wins: 18, losses: 7,
                         winRate: 72, currentStreak: 3,
@@ -359,7 +360,7 @@ section("B8 profile");
     const text = allText(view.element);
     check("two columns, identity card, UID copy, featured badges",
         has(view.element, "two") && text.includes("PlayerOne") &&
-        text.includes("UID: me-1") && text.includes("Copy") &&
+        text.includes("UID: A3F90C1B") && text.includes("Copy") &&
         text.includes("Featured badges"));
     check("stats grid + match history rows",
         has(view.element, "st") && text.includes("Win rate") &&

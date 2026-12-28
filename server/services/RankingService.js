@@ -4,6 +4,8 @@ import RankManager from "../../src/ranking/RankManager.js";
 import { recordMatchResults } from "./SkillPointService.js";
 import { starUsername } from "../../shared/identity/starUsername.js";
 import { maskUsername } from "../../shared/identity/maskUsername.js";
+import { displayUid }
+    from "../../shared/identity/publicUid.js";
 import {
     PARTNER_BADGE_LABEL
 } from "../../shared/identity/partnerBadge.js";
@@ -62,6 +64,7 @@ import { yourGameStats } from "./YourGameStatsService.js";
 /** Columns safe to return for ANY player. */
 const PUBLIC_COLUMNS = `
     id,
+    public_uid,
     username,
     avatar,
     level,
@@ -1217,6 +1220,11 @@ export default class RankingService {
 
         return {
             id: row.id,
+            // Step452H: the player-facing UID - 8 hex digits,
+            // ALL CAPITAL (migration 084). Stored value wins;
+            // displayUid derives the seed form for rows read
+            // without the column. id stays internal.
+            publicUid: displayUid(row.public_uid, row.id),
             username: row.username,
             avatar: row.avatar || null,
 

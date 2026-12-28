@@ -33,6 +33,8 @@ import {
 import { glossyIconEl, SETTINGS_GEAR_SVG }
     from "./glossyIcons.js";
 import { paintAvatar, isAvatar } from "./avatars.js";
+import { displayUid }
+    from "../../../shared/identity/publicUid.js";
 
 export const POOLHOME_ACTIONS = Object.freeze({
     "home": Object.freeze({ kind: "home", id: "play" }),
@@ -2219,8 +2221,10 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
                 Number.isInteger(idn.level) && idn.level > 0
                     ? `Level ${idn.level}` : "Level —";
             // profile tab face is the design avatar slot image
+            // Compat node stays hidden (UID does not move to
+            // Home); text still carries the 8-hex form.
             refs.uidText.textContent =
-                `UID ${idn.uid || "—"}`;
+                `UID ${displayUid(idn.uid) || "—"}`;
         }
         if ("balanceText" in state) {
             const t = state.balanceText || "—";

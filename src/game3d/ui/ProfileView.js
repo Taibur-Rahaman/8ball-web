@@ -14,6 +14,8 @@ import { settingsGearEl } from "./glossyIcons.js";
 import {
     partnerBadgeLabel
 } from "../../../shared/identity/partnerBadge.js";
+import { displayUid }
+    from "../../../shared/identity/publicUid.js";
 import {
     setVar, protoPage, protoSec, protoTag, protoEmpty,
     svgIcon, protoIcon
@@ -1044,6 +1046,70 @@ export default class ProfileView {
 
     }
 
+    // Step452C: _render/_renderLoading rebuild bodyEl -
+    // a focused tile/EDIT/avatar control fell to BODY on
+    // refresh and on avatar toggle/choose (probe P+L),
+    // and the page scroll clamped. Capture the focused
+    // control's label + scroll, restore the rebuilt
+    // equivalent (CHANGE AVATAR <-> DONE swap included).
+    _captureBodyFocus() {
+        if (this.bodyEl &&
+                Number.isFinite(this.bodyEl.scrollTop) &&
+                this.bodyEl.scrollTop > 0) {
+            this._pendingScrollTop = this.bodyEl.scrollTop;
+        }
+        const a = this.doc?.activeElement;
+        if (!a || a === this.doc.body || !this.bodyEl ||
+                !this.bodyEl.contains?.(a)) {
+            return this._pendingFocusKey || null;
+        }
+        return a.getAttribute?.("aria-label") ||
+            (a.textContent || "").replace(/\s+/g, " ")
+                .trim() || this._pendingFocusKey || null;
+    }
+
+    _restoreBodyFocus(key) {
+        if (this.bodyEl &&
+                Number.isFinite(this._pendingScrollTop) &&
+                this._pendingScrollTop > 0 &&
+                this.bodyEl.scrollTop !==
+                    this._pendingScrollTop) {
+            this.bodyEl.scrollTop =
+                this._pendingScrollTop;
+        }
+        if (!key || !this.bodyEl?.querySelectorAll) return;
+        const active = this.doc?.activeElement;
+        if (active && active !== this.doc.body &&
+                this.bodyEl.contains?.(active)) {
+            this._pendingFocusKey = null;
+            return;
+        }
+        const swapped = key === "CHANGE AVATAR" ? "DONE"
+            : key === "DONE" ? "CHANGE AVATAR" : null;
+        const keyOf = (n) =>
+            n.getAttribute?.("aria-label") ||
+            (n.textContent || "").replace(/\s+/g, " ")
+                .trim();
+        const target = [...this.bodyEl.querySelectorAll(
+            "button")].find((n) => !n.disabled &&
+            (keyOf(n) === key ||
+                (swapped && keyOf(n) === swapped))) || null;
+        if (target && typeof target.focus === "function") {
+            this._pendingFocusKey = null;
+            try { target.focus({ preventScroll: true }); }
+            catch { target.focus(); }
+            if (this.bodyEl &&
+                    Number.isFinite(
+                        this._pendingScrollTop) &&
+                    this._pendingScrollTop > 0) {
+                this.bodyEl.scrollTop =
+                    this._pendingScrollTop;
+            }
+        } else {
+            this._pendingFocusKey = key;
+        }
+    }
+
     _clearBody() {
 
         if (!this.bodyEl) {
@@ -1179,6 +1245,8 @@ export default class ProfileView {
 
     _renderLoading() {
 
+        this._pendingFocusKey =
+            this._captureBodyFocus();
         this._clearBody();
 
         const el = (t, c, x) => this._el(t, c, x);
@@ -1216,6 +1284,8 @@ export default class ProfileView {
 
         this.bodyEl.appendChild(box);
         this._appendFoot();
+        this._restoreBodyFocus(
+            this._captureBodyFocus());
 
         if (this._retryFocus) {
             this._retryFocus = false;
@@ -1235,6 +1305,7 @@ export default class ProfileView {
      */
     _render() {
 
+        const focusKey = this._captureBodyFocus();
         this._clearBody();
 
         const p = this.profile || {};
@@ -1302,6 +1373,7 @@ export default class ProfileView {
             this.bodyEl.appendChild(this.rewardsView.element);
         }
         this._appendFoot();
+        this._restoreBodyFocus(focusKey);
 
     }
 
@@ -1416,8 +1488,11 @@ export default class ProfileView {
         // The player's own UID, visible (owner order 2026-12-11),
         // with the prototype's copy affordance.
         this.uidEl = null;
-        if (typeof p.id === "string" && p.id.trim()) {
-            const uid = p.id.trim();
+        // Step452H: 8-digit capital hex UID, same place as
+        // before; stored publicUid wins, old id derives.
+        const shownUid = displayUid(p.publicUid, p.id);
+        if (shownUid) {
+            const uid = shownUid;
             this.uidEl = el(
                 "button", "r t sm m uidb p3d-profile__uid");
             this.uidEl.type = "button";
@@ -1441,6 +1516,10 @@ export default class ProfileView {
                 } catch {
                     copyLabel.textContent = "Copy failed";
                 }
+                // Tap feedback settles back to Copy.
+                setTimeout(() => {
+                    copyLabel.textContent = "Copy";
+                }, 1600);
             });
             info.appendChild(this.uidEl);
         }

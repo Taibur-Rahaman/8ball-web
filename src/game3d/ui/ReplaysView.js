@@ -801,6 +801,10 @@ export default class ReplaysView {
     }
 
     _goBack() {
+        // Step452E: the 2D clip timer kept re-rendering
+        // the hidden page every frame until clip end;
+        // leaving pauses it (play resumes on return).
+        this._stopClip();
         this.stop3D();
         if (typeof this.onBack === "function") {
             this.onBack();

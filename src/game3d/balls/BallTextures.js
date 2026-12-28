@@ -55,8 +55,12 @@ export const CUE_DOT_ANGLE = 0.44;
 // and pure white blows out under the overhead lamp.
 const BASE_WHITE = "#f4f1e4";
 
-const WIDTH = 2048;
-const HEIGHT = 1024;
+// Step452F: was 2048x1024 x16 textures (~128 MB GPU with
+// mips, slow upload on Sir's phone). A ball is ~30px on a
+// phone, ~80px on PC; 1024x512 still gives >6 texels per
+// screen pixel on the visible hemisphere - no visible blur.
+const WIDTH = 1024;
+const HEIGHT = 512;
 
 // Stripe band in texture v. v is polar angle / PI, so the band
 // edge sits at y = cos(v * PI) on the ball: v 0.30..0.70 puts
@@ -231,7 +235,7 @@ export function getBallTexture(number, striped) {
     );
 
     texture.colorSpace = THREE.SRGBColorSpace;
-    texture.anisotropy = 16;
+    texture.anisotropy = 8;
 
     // No wrapping needed - the sphere consumes the full 0..1 UV
     // range exactly once.

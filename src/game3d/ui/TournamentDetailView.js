@@ -852,15 +852,24 @@ export default class TournamentDetailView {
 
     // Step426A: demo balance until BOTH rails open.
     setMoneyRails(rails) {
-        this.moneyRails = rails && typeof rails === "object"
+        const next = rails && typeof rails === "object"
             ? { depositsEnabled: rails.depositsEnabled === true,
                 payoutsEnabled: rails.payoutsEnabled === true }
             : null;
+        // Step452A: a same-value rails re-read rebuilt the
+        // whole bracket (PLAY node+focus lost, scroll
+        // jumped, probe P+L). Lobby already guards this.
+        const same = JSON.stringify(next) ===
+            JSON.stringify(this.moneyRails || null);
+        this.moneyRails = next;
         this._paintBalance();
+        if (same) return;
         // Step435D: rails word also gates the JOIN button;
         // repaint so a late rails read cannot leave a
         // bright paid JOIN on screen.
-        if (this.tournament && this.element) this._render();
+        if (this.tournament && this.element) {
+            this._renderPreserving();
+        }
     }
 
     /**
@@ -1207,7 +1216,7 @@ export default class TournamentDetailView {
         if (!(hadData && signature !== null &&
                 signature === this._detailSignature)) {
             this._detailSignature = signature;
-            this._render();
+            this._renderPreserving();
         }
 
         return result;
@@ -1451,6 +1460,46 @@ export default class TournamentDetailView {
 
         return player ? player.seed : null;
 
+    }
+
+    /** Step452A: changed-data render keeping scroll and
+     * focus on the same-label successor (socket refresh /
+     * rails change rebuilt PLAY/LEAVE under the player). */
+    _renderPreserving() {
+        const scroller = this.element &&
+            typeof this.element.querySelector === "function"
+            ? this.element.querySelector(".pbd") : null;
+        const top = scroller ? scroller.scrollTop : null;
+        const active = this.doc && this.doc.activeElement;
+        const label = active && this.element &&
+            typeof this.element.contains === "function" &&
+            this.element.contains(active)
+            ? (active.getAttribute?.("aria-label") ||
+                (active.textContent || "").trim()) : null;
+        const want = label || this._pendingFocusLabel || null;
+        this._render();
+        if (scroller && top !== null) scroller.scrollTop = top;
+        if (want && this.doc && this.element &&
+                !(typeof this.element.contains === "function" &&
+                    this.element.contains(
+                        this.doc.activeElement)) &&
+                typeof this.element.querySelectorAll ===
+                    "function") {
+            const next = [...this.element.querySelectorAll(
+                "button,a,input,select")]
+                .find((b) => !b.disabled &&
+                    (b.getAttribute?.("aria-label") ||
+                        (b.textContent || "").trim()) === want);
+            if (next) {
+                this._pendingFocusLabel = null;
+                try { next.focus({ preventScroll: true }); }
+                catch { next.focus(); }
+            } else {
+                this._pendingFocusLabel = want;
+            }
+        } else if (label) {
+            this._pendingFocusLabel = null;
+        }
     }
 
     _render() {

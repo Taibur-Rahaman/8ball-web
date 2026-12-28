@@ -4,6 +4,8 @@ import RankManager from "../../ranking/RankManager.js";
 import { ensureOverlayStyles } from "./overlayPrimitive.js";
 
 import { initialsFor } from "./initials.js";
+import { displayUid }
+    from "../../../shared/identity/publicUid.js";
 import { paintAvatar } from "./avatars.js";
 import { formatUsdt } from "../../shared/money.js";
 import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
@@ -798,9 +800,9 @@ export default class FriendsView {
         this.input.type = "search";
         this.input.placeholder = "Name or UID";
         this.input.setAttribute?.("aria-label",
-            "Find a player by username");
+            "Find a player by username or UID");
         this.input.setAttribute?.("autocomplete", "off");
-        this.input.setAttribute?.("maxlength", "30");
+        this.input.setAttribute?.("maxlength", "36");
         this.input.addEventListener("keydown", (event) => {
             if (event && event.key === "Enter") {
                 this.search(this.input.value);
@@ -1036,6 +1038,17 @@ export default class FriendsView {
             return null;
         }
 
+        // Step452C: busy+refresh rebuilds dropped the
+        // focused ACCEPT/DECLINE/ADD to BODY (probe P+L).
+        // Remember its label; _renderBody/_renderResults
+        // hand focus to the rebuilt equivalent, or to the
+        // status line when the row is gone for good.
+        const a0 = this.doc?.activeElement;
+        this._writeFocusKey = a0 && a0 !== this.doc.body &&
+                this.element?.contains?.(a0)
+            ? a0.getAttribute?.("aria-label") ||
+                (a0.textContent || "").trim() || null
+            : null;
         this.busy = true;
         this._renderBody();
         this._renderResults();
@@ -1066,6 +1079,7 @@ export default class FriendsView {
         }
 
         this._renderResults();
+        this._restoreWriteFocus();
 
         if (result && result.ok && typeof this.onChange === "function") {
             this.onChange();
@@ -1158,7 +1172,13 @@ export default class FriendsView {
                 ? " p3d-friends__sub--live"
                 : online ? " p3d-friends__sub--on" : ""),
             sub || `LV ${player.level ?? 1} · ${tier.name} · ` +
-                `${Number(player.rating || 0).toLocaleString("en-US")}`));
+                `${Number(player.rating || 0).toLocaleString("en-US")}` +
+                // Step452H: UID on the row confirms a UID
+                // search hit before ADD is tapped.
+                (displayUid(player.publicUid, player.id)
+                    ? ` · UID ${displayUid(
+                        player.publicUid, player.id)}`
+                    : "")));
 
         const acts = el("span", "r wr p3d-friends__actions");
 
@@ -1184,6 +1204,44 @@ export default class FriendsView {
 
         return head;
 
+    }
+
+    _restoreWriteFocus() {
+        const key = this._writeFocusKey;
+        if (!key) return;
+        this._writeFocusKey = null;
+        const active = this.doc?.activeElement;
+        if (active && active !== this.doc.body &&
+                !active.disabled &&
+                active.isConnected !== false) return;
+        const keyOf = (n) =>
+            n.getAttribute?.("aria-label") ||
+            (n.textContent || "").trim();
+        const scopes = [this.paneEls?.requests,
+            this.resultsEl, this.paneEls?.friends]
+            .filter((s) => s?.querySelectorAll);
+        let target = null;
+        for (const scope of scopes) {
+            target = [...scope.querySelectorAll("button")]
+                .find((n) => !n.disabled &&
+                    keyOf(n) === key) || null;
+            if (target) break;
+        }
+        if (!target && this.statusEl &&
+                (this.statusEl.textContent || "").trim()) {
+            target = this.statusEl;
+            target.setAttribute?.("tabindex", "-1");
+        }
+        if (!target && this.input &&
+                (!this.input.getClientRects ||
+                    this.input.getClientRects().length)) {
+            // ADD became SENT/disabled: back to search.
+            target = this.input;
+        }
+        if (target && typeof target.focus === "function") {
+            try { target.focus({ preventScroll: true }); }
+            catch { target.focus(); }
+        }
     }
 
     _renderResults() {

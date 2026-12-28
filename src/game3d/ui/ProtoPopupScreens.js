@@ -33,6 +33,8 @@ import {
     rewardCollectState
 } from "./HomeView.js";
 import { formatUsdt } from "../../shared/money.js";
+import { displayUid }
+    from "../../../shared/identity/publicUid.js";
 import {
     modePrizeUnits, platformFeePercentText
 } from "../../match/StakeConfig.js";
@@ -255,7 +257,7 @@ export const protoPopupScreens = {
                     ], { style: { "--g": ".7em" } }),
                     this.el("button", "r t sm m uidb", [
                         this.el("span", null,
-                            `UID ${idn.uid || prof.id || "—"}`),
+                            `UID ${displayUid(idn.uid, prof.publicUid, prof.id) || "—"}`),
                         protoGlyph(doc, "copy", 13),
                         this.el("span", "lm", "Copy")
                     ], {
@@ -1026,8 +1028,7 @@ export const protoPopupScreens = {
         // top; the Final Choose-a-table card below it.
         // Step420B issue 5: no step labels, no extra notes -
         // the segment row, then ONE small subheading below.
-        const playersStep = this.el("div", "c p3d-table-players", [
-            protoSeg(doc,
+        const playersSeg = protoSeg(doc,
                 [[2, "2X"], [4, "4X"], [8, "8X"], [16, "16X"]],
                 size,
                 (v) => {
@@ -1046,8 +1047,10 @@ export const protoPopupScreens = {
                     } else {
                         this.refresh();
                     }
-                }),
-        ], { style: { "--g": ".5em" },
+                });
+        entry.local.segEl = playersSeg;
+        const playersStep = this.el("div", "c p3d-table-players",
+            [playersSeg], { style: { "--g": ".5em" },
             attrs: { "data-format-size": String(size) } });
         const VENUE_SLOT = {
             london: "venue-london-downtown",
@@ -1127,7 +1130,33 @@ export const protoPopupScreens = {
             };
             walkArt(entry.local.trackEl);
         };
-        const goTo = (index, focus = null, dir = 0) => {
+        // Step452G (Sir priority): a slide/venue change
+        // NEVER refreshes the page. The track transitions,
+        // then paintVenue repaints the SAME card/dot/panel/
+        // foot nodes in place - same data flow, focus and
+        // scroll untouched (was: refresh() rebuilt the
+        // whole layer after every slide, and instantly for
+        // dot jumps, so each venue change flashed).
+        const finishSlide = () => {
+            clearTimeout(entry.local.slideTimer);
+            entry.local.animating = false;
+            const track = entry.local.trackEl;
+            if (entry.local.paintVenue) {
+                entry.local.paintVenue(entry.local.venue);
+            }
+            if (track && track.style) {
+                // Snap back to rest without a second
+                // transition: the painted trio is already
+                // centred, so this is invisible.
+                track.style.transition = "none";
+                track.style.transform = "";
+                void track.offsetWidth;
+                track.style.transition = "";
+            }
+        };
+        entry.local.finishSlide = finishSlide;
+        const goTo = (index, focus = null, dir = 0,
+                fromDrag = false) => {
             if (!multi) return;
             hydrateFarArt();
             const target = wrapVenueIndex(index, count);
@@ -1136,16 +1165,13 @@ export const protoPopupScreens = {
             if (target === current) return;
             entry.local.hintDone = true;
             markVenueHintSeen(storage);
-            // Only an adjacent venue can slide (its card is
-            // the rendered peek); a dot/Home/End jump
-            // refreshes straight there. dir only breaks the
-            // two-venue tie where both neighbours are one.
             const adjNext = target ===
                 wrapVenueIndex(current + 1, count);
             const adjPrev = target ===
                 wrapVenueIndex(current - 1, count);
             const slide = adjNext && adjPrev ? (dir || 1)
-                : adjNext ? 1 : adjPrev ? -1 : 0;
+                : adjNext ? 1 : adjPrev ? -1
+                : (dir || Math.sign(target - current) || 1);
             entry.local.venue = target;
             // Step420A (issue 2): one shared selected venue -
             // a swipe/dot/arrow pick is the lobby selection
@@ -1154,42 +1180,62 @@ export const protoPopupScreens = {
             // Step427A: swipe/dot/arrow refetches counts, so
             // the venue landed on is not a poll cycle stale.
             this.ctx.refreshActivity?.();
-            entry.local.pendingFocus = focus;
             const track = entry.local.trackEl;
-            if (slide && !reduced && track && track.style) {
-                // Slide the rendered trio so the peek card
-                // centres, then refresh renders the new trio
-                // (entry stats, dots, foot) at rest.
-                track.className = String(track.className || "")
-                    .replace(/\bvs-nudge\b/, "").trim();
+            if (!entry.local.paintVenue) {
+                this.refresh();
+                return;
+            }
+            if (reduced || !track || !track.style) {
+                entry.local.paintVenue(target);
+                return;
+            }
+            track.className = String(track.className || "")
+                .replace(/\bvs-nudge\b/, "").trim();
+            entry.local.animating = true;
+            if (fromDrag) {
+                // Finger already moved the track: keep
+                // sliding the peek to centre, then paint.
                 track.style.transform = slide > 0
                     ? "translateX(calc(-202% - 2.4em))"
                     : "translateX(calc(-58% - .8em))";
-                entry.local.animating = true;
+                entry.local.slideTimer = setTimeout(() => {
+                    if (this.top() === entry) finishSlide();
+                    else entry.local.animating = false;
+                }, 300);
+            } else {
+                // FLIP: paint the target trio/panel/dots in
+                // place NOW (data never lags the tap), start
+                // the track one card back (old venue centred
+                // in its new slot) and transition to rest.
+                entry.local.paintVenue(target);
+                track.style.transition = "none";
+                track.style.transform = slide > 0
+                    ? "translateX(calc(-58% - .8em))"
+                    : "translateX(calc(-202% - 2.4em))";
+                void track.offsetWidth;
+                track.style.transition = "";
+                track.style.transform = "";
                 entry.local.slideTimer = setTimeout(() => {
                     entry.local.animating = false;
-                    if (this.top() === entry) this.refresh();
                 }, 300);
-                if (entry.local.slideTimer &&
-                    typeof entry.local.slideTimer.unref ===
-                        "function") {
-                    entry.local.slideTimer.unref();
-                }
-            } else {
-                this.refresh();
+            }
+            if (entry.local.slideTimer &&
+                typeof entry.local.slideTimer.unref ===
+                    "function") {
+                entry.local.slideTimer.unref();
             }
         };
-        const stepBy = (delta, focus = null) => {
+        const stepBy = (delta, focus = null,
+                fromDrag = false) => {
             if (!multi || !delta) return;
             if (entry.local.animating) {
                 // Rapid input mid-slide: land the current
-                // venue first, then step from the fresh trio.
-                clearTimeout(entry.local.slideTimer);
-                entry.local.animating = false;
-                if (this.top() === entry) this.refresh();
+                // venue in place first (same nodes), then
+                // step from the repainted trio.
+                finishSlide();
             }
             goTo(wrapVenueIndex(entry.local.venue, count) +
-                delta, focus, Math.sign(delta));
+                delta, focus, Math.sign(delta), fromDrag);
         };
         const venueCard = (v, index, kind) => {
             const slot = VENUE_SLOT[v?.id];
@@ -1214,31 +1260,40 @@ export const protoPopupScreens = {
             }
             const name = (v?.short || v?.name || "—")
                 .toUpperCase();
+            // Step452G: slot refs so paintVenue can repaint
+            // this same node for the next venue in place.
+            const refs = entry.local.cardSlots =
+                entry.local.cardSlots || {};
+            const slotRefs = refs[kind] = { art };
+            const subText = (vv) => [vv?.room ||
+                    (vv?.id === "london" ? "Downtown"
+                        : String(vv?.name || "")
+                            .replace(new RegExp(
+                                `^${vv?.short || ""} `, "i"), "")
+                            .toLowerCase()
+                            .replace(/\b\w/g,
+                                (c) => c.toUpperCase())),
+                    vv?.subtitle || vv?.name]
+                    .filter(Boolean).join(" \u00b7 ");
+            slotRefs.subText = subText;
             const info = this.el("div", "vs-info", [
-                this.el("span", "vs-name", name),
-                kind === "current" && (v?.subtitle || v?.name)
-                    ? this.el("span", "vs-sub",
-                        // Step426A (issue 5): design
-                        // subheading is room + tagline.
-                        [v.room || (v.id === "london"
-                                ? "Downtown"
-                                : String(v.name || "")
-                                    .replace(new RegExp(
-                                        `^${v.short || ""} `,
-                                        "i"), "")
-                                    .toLowerCase()
-                                    .replace(/\b\w/g,
-                                        (c) => c.toUpperCase())),
-                            v.subtitle || v.name]
-                            .filter(Boolean).join(" \u00b7 "))
+                slotRefs.nameEl = this.el(
+                    "span", "vs-name", name),
+                kind === "current"
+                    // Step426A (issue 5): design subheading
+                    // is room + tagline. Always rendered on
+                    // the current slot so paintVenue can
+                    // update its text in place.
+                    ? slotRefs.subEl = this.el(
+                        "span", "vs-sub", subText(v))
                     : null,
                 this.el("span", "vs-meta", [
-                    kind === "current"
-                        ? this.el("span", null,
-                            `Table ${index + 1} of ${count}`)
-                        : this.el("span", null,
-                            `Table ${index + 1}`),
-                    this.el("span", "vs-entry",
+                    slotRefs.metaEl = this.el("span", null,
+                        kind === "current"
+                            ? `Table ${index + 1} of ${count}`
+                            : `Table ${index + 1}`),
+                    slotRefs.entryEl = this.el(
+                        "span", "vs-entry",
                         `Entry ${entryLabel(v)}`)
                 ])
             ]);
@@ -1252,7 +1307,8 @@ export const protoPopupScreens = {
             const dataset = { venueIndex: index,
                 venueKind: kind };
             if (kind === "prev" || kind === "next") {
-                return this.el("button", cls, [art, info], {
+                return slotRefs.card = this.el(
+                    "button", cls, [art, info], {
                     type: "button", dataset,
                     ariaLabel:
                         `${kind === "prev" ? "Previous"
@@ -1270,12 +1326,14 @@ export const protoPopupScreens = {
             if (kind.startsWith("far")) {
                 // Offscreen slide filler only: never
                 // announced, never clickable.
-                return this.el("div", cls, [art, info], {
+                return slotRefs.card = this.el(
+                    "div", cls, [art, info], {
                     dataset,
                     attrs: { "aria-hidden": "true" }
                 });
             }
-            return this.el("div", cls, [art, info], {
+            return slotRefs.card = this.el(
+                "div", cls, [art, info], {
                 dataset,
                 attrs: {
                     role: "group",
@@ -1408,7 +1466,7 @@ export const protoPopupScreens = {
                         Date.now() + 350;
                 }
                 const step = venueDragStep(dx);
-                if (step) stepBy(step, "viewport");
+                if (step) stepBy(step, "viewport", true);
                 else track.style.transform = "";
             };
             viewport.addEventListener("pointerup", endDrag);
@@ -1488,7 +1546,7 @@ export const protoPopupScreens = {
         const carousel = this.el("div", "vs-wrap", [
             viewport,
             dots,
-            this.el("div", "vs-sr",
+            entry.local.srEl = this.el("div", "vs-sr",
                 `Venue ${selected + 1} of ${count || 16}: ` +
                 `${(venue.short || venue.name || "—")
                     .toUpperCase()}, entry ` +
@@ -1553,7 +1611,8 @@ export const protoPopupScreens = {
                     this.el("span", "c", [
                         this.el("span", "lb",
                             state.demo ? "Entry \u00b7 demo" : "Entry"),
-                        this.el("span", "h",
+                        entry.local.entryEl = this.el(
+                            "span", "h",
                             money(venue.entryUnits),
                             { style: { "--z": "2.4em" } })
                     ], { style: { "--g": ".2em" } }),
@@ -1585,11 +1644,13 @@ export const protoPopupScreens = {
             this.el("div", "t sm m p3d-table-cue-note",
                 "\u2713 Every cue plays the same. " +
                 "Cues only change the look."),
-            short
-                ? this.el("div", "note",
-                    `Your balance is ${money(short)} ` +
-                    "short for this table.")
-                : null,
+            // Step452G: always mounted (hidden when not
+            // short) so a slide can paint it in place
+            // instead of rebuilding the body.
+            entry.local.noteEl = this.el("div", "note",
+                short ? `Your balance is ${money(short)} ` +
+                    "short for this table." : "",
+                { style: { display: short ? "" : "none" } }),
             state.playAgain
                 ? this.btn(
                     `Play again: ${state.playAgain.table}`,
@@ -1599,40 +1660,83 @@ export const protoPopupScreens = {
                     }, "q w")
                 : null
         ], { style: { "--g": "1em" } });
-        const foot = short
-            ? this.btn(
-                state.depositReady || state.demo
-                    ? `Add ${money(short)}`
-                    : "Locked · deposit soon",
-                () => this.open("wallet-pop"), "y w")
-            : this.btn(
-                size > 2 ? "Join knockout" : "Play",
-                () => {
-                    const started = this.ctx.playVenue &&
-                        this.ctx.playVenue(
-                            entry.local.venue ?? selected, size);
-                    if (started !== false) this.closeAll();
-                }, "l w xl");
+        // Step452G: ONE foot button node for PLAY / JOIN /
+        // Add-funds, painted in place on venue/size change
+        // (same PLAY-JOIN area in both flows). Money OFF:
+        // knockout JOIN is SOON + disabled while deposits
+        // are not ready, exactly like the old Knockouts
+        // page; 1v1 PLAY keeps its demo/live behaviour.
+        const foot = this.btn(
+            size > 2 ? "Join knockout" : "Play",
+            () => {
+                if (entry.local.footAction === "wallet") {
+                    this.open("wallet-pop");
+                    return;
+                }
+                if (entry.local.footAction === "soon") return;
+                const started = this.ctx.playVenue &&
+                    this.ctx.playVenue(
+                        entry.local.venue ?? selected,
+                        entry.local.size || size);
+                if (started !== false) this.closeAll();
+            }, "l w xl");
         entry.local.footBtn = foot;
         entry.local.playersStepEl = playersStep;
-        entry.local.paintMode = (newSize) => {
-            playersStep.setAttribute?.(
-                "data-format-size", String(newSize));
-            if (playersStep.dataset) {
-                playersStep.dataset.formatSize =
-                    String(newSize);
+        const currentVenue = () => {
+            const fresh = this.state().venues || [];
+            const idx = entry.local.venue ?? selected;
+            return fresh[idx] || venues[idx] || venue;
+        };
+        const paintFoot = () => {
+            const st = this.state();
+            const v = currentVenue();
+            const sz = entry.local.size || size;
+            const sh = this._shortfall(v.entryUnits || 0);
+            const note = entry.local.noteEl;
+            if (note) {
+                note.textContent = sh
+                    ? `Your balance is ${money(sh)} ` +
+                        "short for this table." : "";
+                if (note.style) {
+                    note.style.display = sh ? "" : "none";
+                }
             }
-            if (entry.local.modeTagEl) {
-                entry.local.modeTagEl.textContent =
-                    newSize > 2 ? "Knockout" : "1v1";
+            if (sh) {
+                entry.local.footAction = "wallet";
+                foot.className = "b y w xl";
+                foot.disabled = false;
+                foot.removeAttribute?.("aria-disabled");
+                foot.textContent = st.depositReady || st.demo
+                    ? `Add ${money(sh)}`
+                    : "Locked \u00b7 deposit soon";
+            } else if (sz > 2 && !st.depositReady) {
+                entry.local.footAction = "soon";
+                foot.className = "b l w xl vs-soon";
+                foot.disabled = true;
+                foot.setAttribute?.("aria-disabled", "true");
+                foot.textContent = "Join knockout \u00b7 soon";
+            } else {
+                entry.local.footAction = "play";
+                foot.className = "b l w xl";
+                foot.disabled = false;
+                foot.removeAttribute?.("aria-disabled");
+                foot.textContent = sz > 2
+                    ? "Join knockout" : "Play";
+            }
+        };
+        entry.local.paintFoot = paintFoot;
+        const paintPanel = () => {
+            const v = currentVenue();
+            const sz = entry.local.size || size;
+            if (entry.local.entryEl) {
+                entry.local.entryEl.textContent =
+                    money(v.entryUnits);
             }
             if (entry.local.prizeEl) {
-                entry.local.prizeEl.textContent =
-                    moneyPrize(modePrizeUnits(
-                        venue.entryUnits || 0, newSize));
+                entry.local.prizeEl.textContent = moneyPrize(
+                    modePrizeUnits(v.entryUnits || 0, sz));
             }
-            const act = venue.activity &&
-                venue.activity[newSize];
+            const act = v.activity && v.activity[sz];
             const els = entry.local.countEls;
             if (els) {
                 if (els.playing) els.playing.textContent =
@@ -1642,13 +1746,131 @@ export const protoPopupScreens = {
                     act && Number.isFinite(act.waiting)
                         ? String(act.waiting) : "\u2014";
             }
-            if (!short && foot &&
-                    typeof foot === "object" &&
-                    "textContent" in foot) {
-                foot.textContent = newSize > 2
-                    ? "Join knockout" : "Play";
-            }
+            paintFoot();
         };
+        entry.local.paintMode = (newSize) => {
+            entry.local.size = newSize;
+            playersStep.setAttribute?.(
+                "data-format-size", String(newSize));
+            if (playersStep.dataset) {
+                playersStep.dataset.formatSize =
+                    String(newSize);
+            }
+            entry.local.segEl?._set?.(newSize);
+            if (entry.local.modeTagEl) {
+                entry.local.modeTagEl.textContent =
+                    newSize > 2 ? "Knockout" : "1v1";
+            }
+            paintPanel();
+        };
+        // Step452G: repaint the SAME carousel slots, dots,
+        // viewport label, live region and panel for a new
+        // venue. No node is created or replaced, focus and
+        // scroll are never touched.
+        entry.local.paintVenue = (index) => {
+            const idx = wrapVenueIndex(index, count);
+            entry.local.venue = idx;
+            const fresh = this.state().venues || venues;
+            const slots = entry.local.cardSlots || {};
+            const paintCard = (kind, at) => {
+                const refs = slots[kind];
+                if (!refs || !refs.card) return;
+                const v = fresh[at] || venues[at] || {};
+                const name = (v.short || v.name || "\u2014")
+                    .toUpperCase();
+                if (refs.card.dataset) {
+                    refs.card.dataset.venueIndex = String(at);
+                }
+                refs.card.setAttribute?.(
+                    "data-venue-index", String(at));
+                const slot = VENUE_SLOT[v.id];
+                const art = refs.art;
+                if (art && slot &&
+                        String(art.tagName || "")
+                            .toUpperCase() === "IMG") {
+                    const url = slotUrl(slot);
+                    art.setAttribute?.("data-brand-slot", slot);
+                    art.removeAttribute?.(
+                        "data-brand-deferred");
+                    if (url) {
+                        art.setAttribute?.("src", url);
+                        if (art.style) art.style.display = "";
+                    } else if (art.style) {
+                        art.style.display = "none";
+                    }
+                }
+                if (refs.nameEl) {
+                    refs.nameEl.textContent = name;
+                }
+                if (refs.subEl && refs.subText) {
+                    refs.subEl.textContent = refs.subText(v);
+                }
+                if (refs.metaEl) {
+                    refs.metaEl.textContent =
+                        kind === "current" || kind === "solo"
+                            ? `Table ${at + 1} of ${count}`
+                            : `Table ${at + 1}`;
+                }
+                if (refs.entryEl) {
+                    refs.entryEl.textContent =
+                        `Entry ${entryLabel(v)}`;
+                }
+                if (kind === "prev" || kind === "next") {
+                    refs.card.setAttribute?.("aria-label",
+                        `${kind === "prev" ? "Previous"
+                            : "Next"} venue: ${name}, ` +
+                        `entry ${entryLabel(v)}`);
+                } else if (kind === "current" ||
+                        kind === "solo") {
+                    refs.card.setAttribute?.("aria-label",
+                        `Venue ${at + 1} of ${count || 16}: ` +
+                        `${name}, entry ${entryLabel(v)}`);
+                }
+            };
+            if (multi) {
+                paintCard("far-prev",
+                    wrapVenueIndex(idx - 2, count));
+                paintCard("prev",
+                    wrapVenueIndex(idx - 1, count));
+                paintCard("current", idx);
+                paintCard("next",
+                    wrapVenueIndex(idx + 1, count));
+                paintCard("far-next",
+                    wrapVenueIndex(idx + 2, count));
+            } else {
+                paintCard("solo", idx);
+            }
+            const dots = entry.local.focusEls?.dots || [];
+            dots.forEach((dot, i) => {
+                dot.className = "vs-dot" +
+                    (i === idx ? " vs-dot--on" : "");
+                if (i === idx) {
+                    dot.setAttribute?.("aria-current", "true");
+                } else {
+                    dot.removeAttribute?.("aria-current");
+                }
+            });
+            const v = fresh[idx] || venues[idx] || {};
+            const name = (v.short || v.name || "\u2014")
+                .toUpperCase();
+            const vp = entry.local.focusEls?.viewport;
+            if (vp && multi) {
+                vp.setAttribute?.("aria-label",
+                    "Choose venue. Swipe to change venue, " +
+                    "or use the Prev and Next buttons, the " +
+                    "dots, the mouse wheel, or the left " +
+                    "and right arrow keys. Venue " +
+                    `${idx + 1} of ${count}: ${name}, ` +
+                    `entry ${entryLabel(v)}`);
+            }
+            if (entry.local.srEl) {
+                entry.local.srEl.textContent =
+                    `Venue ${idx + 1} of ${count || 16}: ` +
+                    `${name}, entry ${entryLabel(v)}`;
+            }
+            paintPanel();
+        };
+        paintFoot();
         return { body, foot };
     },
     _scr_venue(entry) {
@@ -2376,11 +2598,12 @@ export const protoPopupScreens = {
         ]);
         const searchInput = this.el("input", "in", null, {
             placeholder: "Name or UID",
-            ariaLabel: "Search players"
+            ariaLabel: "Search players by username or UID",
+            attrs: { maxlength: "36", autocomplete: "off" }
         });
         const resultsEl = this.el("div", "lst", [
             this.el("p", "t sm m",
-                "Search by username to add a friend.")
+                "Search by username or 8-digit UID to add a friend.")
         ]);
         const findPane = this.el("div", "pn", [
             this.el("div", "cin", [
@@ -2434,7 +2657,13 @@ export const protoPopupScreens = {
                                                         `Level ` +
                                                         `${dash(
                                                             player
-                                                                .level)}`)
+                                                                .level)}` +
+                                                        (displayUid(
+                                                            player
+                                                                .publicUid,
+                                                            player.id)
+                                                            ? ` · UID ${displayUid(player.publicUid, player.id)}`
+                                                            : ""))
                                                 ], {
                                                     style: {
                                                         "--g": ".3em"

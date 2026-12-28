@@ -50,6 +50,8 @@ import {
     protoDemoTag, protoEmpty, protoButton
 } from "./HomeView.js";
 import { ensureVenueSwipeCss } from "./venueSwipe.js";
+import { displayUid }
+    from "../../../shared/identity/publicUid.js";
 
 // Step 275: once the bodies chunk has landed, later
 // ProtoPopups instances (a rebuilt lobby) install it
@@ -503,7 +505,8 @@ export default class ProtoPopups {
             return null;
         }
         if (id === "copy-uid") {
-            const uid = this.state().identity?.uid;
+            const uid = displayUid(
+                this.state().identity?.uid);
             if (uid && this.ctx.copyText) {
                 this.ctx.copyText(String(uid), "UID copied");
             }
@@ -755,7 +758,18 @@ export default class ProtoPopups {
         entry.local = { ...(entry.local || {}),
             venue: venueIndex, size,
             animating: false };
-        if (this.top() === entry) this.refresh();
+        if (this.top() === entry) {
+            // Step452G: returning from All Venues paints
+            // the preserved Choose layer in place (same
+            // nodes/focus/scroll) instead of refreshing it.
+            if (entry.local.paintVenue &&
+                    entry.local.paintMode) {
+                entry.local.paintMode(size);
+                entry.local.paintVenue(venueIndex);
+            } else {
+                this.refresh();
+            }
+        }
         return true;
     }
 

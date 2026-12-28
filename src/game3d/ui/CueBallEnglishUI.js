@@ -908,7 +908,12 @@ export default class CueBallEnglishUI {
         // Step435B: arrows changed spin silently - the
         // label never named the offset. Name it in words
         // so the focused control announces its value.
-        const pct = (v) => `${Math.round(Math.abs(v) * 100)}%`;
+        const pct = (v) => `${Math.round(Math.abs(v) * 100)}%
+
+/* Step452B rail inside phone edge */
+@media (orientation:portrait){#app .px.px.p3d-english{right:6px!important}}
+
+`;
         const parts = [];
         if (this.y > 0.01) parts.push(`follow ${pct(this.y)}`);
         if (this.y < -0.01) parts.push(`draw ${pct(this.y)}`);

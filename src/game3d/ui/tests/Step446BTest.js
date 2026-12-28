@@ -108,9 +108,9 @@ check("choose title + CTA say 1v1 / knockout",
     swipe.includes('content:"KNOCKOUT · TABLE"') &&
     swipe.includes('content:"PLAY 1v1"') &&
     swipe.includes('content:"JOIN KNOCKOUT"'));
-check("select animation in place (seg pop + panel ease)",
+check("select animation in place (seg pop; Step452G panel ease removed, refresh OFF)",
     swipe.includes("@keyframes vs-seg-pop") &&
-    swipe.includes("@keyframes vs-flow-in") &&
+    !swipe.includes("@keyframes vs-flow-in") &&
     venues.includes("@keyframes p3d-venues-seg-pop") &&
     tour.includes("@keyframes b328-ko-tab-pop"));
 check("design progress track + scrollbar",

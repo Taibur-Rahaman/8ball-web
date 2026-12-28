@@ -629,7 +629,13 @@ export class ChallengeSentView extends BasePage {
         if (!btn) return false;
         const state = notificationState(
             this._notificationApi());
-        btn.disabled = this._notifyBusy;
+        // Step452A: never disable the focused TURN ON
+        // while the permission prompt is in flight -
+        // disabling drops focus to <body> (venues rule);
+        // _turnOnNotifications already guards re-entry.
+        btn.disabled = false;
+        btn.setAttribute?.("aria-busy",
+            String(this._notifyBusy));
         btn.textContent = state === "granted"
             ? "ON" : "TURN ON";
         btn.setAttribute?.("aria-pressed",
@@ -707,6 +713,11 @@ export class ChallengeSentView extends BasePage {
         this._acting = true;
         // Step451A: busy/failure paint in place, no
         // whole-page rebuild (probe: cancel node lost).
+        // Step452A: disabling the focused cancel dropped
+        // focus to <body> and failure never handed it back
+        // (probe P+L); remember and restore it.
+        const hadFocus = this.doc && this._cancelBtn &&
+            this.doc.activeElement === this._cancelBtn;
         if (this._cancelBtn) this._cancelBtn.disabled = true;
         let result = null;
         try {
@@ -725,6 +736,15 @@ export class ChallengeSentView extends BasePage {
                 this.statusEl.textContent = this._statusText;
             } else {
                 this._render();
+            }
+            if (hadFocus && this._cancelBtn &&
+                    !this._cancelBtn.disabled &&
+                    typeof this._cancelBtn.focus ===
+                        "function") {
+                try {
+                    this._cancelBtn.focus(
+                        { preventScroll: true });
+                } catch { this._cancelBtn.focus(); }
             }
             return;
         }

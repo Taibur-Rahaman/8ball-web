@@ -204,6 +204,7 @@ export function findByClass(root, token) {
 /** A resolved profile payload, shaped like the real endpoint. */
 export const PROFILE = Object.freeze({
     id: "me-1",
+    publicUid: "A3F90C1B",
     username: "PlayerOne",
     avatar: null,
     rating: 1372,

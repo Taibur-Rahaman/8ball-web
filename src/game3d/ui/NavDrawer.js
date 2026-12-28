@@ -18,6 +18,8 @@
 // main3d routes: "fair-play", "limits", "muted".
 
 import { DRAWER_ITEMS, DRAWER_GROUPS } from "./HomeShell.js";
+import { displayUid }
+    from "../../../shared/identity/publicUid.js";
 import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
 import {
     ensureProtoExtraCss, protoEl, protoAvatar, protoGlyph
@@ -298,6 +300,8 @@ export default class NavDrawer {
     /** Profile head data (server-reported identity). */
     setIdentity({ username = null, level = null,
         uid = null } = {}) {
+        // Step452H: drawer shows the 8-digit capital hex UID.
+        uid = displayUid(uid);
         this._identity = { username, level, uid };
         if (this._profileNameEl) {
             this._profileNameEl.textContent = username || "—";

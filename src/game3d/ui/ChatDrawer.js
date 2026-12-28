@@ -1392,6 +1392,14 @@ export default class ChatDrawer {
             this.profileCard.className =
                 "p3d-profilecard p3d-profilecard--open";
         }
+        // Step452C: remember the opener (the tapped name)
+        // so close returns focus there, not to BODY
+        // (Escape probe P+L).
+        const opener = this.doc?.activeElement;
+        this._profileOpener = opener &&
+            opener !== this.doc.body &&
+            !this.profileCard?.contains?.(opener)
+            ? opener : null;
         // Step444C: aria-modal card takes focus on open.
         this.profileClose?.focus?.();
         return true;
@@ -1424,9 +1432,19 @@ export default class ChatDrawer {
             this.profileCard.className = "p3d-profilecard";
         }
         // Step444C: never leave focus on the hidden card.
+        // Step452C: hand it back to the opener when there
+        // is one still in the page.
         const active = this.doc?.activeElement;
         if (active && this.profileCard?.contains?.(active)) {
-            active.blur?.();
+            const opener = this._profileOpener;
+            this._profileOpener = null;
+            if (opener && opener.isConnected !== false &&
+                    typeof opener.focus === "function") {
+                try { opener.focus({ preventScroll: true }); }
+                catch { opener.focus(); }
+            } else {
+                active.blur?.();
+            }
         }
     }
 

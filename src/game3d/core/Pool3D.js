@@ -175,9 +175,18 @@ export default class Pool3D {
         // shotCriticalProvider is assigned by main3d: while
         // it reports true (stroke / balls rolling) a decided
         // change is held, never applied under the shot.
-        this.quality = new AdaptiveQuality();
+        // Step452B: phones start Balanced (DPR cap 2, 1024 shadows)
+        // not High (was DPR3/2048: slow, then ladder crashed to
+        // blurry minimum). Auto steps up on headroom evidence.
+        const phoneLike = typeof window !== "undefined" &&
+            ((window.matchMedia &&
+                window.matchMedia("(pointer: coarse)").matches) ||
+             Math.min(window.innerWidth || 9999,
+                window.innerHeight || 9999) <= 520);
+        this.quality = new AdaptiveQuality(
+            { rung: phoneLike ? 1 : 0 });
         this.shotCriticalProvider = null;
-        this._appliedQualityRung = 0;
+        this._appliedQualityRung = this.quality.rung; // Step452B
         this._lastRenderTime = null;
 
         // Set true by whoever attaches a GameplayCamera, so this
@@ -270,7 +279,8 @@ export default class Pool3D {
         // verdict 27 Dec: table/balls blurry. Adaptive ladder
         // steps down only if frame times prove it slow.
         this.renderer.setPixelRatio(
-            Math.min(window.devicePixelRatio || 1, 3)
+            Math.min(window.devicePixelRatio || 1,
+                QUALITY_RUNGS[this.quality.rung].pixelRatioCap)
         );
 
         // Step427A: cue tail is clipped at the rail limit
@@ -1228,6 +1238,15 @@ export default class Pool3D {
 
                     if (!material) {
                         continue;
+                    }
+
+                    // Step452F: anisotropy follows the rung
+                    // (was fixed 16 on every texture - pure
+                    // bandwidth cost on a phone GPU).
+                    if (material.map &&
+                        material.map.anisotropy !== rung.anisotropy) {
+                        material.map.anisotropy = rung.anisotropy;
+                        material.map.needsUpdate = true;
                     }
 
                     let recompile = shadowProgramChanged;

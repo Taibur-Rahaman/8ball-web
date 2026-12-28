@@ -262,6 +262,11 @@ export default class ForgotPasswordView extends AccountScreen {
             return null;
         }
 
+        // Step452A: disabling the focused send dropped
+        // focus to <body>; failure handed the button back
+        // but not the focus (probe P+L, sign-in rule).
+        const hadFocus = this.doc &&
+            this.doc.activeElement === this.sendButton;
         this.busy = true;
         this.sendButton.disabled = true;
         this.sendButton.textContent = "SENDING…";
@@ -286,10 +291,23 @@ export default class ForgotPasswordView extends AccountScreen {
             this._showSent();
             this._tick();
             this._startTick(() => this._tick());
+            // Countdown disables send; do not strand focus
+            // on <body> - park it on the email field.
+            if (hadFocus && this.inputEl) {
+                this._focus(this.inputEl);
+            }
         } else {
             this.sendButton.disabled = false;
             this.sendButton.textContent = this.sentAt ? "SEND AGAIN" : "SEND RESET LINK";
             this._status(this.statusEl, "bad", forgotProblem(r && r.reason));
+            if (hadFocus &&
+                    typeof this.sendButton.focus ===
+                        "function") {
+                try {
+                    this.sendButton.focus(
+                        { preventScroll: true });
+                } catch { this.sendButton.focus(); }
+            }
         }
 
         return r;

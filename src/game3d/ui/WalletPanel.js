@@ -588,8 +588,20 @@ export default class WalletPanel {
         // client, opening swaps in the live form. A matching
         // word leaves the form untouched (no refresh/glitch).
         if (this._deposit && this._body &&
-                Boolean(this._deposit.designOnly) ===
-                    this._railOpen("depositsEnabled")) {
+                (Boolean(this._deposit.designOnly) ===
+                    this._railOpen("depositsEnabled") ||
+                // Step452D cycle20: the design deposit screen
+                // also carries the demo top-up door, wired
+                // from the demo word at open time. A demo
+                // flip alone (deposits still off) left that
+                // button bright and enabled under a closed
+                // demo rail - click dead, no feedback (the
+                // _runDemoTopup guard held, calls 0) - and a
+                // demo opening never appeared. Rebuild when
+                // the door no longer matches the demo word.
+                (this._deposit.designOnly &&
+                    Boolean(this._deposit.onDemoTopup) !==
+                        this._railOpen("demoTopupEnabled")))) {
             this.openDeposit();
         } else if (this._withdraw && this._body &&
                 Boolean(this._withdraw.designOnly) ===

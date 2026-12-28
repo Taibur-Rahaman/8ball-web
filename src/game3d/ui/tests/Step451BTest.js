@@ -18,9 +18,9 @@ const emote=read("../EmoteBar.js"),scene=read("../../gameplay/GameplayScene.js")
 check("chat open list VISIBLE (anchor opacity restored, 451B)",
  emote.includes("#app .p3d-emote.p3d-emote--open{opacity:1!important}")&&
  emote.includes("Step451B: the open list was INVISIBLE"));
-check("chat presets+emoji only, no typing input",
- emote.includes("chat presets+emoji only, no typing")&&
- !/<input|<textarea/.test(emote.split("root.append(button, list)")[0].slice(-2000)));
+check("chat online presets+emoji; local keyboard Step452F",
+ emote.includes("LOCAL PRACTICE/BOT: KEYBOARD TOO (Step452F")&&
+ emote.includes("p3d-emote__typerow"));
 check("spin re-shown on re-arm after practice stop/start (451B)",
  scene.includes("Step451B: re-arm means VISIBLE again")&&
  /_rearmEnglishUI\(\) \{[\s\S]{0,900}englishUI\.setVisible\(true\)/.test(scene)&&

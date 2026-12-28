@@ -119,7 +119,19 @@ const CSS = `
 .px .p3d-seasons__card { width:100%; max-width:1060px;
   margin:0 auto; height:auto; max-height:none;
   background:transparent; }
-.px .p3d-seasons__body { overflow:visible; }
+/* Step452C: status sticks to the card viewport bottom
+   (in flow after the body, background so scrolled
+   content never shows through); empty = no bar. */
+.px .p3d-seasons__status { position:sticky; bottom:0;
+  z-index:2; background:#070a07; padding:8px 2px;
+  margin:0; }
+.px .p3d-seasons__status:empty { display:none; }
+/* Step452C: body flex:1 constrained it to the card
+   viewport while overflow:visible spilled the content
+   over the status line below it (equip screenshot).
+   The card (.pbd) is the scroller: body sizes to its
+   content and the status follows in flow. */
+.px .p3d-seasons__body { overflow:visible; flex:none; }
 .px .p3d-seasons__reward { border-radius:14px; }
 .px .p3d-seasons .cut { border-radius:16px;
   background:linear-gradient(180deg,#161f16,#0d120d); }
@@ -627,7 +639,10 @@ export default class SeasonsView {
                     `[data-frame-id="${failedId}"]`)
                 : null;
             if (failed && typeof failed.focus === "function") {
-                failed.focus();
+                // Step452C: preventScroll - refocus must not
+                // yank the page scroll (probe 180->514).
+                try { failed.focus({ preventScroll: true }); }
+                catch { failed.focus(); }
             }
             return { ok: false, reason };
         }
@@ -650,7 +665,8 @@ export default class SeasonsView {
                 `[data-frame-id="${focusId}"]`)
             : null;
         if (target && typeof target.focus === "function") {
-            target.focus();
+            try { target.focus({ preventScroll: true }); }
+            catch { target.focus(); }
         }
         return { ok: true, equipped: frameId };
     }
@@ -702,7 +718,8 @@ export default class SeasonsView {
         if (target && !target.disabled &&
                 typeof target.focus === "function") {
             this._pendingFocusLabel = null;
-            target.focus();
+            try { target.focus({ preventScroll: true }); }
+            catch { target.focus(); }
         } else if (target) {
             // Busy render: button exists but disabled.
             this._pendingFocusLabel = label;
@@ -713,7 +730,9 @@ export default class SeasonsView {
             // the status line, never silently on <body>.
             this._pendingFocusLabel = null;
             this.statusEl.setAttribute?.("tabindex", "-1");
-            this.statusEl.focus();
+            try {
+                this.statusEl.focus({ preventScroll: true });
+            } catch { this.statusEl.focus(); }
         } else {
             this._pendingFocusLabel = label;
         }

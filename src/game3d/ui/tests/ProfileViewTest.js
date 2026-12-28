@@ -124,7 +124,7 @@ section("B. a loaded profile renders the server's figures");
     check("B13 the player's own UID renders, labelled",
         Boolean(view.uidEl) &&
         // Step214: UID once (was duplicated), Copy label beside.
-        text.split("UID: me-1").length === 2 &&
+        text.split("UID: A3F90C1B").length === 2 &&
         text.includes("Copy"));
 }
 

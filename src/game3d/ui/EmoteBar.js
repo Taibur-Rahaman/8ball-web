@@ -8,15 +8,15 @@
 // the server relays a phrase - the player's own included - a bubble
 // shows who said it for a moment.
 //
-// ---- PHRASE + EMOJI ONLY; NO FREE TYPING (Batch F/G, Sir
-// 22 Dec) ----
-// In-match chat is preset phrases + emoji, relayed by id only.
-// The free-text input that Wave24-A gated behind friend/
-// clubmate eligibility is REMOVED: there is no input to show,
-// sendText() always refuses, and setFreeTextAllowed() is kept
-// only so existing callers (main3d's pool:chatEligibility
-// handler) stay harmless - it can no longer enable typing.
-// Batch G locks the same rule server-side.
+// ---- ONLINE: PHRASE + EMOJI ONLY (Batch F/G, Sir 22 Dec);
+// LOCAL PRACTICE/BOT: KEYBOARD TOO (Step452F, Sir phone) ----
+// Online in-match chat is preset phrases + emoji, relayed by
+// id only; setFreeTextAllowed() can never enable typing there
+// and the server locks the same rule. At a local practice/bot
+// table there is nobody to send to, but Sir tapped the visible
+// chat button and nothing worked: local mode now opens the
+// same panel, phrases/emoji/typed text show as your own
+// bubble on this device only, and nothing is sent anywhere.
 //
 // ---- WATCHERS (§9, 2026-12-15) ----
 // An admitted watcher gets this same bar: fixed phrases only. The server flags a watcher's phrase
@@ -275,6 +275,23 @@ const CSS = `
  #app .p3d-emote.p3d-emote{bottom:4px!important;left:calc(var(--s448-colx,2px) + 2px)!important;width:44px!important;height:36px!important}
  #app .p3d-emote__bubble.p3d-emote__bubble{top:9px!important}
 }
+/* Step452F local keyboard row: only in local mode, 44px tap
+   targets, 16px font so iOS does not zoom the page on focus,
+   pointer-events explicit so canvas/HUD layers cannot eat
+   the tap (click-through root cause on Sir's phone). */
+.p3d-emote__typerow{display:none;gap:6px;pointer-events:auto}
+.p3d-emote--local .p3d-emote__typerow{display:flex}
+.p3d-emote__input{flex:1 1 auto;min-width:0;height:44px;box-sizing:border-box;
+ padding:0 10px;border-radius:10px;border:1px solid rgba(237,239,232,.25);
+ background:rgba(0,0,0,.45);color:#EEF1E8;pointer-events:auto;
+ font:400 16px/1.2 "Barlow",system-ui,sans-serif}
+.p3d-emote__send{flex:0 0 auto;min-width:56px;height:44px;border:0;
+ border-radius:10px;background:#C6FF5A;color:#0A1205;cursor:pointer;
+ pointer-events:auto;font:800 14px/1 "Barlow Condensed",system-ui,sans-serif;
+ letter-spacing:.05em;text-transform:uppercase}
+#app .p3d-emote--open .p3d-emote__list{pointer-events:auto!important}
+#app .p3d-emote__phrase,#app .p3d-emote__close,#app .p3d-emote__mute{min-height:44px}
+#app .p3d-emote__send{background:#C6FF5A!important;color:#0A1205!important}
 `;
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -337,6 +354,7 @@ export default class EmoteBar {
             : (() => { try { return globalThis.localStorage || null; } catch { return null; } })();
 
         this.active = false;
+        this.localMode = false;
         this.watcherMode = false;
         this.open = false;
         this.muted = this._readMuted();
@@ -450,6 +468,48 @@ export default class EmoteBar {
         list.appendChild(this.chatNote);
         this._paintChatNote();
 
+        // Step452F keyboard row (local mode only, CSS-gated).
+        const typerow = doc.createElement("div");
+        typerow.className = "p3d-emote__typerow";
+        const input = doc.createElement("input");
+        input.type = "text";
+        input.className = "p3d-emote__input";
+        input.setAttribute("placeholder", "Type a message");
+        input.setAttribute("aria-label", "Type a message");
+        input.setAttribute("maxlength", String(MATCH_CHAT_MAX_BODY));
+        input.setAttribute("enterkeyhint", "send");
+        input.setAttribute("autocomplete", "off");
+        const sendBtn = doc.createElement("button");
+        sendBtn.type = "button";
+        sendBtn.className = "p3d-emote__send";
+        sendBtn.textContent = "Send";
+        const submitTyped = () => {
+            if (this.sendText(input.value)) {
+                input.value = "";
+            }
+        };
+        sendBtn.addEventListener("click", submitTyped);
+        input.addEventListener("keydown", (event) => {
+            // Typing must not drive board shortcuts (Escape
+            // closes the panel via the capture handler only
+            // when not typing; Enter sends).
+            event.stopPropagation?.();
+            if (event.key === "Enter") {
+                event.preventDefault?.();
+                submitTyped();
+            }
+        });
+        // The canvas aim layer must not steal the tap that
+        // focuses the keyboard.
+        for (const el of [input, sendBtn]) {
+            el.addEventListener?.("pointerdown",
+                (event) => event.stopPropagation?.());
+        }
+        typerow.append(input, sendBtn);
+        list.appendChild(typerow);
+        this.textInput = input;
+        this.textRow = typerow;
+
         const mute = doc.createElement("button");
         mute.type = "button";
         mute.className = "p3d-emote__mute";
@@ -556,6 +616,7 @@ export default class EmoteBar {
 
         this.element.className = "px p3d-emote" +
             (this.active ? " p3d-emote--on" : "") +
+            (this.localMode ? " p3d-emote--local" : "") +
             (this.active && this.open ? " p3d-emote--open" : "");
 
         this.button.setAttribute("aria-expanded", String(this.active && this.open));
@@ -595,6 +656,7 @@ export default class EmoteBar {
 
         if (!this.active) {
 
+            this.localMode = false;
             this.freeTextAllowed = false;
             this.open = false;
             this._clearBubble();
@@ -613,6 +675,34 @@ export default class EmoteBar {
 
         this._paint();
 
+    }
+
+    /**
+     * Step452F local practice/bot table: panel, phrases, emoji
+     * and keyboard all work on-device; nothing is relayed.
+     * Turning it off does not deactivate an online table -
+     * main3d calls setActive(true) right after for those.
+     */
+    setLocalMode(on) {
+
+        this.localMode = on === true;
+        if (this.localMode) {
+            this.watcherMode = false;
+            this.setActive(true);
+            this.localMode = true;
+        }
+        this._paintChatNote();
+        this._paint();
+        return this.localMode;
+
+    }
+
+    /** Close without sending (rotate / leaving the table). */
+    close() {
+        if (this.open) {
+            this.open = false;
+            this._paint();
+        }
     }
 
     toggle() {
@@ -689,7 +779,9 @@ export default class EmoteBar {
 
         }
 
-        if (typeof this.onSend === "function") {
+        if (this.localMode) {
+            this._showBubble("You", emote.text);
+        } else if (typeof this.onSend === "function") {
             try {
                 this.onSend(emote.id);
             } catch {
@@ -714,12 +806,14 @@ export default class EmoteBar {
 
     }
 
-    /** Preset + emoji only, said plainly in the panel. */
+    /** Said plainly in the panel, per mode. */
     _paintChatNote() {
         if (this.chatNote) {
-            this.chatNote.textContent =
-                "Free typing is off during matches. " +
-                "Phrases and emotes only.";
+            this.chatNote.textContent = this.localMode
+                ? "Practice chat: phrases, emotes and typing " +
+                    "show on this device only."
+                : "Free typing is off during online matches. " +
+                    "Phrases and emotes only.";
         }
     }
 
@@ -733,9 +827,21 @@ export default class EmoteBar {
         return false;
     }
 
-    /** No free-text input exists; a typed send always refuses. */
-    sendText() {
-        return false;
+    /**
+     * Typed send: local practice/bot only (Step452F). Online
+     * and watcher tables always refuse - the server rule is
+     * unchanged and nothing typed is ever relayed from here.
+     */
+    sendText(text) {
+        if (!this.active || !this.localMode ||
+            typeof text !== "string" || !text.trim()) {
+            return false;
+        }
+        this.open = false;
+        this._paint();
+        this._returnFocus();
+        return this._showBubble(
+            "You", text.trim().slice(0, MATCH_CHAT_MAX_BODY));
     }
 
     /** Server relayed a typed message (friend/clubmate only). */

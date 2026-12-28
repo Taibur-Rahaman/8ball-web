@@ -1348,6 +1348,26 @@ export default class LeaderboardView {
 
         if (!week) {
             this.bodyEl.appendChild(this._buildPager());
+            if (this._pagerFocus) {
+                const label = this._pagerFocus;
+                this._pagerFocus = null;
+                const target = label === "Next"
+                    ? (this.nextButton &&
+                        !this.nextButton.disabled
+                        ? this.nextButton
+                        : this.prevButton)
+                    : (this.prevButton &&
+                        !this.prevButton.disabled
+                        ? this.prevButton
+                        : this.nextButton);
+                if (target && !target.disabled &&
+                        typeof target.focus === "function") {
+                    try {
+                        target.focus(
+                            { preventScroll: true });
+                    } catch { target.focus(); }
+                }
+            }
         }
 
         const onPage = myId
@@ -1673,7 +1693,12 @@ export default class LeaderboardView {
             this.prevButton.className += " p3d-btn--disabled";
         }
         this.prevButton.addEventListener("click", () => {
-            if (this.page > 1) this.refresh(this.page - 1);
+            if (this.page > 1) {
+                // Step452C: loading+render rebuild the pager;
+                // focus fell to BODY (Next probe P+L).
+                this._pagerFocus = "Previous";
+                this.refresh(this.page - 1);
+            }
         });
 
         this.pageEl = el("div", "lb p3d-board__page",
@@ -1686,7 +1711,10 @@ export default class LeaderboardView {
             this.nextButton.className += " p3d-btn--disabled";
         }
         this.nextButton.addEventListener("click", () => {
-            if (this.hasMore) this.refresh(this.page + 1);
+            if (this.hasMore) {
+                this._pagerFocus = "Next";
+                this.refresh(this.page + 1);
+            }
         });
 
         pager.append(this.prevButton, this.pageEl, this.nextButton);

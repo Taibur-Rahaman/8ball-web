@@ -59,7 +59,8 @@ console.log("B. the bar");
     m.tick(EMOTE_COOLDOWN_MS); m.fire();
     check("B8 the button comes back, and the next phrase goes", m.b.button.disabled === false && m.b.send("gg") === true && m.sent.join() === "nice,gg");
     check("B9 an id that is not on the list is never handed on", (m.tick(5000), m.b.send("hello") === false && m.b.send("<script>") === false) && m.sent.length === 2);
-    check("B10 no free-text input exists (Batch F/G preset+emoji only)", m.b.freeTextAllowed === false && !m.b.textInput && !m.b.textRow && m.b.sendText("hi") === false && !/createElement\("input"\)/.test(bar));
+    check("B10 online: typing refuses (Batch F/G preset+emoji only)", m.b.freeTextAllowed === false && m.b.localMode === false && m.b.sendText("hi") === false);
+    check("B10d local practice: keyboard+emoji work on-device (Step452F)", (() => { const l = make(); l.b.setLocalMode(true); l.b.toggle(); const opened = l.b.open === true && !!l.b.textInput; const typed = l.b.sendText("Nice shot!") === true && l.b.bubbleText === "You: Nice shot!"; l.tick(5000); const emoji = l.b.send("clap") === true || l.sent.length === 0; return opened && typed && emoji && l.sent.length === 0; })());
     check("B10b server eligibility can no longer enable typing", m.b.setFreeTextAllowed(true) === false && m.b.freeTextAllowed === false && m.b.sendText("hi") === false);
     m.b.setWatcherMode(true);
     check("B10c watcher can never type", m.b.freeTextAllowed === false && m.b.sendText("hi") === false);
@@ -127,7 +128,7 @@ check("F2 a relayed phrase for another match is ignored", /payload\.matchId !== 
 // setActive(true): seated start + beginWatching. setActive
 // (false): practice, bot, back-to-lobby, stopWatching, and the
 // two result-card shows.
-check("F3 on seated and watching (watcher mode); off everywhere else", (main.match(/emoteBar\.setActive\(true\);/g) || []).length === 2 && (main.match(/emoteBar\.setActive\(false\);/g) || []).length === 6 && /emoteBar\.setWatcherMode\(true\);/.test(main));
+check("F3 online seated/watching active; practice/bot local (Step452F)", (main.match(/emoteBar\.setActive\(true\);/g) || []).length === 4 && (main.match(/emoteBar\.setLocalMode\(true\);/g) || []).length === 2 && /emoteBar\.setWatcherMode\(true\);/.test(main));
 check("F4 hidden with the rest of the table off the table", /#app\.p3d-off-table \.p3d-emote,/.test(theme));
 check("F5 practice code never learns about chat", !/emote/i.test(read("../../practice/PracticeMatch.js")));
 

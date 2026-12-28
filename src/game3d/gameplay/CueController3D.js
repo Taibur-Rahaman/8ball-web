@@ -91,7 +91,7 @@ export const CUE = Object.freeze({
     // Shortest drawn cue, when the ball hugs a cushion and the
     // player aims straight in: still a readable stub behind
     // the tip rather than a vanishing stick.
-    MIN_VISIBLE_LENGTH: 0.3
+    MIN_VISIBLE_LENGTH: 0.62 // Step452B readable stub at rail
 });
 
 /**

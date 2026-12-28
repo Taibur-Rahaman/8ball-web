@@ -811,7 +811,12 @@ export default class AimPowerUI {
 
         this.root.classList.toggle("p3d-power--live", p > 0.001);
 
-        const pct = `${Math.round(p * 100)}%`;
+        const pct = `${Math.round(p * 100)}%
+
+/* Step452B rail inside: grip/label not clipped */
+@media (orientation:portrait){#app .px.px.p3d-power{right:14px!important}#app .px.px.p3d-power__label{right:4px!important;width:44px!important}#app .px.px.p3d-power .p3d-power__grip{width:32px!important;margin-left:-16px!important}}
+
+`;
         if (this.labelPct && this.labelPct.textContent !== pct) {
             this.labelPct.textContent = pct;
         }

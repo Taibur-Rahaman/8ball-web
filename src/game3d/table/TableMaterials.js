@@ -76,7 +76,7 @@ function finishTexture(canvas, repeat, srgb = true) {
         texture.colorSpace = THREE.SRGBColorSpace;
     }
 
-    texture.anisotropy = 16;
+    texture.anisotropy = 8;
 
     return texture;
 
@@ -775,7 +775,7 @@ export function createClothArtTexture() {
 
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
-    texture.anisotropy = 16;
+    texture.anisotropy = 8;
 
     return texture;
 
@@ -848,7 +848,7 @@ export function createPocketHoleTexture(kind = "corner") {
 
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
-    texture.anisotropy = 16;
+    texture.anisotropy = 8;
 
     return texture;
 

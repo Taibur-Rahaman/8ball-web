@@ -2455,6 +2455,24 @@ html,body{background:radial-gradient(90% 34% at 50% -4%,rgba(255,214,140,.11),rg
  #app .px.px.p3d-call__called{top:calc(124px + (100dvh - 172px - var(--s449-bh,400px))/2 + var(--s449-bh,400px) + 6px)}
 }
 
+/* Step452F Sir-phone rail: labels fully inside the 52px
+   rail/viewport (FINE AIM ran off the right edge at 360px),
+   SHOOT clear of the edge, chat/rotate tap targets 44px. */
+@media (orientation:portrait) and (max-width:700px){
+ #app .p3d-fineaim::before{left:auto!important;right:0!important;transform:none!important;width:48px!important;text-align:center!important;font-size:9px!important;letter-spacing:.04em!important}
+ #app .px.p3d-english::before{left:auto!important;right:-2px!important;transform:none!important;width:48px!important;text-align:center!important}
+ #app .px.px.p3d-power__label{right:2px!important;width:48px!important}
+ #app .px.px.p3d-shoot{right:6px!important;width:46px!important;min-width:46px!important;font-size:13px!important;letter-spacing:.02em!important;padding:0!important}
+ #app .px.px.p3d-hud .p3d-hud__phrases{right:4px!important;width:44px!important}
+ #app .px.px.p3d-hud .p3d-hud__rotate{right:52px!important;width:44px!important}
+ #app .px.px.p3d-shoot--blocked{width:auto!important;min-width:96px!important;max-width:150px!important;padding:0 10px!important;font-size:12px!important}
+}
+@media (orientation:landscape) and (max-height:700px){
+ #app .p3d-fineaim::before{left:0!important;right:auto!important;transform:none!important;width:48px!important;text-align:center!important;font-size:9px!important;letter-spacing:.04em!important}
+ #app .px.px.p3d-shoot{width:46px!important;min-width:46px!important;font-size:13px!important;letter-spacing:.02em!important;padding:0!important}
+ #app .px.px.p3d-shoot--blocked{width:auto!important;min-width:96px!important;max-width:150px!important;padding:0 10px!important;font-size:12px!important}
+}
+
 ${TYPOGRAPHY_CSS}
 `;
 

@@ -70,6 +70,15 @@ const CSS = `
     background: rgba(20, 15, 12, 0.94);
     color: var(--co-text);
 }
+/* Step452E: Coach carries the dock; applyPageNavInset
+   lifts the scrim bottom by the dock room, but the
+   mobile card was height:100vh, so its last rows sat
+   under the dock at scroll-end (TRY THE DRILL P).
+   Inside the inset the card fills the lifted scrim. */
+.p3d-coach.p3d-pagenav-inset .p3d-coach__card {
+    height: 100%;
+    max-height: 100%;
+}
 .p3d-coach__head {
     display: flex;
     align-items: center;
@@ -423,18 +432,37 @@ export default class CoachDrillsView {
 
         const head = el("div", "p3d-coach__head");
         const titles = el("div");
+        const coachTitle = el("div", "p3d-coach__title",
+            "Coach");
+        // Step452E: page had no heading (Replays got one
+        // Step436E); same role/level here.
+        coachTitle.setAttribute?.("role", "heading");
+        coachTitle.setAttribute?.("aria-level", "1");
         titles.append(
             el("div", "p3d-coach__eyebrow",
                 "PRACTICE DRILLS · SHOT COACH"),
-            el("div", "p3d-coach__title", "Coach")
+            coachTitle
         );
 
         this.backButton = el("button", "p3d-btn", "BACK TO LOBBY");
         this.backButton.type = "button";
-        this.backButton.addEventListener("click", () => {
-            if (typeof this.onBack === "function") {
-                this.onBack();
-            }
+        this.backButton.addEventListener("click", () =>
+            this._goBack());
+        // Step452E: Escape is Back here too (dead before,
+        // unlike Settings/Replays/Admin), never while
+        // typing in a count field, only while on screen.
+        this.doc.addEventListener?.("keydown", (event) => {
+            if (!event || event.key !== "Escape" ||
+                typeof this.onBack !== "function") return;
+            const tag = event.target?.tagName;
+            if (tag === "INPUT" || tag === "TEXTAREA" ||
+                tag === "SELECT" ||
+                event.target?.isContentEditable) return;
+            const elx = this.element;
+            if (!elx || (typeof elx.getClientRects ===
+                "function" &&
+                elx.getClientRects().length === 0)) return;
+            this._goBack();
         });
 
         head.append(titles, this.backButton);
@@ -454,6 +482,53 @@ export default class CoachDrillsView {
             parent.appendChild(this.element);
         }
         return this.element;
+    }
+
+    // Step452E: leaving stops the countdown interval (it
+    // kept ticking the hidden page until time-up); the
+    // drill itself is the server's and _render restarts
+    // the clock on re-entry while it still runs.
+    _goBack() {
+        this._stopClock();
+        if (typeof this.onBack === "function") {
+            this.onBack();
+        }
+    }
+
+    // Step452E: a re-render (start/complete/loadCoach)
+    // destroyed the focused control and dropped focus
+    // to BODY. Remember it by label; restore to its
+    // replacement, or to COMPLETE DRILL when the
+    // captured START DRILL is now disabled.
+    _captureFocus() {
+        try {
+            const active = this.doc &&
+                this.doc.activeElement;
+            if (!active || !this.bodyEl ||
+                typeof this.bodyEl.contains !== "function" ||
+                !this.bodyEl.contains(active)) return null;
+            const label = (active.textContent || "")
+                .replace(/\s+/g, " ").trim();
+            return label || null;
+        } catch { return null; }
+    }
+
+    _restoreFocus(label) {
+        if (!label || !this.bodyEl ||
+            typeof this.bodyEl.querySelectorAll !==
+                "function") return;
+        const buttons = [...this.bodyEl
+            .querySelectorAll("button")];
+        const byLabel = (want) => buttons.find((b) =>
+            !b.disabled &&
+            (b.textContent || "").replace(/\s+/g, " ")
+                .trim() === want);
+        const target = byLabel(label) ||
+            (label === "START DRILL"
+                ? byLabel("COMPLETE DRILL") : null);
+        if (target && typeof target.focus === "function") {
+            target.focus();
+        }
     }
 
     _status(text, tone = "") {
@@ -883,6 +958,7 @@ export default class CoachDrillsView {
         if (!this.bodyEl) {
             return;
         }
+        const focusLabel = this._captureFocus();
         const el = (t, c, x) => this._el(t, c, x);
         this.bodyEl.replaceChildren();
         this._paneEl = null;
@@ -1007,6 +1083,14 @@ export default class CoachDrillsView {
                 "p3d-coach__line p3d-coach__gold", "");
             this._target().appendChild(this.clockEl);
             this._tickClock();
+            // Step452E: re-entry after Back stopped the
+            // interval - restart it while time remains
+            // (a frozen countdown is a lying clock).
+            if (this._timer === null &&
+                (this.activeDrill.endsAt || 0) >
+                    this.now()) {
+                this._startClock();
+            }
             const form = el("div", "p3d-coach__row");
             for (const field of drillFields(this.activeDrill.kind)) {
                 const label = el("label", "p3d-coach__field",
@@ -1119,6 +1203,7 @@ export default class CoachDrillsView {
                 }
             }
         }
+        this._restoreFocus(focusLabel);
     }
 
 }

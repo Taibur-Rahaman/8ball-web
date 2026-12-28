@@ -1697,7 +1697,7 @@ export default class ChallengesBoard {
         }
 
         this._joining.add(challenge.id);
-        this._render();
+        this._renderPreserving();
 
         const result = await this.challengeClient.join(challenge.id);
 
@@ -1705,7 +1705,7 @@ export default class ChallengesBoard {
 
         if (!result.ok) {
             this._setStatus(challengeFailureText("join", result.reason));
-            this._render();
+            this._renderPreserving();
             return result;
         }
 
@@ -1738,7 +1738,7 @@ export default class ChallengesBoard {
         }
 
         this._acting.add(challenge.id);
-        this._render();
+        this._renderPreserving();
 
         const result = await this.challengeClient.enter(challenge.id);
 
@@ -1781,7 +1781,7 @@ export default class ChallengesBoard {
         }
 
         this._acting.add(challenge.id);
-        this._render();
+        this._renderPreserving();
 
         const result = await this.challengeClient.rematch(challenge.id);
 
@@ -1789,7 +1789,7 @@ export default class ChallengesBoard {
 
         if (!result.ok) {
             this._setStatus(challengeFailureText("rematch", result.reason));
-            this._render();
+            this._renderPreserving();
             return;
         }
 
@@ -1817,7 +1817,7 @@ export default class ChallengesBoard {
         }
 
         this._acting.add(challenge.id);
-        this._render();
+        this._renderPreserving();
 
         const result = await this.challengeClient.cancel(challenge.id);
 
@@ -1825,7 +1825,7 @@ export default class ChallengesBoard {
 
         if (!result.ok) {
             this._setStatus(challengeFailureText("cancel", result.reason));
-            this._render();
+            this._renderPreserving();
             return result;
         }
 
@@ -1843,7 +1843,7 @@ export default class ChallengesBoard {
         }
 
         this._acting.add(challenge.id);
-        this._render();
+        this._renderPreserving();
 
         const result = await this.challengeClient.decline(challenge.id);
 
@@ -1851,7 +1851,7 @@ export default class ChallengesBoard {
 
         if (!result.ok) {
             this._setStatus(challengeFailureText("decline", result.reason));
-            this._render();
+            this._renderPreserving();
             return result;
         }
 
@@ -2492,19 +2492,30 @@ export default class ChallengesBoard {
             this.element.contains(active)
             ? (active.getAttribute?.("aria-label") ||
                 (active.textContent || "").trim()) : null;
+        // Step452A: an action render disables the focused
+        // button (joining/acting); its successor cannot take
+        // focus yet, and by the failure render focus is on
+        // <body>, so the label must be retained across both
+        // renders (probe P+L: ACCEPT node+focus lost).
+        const want = label || this._pendingFocusLabel || null;
         this._render();
         if (scroller && top !== null) scroller.scrollTop = top;
-        if (label && this.doc &&
+        if (want && this.doc &&
                 !this.element.contains(this.doc.activeElement)) {
             const next = [...this.element.querySelectorAll(
                 "button,a,input,select")]
                 .find((b) => !b.disabled &&
                     (b.getAttribute?.("aria-label") ||
-                        (b.textContent || "").trim()) === label);
+                        (b.textContent || "").trim()) === want);
             if (next) {
+                this._pendingFocusLabel = null;
                 try { next.focus({ preventScroll: true }); }
                 catch { next.focus(); }
+            } else {
+                this._pendingFocusLabel = want;
             }
+        } else if (label) {
+            this._pendingFocusLabel = null;
         }
     }
 
