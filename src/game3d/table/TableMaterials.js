@@ -30,7 +30,7 @@ const HAS_DOM = typeof document !== "undefined";
 
 export const CLOTH_COLORS = Object.freeze({
     tournamentGreen: {
-        base: "#1d6b3a",
+        base: "#238a4c",
         light: "#2c8a4d",
         dark: "#11482a"
     },
@@ -719,8 +719,8 @@ export function createClothArtTexture() {
     ctx.scale(W * 0.72, H * 0.72);
     let shade = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
     shade.addColorStop(0, "rgba(0,0,0,0)");
-    shade.addColorStop(0.5, "rgba(0,0,0,0.24)");
-    shade.addColorStop(1, "rgba(0,0,0,0.56)");
+    shade.addColorStop(0.5, "rgba(0,0,0,0.13)");
+    shade.addColorStop(1, "rgba(0,0,0,0.34)");
     ctx.fillStyle = shade;
     ctx.fillRect(-2, -2, 4, 4);
     ctx.restore();
@@ -745,7 +745,7 @@ export function createClothArtTexture() {
     ctx.scale(W * 0.6, H * 0.6);
     g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
     g.addColorStop(0.55, "rgba(0,0,0,0)");
-    g.addColorStop(1, "rgba(0,0,0,0.45)");
+    g.addColorStop(1, "rgba(0,0,0,0.26)");
     ctx.fillStyle = g;
     ctx.fillRect(-2, -2, 4, 4);
     ctx.restore();

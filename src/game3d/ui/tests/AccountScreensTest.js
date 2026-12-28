@@ -436,7 +436,7 @@ section("E. the doors in: login, wallet, withdraw");
     panel.render({ balance: { ok: false }, history: { ok: false } });
     const go = one(panel.root, "p3d-wallet__email-go");
     check("E6 unconfirmed: the line, and its button opens the page",
-        !!go && /Confirm your email to withdraw/.test(allText(panel.root)));
+        !!go && /Confirm your email to protect your account/.test(allText(panel.root)) && /Withdrawals are off in this beta/.test(allText(panel.root)));
     go.click();
     check("E7 (it asks the shell)", asked === 1);
     panel.setEmailVerified(true);

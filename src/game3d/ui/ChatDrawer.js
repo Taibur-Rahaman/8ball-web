@@ -6,6 +6,10 @@ import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
 import { tabUid, paintTab, wireTabKeys, wireTabPanel }
     from "./tablist.js";
 import { paintFrame, isFrame } from "./frames.js";
+import { displayUid }
+    from "../../../shared/identity/publicUid.js";
+import { canAnimate, sheetIn, sheetOut, swapIn }
+    from "./motion.js";
 
 // ============================================================
 // CHAT DRAWER + LOBBY CHAT BAR (Wave24-A, 2026-12-17)
@@ -317,6 +321,14 @@ const CSS = `
 .px.p3d-drawer .p3d-profilecard__name{font-size:22px;margin:0;white-space:nowrap;
  overflow:hidden;text-overflow:ellipsis}
 .p3d-profilecard__meta{font-size:13px;color:var(--mu)}
+/* Step455D: UID in place under the name, tap copies. */
+.p3d-profilecard__uid{display:flex;align-items:center;gap:6px;
+ min-height:44px;padding:2px 0;margin:0;border:0;background:none;
+ color:var(--mu,#A3AC9C);cursor:pointer;text-align:left;
+ font:600 13px/1.2 var(--arena-font-body,system-ui,sans-serif)}
+.p3d-profilecard__uid b{color:#C6FF5A;letter-spacing:.06em}
+.p3d-profilecard__uid:focus-visible{outline:2px solid #C6FF5A;
+ outline-offset:2px;border-radius:6px}
 .p3d-profilecard__close{flex:none;width:40px;height:40px;border-radius:12px;
  border:1px solid var(--ln);color:var(--tx);font-size:16px;cursor:pointer;background:none}
 .px.p3d-drawer .p3d-profilecard__actions{display:flex;flex-direction:column;
@@ -926,7 +938,21 @@ export default class ChatDrawer {
             "h p3d-profilecard__name", "");
         this.profileMeta = el("div",
             "t sm m p3d-profilecard__meta", "");
-        who.append(this.profileName, this.profileMeta);
+        this.profileUid = el("button",
+            "p3d-profilecard__uid", "");
+        this.profileUid.type = "button";
+        this.profileUid.style.display = "none";
+        this.profileUid.addEventListener("click", async () => {
+            const uid = this.profilePlayer?.publicUid;
+            if (!uid) return;
+            try {
+                await navigator?.clipboard?.writeText(uid);
+                this.profileUid.textContent =
+                    `UID ${uid} · Copied`;
+            } catch { /* UID stays readable to copy by eye */ }
+        });
+        who.append(this.profileName, this.profileMeta,
+            this.profileUid);
         const dismiss = el("button",
             "p3d-profilecard__close", "\u2715");
         dismiss.type = "button";
@@ -1201,6 +1227,11 @@ export default class ChatDrawer {
     }
 
     open(tab) {
+        if (this._exitTimer) {
+            clearTimeout(this._exitTimer);
+            this._exitTimer = null;
+        }
+        const wasOpen = this.isOpen;
         if (tab) this.tab = normalizeTab(tab);
         // Via setFullMode so back/wallet/footer label stay
         // in sync with the full-page surface.
@@ -1210,11 +1241,22 @@ export default class ChatDrawer {
         this._paintBadge();
         this._paintTabs();
         this._paintOpen();
+        // Step455F: sheet rises in (scale-fade) on first
+        // open; re-open mid-exit cancels the exit state.
+        if (this.element &&
+                typeof this.element.getAnimations ===
+                    "function") {
+            for (const a of this.element.getAnimations()) {
+                try { a.cancel(); } catch { /* done */ }
+            }
+        }
+        if (!wasOpen && this.element) sheetIn(this.element);
         this._loadTab(this.tab);
         return this.tab;
     }
 
     close() {
+        const wasOpen = this.isOpen;
         this.isOpen = false;
         this.closeProfileCard();
         // Steps 193/195: drop the club live listeners and
@@ -1223,12 +1265,57 @@ export default class ChatDrawer {
         // holding it); re-entry (open/selectTab ->
         // refreshClub) binds and joins again, exactly once.
         this._unbindClubSocket();
-        this._paintOpen();
+        // Step455F: sheet settles out before it hides; the
+        // chat bar returns after it leaves. State (isOpen,
+        // listeners) settles now. Reduced motion / fake
+        // DOM: instant, exactly as before.
+        const anim = wasOpen && this.element &&
+                canAnimate(this.element)
+            ? sheetOut(this.element) : null;
+        if (!anim) {
+            this._paintOpen();
+            return;
+        }
+        if (this.element.style) {
+            this.element.style.pointerEvents = "none";
+        }
+        if (this._exitTimer) clearTimeout(this._exitTimer);
+        this._exitTimer = setTimeout(() => {
+            this._exitTimer = null;
+            if (!this.isOpen) {
+                if (this.element.style) {
+                    this.element.style.pointerEvents = "";
+                }
+                if (typeof this.element.getAnimations ===
+                        "function") {
+                    for (const a of
+                            this.element.getAnimations()) {
+                        try { a.cancel(); } catch {}
+                    }
+                }
+                this._paintOpen();
+            }
+        }, 220);
+        if (this._exitTimer &&
+                typeof this._exitTimer.unref === "function") {
+            this._exitTimer.unref();
+        }
     }
 
     selectTab(id) {
+        const from = CHAT_TABS.findIndex(
+            (t) => t.id === this.tab);
         this.tab = normalizeTab(id);
+        const to = CHAT_TABS.findIndex(
+            (t) => t.id === this.tab);
         this._paintTabs();
+        // Step455F: pane swaps in from the direction of
+        // travel; node/focus/scroll untouched.
+        if (this.isOpen && from !== to && this.panes &&
+                this.panes[this.tab]) {
+            swapIn(this.panes[this.tab],
+                to > from ? "forward" : "back");
+        }
         if (this.isOpen) this._loadTab(this.tab);
         return this.tab;
     }
@@ -1315,11 +1402,31 @@ export default class ChatDrawer {
         this.profilePlayer = {
             username: player.username,
             id: player.id || null,
+            // Step455D: exact UID for show/copy/add.
+            publicUid: displayUid(player.publicUid,
+                player.id),
             messageId: player.messageId || null,
             message: player.message || null
         };
         if (this.profileName) {
             this.profileName.textContent = player.username;
+        }
+        if (this.profileUid) {
+            const uid = this.profilePlayer.publicUid;
+            this.profileUid.style.display = uid ? "" : "none";
+            this.profileUid.textContent = uid
+                ? `UID ${uid} · Copy` : "";
+            this.profileUid.setAttribute?.("aria-label",
+                uid ? `Copy UID ${uid}` : "");
+        }
+        // Step455D: fresh card, fresh Add state.
+        this._addSentFor = null;
+        if (this.profileButtons?.add) {
+            this.profileButtons.add.disabled = false;
+        }
+        if (this.profileActionLabels?.add) {
+            this.profileActionLabels.add.textContent =
+                "Add friend";
         }
         if (this.profileAvatar) {
             this.profileAvatar.textContent =

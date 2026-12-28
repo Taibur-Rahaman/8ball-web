@@ -44,6 +44,12 @@ const STYLE_ID = "pool3d-english-style";
 
 const CSS = `
 .p3d-english {
+    /* Step455C: above the HUD side panel. GameplayHUD mounts
+       AFTER this widget and its ::before/::after rail panel
+       (rgba .72, z-index 0 inside the HUD) painted OVER the
+       spin disc, dimming it grey. FineAim/SHOOT already carry
+       z-index 5/6; spin/power had none. */
+    z-index: 5;
     position: absolute;
     right: 44px; left: auto;
     bottom: 64px;
@@ -351,6 +357,25 @@ const CSS = `
    Step452B it sat inside the spin pct template, polluting the
    aria-label ("right 60% /* Step452B...") and never applying. */
 @media (orientation:portrait){#app .px.px.p3d-english{right:6px!important}}
+
+/* Step455A spin design slot, above sidebar surface. */
+#app .px.px.p3d-english{z-index:6!important}
+@media (orientation:portrait){
+ #app .px.px.p3d-english{top:246px!important;right:4px!important;width:46px!important;height:46px!important}
+ #app .px.px.p3d-english .p3d-english__presets{top:246px!important;right:58px!important}
+}
+@media (orientation:portrait) and (max-height:700px){
+ #app .px.px.p3d-english{top:198px!important;width:42px!important;height:42px!important}
+ #app .px.px.p3d-english .p3d-english__presets{top:198px!important}
+}
+@media (orientation:landscape) and (max-height:700px){
+ #app .px.px.p3d-english{top:158px!important;left:calc((100dvw - min(100dvw - 180px,(100dvh - 55px)*1.8))*0.2705 - 23px)!important;width:46px!important;height:46px!important}
+ #app .px.px.p3d-english .p3d-english__presets{top:158px!important;left:calc((100dvw - min(100dvw - 180px,(100dvh - 55px)*1.8))*0.2705 + 31px)!important}
+}
+@media (orientation:landscape) and (max-height:340px){
+ #app .px.px.p3d-english{top:128px!important;left:4px!important;width:44px!important;height:44px!important}
+ #app .px.px.p3d-english .p3d-english__presets{top:128px!important;left:56px!important}
+}
 
 `;
 

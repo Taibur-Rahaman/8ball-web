@@ -22,6 +22,20 @@
 // own DOM. Hiding is `display: none` and nothing more: elements are
 // never removed, so listeners, form contents and scroll position
 // all survive a round trip.
+//
+// ---- native transitions (Step455F, Sir) ----
+// show() no longer swaps instantly: the incoming page pushes /
+// pops / tab-slides / fades over the outgoing page, which stays
+// mounted underneath until the move lands - no refresh, no
+// glitch, no blank flash. Transform/opacity only (motion.js),
+// direction inferred from depth + history so Back always
+// reverses, prefers-reduced-motion (or no WAAPI, e.g. node
+// test fakes) keeps the instant swap exactly as before. The
+// outgoing page is a non-interactive ghost for ~320ms;
+// isVisible() still answers for the CURRENT view only, and
+// every inline style the transition touches is restored.
+import { MOTION, canAnimate, pageKeyframes, runMotion }
+    from "./motion.js";
 
 export const VIEW = Object.freeze({
     LOGIN: "LOGIN",
@@ -183,6 +197,67 @@ export function isView(name) {
     return Object.prototype.hasOwnProperty.call(VIEW, name);
 }
 
+/**
+ * Navigation depth per view: 0 roots (login/home), 1 dock-tab
+ * and first-level pages, 2 pages behind those, 3 deepest.
+ * Only relative order matters - it decides push vs pop when
+ * history cannot. SEARCHING/MATCH/RESULT are fade-only
+ * (the board must never slide), handled in
+ * transitionDirection before depth is read.
+ */
+export const VIEW_DEPTH = Object.freeze({
+    LOGIN: 0, LOBBY: 0,
+    LEADERBOARD: 1, SHOP: 1, CLUBS: 1, PROFILE: 1,
+    FRIENDS: 1, CHALLENGES: 1, SEASONS: 1, COACH: 1,
+    TOURNAMENT: 1, VENUES: 1, PRACTICE: 1, DAILY_SPIN: 1,
+    WALLET: 2, SETTINGS: 2, NOTIFICATIONS: 2, AFFILIATE: 2,
+    REPLAYS: 2, ADMIN_REPORTS: 2, FOUNDING_TABLE: 2,
+    PLAYER_PASSPORT: 2, YOUR_GAME: 2, MATCH_HISTORY: 2,
+    HELP: 2, ADD_TO_HOME: 2, STREAK_GOALS: 2, ACCOUNT: 2,
+    SUPPORT: 2, BLOCKED: 2, TERMS_PRIVACY: 2,
+    FIRST_GAME: 2, INCOMING_CHALLENGE: 2, CHALLENGE_SENT: 2,
+    PRIVATE_LOUNGE: 2, BUY_AVATAR: 2, LOSS_CARE: 2,
+    TOURNAMENT_DETAIL: 2, REPORT_PROBLEM: 3,
+    SEARCHING: 1, MATCH: 1, RESULT: 1
+});
+
+/** Dock order (PageNav): ranks, shop, PLAY/home, clubs, profile. */
+export const VIEW_TAB_ORDER = Object.freeze({
+    LEADERBOARD: 0, SHOP: 1, LOBBY: 2, CLUBS: 3, PROFILE: 4
+});
+
+const FADE_VIEWS = new Set(["LOGIN", "SEARCHING", "MATCH", "RESULT"]);
+
+/**
+ * Which way a move travels: "forward" push, "back" pop
+ * (exact reverse), "tab-left"/"tab-right" lateral by dock
+ * order, or "fade" for login/table/result. History wins:
+ * returning to an ancestor is always Back, even between
+ * equal-depth pages (Settings -> Help -> Back). Pure, so
+ * the direction table is unit-testable without a DOM.
+ */
+export function transitionDirection(from, to, history = []) {
+    if (!from || from === to) return "fade";
+    if (FADE_VIEWS.has(from) || FADE_VIEWS.has(to)) {
+        // Leaving the table/result for home is still a fade:
+        // the board cross-fades out, it never slides away.
+        return "fade";
+    }
+    if (Array.isArray(history) && history.includes(to)) {
+        return "back";
+    }
+    const fromTab = VIEW_TAB_ORDER[from];
+    const toTab = VIEW_TAB_ORDER[to];
+    if (fromTab !== undefined && toTab !== undefined) {
+        return toTab > fromTab ? "tab-right" : "tab-left";
+    }
+    const fromDepth = VIEW_DEPTH[from] ?? 1;
+    const toDepth = VIEW_DEPTH[to] ?? 1;
+    if (toDepth > fromDepth) return "forward";
+    if (toDepth < fromDepth) return "back";
+    return "forward";
+}
+
 export default class ViewState {
 
     /**
@@ -203,6 +278,17 @@ export default class ViewState {
 
         this.hiddenDisplay = options.hiddenDisplay || "none";
         this.visibleDisplay = options.visibleDisplay || "";
+
+        // Step455F: navigation history (ancestors only) so
+        // Back reverses, plus the in-flight transition so a
+        // rapid second tap finalizes the first move instead
+        // of stacking ghosts. transitionMs is overridable
+        // for tests; 0 forces the instant swap.
+        this.history = [];
+        this.transitionMs = Number.isFinite(options.transitionMs)
+            ? options.transitionMs : MOTION.pageMs;
+        this._transition = null;
+        this._scrollMemory = new Map();
 
     }
 
@@ -249,14 +335,24 @@ export default class ViewState {
     }
 
     /**
-     * Shows exactly one view and hides every other registered one.
+     * Shows exactly one view and hides every other registered
+     * one - animated native-style (Step455F) unless reduced
+     * motion / no WAAPI / first show / same view, which keep
+     * the instant swap. The outgoing view stays mounted as a
+     * non-interactive ghost under (push/tab/fade) or over
+     * (pop) the incoming one until the move lands, then is
+     * display:none with every inline style restored.
      *
      * @param {string} name
+     * @param {object} [options]
+     * @param {string} [options.direction] - force
+     *   forward|back|tab-left|tab-right|fade.
+     * @param {boolean} [options.instant] - skip the move.
      * @returns {boolean} false if the view is unknown or was
      *   never registered - the current view is then left alone
      *   rather than leaving the screen blank.
      */
-    show(name) {
+    show(name, options = {}) {
 
         if (!isView(name)) {
 
@@ -277,13 +373,110 @@ export default class ViewState {
 
         }
 
-        for (const registered of this.views.keys()) {
-            this._apply(registered, registered === name);
+        const from = this.current;
+        const incoming = this.views.get(name);
+        const outgoing = from && from !== name
+            ? this.views.get(from) : null;
+
+        // A rapid second navigation finalizes the move in
+        // flight first: no stacked ghosts, no stuck styles.
+        this._finishTransition();
+
+        const direction = options.direction ||
+            transitionDirection(from, name, this.history);
+        this._trackHistory(from, name, direction);
+        this.lastDirection = direction;
+
+        const animate = Boolean(outgoing) &&
+            options.instant !== true &&
+            this.transitionMs > 0 &&
+            canAnimate(incoming) && canAnimate(outgoing);
+
+        if (!animate) {
+            for (const registered of this.views.keys()) {
+                this._apply(registered, registered === name);
+            }
+            this.current = name;
+            this._restoreScroll(name);
+            this._rescueFocus(name);
+            this._notify(name);
+            return true;
         }
 
-        this.current = name;
-        this._rescueFocus(name);
+        // Remember where the outgoing page was scrolled to;
+        // display:none must not reset its place (native pages
+        // keep theirs). Restored before it next slides in.
+        this._captureScroll(from);
 
+        for (const registered of this.views.keys()) {
+            if (registered !== name && registered !== from) {
+                this._apply(registered, false);
+            }
+        }
+        this._apply(name, true);
+        this._apply(from, true);
+        this._restoreScroll(name);
+        this.current = name;
+
+        const frames = pageKeyframes(direction);
+        const saved = {
+            incomingZ: incoming.style.zIndex || "",
+            outgoingZ: outgoing.style.zIndex || "",
+            outgoingPE: outgoing.style.pointerEvents || "",
+            incomingWC: incoming.style.willChange || "",
+            outgoingWC: outgoing.style.willChange || ""
+        };
+        // Stacking: push/tab/fade incoming rides over the
+        // outgoing page; pop outgoing slides away over the
+        // incoming page it reveals. Relative z only - the
+        // dock/HUD (body-level, z 40+) stay above both.
+        incoming.style.zIndex = frames.incomingOnTop ? "2" : "1";
+        outgoing.style.zIndex = frames.incomingOnTop ? "1" : "2";
+        outgoing.style.pointerEvents = "none";
+        incoming.style.willChange = "transform, opacity";
+        outgoing.style.willChange = "transform, opacity";
+        if (typeof outgoing.setAttribute === "function") {
+            outgoing.setAttribute("aria-hidden", "true");
+        }
+
+        const duration = direction.startsWith("tab")
+            ? Math.min(this.transitionMs, MOTION.tabMs)
+            : this.transitionMs;
+        const animIn = runMotion(incoming, frames.incoming,
+            { duration });
+        const animOut = runMotion(outgoing, frames.outgoing,
+            { duration });
+
+        const transition = {
+            from, to: name, direction, incoming, outgoing,
+            saved, anims: [animIn, animOut].filter(Boolean),
+            timer: null
+        };
+        this._transition = transition;
+        const finish = () => {
+            if (this._transition === transition) {
+                this._finishTransition();
+            }
+        };
+        if (animIn && animIn.finished &&
+                typeof animIn.finished.then === "function") {
+            animIn.finished.then(finish, finish);
+        }
+        // Safety: background-tab throttling must never strand
+        // the ghost page over the real one.
+        transition.timer = setTimeout(finish, duration + 180);
+        if (transition.timer &&
+                typeof transition.timer.unref === "function") {
+            transition.timer.unref();
+        }
+
+        this._rescueFocus(name);
+        this._notify(name);
+        return true;
+
+    }
+
+    _notify(name) {
         // Told after the change, for things that follow the screen
         // (keeping the phone awake in a match). A listener that
         // throws must not stop the screen changing.
@@ -294,9 +487,114 @@ export default class ViewState {
                 console.error("[view] onChange failed:", error && error.message);
             }
         }
+    }
 
+    /** Ancestor stack: push on forward/tab, pop to target on back. */
+    _trackHistory(from, to, direction) {
+        if (!from || from === to) return;
+        if (direction === "back") {
+            const at = this.history.lastIndexOf(to);
+            this.history = at >= 0
+                ? this.history.slice(0, at) : [];
+            return;
+        }
+        if (to === "LOBBY" || to === "LOGIN") {
+            this.history = [];
+            return;
+        }
+        if (this.history[this.history.length - 1] !== from) {
+            this.history.push(from);
+        }
+        // Bound the stack; ancestors beyond this are roots
+        // the depth table already handles.
+        if (this.history.length > 12) {
+            this.history = this.history.slice(-12);
+        }
+    }
+
+    /**
+     * Land the in-flight move NOW: cancel animations (no
+     * lingering transform re-parenting fixed children),
+     * hide the ghost, restore every inline style touched.
+     */
+    _finishTransition() {
+        const t = this._transition;
+        if (!t) return false;
+        this._transition = null;
+        if (t.timer) clearTimeout(t.timer);
+        for (const anim of t.anims) {
+            try { anim.cancel(); } catch { /* already done */ }
+        }
+        t.incoming.style.zIndex = t.saved.incomingZ;
+        t.incoming.style.willChange = t.saved.incomingWC;
+        t.outgoing.style.zIndex = t.saved.outgoingZ;
+        t.outgoing.style.willChange = t.saved.outgoingWC;
+        t.outgoing.style.pointerEvents = t.saved.outgoingPE;
+        if (typeof t.outgoing.removeAttribute === "function") {
+            t.outgoing.removeAttribute("aria-hidden");
+        }
+        // The ghost hides only if it is still not current
+        // (rapid nav may have brought it back).
+        if (this.current !== t.from) {
+            this._apply(t.from, false);
+        }
         return true;
+    }
 
+    /** True while a page move is in flight (QA/diagnostics). */
+    get transitioning() {
+        return this._transition !== null;
+    }
+
+    _captureScroll(name) {
+        const element = this.views.get(name);
+        if (!element || typeof element.querySelectorAll !==
+                "function") {
+            return;
+        }
+        try {
+            const saved = [];
+            const nodes = [element,
+                ...element.querySelectorAll("*")];
+            nodes.forEach((node, index) => {
+                if (node && (node.scrollTop > 0 ||
+                        node.scrollLeft > 0)) {
+                    saved.push({ index,
+                        top: node.scrollTop,
+                        left: node.scrollLeft });
+                }
+            });
+            if (saved.length) {
+                this._scrollMemory.set(name, saved);
+            } else {
+                this._scrollMemory.delete(name);
+            }
+        } catch { /* scroll memory is a courtesy */ }
+    }
+
+    _restoreScroll(name) {
+        const saved = this._scrollMemory.get(name);
+        const element = this.views.get(name);
+        if (!saved || !element ||
+                typeof element.querySelectorAll !==
+                    "function") {
+            return;
+        }
+        try {
+            const nodes = [element,
+                ...element.querySelectorAll("*")];
+            for (const entry of saved) {
+                const node = nodes[entry.index];
+                if (node) {
+                    if (node.scrollTop !== entry.top) {
+                        node.scrollTop = entry.top;
+                    }
+                    if (node.scrollLeft !== entry.left) {
+                        node.scrollLeft = entry.left;
+                    }
+                }
+            }
+        } catch { /* as above */ }
     }
 
     getCurrentView() {
@@ -311,13 +609,20 @@ export default class ViewState {
             return false;
         }
 
-        return element.style.display !== this.hiddenDisplay;
+        // Step455F: during a move the outgoing ghost is
+        // still display-visible, but it is not the current
+        // screen - logic asking "is X on screen" must hear
+        // about the destination, never the ghost.
+        return name === this.current &&
+            element.style.display !== this.hiddenDisplay;
 
     }
 
     /** Hides every view without selecting a new one. */
     hideAll() {
 
+        this._finishTransition();
+        this.history = [];
         for (const registered of this.views.keys()) {
             this._apply(registered, false);
         }

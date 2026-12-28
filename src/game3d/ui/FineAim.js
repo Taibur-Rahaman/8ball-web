@@ -189,6 +189,21 @@ const CSS = `
 }
 
 
+/* Step455A fine-aim design slot (118px tap stack kept P). */
+#app .p3d-fineaim.p3d-fineaim{z-index:6!important}
+@media (orientation:portrait) and (max-width:700px){
+ #app .p3d-fineaim.p3d-fineaim{top:auto!important;bottom:97px!important;right:5px!important;width:44px!important;height:118px!important}
+}
+@media (orientation:portrait) and (max-height:700px){
+ #app .p3d-fineaim.p3d-fineaim{bottom:88px!important;height:112px!important}
+}
+@media (orientation:landscape) and (max-height:700px){
+ #app .p3d-fineaim.p3d-fineaim{top:auto!important;bottom:64px!important;left:calc((100dvw - min(100dvw - 180px,(100dvh - 55px)*1.8))*0.2705 - 22px)!important;width:44px!important;height:104px!important}
+}
+@media (orientation:landscape) and (max-height:340px){
+ #app .p3d-fineaim.p3d-fineaim{bottom:44px!important;left:4px!important;height:92px!important}
+}
+
 `;
 
 function ensureStyle(doc) {

@@ -6,6 +6,7 @@ import {
     setVar, protoPage, protoIcon, svgIcon, demoTag,
     protoSec, protoRow, protoEmpty, clearNode, fmtNum
 } from "./protoPage.js";
+import { swapIn } from "./motion.js";
 
 // ============================================================
 // WALLET PANEL - HONEST ABOUT WHAT DOES NOT WORK YET
@@ -709,14 +710,17 @@ export default class WalletPanel {
                 this._deposit.destroy();
                 this._deposit = null;
                 this._syncBack();
+                this._swapDirection = "back"; // Step455F
                 this.load();
             },
             onCredited: () => this.load()
         });
         this._body.replaceChildren();
         this._deposit.mount(this._body);
+        swapIn(this._body, "forward"); // Step455F
         this._setPageTitle("Deposit");
         this._syncBack();
+        this._focusSubViewBack();
         return this._deposit;
     }
 
@@ -746,6 +750,20 @@ export default class WalletPanel {
         } catch { /* title is cosmetic; never break money UI */ }
     }
 
+    // Step455E: opening a sub-view replaces the body
+    // under the focused SOON button, dropping focus to
+    // BODY. Land on the header Back instead.
+    _focusSubViewBack() {
+        try {
+            const active = this.doc && this.doc.activeElement;
+            if ((!active || active === this.doc.body) &&
+                    this.backButton &&
+                    typeof this.backButton.focus === "function") {
+                this.backButton.focus();
+            }
+        } catch { /* focus is best-effort */ }
+    }
+
     _syncBack() {
         // Step385D: design back-row stays on task pages.
         // Hiding it trapped Deposit/Withdraw/Limits (own
@@ -765,6 +783,7 @@ export default class WalletPanel {
         this._withdraw = null;
         this._limits = null;
         this._syncBack();
+        this._swapDirection = "back"; // Step455F
         this.load();
         return true;
     }
@@ -793,13 +812,16 @@ export default class WalletPanel {
                 this._limits.destroy();
                 this._limits = null;
                 this._syncBack();
+                this._swapDirection = "back"; // Step455F
                 this.load();
             }
         });
         this._body.replaceChildren();
         this._limits.mount(this._body);
+        swapIn(this._body, "forward"); // Step455F
         this._setPageTitle("Limits");
         this._syncBack();
+        this._focusSubViewBack();
         this._limits.load();
         return this._limits;
     }
@@ -842,14 +864,17 @@ export default class WalletPanel {
                 this._withdraw.destroy();
                 this._withdraw = null;
                 this._syncBack();
+                this._swapDirection = "back"; // Step455F
                 this.load();
             },
             onChanged: () => this._refreshBalanceOnly()
         });
         this._body.replaceChildren();
         this._withdraw.mount(this._body);
+        swapIn(this._body, "forward"); // Step455F
         this._setPageTitle("Withdraw");
         this._syncBack();
+        this._focusSubViewBack();
         return this._withdraw;
     }
 
@@ -927,14 +952,17 @@ export default class WalletPanel {
         setVar(usdtLeft, "--g", "1em");
         const usdtText = el("div", "c");
         setVar(usdtText, "--g", ".4em");
+        // Step455E: headline is CASH only. totalUnits
+        // mixes bonus+held in, so the big number read
+        // as withdrawable; bonus stays its own stat.
         const usdtValue = el("span", "h go p3d-wallet__total",
-            ready ? twoDecimalUsdt(balance.totalUnits)
+            ready ? twoDecimalUsdt(balance.availableUnits)
                 .replace(/ USDT$/, "") : "—");
         if (ready) {
             usdtValue.appendChild(el("span",
                 "p3d-wallet__total-unit", "USDT"));
         }
-        usdtText.append(el("span", "lb", "BALANCE"), usdtValue);
+        usdtText.append(el("span", "lb", "CASH BALANCE"), usdtValue);
         usdtLeft.appendChild(usdtText);
         if (this._railOpen("demoTopupEnabled")) {
             usdtHead.append(usdtLeft, demoTag(this.doc));
@@ -994,7 +1022,9 @@ export default class WalletPanel {
                 : "Withdrawals are not open yet.")));
         usdtCard.appendChild(el("span", "t sm m p3d-wallet__bonus-note",
             "Bonus is for playing only \u2014 it can never be " +
-            "withdrawn. Winnings from bonus stakes go to cash."));
+            "withdrawn." + (this._railOpen("payoutsEnabled")
+                ? " Winnings from bonus stakes go to cash."
+                : " Demo winnings stay demo in this beta.")));
         two.appendChild(usdtCard);
 
         const coinsCard = el("div", "cut pad c");
@@ -1076,8 +1106,14 @@ export default class WalletPanel {
             typeof this.onVerifyEmail === "function") {
             const row = el("div", "cut pad c p3d-wallet__email");
             row.appendChild(el("span", "t sm p3d-wallet__email-text",
-                "Confirm your email to withdraw. It also makes sure " +
-                "a password reset link can reach you."));
+                (this._railOpen("payoutsEnabled")
+                    ? "Confirm your email to withdraw. It also " +
+                        "makes sure a password reset link can " +
+                        "reach you."
+                    : "Confirm your email to protect your " +
+                        "account and make sure a password " +
+                        "reset link can reach you. Withdrawals " +
+                        "are off in this beta.")));
             const go = el("button", "b l w p3d-wallet__email-go",
                 "CONFIRM EMAIL");
             go.type = "button";
@@ -1109,10 +1145,16 @@ export default class WalletPanel {
         this._ensureShell();
         this._setPageTitle("Wallet");
         this._body.replaceChildren(root);
+        // Step455F: returning from a sub-view swaps back in
+        // reverse; first load is covered by the page move.
+        if (this._swapDirection) {
+            swapIn(root, this._swapDirection);
+            this._swapDirection = null;
+        }
         if (this._page) {
             this._page.setBalances({
                 usdt: ready
-                    ? twoDecimalUsdt(balance.totalUnits) : null,
+                    ? twoDecimalUsdt(balance.availableUnits) : null,
                 coins: this._coins
             });
         }

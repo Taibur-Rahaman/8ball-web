@@ -10,7 +10,7 @@ import { displayUid, classifyUidQuery,
 import { paintAvatar } from "./avatars.js";
 import { formatUsdt } from "../../shared/money.js";
 import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
-import { tabUid, paintTab, wireTabKeys, wireTabPanel } from "./tablist.js";
+import { tabUid, paintTab, wireTabKeys, wireTabPanel, addTabIndicator } from "./tablist.js";
 import { protoTopBar } from "./protoPage.js";
 
 // ============================================================
@@ -738,10 +738,17 @@ export default class FriendsView {
             this.tab = ids[i];
             this._paintTabs();
         });
+        const byId = {};
+        ids.forEach((id, i) => { byId[id] = buttons[i]; });
+        (this._tabIndicators ||= []).push(
+            addTabIndicator(this.doc, tabs, byId));
         return tabs;
     }
 
     _paintTabs() {
+        for (const ind of this._tabIndicators || []) {
+            ind?.slide(this.tab);
+        }
         for (const id of ["friends", "requests", "find",
                 "recent"]) {
             for (const b of this._tabButtonSets?.[id] || []) {
@@ -1216,11 +1223,13 @@ export default class FriendsView {
             "t sm m p3d-friends__sub" + (live
                 ? " p3d-friends__sub--live"
                 : online ? " p3d-friends__sub--on" : ""),
-            sub || `LV ${player.level ?? 1} · ${tier.name} · ` +
-                `${Number(player.rating || 0).toLocaleString("en-US")}` +
-                // Step452H: UID on the row confirms a UID
-                // search hit before ADD is tapped.
-                (displayUid(player.publicUid, player.id)
+            // Step455D: UID in place on EVERY row (friends,
+            // requests, live, recent), not only search -
+            // a custom sub used to hide it entirely.
+            (sub || `LV ${player.level ?? 1} · ${tier.name} · ` +
+                `${Number(player.rating || 0).toLocaleString("en-US")}`) +
+                (displayUid(player.publicUid, player.id) &&
+                        !(sub || "").includes("UID ")
                     ? ` · UID ${displayUid(
                         player.publicUid, player.id)}`
                     : "")));

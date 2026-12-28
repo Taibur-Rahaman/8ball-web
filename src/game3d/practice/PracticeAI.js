@@ -159,7 +159,7 @@ export const LEVEL_TUNING = Object.freeze({
         position: true,
         rankSigmaDeg: 0.2,
         pick: "best",
-        thinkMs: Object.freeze([900, 1500]),
+        thinkMs: Object.freeze([1000, 1900]),
         breakPower: 0.95
     }),
     // The three visible computer levels (Step446C, Sir
@@ -485,7 +485,8 @@ function boxDistance(ax, az, bx, bz, px, pz) {
  * rules' box measure - for a line that wanders by `spread` per unit
  * of run. 0 when one is in the way already.
  */
-function cueClearChance(ax, az, bx, bz, balls, ignore, spread) {
+function cueClearChance(ax, az, bx, bz, balls, ignore, spread,
+    margin = BOX_MARGIN) {
 
     const len = Math.hypot(bx - ax, bz - az);
     let chance = 1;
@@ -497,7 +498,7 @@ function cueClearChance(ax, az, bx, bz, balls, ignore, spread) {
         }
 
         const { d, t } = boxDistance(ax, az, bx, bz, ball.x, ball.z);
-        const gap = d - 2 * R - BOX_MARGIN;
+        const gap = d - 2 * R - margin;
 
         if (gap <= 0) {
             return 0;
@@ -689,8 +690,14 @@ export function potCandidates(table, cx, cz, options = {}) {
         sigmaDeg = 0.4,
         throwComp = true,
         targets = table.targets,
-        balls = table.balls
+        balls = table.balls,
+        // Step455G strongest only: exact hand, real-touch
+        // contact tracking, so paths may pass closer than
+        // the wandering-hand margin other levels need.
+        tight = false
     } = options;
+    const objectTouch = tight ? 2 * R + 0.002 : OBJECT_TOUCH;
+    const cueMargin = tight ? 0.004 : BOX_MARGIN;
 
     const sigma = Math.max(0.02, sigmaDeg) * DEG;
     const out = [];
@@ -715,7 +722,7 @@ export function potCandidates(table, cx, cz, options = {}) {
 
             // The object ball's way to the mouth: nothing in it now.
             if (!pathClear(object.x, object.z, line.ax, line.az, balls,
-                ignoreObject, OBJECT_TOUCH)) {
+                ignoreObject, objectTouch)) {
                 continue;
             }
 
@@ -819,7 +826,8 @@ export function potCandidates(table, cx, cz, options = {}) {
             // meeting another ball first; the object ball wanders by
             // that error magnified by the cut, and a little for the
             // throw.
-            chance *= cueClearChance(cx, cz, gx, gz, balls, ignoreObject, sigma);
+            chance *= cueClearChance(cx, cz, gx, gz, balls,
+                ignoreObject, sigma, cueMargin);
 
             if (chance <= 0) {
                 continue;
@@ -829,7 +837,7 @@ export function potCandidates(table, cx, cz, options = {}) {
                 (throwComp ? 0.4 : 1.5) * DEG;
 
             chance *= clearChance(object.x, object.z, line.ax, line.az, balls,
-                ignoreObject, OBJECT_TOUCH, objectSpread);
+                ignoreObject, objectTouch, objectSpread);
 
             if (chance <= 0) {
                 continue;
@@ -1487,6 +1495,820 @@ export function planShotPro(table, {
 
 }
 
+
+// ============================================================
+// STRONGEST (Step455G, Sir 28 Dec 2026) - "Impossible"
+// ============================================================
+//
+// The strongest computer, for DISCLOSED PRACTICE ONLY. It is
+// reached only when planShot/planPlacement are called with
+// strongest:true, which only PracticeMatch (the free
+// "Practice vs the computer" game, opponent named COMPUTER)
+// passes, and only at level PRO. Every other caller -
+// including any bot/matchmaking path that might ask for PRO -
+// gets the previous planShotPro behaviour unchanged, and
+// Easy/Medium/Hard tuning is untouched (30/50/70 targets).
+// It never plays for money and is never labelled human.
+//
+// Aim: close the game in the visit the table comes to it.
+// Every shot is chosen as part of a run-out: candidate pots
+// (direct + bank) are expanded over power and follow/draw
+// variants, each variant's cue-ball end is scored for the
+// next ball, and the best few are rolled out greedily
+// through the rest of the group to the 8 (chain probability
+// = product of the pot chances along that line, problem /
+// clustered balls make the chain fail). When no pot is good
+// enough - or the 8 is risky - it plays a searched safety
+// instead: contact point, pace and spin chosen to leave the
+// opponent the worst shot (distance, rail, snooker), with a
+// legal rail after contact and no scratch. The break is a
+// searched recipe (slight cut on the apex, full power).
+//
+// The hand is exact (execute() adds nothing at PRO), but the
+// presentation is human: plan.human carries a variable
+// think/sweep/hold and a small aim wobble that settles to
+// exactly the planned angle before the stroke (PracticeMatch
+// consumes it; the final angle/power never move).
+
+/** Model uncertainty assumed when ranking strongest shots. */
+export const STRONGEST_SIGMA_DEG = 0.08;
+
+function oppRemainingCount(table) {
+    if (Number.isFinite(table.oppBallsRemaining)) {
+        return table.oppBallsRemaining;
+    }
+    return opponentTargets(table).filter((n) => n !== 8).length;
+}
+
+function ownTargetsFor(table, balls) {
+    const onTable = new Set(balls.map((b) => b.number));
+    if (table.group === "SOLIDS" || table.group === "STRIPES") {
+        const group = table.group === "SOLIDS"
+            ? [1, 2, 3, 4, 5, 6, 7] : [9, 10, 11, 12, 13, 14, 15];
+        const mine = group.filter((n) => onTable.has(n));
+        return mine.length ? mine : (onTable.has(8) ? [8] : []);
+    }
+    // Open table: either group, never the 8 first.
+    return balls.filter((b) => b.number !== 8).map((b) => b.number);
+}
+
+function nextTargetsFrom(table, ballsAfter, potted) {
+    const onTable = new Set(ballsAfter.map((b) => b.number));
+    if (potted === 8) return [];
+    const groupName = table.group === "SOLIDS" ||
+            table.group === "STRIPES" ? table.group
+        : (potted < 8 ? "SOLIDS" : "STRIPES");
+    const group = groupName === "SOLIDS"
+        ? [1, 2, 3, 4, 5, 6, 7] : [9, 10, 11, 12, 13, 14, 15];
+    const mine = group.filter((n) => onTable.has(n));
+    return mine.length ? mine : (onTable.has(8) ? [8] : []);
+}
+
+/** Where a ball rolling at post-contact `speed` ends up. */
+function rollPath(x, z, dx, dz, speed) {
+    let vx = dx;
+    let vz = dz;
+    let left = (speed * speed) / (2 * ROLL_DECEL);
+    const points = [{ x, z }];
+    let px = x;
+    let pz = z;
+    let rails = 0;
+    for (let bounce = 0; bounce < 3 && left > 1e-3; bounce += 1) {
+        const limX = HALF_W - R;
+        const limZ = HALF_L - R;
+        const tX = vx > 0 ? (limX - px) / vx
+            : vx < 0 ? (-limX - px) / vx : Infinity;
+        const tZ = vz > 0 ? (limZ - pz) / vz
+            : vz < 0 ? (-limZ - pz) / vz : Infinity;
+        const hit = Math.min(tX, tZ);
+        if (hit >= left) {
+            px += vx * left;
+            pz += vz * left;
+            points.push({ x: px, z: pz });
+            left = 0;
+            break;
+        }
+        px += vx * hit;
+        pz += vz * hit;
+        points.push({ x: px, z: pz });
+        rails += 1;
+        if (tX < tZ) vx = -vx; else vz = -vz;
+        left = (left - hit) * 0.64;
+    }
+    return { points, end: { x: px, z: pz }, rails };
+}
+
+function railGap(x, z) {
+    return Math.min(HALF_W - R - Math.abs(x),
+        HALF_L - R - Math.abs(z));
+}
+
+/**
+ * Power/spin variants of one pot candidate, each scored for
+ * where the cue ball finishes and the next shot from there.
+ */
+function strongestVariants(table, balls, cx, cz, candidate,
+    { light = false } = {}) {
+    const ghost = {
+        x: cx + candidate.direction.x * candidate.d1,
+        z: cz + candidate.direction.z * candidate.d1
+    };
+    const ballsAfter = balls.filter((b) => b.number !== candidate.number);
+    const next = nextTargetsFrom(table, ballsAfter, candidate.number);
+    // Measured on the real physics (Step455G diag): soft
+    // power + extreme draw fouls (miscue / no contact), so
+    // variants only add pace to the candidate's own power
+    // and keep spin in the range the engine strikes cleanly.
+    const scales = light ? [1, 1.15, 1.32] : [1, 1.1, 1.22, 1.38];
+    const spins = candidate.trick ? [0] // bank/combo: centre ball
+        : candidate.cut > 50 * DEG
+        ? [-0.25, 0, 0.3]
+        : (light ? [-0.3, 0, 0.35]
+            : [-0.35, -0.15, 0, 0.2, 0.4]);
+    const out = [];
+    for (const scale of scales) {
+        const speed = candidate.speed * scale;
+        const potChance = Math.min(0.999, candidate.chance *
+            (scale > 1.22 ? 0.95 : scale > 1.1 ? 0.98 : 1));
+        for (const englishY of spins) {
+            if (englishY < -0.2 && scale < 1.1) continue;
+            const variant = { ...candidate, speed,
+                power: powerForSpeed(speed), englishY, englishX: 0,
+                ghost, potChance };
+            const after = cueAfter(variant, englishY);
+            const risk = scratchRisk(after.points);
+            if (risk >= 1) continue;
+            let nextBest = 0; // filled in stage two below
+            // Cue-ball quality: frozen to a rail is poor unless
+            // the next ball is already easy; centre table with
+            // a mid-length next shot is what a run-out wants.
+            const gap = railGap(after.end.x, after.end.z);
+            const railPenalty = gap < 0.16 && nextBest < 0.9
+                ? 0.08 : 0;
+            // Break-out: cue path running through a cluster of
+            // our remaining balls frees a problem ball.
+            let breakout = 0;
+            for (const b of ballsAfter) {
+                if (!next.includes(b.number)) continue;
+                const clustered = ballsAfter.some((o) =>
+                    o.number !== b.number &&
+                    Math.hypot(o.x - b.x, o.z - b.z) < 3 * R + 0.05);
+                if (!clustered) continue;
+                for (let i = 1; i < after.points.length; i += 1) {
+                    const a = after.points[i - 1];
+                    const c = after.points[i];
+                    if (segmentDistance(a.x, a.z, c.x, c.z,
+                        b.x, b.z) < 2 * R + 0.06) {
+                        breakout = 0.05;
+                    }
+                }
+            }
+            variant.end = after.end;
+            variant.scratch = risk;
+            variant.nextBest = nextBest;
+            variant.railPenalty = railPenalty;
+            variant.breakout = breakout;
+            // Stage-one heuristic: near a next ball at a
+            // playable distance, off the rail, no scratch.
+            const nearestNext = next.length
+                ? Math.min(...ballsAfter
+                    .filter((b) => next.includes(b.number))
+                    .map((b) => Math.hypot(b.x - after.end.x,
+                        b.z - after.end.z)))
+                : 1.2;
+            // Cue path through another ball: the real cue
+            // deflects/stops there, so the modelled end is
+            // fiction. Penalise unless it is the breakout.
+            let collision = 0;
+            for (const b of ballsAfter) {
+                for (let i = 1; i < after.points.length; i += 1) {
+                    const a = after.points[i - 1];
+                    const c = after.points[i];
+                    if (segmentDistance(a.x, a.z, c.x, c.z,
+                            b.x, b.z) < 2 * R) {
+                        collision = breakout ? 0.04 : 0.12;
+                    }
+                }
+            }
+            variant.collision = collision;
+            variant.preScore = potChance - 0.3 * risk -
+                railPenalty + breakout - collision -
+                0.06 * Math.abs(nearestNext - 1.2);
+            out.push(variant);
+        }
+    }
+    // Stage two: exact next-ball chance only for the most
+    // promising finishes (planning stays phone-fast).
+    out.sort((a, b) => b.preScore - a.preScore);
+    const kept = out.slice(0, light ? 5 : 8);
+    for (const variant of kept) {
+        if (next.length === 0) {
+            variant.nextBest = 1;
+        } else {
+            const rest = { ...table, balls: ballsAfter };
+            for (const n of potCandidates(rest,
+                variant.end.x, variant.end.z, {
+                    sigmaDeg: STRONGEST_SIGMA_DEG,
+                    throwComp: true, targets: next,
+                    balls: ballsAfter, tight: true
+                })) {
+                variant.nextBest = Math.max(
+                    variant.nextBest, n.chance);
+            }
+        }
+        variant.score1 = variant.potChance *
+            (0.42 + 0.58 * variant.nextBest) -
+            0.3 * variant.scratch - variant.railPenalty +
+            variant.breakout - (variant.collision || 0);
+    }
+    kept.sort((a, b) => b.score1 - a.score1);
+    return kept;
+}
+
+/**
+ * Greedy run-out rollout from a cue position: repeatedly take
+ * the best pot+position variant, multiply the pot chances.
+ * Returns the probability of clearing `targets` then the 8
+ * in this visit along that line (0 when the line dies).
+ */
+function chainProbability(table, balls, cuePos, targets, depth = 0) {
+    if (targets.length === 0) return 1;
+    if (depth > 9) return 0;
+    const rest = { ...table, balls };
+    let candidates = potCandidates(rest, cuePos.x, cuePos.z, {
+        sigmaDeg: STRONGEST_SIGMA_DEG, throwComp: true,
+        targets, balls, tight: true
+    });
+    if (!candidates.some((c) => c.chance > 0.6)) {
+        candidates = candidates.concat(bankCandidates(rest,
+            cuePos.x, cuePos.z, {
+                sigmaDeg: 0.05, targets, balls
+            }).filter((c) => c.chance >= 0.55));
+        candidates = candidates.concat(comboCandidates(rest,
+            cuePos.x, cuePos.z, { targets, balls }));
+    }
+    if (candidates.length === 0) return 0;
+    candidates.sort((a, b) => b.chance - a.chance);
+    // Diverse shortlist: at most two pockets per ball.
+    const perBall = new Map();
+    const short = [];
+    for (const c of candidates) {
+        const seen = perBall.get(c.number) || 0;
+        if (seen >= 2) continue;
+        perBall.set(c.number, seen + 1);
+        short.push(c);
+        if (short.length >= 5) break;
+    }
+    let best = null;
+    for (const c of short) {
+        const variants = strongestVariants(table, balls,
+            cuePos.x, cuePos.z, c, { light: true });
+        if (variants.length && (!best ||
+                variants[0].score1 > best.score1)) {
+            best = variants[0];
+        }
+    }
+    if (!best) return 0;
+    const ballsAfter = balls.filter((b) => b.number !== best.number);
+    const next = nextTargetsFrom(table, ballsAfter, best.number);
+    if (next.length === 0) return best.potChance;
+    return best.potChance * chainProbability(
+        table, ballsAfter, best.end, next, depth + 1);
+}
+
+/** The opponent's best pot chance from a cue position. */
+function opponentBestFrom(table, balls, cuePos) {
+    const onTable = new Set(balls.map((b) => b.number));
+    let targets;
+    if (table.group === "SOLIDS" || table.group === "STRIPES") {
+        targets = opponentTargets({ ...table, balls })
+            .filter((n) => onTable.has(n));
+    } else {
+        targets = balls.filter((b) => b.number !== 8)
+            .map((b) => b.number);
+    }
+    if (targets.length === 0) return 0;
+    let best = 0;
+    for (const c of potCandidates({ ...table, balls },
+        cuePos.x, cuePos.z, {
+            sigmaDeg: 0.45, throwComp: true, targets, balls
+        })) {
+        best = Math.max(best, c.chance);
+    }
+    return best;
+}
+
+
+/**
+ * Combination candidates: legal ball A into own ball B into
+ * a pocket, for when B (or every ball) is blocked direct.
+ * Candidate number is B (the ball potted); A stays.
+ */
+export function comboCandidates(table, cx, cz, { targets, balls }) {
+    const out = [];
+    const own = balls.filter((b) => targets.includes(b.number) &&
+        (b.number !== 8 || table.eightOn));
+    for (const bBall of own) {
+        for (const pocket of POCKETS) {
+            const line = pocketLine(pocket, bBall.x, bBall.z);
+            if (!line) continue;
+            const ghostB = {
+                x: bBall.x - line.dx * 2 * R,
+                z: bBall.z - line.dz * 2 * R
+            };
+            for (const aBall of own) {
+                if (aBall.number === bBall.number) continue;
+                let dx = ghostB.x - aBall.x;
+                let dz = ghostB.z - aBall.z;
+                const dAB = Math.hypot(dx, dz);
+                if (dAB < 0.05 || dAB > 2.2) continue;
+                dx /= dAB;
+                dz /= dAB;
+                if (dx * line.dx + dz * line.dz <
+                        Math.cos(55 * DEG)) continue;
+                const ghostA = {
+                    x: aBall.x - dx * 2 * R,
+                    z: aBall.z - dz * 2 * R
+                };
+                if (!onTable(ghostA.x, ghostA.z)) continue;
+                let ux = ghostA.x - cx;
+                let uz = ghostA.z - cz;
+                const d1 = Math.hypot(ux, uz);
+                if (d1 < 1e-6) continue;
+                ux /= d1;
+                uz /= d1;
+                const cosCut = ux * dx + uz * dz;
+                if (cosCut <= Math.cos(60 * DEG)) continue;
+                const ignoreA = new Set([aBall.number]);
+                const ignoreB = new Set([bBall.number]);
+                if (cueClearChance(cx, cz, ghostA.x, ghostA.z,
+                        balls, ignoreA, 0.02 * DEG) <= 0) continue;
+                if (!pathClear(aBall.x, aBall.z, ghostB.x, ghostB.z,
+                        balls, new Set([aBall.number, bBall.number]),
+                        OBJECT_TOUCH)) continue;
+                if (!pathClear(bBall.x, bBall.z, line.ax, line.az,
+                        balls, ignoreB, OBJECT_TOUCH)) continue;
+                const cut = Math.acos(Math.min(1, cosCut));
+                const run = dAB + line.dist + 0.8;
+                const objectSpeed = Math.sqrt(
+                    2 * ROLL_DECEL * run) / ROLL_SHARE / 0.75;
+                const contactSpeed = objectSpeed /
+                    (Math.max(0.25, cosCut) * TRANSFER);
+                const launch = Math.max(SHOT.MIN_SPEED,
+                    Math.sqrt(contactSpeed * contactSpeed +
+                        2 * ROLL_DECEL * d1) / ROLL_SHARE);
+                // Two contacts magnify error: honest discount.
+                const eps = Math.atan(line.w /
+                    Math.max(line.dist + dAB, 0.05));
+                const allowed = (eps * 2 * R * cosCut) /
+                    Math.max(d1, 3 * R);
+                const chance = erf(allowed /
+                    (STRONGEST_SIGMA_DEG * DEG * Math.SQRT2)) * 0.55;
+                if (chance < 0.25) continue;
+                out.push({
+                    number: bBall.number,
+                    pocket: pocket.index,
+                    direction: { x: ux, z: uz },
+                    power: powerForSpeed(launch),
+                    speed: launch,
+                    cut, d1, d2: dAB + line.dist,
+                    objectDir: { x: dx, z: dz },
+                    chance,
+                    trick: "COMBO",
+                    comboVia: aBall.number
+                });
+            }
+        }
+    }
+    return out;
+}
+
+/**
+ * The strongest pot: run-out value over power/spin variants,
+ * direct and bank. Null when nothing pots.
+ */
+export function strongestPot(table, { light = false } = {}) {
+    const { cue } = table;
+    const balls = table.balls;
+    const targets = ownTargetsFor(table, balls);
+    let candidates = potCandidates(table, cue.x, cue.z, {
+        sigmaDeg: STRONGEST_SIGMA_DEG, throwComp: true, targets,
+        tight: true
+    });
+    // Banks are a real option here (unlike the old PRO, which
+    // never considered them), but only when no direct pot is
+    // good: measured bank success is far below the analytic
+    // chance, so a bank never beats a makeable direct ball.
+    if (!candidates.some((c) => c.chance > 0.6)) {
+        candidates = candidates.concat(bankCandidates(table,
+            cue.x, cue.z, { sigmaDeg: 0.05, targets })
+            .filter((c) => c.chance >= 0.55));
+        candidates = candidates.concat(comboCandidates(table,
+            cue.x, cue.z, { targets, balls }));
+    }
+    if (candidates.length === 0) return null;
+    candidates.sort((a, b) => b.chance - a.chance);
+    const perBall = new Map();
+    const short = [];
+    for (const c of candidates) {
+        const seen = perBall.get(c.number) || 0;
+        if (seen >= 3) continue;
+        perBall.set(c.number, seen + 1);
+        short.push(c);
+        if (short.length >= (light ? 8 : 14)) break;
+    }
+    const variants = [];
+    for (const c of short) {
+        variants.push(...strongestVariants(
+            table, balls, cue.x, cue.z, c, { light }).slice(0, 2));
+    }
+    if (variants.length === 0) return null;
+    variants.sort((a, b) => b.score1 - a.score1);
+    let best = null;
+    for (const variant of variants.slice(0, light ? 3 : 6)) {
+        const ballsAfter = balls.filter(
+            (b) => b.number !== variant.number);
+        const next = nextTargetsFrom(table, ballsAfter,
+            variant.number);
+        const chain = next.length === 0 ? 1
+            : chainProbability(table, ballsAfter,
+                variant.end, next);
+        const runOutProb = variant.potChance * chain;
+        const opponentBest = opponentBestFrom(
+            table, ballsAfter, variant.end);
+        // Run-out first, but never throw the pot away for
+        // position: pot chance carries the base value, the
+        // chain and next ball lift it, a miss that leaves the
+        // opponent out is punished.
+        let value = variant.number === 8
+            ? variant.potChance * 1.25 - 0.4 * variant.scratch
+            : variant.potChance *
+                (0.38 + 0.62 * Math.max(chain,
+                    0.55 * variant.nextBest)) +
+                0.06 * variant.nextBest -
+                (1 - variant.potChance) * 0.3 * opponentBest -
+                0.3 * variant.scratch;
+        // Clear a problem ball early while it is on: a target
+        // with few pocket options is worth a small premium.
+        const options = candidates.filter(
+            (c) => c.number === variant.number).length;
+        if (variant.number !== 8 && options <= 2 &&
+                targets.length > 2) {
+            value += 0.02 * variant.potChance;
+        }
+        if (!best || value > best.value) {
+            best = { variant, value, chain, runOutProb,
+                opponentBest };
+        }
+    }
+    return best;
+}
+
+/**
+ * The strongest safety: searched contact point / pace / spin
+ * leaving the opponent the worst shot, legal rail after
+ * contact, no scratch, no early 8. Null when no legal
+ * safety exists (caller falls back to a kick/contact).
+ */
+export function strongestSafety(table) {
+    const { cue } = table;
+    const balls = table.balls;
+    const targets = ownTargetsFor(table, balls);
+    const legal = balls.filter((b) => targets.includes(b.number));
+    let best = null;
+    for (const ball of legal) {
+        const dx = ball.x - cue.x;
+        const dz = ball.z - cue.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist < 1e-6) continue;
+        const ux = dx / dist;
+        const uz = dz / dist;
+        const px = -uz;
+        const pz = ux;
+        for (const offFactor of [-1.7, -1.1, -0.55, 0, 0.55, 1.1, 1.7]) {
+            const ghost = {
+                x: ball.x - ux * 2 * R + px * offFactor * R,
+                z: ball.z - uz * 2 * R + pz * offFactor * R
+            };
+            if (!onTable(ghost.x, ghost.z)) continue;
+            let ax = ghost.x - cue.x;
+            let az = ghost.z - cue.z;
+            const d1 = Math.hypot(ax, az);
+            if (d1 < 1e-6) continue;
+            ax /= d1;
+            az /= d1;
+            // Line of centres at contact.
+            let nx = ball.x - ghost.x;
+            let nz = ball.z - ghost.z;
+            const nl = Math.hypot(nx, nz) || 1;
+            nx /= nl;
+            nz /= nl;
+            const cosCut = ax * nx + az * nz;
+            if (cosCut <= 0.15) continue;
+            const cut = Math.acos(Math.min(1, cosCut));
+            const ignore = new Set([ball.number]);
+            if (cueClearChance(cue.x, cue.z, ghost.x, ghost.z,
+                balls, ignore, 0.02 * DEG) <= 0) {
+                continue;
+            }
+            const baseSpeed = speedToCushion(ball, nx, nz, d1);
+            for (const pace of [1.15, 1.45, 1.85]) {
+                const speed = baseSpeed * pace;
+                for (const englishY of [-0.3, 0, 0.3]) {
+                    const cand = {
+                        number: ball.number,
+                        direction: { x: ax, z: az },
+                        objectDir: { x: nx, z: nz },
+                        cut, d1, d2: 0, speed, ghost
+                    };
+                    const after = cueAfter(cand, englishY);
+                    const risk = scratchRisk(after.points);
+                    if (risk >= 1) continue;
+                    const v1 = speedAfter(speed, d1);
+                    const objectV = v1 * cosCut * TRANSFER;
+                    const objectPath = rollPath(
+                        ball.x, ball.z, nx, nz, objectV);
+                    // Rail with margin, not by a hair: the
+                    // analytic model must not plan a foul.
+                    const objectRail = objectPath.rails > 0 ||
+                        Math.hypot(objectPath.end.x - ball.x,
+                            objectPath.end.z - ball.z) >=
+                            runToCushion(ball.x, ball.z, nx, nz) + 0.2;
+                    const cueRail = after.points.length > 2 ||
+                        railGap(after.end.x, after.end.z) < 0.05;
+                    if (!objectRail && !cueRail) continue;
+                    // Never send the 8 toward a pocket early,
+                    // and do not leave the object ball hanging
+                    // over one for the opponent either.
+                    let pocketDanger = 0;
+                    for (const pocket of POCKETS) {
+                        const near = Math.min(
+                            segmentDistance(ball.x, ball.z,
+                                objectPath.end.x, objectPath.end.z,
+                                pocket.mx, pocket.mz),
+                            Math.hypot(objectPath.end.x - pocket.mx,
+                                objectPath.end.z - pocket.mz));
+                        if (near < 0.22) pocketDanger = 1;
+                    }
+                    if (ball.number === 8 && !table.eightOn &&
+                            pocketDanger) {
+                        continue;
+                    }
+                    const ballsAfter = balls.map((b) =>
+                        b.number === ball.number
+                            ? { ...b, x: objectPath.end.x,
+                                z: objectPath.end.z }
+                            : b);
+                    const opponentBest = opponentBestFrom(
+                        table, ballsAfter, after.end);
+                    // Snooker: opponent balls whose direct line
+                    // from the cue ball is blocked.
+                    const oppBalls = ballsAfter.filter((b) =>
+                        b.number !== 8 &&
+                        !targets.includes(b.number));
+                    let hidden = 0;
+                    for (const ob of oppBalls) {
+                        if (!pathClear(after.end.x, after.end.z,
+                            ob.x, ob.z, ballsAfter,
+                            new Set([ob.number]), 2 * R)) {
+                            hidden += 1;
+                        }
+                    }
+                    const hideShare = oppBalls.length
+                        ? hidden / oppBalls.length : 0;
+                    const nearestOpp = oppBalls.length
+                        ? Math.min(...oppBalls.map((b) =>
+                            Math.hypot(b.x - after.end.x,
+                                b.z - after.end.z)))
+                        : 4;
+                    const cueRailBonus = railGap(
+                        after.end.x, after.end.z) < 0.22 ? 0.06 : 0;
+                    const objectRailBonus = railGap(
+                        objectPath.end.x, objectPath.end.z) < 0.22
+                        ? 0.04 : 0;
+                    // Move a problem ball into the open: a
+                    // safety that leaves it clustered/frozen
+                    // just repeats next visit.
+                    const nearestBall = Math.min(...ballsAfter
+                        .filter((b) => b.number !== ball.number)
+                        .map((b) => Math.hypot(
+                            b.x - objectPath.end.x,
+                            b.z - objectPath.end.z)), 1);
+                    const openness = 0.08 *
+                        Math.min(1, nearestBall / 0.8);
+                    const score = (1 - opponentBest) * 0.62 +
+                        hideShare * 0.16 +
+                        Math.min(1, nearestOpp / 4) * 0.1 +
+                        cueRailBonus + objectRailBonus + openness -
+                        0.35 * risk - 0.25 * pocketDanger;
+                    if (!best || score > best.score) {
+                        best = {
+                            kind: "SAFETY",
+                            number: ball.number,
+                            direction: { x: ax, z: az },
+                            power: Math.max(0.14,
+                                powerForSpeed(speed)),
+                            englishX: 0,
+                            englishY,
+                            calledPocket: nearestPocketTo(
+                                ball.x, ball.z),
+                            score,
+                            opponentBest,
+                            hideShare
+                        };
+                    }
+                }
+            }
+        }
+    }
+    return best;
+}
+
+/**
+ * Human presentation timing for the strongest computer:
+ * routine run-out balls are taken briskly, hard/clustered/
+ * safety decisions get a longer look, and the aim sweep
+ * carries a small wobble that settles to exactly the planned
+ * angle. Timing only - direction/power are never touched.
+ */
+export function humanTiming({ difficulty = 0.5, kind = "POT",
+    random = Math.random } = {}) {
+    const d = Math.max(0, Math.min(1, difficulty));
+    const jitter = (span) => (random() - 0.5) * span;
+    const thinkMs = Math.round(
+        (kind === "BREAK" ? 1700 : 950 + 1500 * d) + jitter(450));
+    const sweepMs = Math.round(620 + 480 * d + jitter(160));
+    const holdMs = Math.round(340 + 520 * d + jitter(140));
+    return {
+        thinkMs: Math.max(700, thinkMs),
+        sweepMs: Math.max(420, Math.min(1250, sweepMs)),
+        holdMs: Math.max(240, Math.min(980, holdMs)),
+        // Degrees of aim wobble during the sweep; zero at the
+        // end, so the stroke itself is exactly as planned.
+        wobbleDeg: 0.5 + 0.9 * d + random() * 0.3
+    };
+}
+
+
+/**
+ * Snookered safety: cue ball off one cushion into a legal
+ * ball, firm enough for a rail after contact. Mirror aim
+ * points along each cushion, both legs checked clear.
+ */
+export function strongestKickSafety(table) {
+    const { cue } = table;
+    const targets = ownTargetsFor(table, table.balls);
+    const legal = table.balls.filter(
+        (b) => targets.includes(b.number));
+    const limX = HALF_W - R;
+    const limZ = HALF_L - R;
+    let best = null;
+    for (const ball of legal) {
+        const ignore = new Set([ball.number]);
+        for (const [axis, at] of [["x", limX], ["x", -limX],
+                ["z", limZ], ["z", -limZ]]) {
+            const a = axis === "x"
+                ? Math.abs(at - cue.x) : Math.abs(at - cue.z);
+            const b = axis === "x"
+                ? Math.abs(at - ball.x) : Math.abs(at - ball.z);
+            if (a < 0.05 || b < 0.05) continue;
+            const cAlong = axis === "x" ? cue.z : cue.x;
+            const tAlong = axis === "x" ? ball.z : ball.x;
+            let k = 1.05;
+            let h = 0;
+            for (let pass = 0; pass < 2; pass += 1) {
+                h = (tAlong + ((k * b) / a) * cAlong) /
+                    (1 + (k * b) / a);
+                k = reboundFactor(
+                    Math.atan2(Math.abs(h - cAlong), a));
+            }
+            const hx = axis === "x" ? at : h;
+            const hz = axis === "z" ? at : h;
+            if (Math.abs(hx) > limX + 1e-6 ||
+                    Math.abs(hz) > limZ + 1e-6) continue;
+            if (POCKETS.some((pk) =>
+                    Math.hypot(pk.x - hx, pk.z - hz) < 0.35)) {
+                continue;
+            }
+            if (cueClearChance(cue.x, cue.z, hx, hz,
+                    table.balls, ignore, 0) <= 0 ||
+                !pathClear(hx, hz, ball.x, ball.z,
+                    table.balls, ignore, OBJECT_TOUCH)) {
+                continue;
+            }
+            const inRun = Math.hypot(hx - cue.x, hz - cue.z);
+            const total = inRun +
+                Math.hypot(ball.x - hx, ball.z - hz);
+            if (!best || total < best.total) {
+                best = {
+                    kind: "SAFETY",
+                    number: ball.number,
+                    direction: { x: (hx - cue.x) / inRun,
+                        z: (hz - cue.z) / inRun },
+                    power: powerForSpeed(Math.sqrt(
+                        KICK_SPEED * KICK_SPEED +
+                        2 * ROLL_DECEL * inRun) / ROLL_SHARE),
+                    englishX: 0,
+                    englishY: 0,
+                    calledPocket: nearestPocketTo(ball.x, ball.z),
+                    score: 0.35,
+                    total
+                };
+            }
+        }
+    }
+    if (best) delete best.total;
+    return best;
+}
+
+/**
+ * The strongest plan: run-out pot, or a searched safety when
+ * the pot is not good enough. Practice-only (see header).
+ */
+export function planShotStrongest(table, { random = Math.random } = {}) {
+    const pot = strongestPot(table);
+    const safety = () => {
+        const found = strongestSafety(table);
+        if (found) {
+            return {
+                ...found,
+                human: humanTiming({ difficulty: 0.85,
+                    kind: "SAFETY", random }),
+                pro: { safetyScore: found.score,
+                    opponentBest: found.opponentBest,
+                    hideShare: found.hideShare }
+            };
+        }
+        const kick = strongestKickSafety(table);
+        if (kick) {
+            return {
+                ...kick,
+                human: humanTiming({ difficulty: 0.9,
+                    kind: "SAFETY", random }),
+                pro: { safetyScore: kick.score,
+                    opponentBest: null }
+            };
+        }
+        const fallback = contactShot(table, table.cue.x, table.cue.z);
+        if (!fallback) return null;
+        return {
+            ...fallback,
+            kind: fallback.kind === "BLIND" ? "BLIND" : "SAFETY",
+            englishX: 0,
+            englishY: 0,
+            calledPocket: callFor(table, fallback),
+            human: humanTiming({ difficulty: 0.9,
+                kind: "SAFETY", random }),
+            pro: { safetyScore: 0, opponentBest: null }
+        };
+    };
+    if (!pot) return safety();
+    const chance = pot.variant.potChance;
+    const oppLeft = oppRemainingCount(table);
+    const safetyWorth = table.eightOn && pot.variant.number === 8
+        ? chance < 0.28
+        : oppLeft <= 1 ? chance < 0.3
+        : chance < 0.18 ||
+            (chance < 0.3 && pot.chain < 0.05);
+    if (safetyWorth) {
+        const played = safety();
+        if (played && (played.pro.safetyScore > 0.4 ||
+                chance < 0.2)) {
+            return played;
+        }
+    }
+    const variant = pot.variant;
+    return {
+        kind: "POT",
+        number: variant.number,
+        pocket: variant.pocket,
+        chance,
+        direction: { ...variant.direction },
+        power: variant.power,
+        englishX: variant.englishX || 0,
+        englishY: variant.englishY || 0,
+        trick: variant.trick || null,
+        cushion: variant.cushion || null,
+        calledPocket: variant.pocket,
+        human: humanTiming({
+            difficulty: 1 - Math.min(1, chance *
+                (0.5 + 0.5 * variant.nextBest)),
+            kind: "POT", random
+        }),
+        pro: {
+            value: pot.value,
+            potRate: chance,
+            runOutProb: pot.runOutProb,
+            chainProb: pot.chain,
+            nextBest: variant.nextBest,
+            opponentBest: pot.opponentBest,
+            scratchRate: variant.scratch,
+            cueEnd: variant.end
+        }
+    };
+}
+
+
 // ============================================================
 // WHEN NOTHING GOES IN
 // ============================================================
@@ -1749,6 +2571,10 @@ function callFor(table, shot) {
 export function planShot(table, {
     level = PRACTICE_LEVEL.MEDIUM,
     random = Math.random,
+    // Step455G: strongest run-out search, DISCLOSED PRACTICE
+    // ONLY. Only PracticeMatch passes this, only at PRO;
+    // every other caller gets the previous behaviour.
+    strongest = false,
     // Match context for sentiment-driven style (MODEL tiers
     // only): scoreDiff, streak, balls remaining. Defaults to
     // the table snapshot's own score fields.
@@ -1765,6 +2591,7 @@ export function planShot(table, {
 
     const tuning = tuningFor(level);
     const { cue } = table;
+    const strongestOn = strongest && level === PRACTICE_LEVEL.PRO;
 
     // ---- THE BREAK ----
     //
@@ -1779,26 +2606,48 @@ export function planShot(table, {
             }
         }
 
-        const tx = apex ? apex.x - cue.x : 0;
-        const tz = apex ? apex.z - cue.z : -1;
-        const len = Math.hypot(tx, tz) || 1;
+        let tx = apex ? apex.x - cue.x : 0;
+        let tz = apex ? apex.z - cue.z : -1;
+        let len = Math.hypot(tx, tz) || 1;
+        if (strongestOn && apex) {
+            // Searched break recipe (Step455G, fresh-table
+            // physics grid): a slight cut on the apex at full
+            // power pots more and spreads better than the
+            // dead-centre hit in this engine. Offset is
+            // perpendicular to the cue->apex line.
+            const px = -tz / len;
+            const pz = tx / len;
+            // Small per-break variation: an 8 on the break
+            // re-racks, and an identical exact break would
+            // loop forever. Human breaks vary a little too.
+            const offset = -0.012 + (random() - 0.5) * 0.03;
+            tx += px * offset;
+            tz += pz * offset;
+            len = Math.hypot(tx, tz) || 1;
+        }
 
         return {
             kind: "BREAK",
             direction: { x: tx / len, z: tz / len },
-            power: tuning.breakPower,
+            power: strongestOn ? 0.98 + random() * 0.02 : tuning.breakPower,
             englishX: 0,
             englishY: 0,
-            calledPocket: null
+            calledPocket: null,
+            ...(strongestOn ? { human: humanTiming({
+                difficulty: 0.6, kind: "BREAK", random }) } : {})
         };
 
     }
 
+    if (strongestOn) {
+        const plan = planShotStrongest(table, { random });
+        if (plan) return plan;
+        // Falls through to the contact fallback below.
     // Depth-2 Monte Carlo + Expectimax planning: Pro
-    // (hidden, exact execution) and Hard. Easy/Medium use
-    // the plain candidate scoring below, like a person
-    // picking the obvious ball (Step446C calibration).
-    if (level === PRACTICE_LEVEL.PRO ||
+    // (exact execution) and Hard. Easy/Medium use the plain
+    // candidate scoring below, like a person picking the
+    // obvious ball (Step446C calibration).
+    } else if (level === PRACTICE_LEVEL.PRO ||
             tuning.planning === "pro") {
         const pro = planShotPro(table, { random,
             samples: tuning.proSamples, shortlist: tuning.proShortlist,
@@ -1977,7 +2826,9 @@ function placementValid(table, x, z, zone, canPlace) {
 export function planPlacement(table, {
     level = PRACTICE_LEVEL.MEDIUM,
     random = Math.random,
-    canPlace = null
+    canPlace = null,
+    // Step455G disclosed-practice strongest (see planShot).
+    strongest = false
 } = {}) {
 
     const tuning = tuningFor(level);
@@ -2064,6 +2915,21 @@ export function planPlacement(table, {
         scored = scored.slice(0, 24)
             .map(({ spot }) => ({ spot, best: bestFrom(spot, tuning) }))
             .sort((a, b) => b.best - a.best);
+    }
+
+    if (strongest && level === PRACTICE_LEVEL.PRO &&
+            !table.isBreak) {
+        // Ball in hand is a run-out start: judge the best
+        // spots by the whole chain they open, not one pot.
+        const rescored = scored.slice(0, 8).map(({ spot }) => {
+            const pot = strongestPot({ ...table, cue: spot },
+                { light: true });
+            return { spot, best: pot
+                ? pot.value + pot.runOutProb : 0 };
+        }).sort((a, b) => b.best - a.best);
+        if (rescored.length && rescored[0].best > 0) {
+            return rescored[0].spot;
+        }
     }
 
     if (tuning.pick === "loose") {

@@ -617,7 +617,7 @@ check("F4 back returns to the friend list",
     check("I4 only public fields are stored or rendered",
         Object.keys(drawer4.clubMessages.at(-1))
             .sort().join() ===
-            "body,createdAt,featuredBadge,id,kind,username" &&
+            "body,createdAt,featuredBadge,id,kind,publicUid,username" &&
         !afterLive.includes("WALLET-999") &&
         !afterLive.includes("u-secret"));
     check("I5 append is node-level: no refetch, draft, " +

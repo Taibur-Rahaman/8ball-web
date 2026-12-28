@@ -3,7 +3,8 @@ import { displayUid } from "../../../shared/identity/publicUid.js";
 import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
 import { protoIcon, protoTopBar } from "./protoPage.js";
 import { paintAvatar } from "./avatars.js";
-import { tabUid, paintTab, wireTabKeys, wireTabPanel, labelTabPanel } from "./tablist.js";
+import { tabUid, paintTab, wireTabKeys, wireTabPanel, labelTabPanel, addTabIndicator } from "./tablist.js";
+import { swapIn } from "./motion.js";
 import {
     isOwnChatMessage,
     shouldAutoScroll
@@ -811,9 +812,16 @@ export default class ClubsView {
                 `${this._tabUid}-panel`);
             paintTab(b, this.tab === id);
             b.addEventListener("click", () => {
+                const from = ids.indexOf(this.tab);
                 this.tab = id;
                 this._tabChosen = true;
                 this._render();
+                // Step455F: body swaps in from tab direction.
+                if (this.bodyEl && from !== ids.indexOf(id)) {
+                    swapIn(this.bodyEl,
+                        ids.indexOf(id) > from
+                            ? "forward" : "back");
+                }
             });
             (this._tabButtonSets ||= {})[id] ||= [];
             this._tabButtonSets[id].push(b);
@@ -827,10 +835,15 @@ export default class ClubsView {
             this._tabChosen = true;
             this._render();
         });
+        const byId = {};
+        ids.forEach((id, i) => { byId[id] = buttons[i]; });
+        this._tabIndicator =
+            addTabIndicator(this.doc, tabs, byId);
         return tabs;
     }
 
     _paintTabs() {
+        this._tabIndicator?.slide(this.tab);
         for (const id of ["home", "chat", "members", "leaderboard",
                 "find"]) {
             for (const b of this._tabButtonSets?.[id] || []) {
@@ -1341,7 +1354,9 @@ export default class ClubsView {
             createdAt: message.createdAt ?? null,
             featuredBadge:
                 typeof message.featuredBadge === "string"
-                    ? message.featuredBadge : null
+                    ? message.featuredBadge : null,
+            // Step455D: author UID rides the live shape too.
+            publicUid: displayUid(message.publicUid)
         };
         const wasEmpty = this.chatMessages.length === 0;
         this.chatMessages.push(clean);
@@ -2057,9 +2072,15 @@ export default class ClubsView {
             const node = el("span", "bub");
             // Text only, never markup (S7 pin).
             node.textContent = message.body;
+            // Step455D: UID beside the name in club chat
+            // (no player card here; member list parity).
+            const chatUid = displayUid(message.publicUid,
+                message.userId);
             col.append(
                 el("span", "who p3d-clubs__name",
-                    `${message.username || "Player"}: `),
+                    `${message.username || "Player"}` +
+                    (chatUid ? ` · UID ${chatUid}` : "") +
+                    ": "),
                 node);
             row.append(av, col);
             // Report / Block another member (Steps

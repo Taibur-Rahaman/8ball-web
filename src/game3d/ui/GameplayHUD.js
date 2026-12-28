@@ -1909,6 +1909,78 @@ const CSS = `
  #app .px.px.p3d-hud .p3d-hud__phrases::after,
  #app .px.px.p3d-hud .p3d-hud__rotate::after{content:"";position:absolute;inset:-6px}
 }
+
+/* ---- Step455A cycle23 BOARD DESIGN RECONCILE (Claude
+   deviations vs step450, bigger-table variant; Sir conditions:
+   exact design + largest board + slim sidebar + minimum side
+   space; SHOOT/sound/ZOOM/chat/rotate/heading KEPT).
+   Portrait 390x844: heading top (Sir), design cards 182x97 at
+   10,26 / 198,26 (y offset is the heading), EXIT row 129,
+   table 334x601 at 2,181, sidebar 336..390 (54px).
+   Landscape 844x390: cards 234/246x44 at y7, table 602x335 at
+   131,52, columns are the aspect slack. Reserves mirror
+   hudSafeArea.js Step455A. Sidebar surface sits BEHIND the
+   controls (z0; spin/power/fine/shoot z6+), never over them. */
+:root{--s455-rail:54px}
+#app .px.px.p3d-hud button.p3d-btn.p3d-hud__exit{font:700 13px/1 "Barlow",system-ui,sans-serif!important;letter-spacing:0!important;gap:5px!important}
+#app .px.px.p3d-hud .p3d-hud__exit-door{display:inline-grid;place-items:center;flex:none}
+#app .px.px.p3d-hud .p3d-hud__prize{overflow:hidden}
+#app .px.px.p3d-hud .p3d-hud__prize-amount{white-space:nowrap!important;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+@media (orientation:portrait){
+ #app .px.px.p3d-hud .p3d-hud__match-line{top:2px!important;left:6px!important;right:44px!important;height:20px!important}
+ #app .px.px.p3d-hud .p3d-hud__players{top:26px!important;left:10px!important;right:10px!important;gap:6px!important}
+ #app .px.px.p3d-hud .p3d-player{height:97px!important;padding:8px 9px!important;align-content:space-between!important;grid-template-columns:40px minmax(0,1fr)!important;grid-template-rows:19px 15px 15px 22px!important;row-gap:3px!important;column-gap:7px!important;border-radius:14px!important}
+ #app .px.px.p3d-hud .p3d-player:last-child{grid-template-columns:minmax(0,1fr) 40px!important}
+ #app .px.px.p3d-hud .p3d-player__avatar{width:40px!important;height:40px!important;font-size:13px!important}
+ #app .px.px.p3d-hud .p3d-player__name{font-size:13.5px!important;line-height:17px!important;margin-top:0!important}
+ #app .px.px.p3d-hud .p3d-player__status{font-size:10px!important;line-height:12px!important;margin-top:0!important}
+ #app .px.px.p3d-hud .p3d-chip{width:19px!important;height:19px!important;flex-basis:19px!important;font-size:9.5px!important}
+ #app .px.px.p3d-hud button.p3d-btn.p3d-hud__exit{top:129px!important;left:10px!important;width:70px!important;min-width:70px!important;height:42px!important;min-height:42px!important}
+ #app .px.px.p3d-hud .p3d-hud__rotate{top:130px!important;right:58px!important;width:40px!important;height:40px!important}
+ #app .px.px.p3d-hud .p3d-hud__phrases{top:130px!important;right:10px!important;width:40px!important;height:40px!important}
+ #app .px.px.p3d-hud .p3d-hud__prize{top:187px!important;right:0!important;width:58px!important;height:51.8px!important;padding:5px 2px!important}
+ #app .px.px.p3d-hud .p3d-strip{top:133px!important;left:88px!important;right:106px!important;width:auto!important;height:34px!important}
+ #app .px.px.p3d-hud::after{top:181px!important;width:54px!important;z-index:0!important;background:linear-gradient(180deg,rgba(22,31,22,.55),rgba(13,18,13,.55))!important}
+ :root{--s449-bh:min(calc((100dvw - 56px)*1.8),calc(100dvh - 243px))}
+}
+@media (orientation:portrait) and (max-height:700px){
+ #app .px.px.p3d-hud .p3d-hud__players{top:24px!important;left:8px!important;right:8px!important}
+ #app .px.px.p3d-hud .p3d-player{height:72px!important;padding:6px 8px!important;grid-template-columns:34px minmax(0,1fr)!important;grid-template-rows:16px 12px 12px 17px!important;row-gap:1px!important}
+ #app .px.px.p3d-hud .p3d-player:last-child{grid-template-columns:minmax(0,1fr) 34px!important}
+ #app .px.px.p3d-hud .p3d-player__avatar{width:34px!important;height:34px!important}
+ #app .px.px.p3d-hud .p3d-chip{width:16px!important;height:16px!important;flex-basis:16px!important}
+ #app .px.px.p3d-hud button.p3d-btn.p3d-hud__exit{top:102px!important;left:8px!important;width:64px!important;min-width:64px!important;height:36px!important;min-height:36px!important}
+ #app .px.px.p3d-hud .p3d-hud__rotate{top:102px!important;right:50px!important;width:36px!important;height:36px!important}
+ #app .px.px.p3d-hud .p3d-hud__phrases{top:102px!important;right:8px!important;width:36px!important;height:36px!important}
+ #app .px.px.p3d-hud .p3d-hud__prize{top:144px!important;width:54px!important;height:48px!important}
+ #app .px.px.p3d-hud .p3d-strip{top:103px!important;left:80px!important;right:94px!important}
+ #app .px.px.p3d-hud::after{top:136px!important}
+ :root{--s449-bh:min(calc((100dvw - 56px)*1.8),calc(100dvh - 184px))}
+}
+@media (orientation:landscape) and (max-height:700px){
+ #app .px.px.p3d-hud .p3d-hud__players{top:7px!important;left:10px!important;right:10px!important;gap:0!important}
+ #app .px.px.p3d-hud .p3d-player{flex:0 1 234px!important;max-width:234px!important;height:44px!important;padding:4px 10px!important;grid-template-columns:36px minmax(0,1fr) auto!important;grid-template-rows:19px 17px!important}
+ #app .px.px.p3d-hud .p3d-player:last-child{flex:0 1 246px!important;max-width:246px!important;grid-template-columns:auto minmax(0,1fr) 36px!important}
+ #app .px.px.p3d-hud .p3d-player__avatar{width:36px!important;height:36px!important;font-size:12px!important}
+ #app .px.px.p3d-hud .p3d-chip{width:15px!important;height:15px!important;flex-basis:15px!important}
+ #app .px.px.p3d-hud .p3d-hud__match-line{top:7px!important;left:252px!important;right:306px!important;height:44px!important;font-size:16px!important}
+ #app .px.px.p3d-hud .p3d-strip{top:7px!important;left:252px!important;right:264px!important;height:44px!important}
+ #app .px.px.p3d-hud button.p3d-btn.p3d-hud__exit{top:56px!important;left:calc((100dvw - min(100dvw - 180px,(100dvh - 55px)*1.8))*0.2705 - 34px)!important;width:68px!important;min-width:68px!important;height:38px!important;min-height:38px!important}
+ #app .px.px.p3d-hud .p3d-hud__rotate{top:100px!important;left:calc((100dvw - min(100dvw - 180px,(100dvh - 55px)*1.8))*0.2705 - 22px)!important;width:44px!important;height:38px!important}
+ #app .px.px.p3d-hud .p3d-hud__phrases{top:auto!important;bottom:8px!important;left:calc((100dvw - min(100dvw - 180px,(100dvh - 55px)*1.8))*0.2705 - 22px)!important;width:44px!important;height:42px!important}
+ #app .px.px.p3d-hud .p3d-hud__prize{top:56px!important;right:calc((100dvw - min(100dvw - 180px,(100dvh - 55px)*1.8))*0.2295 - 32px)!important;width:64px!important;height:51.8px!important;padding:5px 2px!important}
+ #app .px.px.p3d-hud::before,#app .px.px.p3d-hud::after{top:52px!important;z-index:0!important;background:linear-gradient(180deg,rgba(22,31,22,.55),rgba(13,18,13,.55))!important}
+ #app .px.px.p3d-hud::before{width:calc((100dvw - min(100dvw - 180px,(100dvh - 55px)*1.8))*0.541)!important}
+ #app .px.px.p3d-hud::after{width:calc((100dvw - min(100dvw - 180px,(100dvh - 55px)*1.8))*0.459)!important}
+}
+@media (orientation:landscape) and (max-height:340px){
+ #app .px.px.p3d-hud .p3d-player{height:40px!important}
+ #app .px.px.p3d-hud button.p3d-btn.p3d-hud__exit{top:46px!important;left:2px!important;width:48px!important;min-width:48px!important;height:36px!important;min-height:36px!important}
+ #app .px.px.p3d-hud .p3d-hud__rotate{top:86px!important;left:4px!important}
+ #app .px.px.p3d-hud .p3d-hud__phrases{left:4px!important}
+ #app .px.px.p3d-hud .p3d-hud__prize{top:46px!important;right:2px!important;width:48px!important;height:44px!important}
+ #app .px.px.p3d-hud::before,#app .px.px.p3d-hud::after{top:46px!important;width:52px!important}
+}
 `;
 
 // How long a shot banner stays up.
@@ -2692,6 +2764,14 @@ export default class GameplayHUD {
             : /^champion receives$/i.test(label) ? "CHAMPION"
             : label;
         this.prizeAmount.textContent = amount;
+        // Step455A: long amounts shrink to fit inside the
+        // 58/64px WINNER box instead of spilling over its edge.
+        if (this.prizeAmount.style) {
+            this.prizeAmount.style.fontSize =
+                amount.length <= 7 ? "13px"
+                : amount.length <= 10 ? "10.5px"
+                : amount.length <= 14 ? "9px" : "8px";
+        }
         this.prizeEl.style.display = label && amount ? "" : "none";
         this._paintExitRows();
 
@@ -2993,8 +3073,18 @@ export default class GameplayHUD {
 
     _buildExit() {
 
-        this.exitBtn = el("button", "p3d-btn p3d-hud__exit", "EXIT");
+        this.exitBtn = el("button", "p3d-btn p3d-hud__exit");
         this.exitBtn.type = "button";
+        // Step455A: design EXIT is Barlow 700 13px with a door
+        // icon; the label is its own span so the watching
+        // LEAVE/EXIT swap never eats the icon.
+        this.exitLabel = el("span", "p3d-hud__exit-label", "EXIT");
+        try {
+            const door = el("span", "p3d-hud__exit-door");
+            door.innerHTML =
+                '<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 4h6v16h-6"></path><path d="M13 4 5 6v12l8 2z"></path><circle cx="10.5" cy="12" r="1" fill="currentColor" stroke="none"></circle></svg>';
+            this.exitBtn.append(door, this.exitLabel);
+        } catch { this.exitBtn.appendChild(this.exitLabel); }
         this.exitBtn.setAttribute?.("aria-label", "Exit match");
         this.exitBtn.addEventListener("click", () => this.openExitSheet());
         this.root.appendChild(this.exitBtn);
@@ -3265,7 +3355,10 @@ export default class GameplayHUD {
         this.exitBtn?.setAttribute?.(
             "aria-label", this._watching ? "Stop watching" : "Exit match");
         // Design word for a spectator is LEAVE, not EXIT.
-        if (this.exitBtn) {
+        if (this.exitLabel) {
+            this.exitLabel.textContent = this._watching
+                ? "LEAVE" : "EXIT";
+        } else if (this.exitBtn) {
             this.exitBtn.textContent = this._watching
                 ? "LEAVE" : "EXIT";
         }
@@ -3636,9 +3729,19 @@ export default class GameplayHUD {
                     : "YOUR TURN",
                 (v) => { panel.turn.textContent = v; });
 
-            this._set(`name${id}`, d.name, (v) => {
+            this._set(`name${id}`,
+                Number.isInteger(model.localSeat) &&
+                    model.localSeat === id && d.name
+                    ? `You\u0001${d.name}` : d.name, (v) => {
                 if (v) {
-                    panel.name.textContent = v;
+                    // Step455A: own card reads "You" (design);
+                    // the username stays for screen readers.
+                    const [shown, real] = String(v).split("\u0001");
+                    panel.name.textContent = shown;
+                    panel.name.title = real || shown;
+                    panel.panel.setAttribute?.("aria-label",
+                        real || shown);
+                    v = real || shown;
                     // Spec: default avatar is a lettered disc.
                     if (panel.avatar.firstChild &&
                         /^(P[12]|[A-Za-z])$/.test(

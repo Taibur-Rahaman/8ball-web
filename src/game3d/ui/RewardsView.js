@@ -864,7 +864,11 @@ export default class RewardsView {
                         ? "Contest winner — main board"
                         : design.source === "CONTEST"
                             ? "Contest winner — permanent"
-                            : design.owned ? "Owned — permanent" : formatUsdt(design.priceUnits)));
+                            // Step455E: price is preview-only while
+                            // purchases are off - say SOON on it.
+                            : design.owned ? "Owned — permanent"
+                            : formatUsdt(design.priceUnits) +
+                                (this.purchasesEnabled ? "" : " \u00b7 SOON")));
                 // Step427 deep-QA: owned = USE / IN USE equip
                 // tap (was a disabled OWNED button, a dead end
                 // with no equip API behind it).

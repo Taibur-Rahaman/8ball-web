@@ -88,9 +88,12 @@
 // createdAt} every other message shows.
 //
 // ---- WHAT A MESSAGE SHOWS ----
-// The public shape is {id, username, body, kind, createdAt,
-// featuredBadge}. No user id ever leaves the server in a chat
-// payload: other players see a name, not an account. The
+// The public shape is {id, username, publicUid, body, kind,
+// createdAt, featuredBadge}. No internal user id ever leaves
+// the server in a chat payload: other players see a name and
+// the public 8-digit capital-hex UID (Step455D, same UID the
+// profile/friends/clubs/ranks already show, for add-by-UID),
+// never the account UUID. The
 // featuredBadge (plan §3, Wave 4) is the author's slot-1 badge
 // id or null - cosmetic, chipped beside the name; system and
 // challenge cards carry null (they are server speech).
@@ -102,6 +105,7 @@
 
 import { UNITS_PER_USDT, formatUsdt } from "../../src/shared/money.js";
 import { maskUsername } from "../../shared/identity/maskUsername.js";
+import { displayUid } from "../../shared/identity/publicUid.js";
 
 export const CHAT_CHANNEL_GLOBAL = "global";
 export const CHAT_MAX_BODY = 200;
@@ -349,6 +353,14 @@ function publicMessage(row) {
     return {
         id: row.id,
         username: row.username || null,
+        // Step455D: author public UID. Stored value wins;
+        // otherwise derive the seed form from the internal
+        // id server-side (the UUID itself never leaves).
+        // System/challenge rows (user_id null) carry null.
+        publicUid: row.user_id || row.userId
+            ? displayUid(row.public_uid, row.publicUid,
+                row.user_id, row.userId)
+            : displayUid(row.public_uid, row.publicUid),
         body: row.body,
         kind: row.kind || "message",
         createdAt: row.created_at instanceof Date

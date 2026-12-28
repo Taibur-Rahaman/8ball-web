@@ -237,7 +237,7 @@ try {
         JSON.stringify(payload));
     check("A4 message is exactly the history shape",
         Object.keys(payload.message).sort().join() ===
-            "body,createdAt,featuredBadge,id,kind,username" &&
+            "body,createdAt,featuredBadge,id,kind,publicUid,username" &&
         payload.message.id === posted.body.message.id &&
         payload.message.username === "Author" &&
         payload.message.body === "hello live club" &&
@@ -309,7 +309,7 @@ try {
     check("C3 extra caller fields are stripped at emit",
         sent === true &&
         Object.keys(last.message).sort().join() ===
-            "body,createdAt,featuredBadge,id,kind,username" &&
+            "body,createdAt,featuredBadge,id,kind,publicUid,username" &&
         !hasForbiddenKey(last) &&
         live(blockerSock).every(
             (r) => r.payload.message.id !== "club-x-99"),

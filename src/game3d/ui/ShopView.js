@@ -22,6 +22,7 @@ import {
     protoAvatar, clearNode
 } from "./protoPage.js";
 import { wireTabPanel } from "./tablist.js";
+import { swapIn } from "./motion.js";
 import { AVATARS, AVATAR_IDS, isAvatar } from "./avatars.js";
 import { paintBadgeTemplate } from "./badges.js";
 import {
@@ -464,9 +465,11 @@ export default class ShopView {
         this.soonTitleEl = el("span", "h", "DEPOSIT SOON");
         setVar(this.soonTitleEl, "--z", "1.9em");
         const soonLine = el("span", "t sm m f1",
-            "USDT deposits are not open yet. Anything " +
-            "bought here is paid from the balance you " +
-            "already have.");
+            // Step455E: buying is off too - the old line
+            // implied purchases settle from balance now.
+            "USDT deposits and buying are not open yet " +
+            "in this beta. Owned items stay usable; " +
+            "prices are preview only.");
         soon.append(this.soonTitleEl, soonLine);
         body.appendChild(soon);
 
@@ -495,6 +498,7 @@ export default class ShopView {
 
     setTab(index) {
         if (index < 0 || index >= TABS.length) return;
+        const fromTab = this.tab;
         this.tab = index;
         this._page.setTab(index);
         // Step340: design titles are Cues / Avatars (task
@@ -514,6 +518,12 @@ export default class ShopView {
         this.panes.forEach((pane, i) => {
             pane.className = `pn c${i === index ? " on" : ""}`;
         });
+        // Step455F: pane arrives from the direction of tab
+        // travel (indicator slides in protoPage).
+        if (fromTab !== index && this.panes[index]) {
+            swapIn(this.panes[index],
+                index > fromTab ? "forward" : "back");
+        }
     }
 
     mount(parent) {

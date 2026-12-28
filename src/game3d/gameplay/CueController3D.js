@@ -404,7 +404,10 @@ export default class CueController3D {
         const capGeometry = new THREE.CircleGeometry(1, 20);
         const capMaterial = new THREE.MeshStandardMaterial({
             color: 0x2e140c, roughness: 0.5, metalness: 0.06,
-            side: THREE.DoubleSide
+            side: THREE.DoubleSide,
+            // Step455C: the cap closes a FADED cut (below), so
+            // it fades with it instead of a hard dark disc.
+            transparent: true, opacity: 0.4
         });
         this._cap = new THREE.Mesh(capGeometry, capMaterial);
         this._cap.name = "cue-clip-cap";
@@ -584,7 +587,7 @@ export default class CueController3D {
             const r = (v < 0.3 ? CUE.GRIP_RADIUS
                 : v < 0.54 ? CUE.SHAFT_RADIUS * 1.22
                 : v < 0.96 ? CUE.SHAFT_RADIUS
-                : CUE.FERRULE_RADIUS) * 1.32;
+                : CUE.FERRULE_RADIUS) * 1.02;
             this._cap.scale.set(r, r, 1);
         }
 
@@ -600,6 +603,18 @@ export default class CueController3D {
         this._enforceAboveBoard();
         this.group.traverse((node) => {
             const m = node.material;
+            // Step455C (cue chopped at table edge): the skin's
+            // butt-fade alpha ramp is anchored to the ORIGINAL
+            // butt (v=0), so a cue clipped at the rail ended at
+            // full opacity - a hard chop. Re-anchor the ramp at
+            // the cut: alphaMap offset shifts sampled v so the
+            // visible butt starts at the ramp's 0.35 and reaches
+            // full a quarter-length along, exactly as an
+            // unclipped butt reads. Only the skin carries an
+            // alphaMap; the plain wrap is already translucent.
+            if (m && m.alphaMap) {
+                m.alphaMap.offset.y = -cut / CUE.LENGTH;
+            }
             if (m && m.clippingPlanes !== undefined &&
                     (!m.clippingPlanes ||
                         !m.clippingPlanes.includes(

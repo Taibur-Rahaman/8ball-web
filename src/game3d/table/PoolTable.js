@@ -2397,7 +2397,7 @@ export default class PoolTable {
 
                 const ornament = new THREE.Mesh(
                     geometry,
-                    this.materials.silver
+                    this.materials.brass
                 );
 
                 // ARENA (2026-12): the corner is the pocket now, so
@@ -2434,7 +2434,7 @@ export default class PoolTable {
 
                 const ornament = new THREE.Mesh(
                     geometry,
-                    this.materials.silver
+                    this.materials.brass
                 );
 
                 // ARENA (2026-12): clear of the larger side pocket's
@@ -2475,9 +2475,44 @@ export default class PoolTable {
 
         this._arenaTrim = [];
 
+        this._buildTablePlate();
         this._buildClothArt();
         this._buildArenaCaps();
         this._buildCushionLines();
+
+    }
+
+    /**
+     * Step455A: the design's dark plate under the table
+     * (#0C0D11, 340x626 behind the 334x601 portrait table).
+     * A rounded plane just under the rail top, extending a
+     * little past the timber on every side; it turns with the
+     * table, so both orientations get it. Visual only.
+     */
+    _buildTablePlate() {
+
+        const d = this._dims();
+        const w = d.frameX * 2 + 0.14;
+        const h = d.frameZ * 2 + 0.48;
+        const r = 0.34;
+        const shape = new THREE.Shape();
+        const x = -w / 2, y = -h / 2;
+        shape.moveTo(x + r, y);
+        shape.lineTo(x + w - r, y);
+        shape.quadraticCurveTo(x + w, y, x + w, y + r);
+        shape.lineTo(x + w, y + h - r);
+        shape.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        shape.lineTo(x + r, y + h);
+        shape.quadraticCurveTo(x, y + h, x, y + h - r);
+        shape.lineTo(x, y + r);
+        shape.quadraticCurveTo(x, y, x + r, y);
+        const geometry = this._geo(new THREE.ShapeGeometry(shape, 12));
+        geometry.rotateX(-Math.PI / 2);
+        const mesh = new THREE.Mesh(geometry,
+            new THREE.MeshBasicMaterial({ color: 0x0c0d11 }));
+        mesh.position.y = -0.06;
+        mesh.raycast = () => {};
+        this._tablePlate = this._add(mesh, "TablePlate", false, false);
 
     }
 
@@ -2534,7 +2569,10 @@ export default class PoolTable {
         // own thickness to sit ON the timber.
         geometry.rotateX(Math.PI / 2);
 
-        const mesh = new THREE.Mesh(geometry, this.materials.silver);
+        // Step455A: wood runs round every pocket - no grey
+        // metal plate (Claude design). The cap shape stays,
+        // wearing the rail timber so the border reads as wood.
+        const mesh = new THREE.Mesh(geometry, this.materials.railWood);
         mesh.position.y = TABLE_VISUAL.RAIL_SURFACE_Y + 0.002 + 0.016;
         mesh.raycast = () => {};
 

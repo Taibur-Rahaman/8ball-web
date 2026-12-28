@@ -4163,11 +4163,14 @@ export default class GameplayScene {
         const controlsVisible = !this.ballInHand.active &&
             !(this.rules && this.rules.gameOver);
 
-        // What a SHOOT tap would fire right now: the charge, or
-        // the remembered/default power. The bar shows THIS, so
-        // it never reads 0 behind a button that means 0.55.
-        const effectivePower = effectiveShootPower(
-            this.shot.getPower(), this._lastShotPower);
+        // Step455A (Claude design): the power handle rests at
+        // the TOP, 0, between shots - the bar shows the charge
+        // being pulled, not the remembered SHOOT power. A SHOOT
+        // tap still fires the remembered/default power
+        // (resolveShootPower at fire time, unchanged).
+        const effectivePower =
+            this.turn.getState() === SHOT_STATE.POWERING
+                ? this.shot.getPower() : 0;
 
         if (this.powerUI) {
 
@@ -4657,6 +4660,13 @@ export default class GameplayScene {
         if (typeof this.pocketCallUI.setChipVisible === "function") {
             this.pocketCallUI.setChipVisible(true);
         }
+        // Step455A: bar under the table says what the last
+        // shot did, from the authoritative record.
+        if (typeof this.pocketCallUI.setLastShot === "function") {
+            this.pocketCallUI.setLastShot(
+                this.rules ? this.rules.lastResult : null,
+                this.localSeat);
+        }
 
         const mine = this._localMustCallPocket();
 
@@ -4815,8 +4825,7 @@ export default class GameplayScene {
 
         if (this.input && this.input.touchMode) {
 
-            this.powerUI.update(
-                effectiveShootPower(0, this._lastShotPower), null);
+            this.powerUI.update(0, null);
 
             return;
 

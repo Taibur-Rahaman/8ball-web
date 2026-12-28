@@ -175,6 +175,19 @@ export default class PoolBall {
         // visibly rolls.
         bodyDesc.enabledTranslations(true, false, true);
 
+        // Step455A: number discs face UP when racked (design).
+        // The disc sits on the equator facing +Z in texture
+        // space; a -90deg turn about X brings it to the top.
+        // The body carries it, so rolling turns it naturally
+        // and a re-rack (rebuildBody) faces it up again. The
+        // cue ball keeps its dot on top, unturned.
+        if (this.number > 0 &&
+            typeof bodyDesc.setRotation === "function") {
+            bodyDesc.setRotation({
+                x: -Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2
+            });
+        }
+
         this.body = this.world.createRigidBody(bodyDesc);
 
         const colliderDesc = RAPIER.ColliderDesc

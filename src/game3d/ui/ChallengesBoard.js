@@ -15,7 +15,7 @@ export function challengeVenueName(challenge) {
         .replace(/\b\w/g, (c) => c.toUpperCase());
 }
 import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
-import { tabUid, paintTab, wireTabKeys, wireTabPanel } from "./tablist.js";
+import { tabUid, paintTab, wireTabKeys, wireTabPanel, addTabIndicator } from "./tablist.js";
 
 // =====================================================// CHALLENGES BOARD
 // =====================================================//
@@ -1218,10 +1218,17 @@ export default class ChallengesBoard {
             this.tab = ids[i];
             this._paintTabs();
         });
+        const byId = {};
+        ids.forEach((id, i) => { byId[id] = buttons[i]; });
+        (this._tabIndicators ||= []).push(
+            addTabIndicator(this.doc, tabs, byId));
         return tabs;
     }
 
     _paintTabs() {
+        for (const ind of this._tabIndicators || []) {
+            ind?.slide(this.tab);
+        }
         // Step446A: in-place tab select. Nodes are never
         // rebuilt; only the .on class moves (pane entrance
         // animation in CSS), and unchanged classes are not

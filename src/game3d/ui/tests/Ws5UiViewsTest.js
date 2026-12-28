@@ -1774,7 +1774,7 @@ section("K. club-chat live message announce (Step 195)");
         view.chatMessages.at(-1).id === "club-club-a-3");
     check("K4 only public fields are stored or rendered",
         Object.keys(view.chatMessages.at(-1)).sort().join() ===
-            "body,createdAt,featuredBadge,id,kind,username" &&
+            "body,createdAt,featuredBadge,id,kind,publicUid,username" &&
         !afterLive.includes("WALLET-999") &&
         !afterLive.includes("HIDDEN-999") &&
         !afterLive.includes("u-secret"));

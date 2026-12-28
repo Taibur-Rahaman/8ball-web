@@ -212,6 +212,12 @@ export function announceClubMessage(clubId, message,
             id: message.id,
             username: typeof message.username === "string"
                 ? message.username : null,
+            // Step455D: author public UID, exact shape only.
+            // Field order matches ChatService publicMessage
+            // (announced message equals the history row).
+            publicUid: typeof message.publicUid === "string" &&
+                    /^[0-9A-F]{8}$/.test(message.publicUid)
+                ? message.publicUid : null,
             body: message.body,
             kind: typeof message.kind === "string" &&
                     message.kind !== ""

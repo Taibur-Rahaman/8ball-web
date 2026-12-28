@@ -109,8 +109,9 @@ export function feeExample(feePercent) {
     const winner = pot - (pot * fee) / 100;
     const text = Number.isInteger(winner)
         ? String(winner) : winner.toFixed(2);
-    return `Example: 1v1 at 10 USDT entry pays the ` +
-        `winner ${text} USDT.`;
+    // Step455E: label the example demo (money OFF).
+    return `Example (demo): 1v1 at 10 demo USDT entry ` +
+        `pays the winner ${text} USDT (demo).`;
 }
 
 async function defaultAdminClient() {

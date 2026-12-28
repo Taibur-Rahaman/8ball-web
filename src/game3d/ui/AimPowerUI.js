@@ -82,6 +82,8 @@ const CSS = `
    right/bottom/text-align on .p3d-power__label below (later
    identical-selector rules re-anchor both to the left). */
 .p3d-power {
+    /* Step455C: above the HUD side panel (see CueBallEnglishUI). */
+    z-index: 5;
     position: absolute;
     width: 26px;
     height: 210px;
@@ -120,6 +122,7 @@ const CSS = `
     pointer-events: none;
 }
 .p3d-power__label {
+    z-index: 5;
     position: absolute;
     min-width: 74px;
     font: 600 13px/1.35 system-ui, sans-serif;
@@ -371,6 +374,29 @@ const CSS = `
 @media (orientation:portrait) and (max-width:700px){#app .px.px.p3d-power{height:calc((100dvh - 176px - var(--s449-bh,600px))/2 + var(--s449-bh,600px) - 288px)!important;min-height:120px}}
 @media (orientation:portrait) and (max-height:700px){#app .px.px.p3d-power{height:calc((100dvh - 164px - var(--s449-bh,400px))/2 + var(--s449-bh,400px) - 268px)!important;min-height:110px}}
 @media (orientation:portrait){#app .px.px.p3d-power{right:14px!important}#app .px.px.p3d-power__label{right:4px!important;width:44px!important}#app .px.px.p3d-power .p3d-power__grip{width:32px!important;margin-left:-16px!important}}
+
+/* Step455A power design slot; handle rests at TOP (0) in both
+   orientations and travels down as power grows (pull-down).
+   Fill grows from the top with it. Above sidebar surface. */
+#app .px.px.p3d-power{z-index:6!important}
+#app .px.px.p3d-power .p3d-power__grip{top:calc(var(--p,0)*(100% - 14px) + 2px)!important;bottom:auto!important}
+#app .px.px.p3d-power .p3d-power__fill{position:absolute!important;top:0!important;bottom:auto!important;left:0!important;right:0!important;width:100%!important;height:calc(var(--p,0)*100%)!important;background:linear-gradient(to bottom,#78B81C,#C6FF5A 55%,#F7D250 85%,#FF7A7A)!important}
+@media (orientation:portrait){
+ #app .px.px.p3d-power__label{top:318px!important;right:3px!important;width:48px!important}
+ #app .px.px.p3d-power{top:337px!important;right:13px!important;width:28px!important;height:min(262px,calc(100dvh - 582px))!important;min-height:110px!important}
+}
+@media (orientation:portrait) and (max-height:700px){
+ #app .px.px.p3d-power__label{top:250px!important}
+ #app .px.px.p3d-power{top:268px!important;height:min(200px,calc(100dvh - 468px))!important}
+}
+@media (orientation:landscape) and (max-height:700px){
+ #app .px.px.p3d-power__label{top:168px!important;right:calc((100dvw - min(100dvw - 180px,(100dvh - 55px)*1.8))*0.2295 - 24px)!important;width:48px!important}
+ #app .px.px.p3d-power{top:186px!important;right:calc((100dvw - min(100dvw - 180px,(100dvh - 55px)*1.8))*0.2295 - 14px)!important;width:28px!important;height:calc(100dvh - 258px)!important;min-height:70px!important}
+}
+@media (orientation:landscape) and (max-height:340px){
+ #app .px.px.p3d-power__label{top:94px!important;right:2px!important}
+ #app .px.px.p3d-power{top:110px!important;right:12px!important;height:calc(100dvh - 160px)!important}
+}
 
 `;
 

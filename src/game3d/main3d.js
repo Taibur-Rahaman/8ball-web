@@ -5108,6 +5108,13 @@ async function boot() {
         // table interest + Player Passport. Section
         // components wrapped in overlay + card like Invite;
         // ProfileClient feeds the real record / name only.
+        // Step455D: Back returns where the player came
+        // from - Profile tiles land back on Profile, the
+        // drawer/cross-links on the lobby (home). Cross-
+        // links between the two pages keep the origin.
+        let marketingReturn = VIEW.LOBBY;
+        const marketingBack = () =>
+            viewState.show(marketingReturn);
         const foundingTableView = createLazyView({
             load: async () => {
                 const [{ FoundingTableView },
@@ -5118,7 +5125,7 @@ async function boot() {
                     ]);
                 return new FoundingTableView({
                     profileClient: ProfileClient,
-                    onBack: () => viewState.show(VIEW.LOBBY),
+                    onBack: marketingBack,
                     onNavigate: (id) =>
                         lobbyView.onNavigate(id)
                 });
@@ -5134,7 +5141,7 @@ async function boot() {
                     ]);
                 return new PlayerPassportView({
                     profileClient: ProfileClient,
-                    onBack: () => viewState.show(VIEW.LOBBY),
+                    onBack: marketingBack,
                     onNavigate: (id) =>
                         lobbyView.onNavigate(id)
                 });
@@ -6636,12 +6643,22 @@ async function boot() {
             // Step454G marketing pages (drawer / Profile
             // tiles / cross-links all land here).
             if (id === "founding-table") {
+                if (viewState.current !== VIEW.PLAYER_PASSPORT) {
+                    marketingReturn =
+                        viewState.current === VIEW.PROFILE
+                            ? VIEW.PROFILE : VIEW.LOBBY;
+                }
                 viewState.show(VIEW.FOUNDING_TABLE);
                 foundingTableView.load();
                 return;
             }
 
             if (id === "player-passport") {
+                if (viewState.current !== VIEW.FOUNDING_TABLE) {
+                    marketingReturn =
+                        viewState.current === VIEW.PROFILE
+                            ? VIEW.PROFILE : VIEW.LOBBY;
+                }
                 viewState.show(VIEW.PLAYER_PASSPORT);
                 playerPassportView.load();
                 return;

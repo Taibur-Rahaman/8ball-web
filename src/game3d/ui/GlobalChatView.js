@@ -1490,6 +1490,12 @@ export default class GlobalChatView {
                 // fields the tap actually carried).
                 this.onNameTap({
                     username: message.username,
+                    // Step455D: author UID (public, capital
+                    // hex) so the card can show + add by it.
+                    ...(typeof message.publicUid === "string" &&
+                            message.publicUid
+                        ? { publicUid: message.publicUid }
+                        : {}),
                     ...(Number.isFinite(message.rating)
                         ? { rating: message.rating } : {}),
                     ...(typeof message.body === "string" &&

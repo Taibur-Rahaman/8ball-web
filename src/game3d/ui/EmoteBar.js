@@ -281,11 +281,16 @@ const CSS = `
    the tap (click-through root cause on Sir's phone). */
 .p3d-emote__typerow{display:none;gap:6px;pointer-events:auto}
 .p3d-emote--local .p3d-emote__typerow{display:flex}
-.p3d-emote__input{flex:1 1 auto;min-width:0;height:44px;box-sizing:border-box;
+/* Step455C self-found (chat-open P358 screenshot): SEND hung
+   past the panel's right edge, clipped by the glass. The row
+   now takes exactly the panel content width and the input
+   flexes from a zero basis, so SEND always lands inside. */
+.p3d-emote--local .p3d-emote__typerow{width:100%;box-sizing:border-box}
+.p3d-emote__input{flex:1 1 0;width:0;min-width:0;height:44px;box-sizing:border-box;
  padding:0 10px;border-radius:10px;border:1px solid rgba(237,239,232,.25);
  background:rgba(0,0,0,.45);color:#EEF1E8;pointer-events:auto;
  font:400 16px/1.2 "Barlow",system-ui,sans-serif}
-.p3d-emote__send{flex:0 0 auto;min-width:56px;height:44px;border:0;
+.p3d-emote__send{flex:0 0 56px;width:56px;padding:0;min-width:56px;text-align:center;height:44px;border:0;
  border-radius:10px;background:#C6FF5A;color:#0A1205;cursor:pointer;
  pointer-events:auto;font:800 14px/1 "Barlow Condensed",system-ui,sans-serif;
  letter-spacing:.05em;text-transform:uppercase}
@@ -310,6 +315,26 @@ const CSS = `
 #app .p3d-emote.p3d-emote .p3d-emote__phrase--emoji,
 #app .p3d-emote.p3d-emote .p3d-emote__close,
 #app .p3d-emote.p3d-emote .p3d-emote__mute{min-height:44px}
+/* Step455A chat bubble in design row2 slot; list anchored to
+   phrases button, opacity restored while open (451B kept). */
+@media (orientation:portrait){
+ #app .p3d-emote.p3d-emote{top:130px!important;right:10px!important;width:40px!important;height:40px!important}
+ #app .p3d-emote__bubble.p3d-emote__bubble{top:133px!important;left:88px!important;right:106px!important;height:34px!important}
+ #app .p3d-emote.p3d-emote .p3d-emote__list{top:44px!important;right:0!important}
+}
+@media (orientation:portrait) and (max-height:700px){
+ #app .p3d-emote.p3d-emote{top:102px!important;width:36px!important;height:36px!important}
+ #app .p3d-emote__bubble.p3d-emote__bubble{top:103px!important;left:80px!important;right:94px!important}
+}
+@media (orientation:landscape) and (max-height:700px){
+ #app .p3d-emote.p3d-emote{bottom:8px!important;left:calc((100dvw - min(100dvw - 180px,(100dvh - 55px)*1.8))*0.2705 - 22px)!important;width:44px!important;height:42px!important}
+ #app .p3d-emote__bubble.p3d-emote__bubble{top:14px!important;left:50%!important;right:auto!important;transform:translateX(-50%)!important;width:150px!important;height:30px!important}
+ #app .p3d-emote.p3d-emote .p3d-emote__list{bottom:0!important;left:52px!important}
+}
+@media (orientation:landscape) and (max-height:340px){
+ #app .p3d-emote.p3d-emote{left:4px!important}
+}
+
 `
 
 const SVG = "http://www.w3.org/2000/svg";

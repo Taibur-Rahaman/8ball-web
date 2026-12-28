@@ -631,8 +631,8 @@ export async function runDeepQa(root) {
             // beyond a small tolerance. Step425: P top 171 /
             // bottom 108, L sides 137 -> table shrinks and the
             // portrait slack piles up on the right (alignX 0).
-            ok = P.top <= 170 && P.bottom <= 66 &&
-                bandP.h >= 676 && L.left <= 92 && L.right <= 92; // Step448 design reserves + budgeted caps
+            ok = P.top <= 195 && P.bottom <= 70 &&
+                bandP.h >= 647 && L.left <= 170 && L.right <= 150; // Step455A bigger-table reserves + budgeted caps
             detail = `iPhone insets: P top=${P.top} bottom=${P.bottom} ` +
                 `left=${P.left} right=${P.right} alignX=${P.alignX} ` +
                 `band=${bandP.w}x${bandP.h}; L left=${L.left} ` +

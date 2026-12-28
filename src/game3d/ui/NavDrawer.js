@@ -24,6 +24,8 @@ import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
 import {
     ensureProtoExtraCss, protoEl, protoAvatar, protoGlyph
 } from "./HomeView.js";
+import { canAnimate, drawerOut, fadeOut }
+    from "./motion.js";
 
 const STYLE_ID = "pool3d-drawer-style";
 
@@ -319,15 +321,87 @@ export default class NavDrawer {
 
     show() {
         this.open = true;
+        if (this._exitTimer) {
+            clearTimeout(this._exitTimer);
+            this._exitTimer = null;
+        }
         if (this.element) {
             this.element.className =
                 "px ly dr L p3d-navdrawer p3d-navdrawer--show";
+            if (this.element.style) {
+                this.element.style.pointerEvents = "";
+            }
+            // A re-open mid-exit must not inherit the exit
+            // animation's end state.
+            if (typeof this.element.getAnimations ===
+                    "function") {
+                for (const a of this.element.getAnimations()) {
+                    try { a.cancel(); } catch { /* done */ }
+                }
+            }
+            const panel = typeof this.element
+                    .querySelector === "function"
+                ? this.element.querySelector(
+                    ".p3d-navdrawer__panel") : null;
+            if (panel &&
+                    typeof panel.getAnimations === "function") {
+                for (const a of panel.getAnimations()) {
+                    try { a.cancel(); } catch { /* done */ }
+                }
+            }
         }
     }
 
     close() {
+        const wasOpen = this.open;
         this.open = false;
-        if (this.element) this.element.className = "px ly dr L p3d-navdrawer";
+        if (!this.element) return;
+        const panel = wasOpen &&
+                typeof this.element.querySelector ===
+                    "function"
+            ? this.element.querySelector(
+                ".p3d-navdrawer__panel") : null;
+        const anim = panel && canAnimate(panel)
+            ? drawerOut(panel, "L") : null;
+        if (!anim) {
+            this.element.className =
+                "px ly dr L p3d-navdrawer";
+            return;
+        }
+        // Step455F: slide out, then hide. Untappable while
+        // leaving; show() cancels a pending hide.
+        fadeOut(this.element);
+        if (this.element.style) {
+            this.element.style.pointerEvents = "none";
+        }
+        if (this._exitTimer) clearTimeout(this._exitTimer);
+        this._exitTimer = setTimeout(() => {
+            this._exitTimer = null;
+            if (!this.open) {
+                this.element.className =
+                    "px ly dr L p3d-navdrawer";
+                if (this.element.style) {
+                    this.element.style.pointerEvents = "";
+                }
+                if (typeof this.element.getAnimations ===
+                        "function") {
+                    for (const a of
+                            this.element.getAnimations()) {
+                        try { a.cancel(); } catch {}
+                    }
+                }
+                if (typeof panel.getAnimations ===
+                        "function") {
+                    for (const a of panel.getAnimations()) {
+                        try { a.cancel(); } catch {}
+                    }
+                }
+            }
+        }, 220);
+        if (this._exitTimer &&
+                typeof this._exitTimer.unref === "function") {
+            this._exitTimer.unref();
+        }
     }
 
     /** Step 203: reveal the admin entry only on a server-

@@ -437,6 +437,23 @@ const CSS = `
  .px.p3d-call__called{right:96px}
 }
 
+/* Step455A called/last-shot bar: portrait design slot under
+   the table (10,781 322x51 at 390x844; SHOOT owns the sidebar
+   foot), landscape right column under WINNER. */
+@media (orientation:portrait){
+ #app .px.px.p3d-call__called{left:10px!important;right:62px!important;top:auto!important;bottom:12px!important;width:auto!important;height:51px!important;z-index:6!important}
+}
+@media (orientation:portrait) and (max-height:700px){
+ #app .px.px.p3d-call__called{left:8px!important;right:58px!important;bottom:8px!important;height:44px!important}
+}
+@media (orientation:landscape) and (max-height:700px){
+ #app .px.px.p3d-call__called{left:auto!important;right:calc((100dvw - min(100dvw - 180px,(100dvh - 55px)*1.8))*0.2295 - 51px)!important;top:114px!important;bottom:auto!important;width:102px!important;height:48px!important;z-index:6!important}
+ #app .px.px.p3d-call__called .p3d-call__called-cap{display:block!important}
+}
+@media (orientation:landscape) and (max-height:340px){
+ #app .px.px.p3d-call__called{right:2px!important;top:96px!important;width:88px!important;height:42px!important}
+}
+
 `;
 
 function ensureStyle() {
@@ -522,6 +539,56 @@ function namesFromScreen(points, pockets) {
 
 }
 
+/**
+ * Step455A: bar text for a completed shot, from the record
+ * alone. Returns {name, cap, ball} or null (no shot yet).
+ */
+export function lastShotBarText(result, localSeat = null, names = []) {
+    if (!result || typeof result !== "object") return null;
+    const mine = Number.isInteger(localSeat) &&
+        result.player === localSeat;
+    const theirs = Number.isInteger(localSeat) &&
+        Number.isInteger(result.player) && !mine;
+    const potted = Array.isArray(result.pocketedBalls)
+        ? result.pocketedBalls : [];
+    if (result.rerack) {
+        return { name: "Re-rack", cap: "8-ball on the break", ball: 8 };
+    }
+    if (result.cueBallScratch) {
+        return { name: mine ? "You scratched" : "Scratch",
+            cap: "Cue ball potted · ball in hand", ball: 0 };
+    }
+    if (result.foul) {
+        return { name: mine ? "Your foul" : "Foul",
+            cap: "Ball in hand to " + (mine ? "them" : "you"),
+            ball: potted[0] ?? result.firstContactBall ?? 8 };
+    }
+    if (potted.length > 0) {
+        const list = potted.length === 1
+            ? `the ${potted[0]}`
+            : potted.slice(0, -1).join(", ") +
+                ` and ${potted[potted.length - 1]}`;
+        const pocket = result.pocketedIn
+            ? result.pocketedIn[potted[0]] : null;
+        const cap = result.continuesTurn
+            ? (mine ? "Your turn continues"
+                : theirs ? "Their turn continues" : "Turn continues")
+            : Number.isInteger(pocket) && names[pocket]
+                ? `Into the ${names[pocket].toLowerCase()} pocket`
+                : "Turn passes";
+        return { name: `${mine ? "You potted" : theirs ? "They potted" : "Potted"} ${list}`,
+            cap, ball: potted[0] };
+    }
+    if (result.legal) {
+        return { name: mine ? "You missed" : "No pot",
+            cap: Number.isInteger(result.firstContactBall)
+                ? `Hit the ${result.firstContactBall} first`
+                : "No ball potted",
+            ball: result.firstContactBall ?? 8 };
+    }
+    return null;
+}
+
 export default class PocketCallUI {
 
     /**
@@ -551,6 +618,7 @@ export default class PocketCallUI {
         this.visible = false;
         this.enabled = true;
         this.chipVisible = false;
+        this.lastShot = null;
 
         /** True once follow()/placeMarkers() has put the rings down. */
         this.placed = false;
@@ -709,6 +777,7 @@ export default class PocketCallUI {
         const calledBall = document.createElement("span");
         calledBall.className = "p3d-call__called-ball";
         calledBall.textContent = "8";
+        this.calledBallEl = calledBall;
         const calledWords = document.createElement("span");
         calledWords.className = "p3d-call__called-words";
         this.calledNameEl = document.createElement("span");
@@ -894,6 +963,23 @@ export default class PocketCallUI {
      * called shot: a tick in the ring, "Called: ..." underneath).
      * Looks and words only.
      */
+    /**
+     * Step455A: the bar under the table says what the last
+     * shot did (Claude design: "Bank on the 4", not a bare
+     * "Not called" after a shot). Built only from the real
+     * shot record - no bank/kick is claimed, the record does
+     * not name one. Null clears (new rack).
+     */
+    setLastShot(result, localSeat = null) {
+        const next = lastShotBarText(result, localSeat, this.names);
+        const key = next ? `${next.name}|${next.cap}|${next.ball}` : "";
+        if (key === this._lastShotKey) return;
+        this._lastShotKey = key;
+        this.lastShot = next;
+        this._renderStatus();
+        this._applyShown();
+    }
+
     setKind(kind) {
 
         this.kind = kind === "any" ? "any" : "eight";
@@ -1356,14 +1442,20 @@ export default class PocketCallUI {
                     : `8-ball → ${this.names[this.selected]}`;
 
         if (this.calledNameEl) {
-            this.calledNameEl.textContent = this.selected === null
-                ? "Not called"
-                : this.names[this.selected];
+            this.calledNameEl.textContent = this.selected !== null
+                ? this.names[this.selected]
+                : this.lastShot ? this.lastShot.name : "Not called";
         }
         if (this.calledCapEl) {
-            this.calledCapEl.textContent = this.selected === null
-                ? "Tap a pocket to call your next shot"
-                : "Called pocket";
+            this.calledCapEl.textContent = this.selected !== null
+                ? "Called pocket"
+                : this.lastShot ? this.lastShot.cap
+                : "Tap a pocket to call your next shot";
+        }
+        if (this.calledBallEl) {
+            this.calledBallEl.textContent = this.selected !== null
+                ? "8"
+                : this.lastShot ? String(this.lastShot.ball) : "8";
         }
 
     }
@@ -1393,7 +1485,7 @@ export default class PocketCallUI {
             this.calledEl.classList.toggle(
                 "p3d-call__called--show",
                 (shown || this.chipVisible) &&
-                    this.selected === null);
+                    (this.selected === null || Boolean(this.lastShot)));
         }
         if (this.chipEl) {
             this.chipEl.classList.toggle(

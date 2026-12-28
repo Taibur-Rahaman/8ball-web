@@ -25,6 +25,7 @@
 // to the lobby; the dock stays ("none" tab) like Invite.
 
 import { ensureProtoTheme } from "./protoTheme.js";
+import { displayUid } from "../../../shared/identity/publicUid.js";
 
 const ensureProto = (doc) => {
     try {
@@ -296,6 +297,44 @@ const CSS = `
     color:#A3AC9C; }
 .px.p3d-mkt .p3d-mkt__stamp.earned .p3d-mkt__stamp-state{
     color:#C6FF5A; }
+/* Step455D: clip-path clips the global focus outline and
+   shadow, so keyboard focus was invisible on cut buttons.
+   Drop the clip while focused; the ring shows whole. */
+.px.p3d-mkt .p3d-btn:focus-visible,
+.px.p3d-mkt .p3d-mkt__back:focus-visible {
+    clip-path:none; outline:2px solid #C6FF5A;
+    outline-offset:2px; }
+.px.p3d-mkt .p3d-mkt__input:focus-visible {
+    outline:2px solid #C6FF5A; outline-offset:1px; }
+.px.p3d-mkt .p3d-mkt__agree input:focus-visible {
+    outline:2px solid #C6FF5A; outline-offset:2px; }
+.px.p3d-mkt .p3d-mkt__uid {
+    display:flex; align-items:center; gap:8px; width:100%;
+    min-height:44px; padding:6px 2px; margin:0; border:0;
+    border-bottom:1px solid rgba(237,239,232,0.12);
+    background:none; color:#EDEFE8; cursor:pointer;
+    font:500 14px/1.35 "Barlow",sans-serif; text-align:left; }
+.px.p3d-mkt .p3d-mkt__uid b { color:#C6FF5A; font-weight:700;
+    letter-spacing:0.06em; }
+.px.p3d-mkt .p3d-mkt__uid span:last-child { margin-left:auto;
+    color:#A3AC9C; }
+/* Step455D landscape: compact pitch so the reserve form /
+   share actions clear the dock at rest (was scroll-only). */
+@media (orientation:landscape) and (max-height:500px){
+ .px.p3d-mkt .p3d-mkt__note{margin:2px 0 6px}
+ .px.p3d-mkt .p3d-mkt__subtitle{margin:6px 0 4px}
+ .px.p3d-mkt .p3d-mkt__card{padding:10px;margin-bottom:8px}
+ .px.p3d-mkt .p3d-mkt__big{font-size:30px}
+ .px.p3d-mkt .p3d-mkt__row{padding:5px 2px}
+ .px.p3d-mkt .p3d-mkt__field{margin:0 0 6px}
+ .px.p3d-mkt .p3d-mkt__agree{min-height:36px;margin:0 0 6px}
+ .px.p3d-mkt .p3d-mkt__actions{margin-top:6px}
+ .px.p3d-mkt .p3d-mkt__note{font-size:13px;line-height:1.3}
+ .px.p3d-mkt .p3d-mkt__input{margin-top:4px}
+ .px.p3d-mkt .p3d-mkt__uid{min-height:36px;padding:2px}
+ .px.p3d-mkt .p3d-mkt__row{padding:4px 2px}
+ .p3d-mkt__cols{gap:12px}
+}
 `;
 
 function ensureStyle(doc) {
@@ -397,6 +436,7 @@ export class FoundingTableView extends MarketingBase {
         this.message = "";
         this.messageIsError = false;
         this._draft = null;
+        this._editing = false;
         if (this.element) this._render();
     }
 
@@ -413,7 +453,19 @@ export class FoundingTableView extends MarketingBase {
                     result.profile && result.profile.username;
                 if (typeof name === "string" && name.trim()) {
                     this.username = name.trim();
-                    this._render();
+                    // Step455D: re-entry load() used to rebuild
+                    // the form and wipe a typed country. Only
+                    // prefill an untouched empty name field;
+                    // never re-render over the player's typing.
+                    if (this._nameInput &&
+                            !this._nameInput.value &&
+                            this.doc?.activeElement !==
+                                this._nameInput) {
+                        this._nameInput.value = this.username;
+                    } else if (!this._countryInput &&
+                            !loadFoundingInterest(this.storage)) {
+                        this._render();
+                    }
                 }
             } catch { /* interest form works signed-out */ }
         }
@@ -453,6 +505,7 @@ export class FoundingTableView extends MarketingBase {
             return false;
         }
         this._draft = null;
+        this._editing = false;
         this.message = "Interest saved on this device for " +
             `${check.country}. No payment was taken and no ` +
             "spot is guaranteed.";
@@ -466,6 +519,7 @@ export class FoundingTableView extends MarketingBase {
     _remove() {
         clearFoundingInterest(this.storage);
         this._draft = null;
+        this._editing = false;
         this.message = "Your saved interest was removed " +
             "from this device.";
         this.messageIsError = false;
@@ -532,7 +586,7 @@ export class FoundingTableView extends MarketingBase {
             "\"reserve\" a founding table is not us."));
 
         const saved = loadFoundingInterest(this.storage);
-        if (saved) {
+        if (saved && !this._editing) {
             const card = this._el("div",
                 "p3d-mkt__card on p3d-mkt__saved");
             const title = this._el("h4",
@@ -557,6 +611,25 @@ export class FoundingTableView extends MarketingBase {
                 "We will announce in the app how founding " +
                 "tables are confirmed when your country opens."));
             const actions = this._el("div", "p3d-mkt__actions");
+            // Step455D owned state: change country/name
+            // without first deleting the saved interest.
+            // The old record stays until the new one saves.
+            const change = this._el("button",
+                "p3d-btn p3d-mkt__change", "Change");
+            change.type = "button";
+            change.addEventListener("click", () => {
+                this._editing = true;
+                this._draft = {
+                    country: saved.country,
+                    displayName: saved.displayName || "",
+                    agree: false
+                };
+                this.message = "";
+                this._render();
+                this._countryInput?.focus?.();
+                this._countryInput?.select?.();
+            });
+            actions.appendChild(change);
             const remove = this._el("button",
                 "p3d-btn p3d-btn--ghost p3d-mkt__remove",
                 "Remove interest");
@@ -572,7 +645,8 @@ export class FoundingTableView extends MarketingBase {
 
         const form = this._el("div", "p3d-mkt__card");
         form.appendChild(this._el("h4", "p3d-mkt__subtitle",
-            "Register interest - free"));
+            this._editing ? "Change your interest"
+                : "Register interest - free"));
         const draft = this._draft || {};
 
         const countryLabel = this._el("label",
@@ -627,7 +701,33 @@ export class FoundingTableView extends MarketingBase {
         actions.append(submit,
             this._crossLink("player-passport",
                 "Player Passport"));
+        if (this._editing) {
+            const cancel = this._el("button",
+                "p3d-btn p3d-btn--ghost p3d-mkt__cancel",
+                "Cancel");
+            cancel.type = "button";
+            cancel.addEventListener("click", () => {
+                this._editing = false;
+                this._draft = null;
+                this.message = "";
+                this._render();
+                this.element?.querySelector?.(
+                    ".p3d-mkt__change")?.focus?.();
+            });
+            actions.appendChild(cancel);
+        }
         form.appendChild(actions);
+        // Step455D: Enter in either field saves, like a
+        // real form (the card is a div, so wire it by hand).
+        for (const input of [this._countryInput,
+                this._nameInput]) {
+            input?.addEventListener?.("keydown", (event) => {
+                if (event?.key === "Enter") {
+                    event.preventDefault?.();
+                    this._submit();
+                }
+            });
+        }
         form.appendChild(this._el("p", "p3d-mkt__note",
             "Saved on this device only. Nothing is sent and " +
             "nothing is charged."));
@@ -679,8 +779,11 @@ export class PlayerPassportView extends MarketingBase {
         const earned = stamps.filter((s) => s.earned);
         const name = (this.profile && this.profile.username) ||
             "Player";
+        const uid = displayUid(this.profile?.publicUid,
+            this.profile?.id);
         return `${name} on 8BallX - Player Passport: ` +
             `${earned.length}/${stamps.length} stamps` +
+            (uid ? `, UID ${uid}` : "") +
             (earned.length
                 ? ` (${earned.map((s) => s.label).join(", ")})`
                 : "") + ".";
@@ -753,6 +856,31 @@ export class PlayerPassportView extends MarketingBase {
         const identity = this._el("div", "p3d-mkt__card on");
         identity.appendChild(this._el("div", "p3d-mkt__big",
             p.username || "Player"));
+        // Step455D: own UID in place on the passport (the
+        // identity page), tap to copy - add-by-UID starts
+        // from sharing this exact 8-digit capital hex.
+        const ownUid = displayUid(p.publicUid, p.id);
+        if (ownUid) {
+            const uidBtn = this._el("button", "p3d-mkt__uid");
+            uidBtn.type = "button";
+            uidBtn.setAttribute?.("aria-label",
+                `Copy UID ${ownUid}`);
+            const uidLabel = this._el("span", null, "UID ");
+            uidLabel.appendChild(
+                this._el("b", null, ownUid));
+            const uidCopy = this._el("span", null, "Copy");
+            uidBtn.append(uidLabel, uidCopy);
+            uidBtn.addEventListener("click", async () => {
+                try {
+                    await this.navigatorRef?.clipboard
+                        ?.writeText(ownUid);
+                    uidCopy.textContent = "Copied";
+                } catch {
+                    uidCopy.textContent = ownUid;
+                }
+            });
+            identity.appendChild(uidBtn);
+        }
         for (const [label, value] of [
             ["Level", num(p.level) ? String(num(p.level)) : "—"],
             ["Matches", String(num(p.matchesPlayed))],

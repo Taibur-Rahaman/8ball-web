@@ -406,13 +406,13 @@ console.log("H. Step 247 practice full page (A7 dedupe: spin already a page)");
         // (MissingPages223Lazy), global bar mapping is
         // coordinator wiring - not pinned here.
     const model = practiceModel();
-    check("H2 default Medium, unknown/hidden id falls back",
+    check("H2 default Medium, unknown id falls back, Impossible valid",
         model.selected === "MODEL_MEDIUM" &&
         practiceModel("NOPE").selected === "MODEL_MEDIUM" &&
-        practiceModel("PRO").selected === "MODEL_MEDIUM" &&
+        practiceModel("PRO").selected === "PRO" &&
         practiceModel("MODEL_HARD").selected ===
             "MODEL_HARD" &&
-        model.levels.length === 3 &&
+        model.levels.length === 4 &&
         model.caption === "Practice vs the computer");
     const doc = makeDocument();
     const calls = [];
@@ -424,12 +424,13 @@ console.log("H. Step 247 practice full page (A7 dedupe: spin already a page)");
         onCoach: () => calls.push("coach")
     });
     const text = allText(view.element);
-    check("H3 caption + Easy/Medium/Hard, free/unranked, honest money",
+    check("H3 caption + levels incl Impossible, free/unranked, honest",
         text.includes("Practice vs the computer") &&
-        !text.includes("MODEL") && !/\bPRO\b/.test(text) &&
+        !text.includes("MODEL") &&
         text.includes("Easy") &&
         text.includes("Medium") &&
         text.includes("Hard") &&
+        text.includes("Impossible") &&
         text.includes("Free · Unranked") &&
         text.includes("30 s per shot") &&
         text.includes("No USDT in, none out") &&
@@ -441,8 +442,8 @@ console.log("H. Step 247 practice full page (A7 dedupe: spin already a page)");
             allText(b).includes("Back")));
     const radios = buttons(view.element).filter((b) =>
         b.getAttribute("role") === "radio");
-    check("H5 three level radios, Medium checked by default",
-        radios.length === 3 &&
+    check("H5 four level radios, Medium checked by default",
+        radios.length === 4 &&
         radios.filter((b) =>
             b.getAttribute("aria-checked") === "true")
             .length === 1 &&

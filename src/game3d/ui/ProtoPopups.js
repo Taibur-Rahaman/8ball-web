@@ -52,6 +52,8 @@ import {
 import { ensureVenueSwipeCss } from "./venueSwipe.js";
 import { displayUid }
     from "../../../shared/identity/publicUid.js";
+import { MOTION, drawerOut, exitThen, fadeOut, runMotion }
+    from "./motion.js";
 
 // Step 275: once the bodies chunk has landed, later
 // ProtoPopups instances (a rebuilt lobby) install it
@@ -777,7 +779,30 @@ export default class ProtoPopups {
 
     back() {
         const entry = this.stack.pop();
-        if (entry && entry.layer) entry.layer.remove?.();
+        if (entry && entry.layer) {
+            // Step455F: sheet scale-fades out (drawer slides)
+            // instead of vanishing; stack/focus settle now,
+            // the layer leaves after ~190ms, untappable.
+            // Reduced motion / fake DOM: removed at once.
+            const layer = entry.layer;
+            const panel = typeof layer.querySelector ===
+                    "function"
+                ? layer.querySelector(".dlg, .drw") : null;
+            const isDrawer = entry.id === "mail-drawer";
+            // Panel moves, layer fades: one opacity curve,
+            // not two multiplied (that vanished too fast).
+            const anim = panel
+                ? (isDrawer ? drawerOut(panel, "R")
+                    : runMotion(panel, [
+                        { transform:
+                            "translate3d(0, 0, 0) scale(1)" },
+                        { transform:
+                            "translate3d(0, 14px, 0) scale(0.97)" }
+                    ], { duration: MOTION.sheetOutMs }))
+                : null;
+            if (anim) fadeOut(layer);
+            exitThen(layer, anim, () => layer.remove?.());
+        }
         if (entry) {
             // Step 230 M3: focus restore. A layer beneath
             // takes focus on its Close; otherwise the

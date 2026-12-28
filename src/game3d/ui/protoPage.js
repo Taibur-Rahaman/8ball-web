@@ -28,6 +28,7 @@ import { paintAvatar, isAvatar } from "./avatars.js";
 import { slotUrl, guardBrandImage } from "./branding.js";
 import { initialsFor } from "./initials.js";
 import { tabUid, paintTab, wireTabKeys } from "./tablist.js";
+import { canAnimate, slideIndicator } from "./motion.js";
 
 /** Element helper matching the views' own _el shape. */
 export function pel(doc, tag, className, text) {
@@ -340,6 +341,41 @@ const SUPPLEMENT_CSS = `
     .px:not(.P) .ptitle .tb button.on { background: var(--li);
         color: #0A1205; }
 }
+/* Step455F native tabs/sheets: sliding tab indicator
+   (transform only), tab pane swap, sheet scale-fade.
+   Reduced motion is already killed for all .px animation
+   by protoTheme. */
+.px .tb { position: relative; }
+.px .tb__indicator { position: absolute; left: 0; bottom: 2px;
+    width: 1px; height: calc(100% - 4px); border-radius: 10px;
+    background: linear-gradient(to top, var(--li) 2px,
+        rgba(198,255,90,0.14) 2px);
+    transform-origin: left center; opacity: 0;
+    pointer-events: none; }
+.px .tb button { position: relative; z-index: 1; }
+@keyframes p3d-pane-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+.px.ly.pg .pn.on { animation: p3d-pane-in 220ms cubic-bezier(0.2,0.8,0.2,1); }
+@keyframes p3d-sheet-in {
+    from { opacity: 0; transform: translateY(14px) scale(0.97); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.px .ly.ov .dlg { animation: p3d-sheet-in 240ms cubic-bezier(0.2,0.8,0.2,1); }
+.px .ly.dr .drw { animation-duration: 240ms; }
+/* Segmented + tab selection eases instead of snapping;
+   press feedback is transform-only. */
+.px .sg button { transition: background-color 180ms ease,
+    color 180ms ease, transform 120ms ease; }
+.px .tb button { transition: color 180ms ease,
+    background-color 180ms ease, border-color 180ms ease,
+    transform 120ms ease; }
+.px .sg button:active, .px .tb button:active {
+    transform: scale(0.97); }
+.px .sw::after { transition: transform 180ms cubic-bezier(0.32,0.72,0,1),
+    background-color 180ms ease; }
+.px .sw.on::after { left: .3em; transform: translateX(2.2em); }
 /* CTA clearance: the scrolling body keeps room below
    its last row and scroll-padding so a focused/anchored
    CTA never lands under the tab dock. The dock inset
@@ -782,6 +818,7 @@ export function protoPage(doc, options = {}) {
     // aria-labelledby on its pane, or on its one shared
     // panel when singlePanel is set).
     const tabEls = [];
+    const tabCopies = []; // Step455F: {buttons, indicator}
     const uid = tabUid("p3d-pg");
     const tabPanelId = (i) => singlePanel
         ? `${uid}-panel` : `${uid}-panel-${i}`;
@@ -812,6 +849,12 @@ export function protoPage(doc, options = {}) {
             tb.appendChild(b);
         });
         if (onTab) wireTabKeys(buttons, (i) => onTab(i));
+        // Step455F sliding indicator (decorative; aria-
+        // selected stays the truth). First placement instant.
+        const indicator = pel(doc, "span", "tb__indicator");
+        indicator.setAttribute?.("aria-hidden", "true");
+        tb.appendChild(indicator);
+        tabCopies.push({ buttons, indicator, placed: false });
         return tb;
     };
 
@@ -883,6 +926,31 @@ export function protoPage(doc, options = {}) {
                 b.className = tokens.join(" ");
                 paintTab(b, on);
             });
+            // Step455F: slide each copy's indicator to the
+            // newly selected tab (transform only).
+            for (const copy of tabCopies) {
+                const button = copy.buttons[index];
+                if (!button ||
+                        typeof button.offsetLeft !== "number" ||
+                        !button.offsetWidth) {
+                    slideIndicator(copy.indicator, null, false);
+                    continue;
+                }
+                const animate = copy.placed;
+                copy.placed = true;
+                const place = () => slideIndicator(
+                    copy.indicator,
+                    { x: button.offsetLeft,
+                        width: button.offsetWidth },
+                    animate);
+                if (typeof requestAnimationFrame ===
+                        "function" &&
+                        canAnimate(copy.indicator)) {
+                    requestAnimationFrame(place);
+                } else {
+                    place();
+                }
+            }
         },
         setBalances(balances = {}) {
             topBarParts.setBalances(balances);

@@ -106,8 +106,19 @@ const ENGINE_LENGTH_UNIT = BALL_RADIUS * 2;
  * Only the RULE changes here. No restitution or friction value is
  * retuned, and friction keeps the default Average.
  */
-const CUSHION_RESTITUTION_RULE =
-    RAPIER.CoefficientCombineRule.Min;
+// Step455C (Claude claim, iPhone WebKit load order): read the
+// enum LAZILY, never at module import. On WebKit the binary
+// Rapier namespace can still be settling when this module is
+// evaluated (WASM instantiation is async there), so a top-level
+// RAPIER.CoefficientCombineRule.Min could read undefined.Min
+// and kill the whole engine chunk before initRapier() runs.
+// By the time cushions are built, create() has awaited
+// initRapier(). Fallback 1 is Min's documented value in both
+// pinned packages, so physics is identical either way.
+function cushionRestitutionRule() {
+    const rule = RAPIER.CoefficientCombineRule;
+    return rule && rule.Min !== undefined ? rule.Min : 1;
+}
 
 export default class PhysicsWorld3D {
 
@@ -323,7 +334,7 @@ export default class PhysicsWorld3D {
                 segment.sizeZ / 2
             )
                 .setRestitution(CUSHION_RESTITUTION)
-                .setRestitutionCombineRule(CUSHION_RESTITUTION_RULE)
+                .setRestitutionCombineRule(cushionRestitutionRule())
                 .setFriction(CUSHION_FRICTION);
 
             const collider = this.world.createCollider(desc, body);
@@ -493,7 +504,7 @@ export default class PhysicsWorld3D {
                 )
                     .setRestitution(CUSHION_RESTITUTION)
                     .setRestitutionCombineRule(
-                        CUSHION_RESTITUTION_RULE
+                        cushionRestitutionRule()
                     )
                     .setFriction(CUSHION_FRICTION),
                 body

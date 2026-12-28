@@ -19,6 +19,7 @@
 const STYLE_ID = "pool3d-pagenav-style";
 
 import { slotUrl, guardBrandImage } from "./branding.js";
+import { MOTION, canAnimate, slideIndicator } from "./motion.js";
 
 /**
  * Sir 20 Dec: tab icons must be beautiful like the ChatGPT
@@ -150,8 +151,43 @@ const CSS = `
     padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
 }
 .p3d-pagenav-inset { scroll-padding-bottom: 16px; }
+/* Step455F native dock: sliding current-tab pill (transform
+   only, 1px wide scaled on X - no layout), dock rises in /
+   sinks out instead of popping. Items sit above the pill. */
+.p3d-pagenav__indicator {
+    position: absolute; left: 0; bottom: calc(4px + env(safe-area-inset-bottom, 0px));
+    width: 1px; height: 58px; border-radius: 14px;
+    background: rgba(198,255,90,0.16);
+    box-shadow: inset 0 0 0 1px rgba(198,255,90,0.45);
+    transform-origin: left center; opacity: 0;
+    pointer-events: none; z-index: 0;
+}
+.p3d-pagenav__item { z-index: 1; }
+@media (orientation: landscape), (min-width: 1000px) {
+    .p3d-pagenav__indicator { bottom: 4px; height: 48px; }
+}
+@keyframes p3d-pagenav-in {
+    from { opacity: 0; transform: translateY(18px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+@keyframes p3d-pagenav-out {
+    from { opacity: 1; transform: translateY(0); }
+    to { opacity: 0; transform: translateY(18px); }
+}
+.p3d-pagenav--enter { animation: p3d-pagenav-in 280ms cubic-bezier(0.32,0.72,0,1); }
+.p3d-pagenav--exit { animation: p3d-pagenav-out 190ms cubic-bezier(0.32,0.72,0,1) forwards; pointer-events: none; }
+@media (orientation: landscape), (min-width: 1000px) {
+    @keyframes p3d-pagenav-in {
+        from { opacity: 0; transform: translateX(-50%) translateY(18px); }
+        to { opacity: 1; transform: translateX(-50%) translateY(0); }
+    }
+    @keyframes p3d-pagenav-out {
+        from { opacity: 1; transform: translateX(-50%) translateY(0); }
+        to { opacity: 0; transform: translateX(-50%) translateY(18px); }
+    }
+}
 @media (prefers-reduced-motion: reduce) {
-    .p3d-pagenav * { transition: none !important;
+    .p3d-pagenav, .p3d-pagenav * { transition: none !important;
         animation: none !important; } }
 /* Step446E (Sir 21:22): every logo/brand instance is a Home
    door; the central chip is the explicit exit on the one
@@ -299,6 +335,14 @@ export default class PageNav {
         this.element.className = "p3d-pagenav";
         this.element.setAttribute?.("aria-label", "Main menu");
 
+        // Step455F: the sliding current-tab pill. Decorative;
+        // aria-current on the item remains the truth.
+        this.indicator = doc.createElement("span");
+        this.indicator.className = "p3d-pagenav__indicator";
+        this.indicator.setAttribute?.("aria-hidden", "true");
+        this.element.appendChild(this.indicator);
+        this._exitTimer = null;
+
         for (const item of PAGE_NAV_ITEMS) {
 
             const button = doc.createElement("button");
@@ -368,6 +412,7 @@ export default class PageNav {
      */
     show(currentId) {
 
+        const wasVisible = this.visible;
         this.current = typeof currentId === "string" ? currentId : null;
         this.visible = this.current !== null;
 
@@ -375,8 +420,35 @@ export default class PageNav {
             return;
         }
 
-        this.element.className = "p3d-pagenav" +
-            (this.visible ? " p3d-pagenav--show" : "");
+        if (this._exitTimer) {
+            clearTimeout(this._exitTimer);
+            this._exitTimer = null;
+        }
+
+        if (!this.visible && wasVisible &&
+                canAnimate(this.element)) {
+            // Sink out, then hide: the dock leaves the way
+            // it arrived instead of vanishing mid-page-move.
+            this.element.className =
+                "p3d-pagenav p3d-pagenav--show p3d-pagenav--exit";
+            this._exitTimer = setTimeout(() => {
+                this._exitTimer = null;
+                if (!this.visible) {
+                    this.element.className = "p3d-pagenav";
+                }
+            }, MOTION.sheetOutMs + 30);
+            if (this._exitTimer &&
+                    typeof this._exitTimer.unref ===
+                        "function") {
+                this._exitTimer.unref();
+            }
+        } else {
+            this.element.className = "p3d-pagenav" +
+                (this.visible ? " p3d-pagenav--show" : "") +
+                (this.visible && !wasVisible &&
+                    canAnimate(this.element)
+                    ? " p3d-pagenav--enter" : "");
+        }
 
         for (const [id, button] of Object.entries(this.items)) {
 
@@ -395,6 +467,39 @@ export default class PageNav {
 
         }
 
+        this._slideIndicator(wasVisible);
+
+    }
+
+    /**
+     * Move the pill under the current tab (Step455F).
+     * Measured after the class flip; first appearance is
+     * instant (no slide in from the corner), tab-to-tab
+     * slides. PLAY and "none" hide it: PLAY is its own
+     * lime block, a sub-page has no current tab.
+     */
+    _slideIndicator(animate) {
+        const indicator = this.indicator;
+        if (!indicator || !indicator.style) return;
+        const button = this.current && this.current !== "play"
+            ? this.items[this.current] : null;
+        if (!button || !this.visible ||
+                typeof button.offsetLeft !== "number" ||
+                !button.offsetWidth) {
+            slideIndicator(indicator, null, false);
+            return;
+        }
+        const place = () => slideIndicator(indicator, {
+            x: button.offsetLeft, width: button.offsetWidth
+        }, animate);
+        // offsetLeft is only true once the bar is laid out
+        // (it was display:none a frame ago on first show).
+        if (typeof requestAnimationFrame === "function" &&
+                canAnimate(indicator)) {
+            requestAnimationFrame(place);
+        } else {
+            place();
+        }
     }
 
 }

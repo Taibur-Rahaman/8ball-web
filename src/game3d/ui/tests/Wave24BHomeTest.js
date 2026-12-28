@@ -193,10 +193,10 @@ console.log("\nWAVE 24-B HOME\n");
     // corrected - deposits not open, buys paid from the
     // balance already held (BUY buttons exist, so the old
     // "nothing to buy" line was false).
-    check("C5 shop says DEPOSIT SOON, buys from held balance",
+    check("C5 shop says DEPOSIT SOON, buying off in beta (Step455E)",
         allText(shop.element).includes("DEPOSIT SOON") &&
         allText(shop.element).includes(
-            "paid from the balance you already have"));
+            "buying are not open yet"));
     shop.setMoneyRails({ depositsEnabled: true });
     check("C6 shop copy follows server rail word",
         shop.soonTitleEl.textContent.includes("OPEN"));

@@ -76,8 +76,13 @@
 // compact aligned cards + heading in row2, 50px rail, board max.
 // Step450B cycle18: heading at very top (20) + slim cards (64) +
 // row2 (36), 52px rail, board maximum. Short P top116/bottom48.
-export const PORTRAIT_INSETS = Object.freeze({ top: 128, right: 52, bottom: 48, left: 4 });
-export const portraitRailReserve = (width) => 52;
+// Step455A cycle23 (Claude deviations, bigger-table variant):
+// heading (20) + design cards 182x97 + EXIT row 42 above, called
+// bar 51 below, slim 54px sidebar right. 390x844: table 334x601
+// at 2,181 on its dark plate, sidebar 336..390. Short portrait
+// keeps compact cards (top136/bottom48) so the board stays large.
+export const PORTRAIT_INSETS = Object.freeze({ top: 181, right: 54, bottom: 62, left: 2 });
+export const portraitRailReserve = (width) => 54;
 
 /**
  * Sideways on a phone: the screen is this tall or less (the same
@@ -94,8 +99,8 @@ export const LANDSCAPE_PHONE_HEIGHT = 520;
 // columns, compressed), cards row above, no bottom panel eating
 // board height - table maximum, gutters only what aspect leaves.
 export const LANDSCAPE_COLUMN = 52;
-export const LANDSCAPE_TOP = 46;
-export const LANDSCAPE_BOTTOM = 2;
+export const LANDSCAPE_TOP = 52;
+export const LANDSCAPE_BOTTOM = 3;
 
 /** Step427A: how much of each device inset may move the table. */
 export const DEVICE_INSET_BUDGET = Object.freeze({
@@ -186,7 +191,7 @@ export function hudSafeArea(width, height, device = {},
     if (height > width) {
         const short = height <= 700;
         return {
-            top: (short ? 116 : PORTRAIT_INSETS.top) + extraTop,
+            top: (short ? 136 : PORTRAIT_INSETS.top) + extraTop,
             right: portraitRailReserve(width) + extraRight,
             bottom: (short ? 48 : PORTRAIT_INSETS.bottom) + extraBottom,
             left: PORTRAIT_INSETS.left + extraLeft,
@@ -202,12 +207,31 @@ export function hudSafeArea(width, height, device = {},
     // side (EXIT, a player card and the spin control; sound, the
     // other card and the power bar), the table between them.
     if (height <= LANDSCAPE_PHONE_HEIGHT) {
+        // Step455A bigger table: cards row 44 + air above, table
+        // height-limited (844x390: 602x335 at 131,52); the aspect
+        // slack splits 54/46 into the two control columns, which
+        // the HUD centres its controls in. Short landscape keeps
+        // the compact 52px columns so controls still fit.
+        if (height <= 340) {
+            return {
+                top: 46,
+                right: LANDSCAPE_COLUMN + sideExtra("right"),
+                bottom: 2,
+                left: LANDSCAPE_COLUMN + sideExtra("left"),
+                tight: true
+            };
+        }
+        const tableW = Math.min(width - 180,
+            (height - LANDSCAPE_TOP - LANDSCAPE_BOTTOM) * 1.8);
+        const slack = Math.max(104, width - tableW);
+        const left = Math.round(slack * 0.541) + sideExtra("left");
         return {
             top: LANDSCAPE_TOP,
-            right: LANDSCAPE_COLUMN + sideExtra("right"),
+            right: Math.max(52, slack - Math.round(slack * 0.541)) +
+                sideExtra("right"),
             bottom: LANDSCAPE_BOTTOM + Math.min(inset("bottom"),
                 DEVICE_INSET_BUDGET.landscapeBottom),
-            left: LANDSCAPE_COLUMN + sideExtra("left"),
+            left,
             // nothing floats over the table here, so it needs no air
             tight: true
         };

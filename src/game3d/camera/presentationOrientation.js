@@ -195,6 +195,74 @@ const CSS = `
 #app.p3d-app-rotated-to-portrait.p3d-app-short .px.px.p3d-shoot{top:calc(116px + (var(--p3d-app-h) - 164px - var(--s449-bh))/2 + var(--s449-bh) + 6px)!important;height:38px!important;min-height:38px!important}
 #app.p3d-app-rotated-to-portrait.p3d-app-short .p3d-emote.p3d-emote{top:84px!important;width:32px!important;height:32px!important}
 #app.p3d-app-rotated-to-portrait.p3d-app-short .p3d-emote__bubble.p3d-emote__bubble{top:84px!important;left:68px!important;right:78px!important;height:32px!important}
+/* ---- Step455A rotated mirrors of the bigger-table board ----
+   Same slots as native, in swapped dims (--p3d-app-w/h).
+   Rotated-to-landscape: cards 234/246x44, EXIT/rotate/spin/
+   fine/phrases left column, WINNER/called/power/SHOOT right.
+   Rotated-to-portrait: heading, 182x97 cards, EXIT row,
+   54px sidebar (prize/spin/power/fine/SHOOT), called bar. */
+#app.p3d-app-rotated-to-landscape .px.px.p3d-hud .p3d-hud__players{top:7px!important;left:10px!important;right:10px!important}
+#app.p3d-app-rotated-to-landscape .px.px.p3d-hud .p3d-player{height:44px!important}
+#app.p3d-app-rotated-to-landscape .px.px.p3d-hud .p3d-player:first-child{flex:0 0 234px!important;max-width:234px!important}
+#app.p3d-app-rotated-to-landscape .px.px.p3d-hud .p3d-player:last-child{flex:0 0 246px!important;max-width:246px!important}
+#app.p3d-app-rotated-to-landscape .px.px.p3d-hud .p3d-player__avatar{width:36px!important;height:36px!important}
+#app.p3d-app-rotated-to-landscape .px.px.p3d-hud .p3d-chip{width:15px!important;height:15px!important;flex-basis:15px!important}
+#app.p3d-app-rotated-to-landscape .px.px.p3d-hud .p3d-hud__match-line{top:7px!important;left:252px!important;right:264px!important;height:44px!important}
+#app.p3d-app-rotated-to-landscape .px.px.p3d-hud button.p3d-btn.p3d-hud__exit{top:56px!important;left:calc((var(--p3d-app-w) - var(--s448-tablew))*0.2705 - 34px)!important;width:68px!important;min-width:68px!important;height:38px!important;min-height:38px!important}
+#app.p3d-app-rotated-to-landscape .px.px.p3d-hud .p3d-hud__rotate{top:100px!important;left:calc((var(--p3d-app-w) - var(--s448-tablew))*0.2705 - 22px)!important;width:44px!important;height:38px!important}
+#app.p3d-app-rotated-to-landscape .px.px.p3d-hud .p3d-hud__phrases{bottom:8px!important;left:calc((var(--p3d-app-w) - var(--s448-tablew))*0.2705 - 22px)!important;width:44px!important;height:42px!important}
+#app.p3d-app-rotated-to-landscape .px.px.p3d-hud .p3d-hud__prize{top:56px!important;right:calc((var(--p3d-app-w) - var(--s448-tablew))*0.2295 - 32px)!important;width:64px!important;height:51.8px!important}
+#app.p3d-app-rotated-to-landscape .px.px.p3d-hud::before,#app.p3d-app-rotated-to-landscape .px.px.p3d-hud::after{top:52px!important}
+#app.p3d-app-rotated-to-landscape .px.px.p3d-hud::before{width:calc((var(--p3d-app-w) - var(--s448-tablew))*0.541)!important}
+#app.p3d-app-rotated-to-landscape .px.px.p3d-hud::after{width:calc((var(--p3d-app-w) - var(--s448-tablew))*0.459)!important}
+#app.p3d-app-rotated-to-landscape .px.px.p3d-english{top:158px!important;left:calc((var(--p3d-app-w) - var(--s448-tablew))*0.2705 - 23px)!important;width:46px!important;height:46px!important}
+#app.p3d-app-rotated-to-landscape .px.px.p3d-english .p3d-english__presets{top:158px!important;left:calc((var(--p3d-app-w) - var(--s448-tablew))*0.2705 + 31px)!important}
+#app.p3d-app-rotated-to-landscape .px.px.p3d-power{top:186px!important;right:calc((var(--p3d-app-w) - var(--s448-tablew))*0.2295 - 14px)!important;height:calc(var(--p3d-app-h) - 258px)!important;min-height:70px!important}
+#app.p3d-app-rotated-to-landscape .px.px.p3d-power__label{top:168px!important;right:calc((var(--p3d-app-w) - var(--s448-tablew))*0.2295 - 24px)!important}
+#app.p3d-app-rotated-to-landscape .p3d-fineaim.p3d-fineaim{bottom:64px!important;left:calc((var(--p3d-app-w) - var(--s448-tablew))*0.2705 - 22px)!important;height:104px!important}
+#app.p3d-app-rotated-to-landscape .px.px.p3d-shoot{bottom:8px!important;right:calc((var(--p3d-app-w) - var(--s448-tablew))*0.2295 - 32px)!important;width:64px!important;min-width:64px!important;height:44px!important;min-height:44px!important}
+#app.p3d-app-rotated-to-landscape .p3d-emote.p3d-emote{bottom:8px!important;left:calc((var(--p3d-app-w) - var(--s448-tablew))*0.2705 - 22px)!important;width:44px!important;height:42px!important}
+#app.p3d-app-rotated-to-landscape .p3d-emote__bubble.p3d-emote__bubble{top:14px!important}
+#app.p3d-app-rotated-to-landscape .px.px.p3d-call__called{right:calc((var(--p3d-app-w) - var(--s448-tablew))*0.2295 - 51px)!important;top:114px!important;width:102px!important;height:48px!important}
+#app.p3d-app-rotated-to-landscape .px.px.p3d-hud .p3d-sound{top:11px!important;right:272px!important;left:auto!important;width:30px!important;height:30px!important}
+#app.p3d-app-rotated-to-landscape .px.p3d-hud .p3d-banner{top:53%!important;left:calc(50% + 10px)!important}
+
+#app.p3d-app-rotated-to-portrait .px.px.p3d-hud .p3d-hud__match-line{left:6px!important;right:42px!important}
+#app.p3d-app-rotated-to-portrait .px.px.p3d-hud .p3d-hud__players{top:26px!important;left:10px!important;right:10px!important;gap:6px!important}
+#app.p3d-app-rotated-to-portrait .px.px.p3d-hud .p3d-player{height:97px!important}
+#app.p3d-app-rotated-to-portrait .px.px.p3d-hud .p3d-player__avatar{width:40px!important;height:40px!important}
+#app.p3d-app-rotated-to-portrait .px.px.p3d-hud .p3d-chip{width:19px!important;height:19px!important;flex-basis:19px!important}
+#app.p3d-app-rotated-to-portrait .px.px.p3d-hud button.p3d-btn.p3d-hud__exit{top:129px!important;left:10px!important;width:70px!important;min-width:70px!important;height:42px!important;min-height:42px!important}
+#app.p3d-app-rotated-to-portrait .px.px.p3d-hud .p3d-hud__rotate{top:130px!important;right:58px!important;width:40px!important;height:40px!important}
+#app.p3d-app-rotated-to-portrait .px.px.p3d-hud .p3d-hud__phrases{top:130px!important;right:10px!important;width:40px!important;height:40px!important}
+#app.p3d-app-rotated-to-portrait .px.px.p3d-hud .p3d-hud__prize{top:187px!important;right:0!important;width:58px!important;height:51.8px!important}
+#app.p3d-app-rotated-to-portrait .px.px.p3d-hud::after{top:181px!important;width:54px!important}
+#app.p3d-app-rotated-to-portrait .px.px.p3d-english{top:246px!important;right:4px!important;width:46px!important;height:46px!important}
+#app.p3d-app-rotated-to-portrait .px.px.p3d-english .p3d-english__presets{top:246px!important;right:58px!important}
+#app.p3d-app-rotated-to-portrait .px.px.p3d-power{top:337px!important;right:13px!important;height:min(262px,calc(var(--p3d-app-h) - 582px))!important;min-height:110px!important}
+#app.p3d-app-rotated-to-portrait .px.px.p3d-power__label{top:318px!important;right:3px!important}
+#app.p3d-app-rotated-to-portrait .p3d-fineaim.p3d-fineaim{top:auto!important;bottom:97px!important;right:5px!important;height:118px!important}
+#app.p3d-app-rotated-to-portrait .px.px.p3d-hud .p3d-strip{display:none!important}
+#app.p3d-app-rotated-to-portrait .px.px.p3d-shoot{top:auto!important;bottom:49px!important;right:4px!important}
+#app.p3d-app-rotated-to-portrait .p3d-emote.p3d-emote{top:130px!important;right:10px!important;width:40px!important;height:40px!important}
+#app.p3d-app-rotated-to-portrait .p3d-emote__bubble.p3d-emote__bubble{top:133px!important;left:88px!important;right:106px!important;height:34px!important}
+#app.p3d-app-rotated-to-portrait .px.px.p3d-call__called{left:10px!important;right:62px!important;top:auto!important;bottom:12px!important;width:auto!important;height:51px!important}
+#app.p3d-app-rotated-to-portrait .px.px.p3d-hud .p3d-sound{top:0!important;right:6px!important;left:auto!important;width:30px!important;height:30px!important}
+#app.p3d-app-rotated-to-portrait .px.p3d-hud .p3d-banner{top:46%!important;left:calc((var(--p3d-app-w) - 54px)/2)!important}
+#app.p3d-app-rotated-to-portrait.p3d-app-short .px.px.p3d-hud .p3d-player{height:72px!important}
+#app.p3d-app-rotated-to-portrait.p3d-app-short .px.px.p3d-hud .p3d-player__avatar{width:34px!important;height:34px!important}
+#app.p3d-app-rotated-to-portrait.p3d-app-short .px.px.p3d-hud button.p3d-btn.p3d-hud__exit{top:102px!important;height:36px!important;min-height:36px!important}
+#app.p3d-app-rotated-to-portrait.p3d-app-short .px.px.p3d-hud .p3d-hud__rotate,#app.p3d-app-rotated-to-portrait.p3d-app-short .px.px.p3d-hud .p3d-hud__phrases{top:102px!important;width:36px!important;height:36px!important}
+#app.p3d-app-rotated-to-portrait.p3d-app-short .px.px.p3d-hud .p3d-hud__prize{top:144px!important;width:54px!important;height:48px!important}
+#app.p3d-app-rotated-to-portrait.p3d-app-short .px.px.p3d-english{top:198px!important;width:42px!important;height:42px!important}
+#app.p3d-app-rotated-to-portrait.p3d-app-short .px.px.p3d-power{top:268px!important;height:min(200px,calc(var(--p3d-app-h) - 468px))!important}
+#app.p3d-app-rotated-to-portrait.p3d-app-short .px.px.p3d-power__label{top:250px!important}
+#app.p3d-app-rotated-to-portrait.p3d-app-short .p3d-fineaim.p3d-fineaim{bottom:88px!important;height:112px!important}
+#app.p3d-app-rotated-to-portrait.p3d-app-short .px.px.p3d-shoot{bottom:44px!important;height:38px!important;min-height:38px!important}
+#app.p3d-app-rotated-to-portrait.p3d-app-short .p3d-emote.p3d-emote{top:102px!important;width:36px!important;height:36px!important}
+#app.p3d-app-rotated-to-portrait.p3d-app-short .p3d-emote__bubble.p3d-emote__bubble{top:103px!important;left:80px!important;right:94px!important}
+#app.p3d-app-rotated-to-portrait.p3d-app-short .px.px.p3d-call__called{left:8px!important;right:58px!important;bottom:8px!important;height:44px!important}
+
 `;
 
 function ensureStyle(doc) {
@@ -296,14 +364,14 @@ export function applyWholeAppRotation(app, layout, width, height) {
         app.style.setProperty("--p3d-app-h", `${appH}px`);
         // Mirror the native Step450B gutter/board vars in
         // swapped dims (dvw/dvh still describe the phone).
-        const tableW = Math.min(appW - 104, (appH - 48) * 1.8);
+        const tableW = Math.min(appW - 180, (appH - 55) * 1.8);
         app.style.setProperty(
             "--s448-tablew", `${Math.max(0, tableW)}px`);
         app.style.setProperty("--s448-colx",
             `${Math.max(2, (appW - tableW) / 4 - 24)}px`);
         const short = appH <= 700;
         const bh = Math.min((appW - 56) * 1.8,
-            appH - (short ? 164 : 176));
+            appH - (short ? 184 : 243));
         app.style.setProperty(
             "--s449-bh", `${Math.max(0, bh)}px`);
     }

@@ -51,8 +51,8 @@ check("FreeResult TRY NEXT only wired win, no weekly goal",
     hud.includes("typeof practice.onTryNext") &&
     !hud.includes("Weekly goal") &&
     !hud.includes("Bank shots"));
-check("PracticeMatch next MODEL tier wiring",
-    practice.includes("MODEL_LEVELS") &&
+check("PracticeMatch next Practice tier wiring",
+    practice.includes("PRACTICE_LEVELS") &&
     practice.includes("nextLevelLabel") &&
     practice.includes("onTryNext"));
 check("FreeResult MODEL label kept, HOME not LOBBY",

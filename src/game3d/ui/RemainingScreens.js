@@ -602,8 +602,9 @@ export class AccountView extends RemainingPage {
             words.appendChild(this._el("span", "nm",
                 maskEmailLine(email)));
             words.appendChild(this._el("span", "t sm m",
-                "Withdrawals only go to an account with a " +
-                "confirmed email."));
+                // Step455E: withdrawals are off in beta.
+                "A confirmed email protects your account. " +
+                "Withdrawals are off in this beta."));
             row.appendChild(words);
             if (account.emailVerified === true) {
                 row.appendChild(this._chip("CONFIRMED", "ok"));

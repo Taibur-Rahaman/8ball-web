@@ -2065,7 +2065,8 @@ export const protoPopupScreens = {
         const subs = {
             MODEL_EASY: "Misses often, leaves you easy shots",
             MODEL_MEDIUM: "Plays the obvious ball well",
-            MODEL_HARD: "Plans two shots ahead, rarely misses"
+            MODEL_HARD: "Plans two shots ahead, rarely misses",
+            PRO: "Strongest computer: run-out play, exact hand"
         };
         const hero = this.el("div", "cut on pad r", [
             this.el("div", "c f1", [
@@ -2085,9 +2086,20 @@ export const protoPopupScreens = {
                 objectFit: "contain", flex: "none"
             })
         ], { style: { "--g": "1em" } });
+        // Step455B: level select paints in place - was
+        // refresh() rebuilding the whole layer (hero art
+        // node replaced, flash) on every level tap P+L.
+        const levelRefs = [];
         const levelRows = PRACTICE_LEVELS.map((l) => {
             const on = l.id === levelId;
-            return this.el("button",
+            const radio = this.el("span", null, on ? "●" : "○", {
+                style: {
+                    fontSize: "2em",
+                    color: on ? "#C6FF5A" : "#F7D250"
+                },
+                attrs: { "aria-hidden": "true" }
+            });
+            const row = this.el("button",
                 "li" + (on ? " me" : ""), [
                     this.el("span", "f1 c", [
                         this.el("span", "h", l.label,
@@ -2095,13 +2107,7 @@ export const protoPopupScreens = {
                         this.el("span", "t sm m",
                             subs[l.id] || l.description || "")
                     ], { style: { "--g": ".2em" } }),
-                    this.el("span", null, on ? "●" : "○", {
-                        style: {
-                            fontSize: "2em",
-                            color: on ? "#C6FF5A" : "#F7D250"
-                        },
-                        attrs: { "aria-hidden": "true" }
-                    })
+                    radio
                 ], {
                     type: "button",
                     style: {
@@ -2109,13 +2115,31 @@ export const protoPopupScreens = {
                         padding: ".6em 1em"
                     },
                     ariaLabel: `Practice level ${l.label}`,
+                    attrs: { "aria-pressed": String(on) },
                     on: {
                         click: () => {
                             entry.local.level = l.id;
-                            this.refresh();
+                            for (const ref of levelRefs) {
+                                const sel =
+                                    ref.id === l.id;
+                                ref.row.className =
+                                    "li" + (sel ? " me" : "");
+                                ref.row.setAttribute?.(
+                                    "aria-pressed",
+                                    String(sel));
+                                ref.radio.textContent =
+                                    sel ? "●" : "○";
+                                if (ref.radio.style) {
+                                    ref.radio.style.color =
+                                        sel ? "#C6FF5A"
+                                            : "#F7D250";
+                                }
+                            }
                         }
                     }
                 });
+            levelRefs.push({ id: l.id, row, radio });
+            return row;
         });
         const body = this.el("div", "c", [
             hero,
@@ -2159,7 +2183,8 @@ export const protoPopupScreens = {
         const foot = [
             this.btn("Start practice ›", () => {
                 this.closeAll();
-                this.ctx.practice?.(levelId);
+                this.ctx.practice?.(
+                    entry.local?.level || levelId);
             }, "l w xl"),
             this.btn("Coach and drills",
                 () => this.navigate("coach"), "q")
@@ -3374,6 +3399,14 @@ export const protoPopupScreens = {
                 `${tiers[local.tier][0]} tier \u00b7 ` +
                 `${stakeUsdt} USDT`;
         const friends = entry.data?.friends || null;
+        // Step455B: option selects (who/friend/tier/type)
+        // paint in place - was refresh() rebuilding the
+        // whole layer on every tap (node replaced P+L,
+        // flash; search input node lost). paint() is
+        // assigned once the refs below exist; search and
+        // data loads still refresh (new data, not a select).
+        let paint = () => {};
+        const friendRefs = [];
         const friendRow = (friend) => {
             const id = friend.id || friend.userId || null;
             const selected = id && local.friendId === id;
@@ -3384,6 +3417,9 @@ export const protoPopupScreens = {
                 ? "Playing a match · can answer after"
                 : online ? "In the app now"
                 : "Not in the app · gets a notification";
+            const radioEl = this.el("span",
+                `p3d-nc-radio${selected ? " on" : ""}`,
+                selected ? "●" : "○");
             const row = this.el("button",
                 `li p3d-nc-friend${selected ? " on" : ""}`, [
                     protoAvatar(doc, {
@@ -3396,9 +3432,7 @@ export const protoPopupScreens = {
                             friend.username || "—"),
                         this.el("span", "t sm m", presence)
                     ], { style: { "--g": ".2em" } }),
-                    this.el("span",
-                        `p3d-nc-radio${selected ? " on" : ""}`,
-                        selected ? "●" : "○")
+                    radioEl
                 ], {
                     type: "button",
                     attrs: {
@@ -3410,10 +3444,11 @@ export const protoPopupScreens = {
                             local.friendId = id;
                             local.friendName =
                                 friend.username || null;
-                            this.refresh();
+                            paint();
                         }
                     }
                 });
+            friendRefs.push({ id, row, radio: radioEl });
             return row;
         };
         const runSearch = async () => {
@@ -3430,15 +3465,14 @@ export const protoPopupScreens = {
                 : [];
             this.refresh();
         };
-        const whoSection = this.el("div", "c p3d-nc-who", [
-            protoSeg(doc,
-                [["friend", "A friend"], ["anyone", "Anyone"]],
-                local.who,
-                (v) => {
-                    local.who = v;
-                    this.refresh();
-                }),
-            local.who === "friend" ? this.el("div", "c", [
+        const whoSeg = protoSeg(doc,
+            [["friend", "A friend"], ["anyone", "Anyone"]],
+            local.who,
+            (v) => {
+                local.who = v;
+                paint();
+            });
+        const friendSection = this.el("div", "c", [
                 // Step421B1: the real friend list is the
                 // picker (design); search is the fallback
                 // under it, with honest failure states.
@@ -3517,8 +3551,13 @@ export const protoPopupScreens = {
                         ? "Searching…" : "Search",
                         () => runSearch(), "s")
                 ], { style: { "--g": ".5em" } }),
-            ], { style: { "--g": ".5em" } }) : null
-        ], { style: { "--g": ".5em" } });
+            ], { style: { "--g": ".5em" } });
+        if (local.who !== "friend" && friendSection.style) {
+            friendSection.style.display = "none";
+        }
+        const whoSection = this.el("div", "c p3d-nc-who",
+            [whoSeg, friendSection],
+            { style: { "--g": ".5em" } });
         const balText = this.state().balanceText;
         const topbar = this.el("div", "p3d-nc-top", [
             this.el("span", "p3d-nc-brand", [
@@ -3528,6 +3567,46 @@ export const protoPopupScreens = {
                 balText ? `${balText} USDT` : "— USDT"),
             this.el("span", "p3d-nc-bell", "\u{1F514}")
         ]);
+        const tierChips = [];
+        const venueLine = this.el("span", "t sm m",
+            free ? "Free practice · nothing held"
+                : matchedVenue ? `${venueName} \u00b7 USDT`
+                : venueName);
+        const typeSeg = protoSeg(doc,
+            ["Duel", "Bracket 4", "Bracket 8",
+                "King of the Table"],
+            free ? "Duel" : local.type,
+            (v) => {
+                const wasFree =
+                    tiers[local.tier][2] === 0;
+                local.type = v;
+                if (wasFree && v !== "Duel") local.tier = 1;
+                paint();
+            });
+        const moneyRows = (d) => d.free ? [
+            protoKv(doc, "Entry", "Free"),
+            protoKv(doc, "Held from you now", "Nothing"),
+            protoKv(doc, "Pot", "No pot - free practice")
+        ] : [
+            protoKv(doc, "Held from you now",
+                moneyPrize(d.entryUnits)),
+            protoKv(doc, d.size === 2
+                ? "Pot, two entries"
+                : `Pot (${d.size} players)`,
+                moneyPrize(d.entryUnits * d.size)),
+            protoKv(doc,
+                `Fee, ${platformFeePercentText()}`,
+                moneyPrize(d.entryUnits * d.size -
+                    modePrizeUnits(d.entryUnits, d.size))),
+            protoKv(doc, "Winner gets",
+                moneyPrize(modePrizeUnits(
+                    d.entryUnits, d.size)))
+        ];
+        const moneyPanel = this.el("div",
+            "cut pad c p3d-nc-money",
+            moneyRows({ free, entryUnits, size }),
+            { style: { "--g": "0" } });
+        const noteEl = this.el("p", "t sm m p3d-nc-note", "");
         const body = this.el("div", "c p3d-nc", [
             topbar,
             this.el("div", "p3d-nc-titlerow", [
@@ -3541,8 +3620,8 @@ export const protoPopupScreens = {
             whoSection,
             this.el("div", "c p3d-nc-entrywrap", [
                 this.el("div", "sg p3d-nc-entry", tiers.map(
-                    ([name, icon, stake], i) =>
-                        this.el("button",
+                    ([name, icon, stake], i) => {
+                        const chip = this.el("button",
                             i === local.tier ? "on" : "", [
                                 // Step421B1: design chip =
                                 // the number alone; server
@@ -3567,72 +3646,50 @@ export const protoPopupScreens = {
                                 on: {
                                     click: () => {
                                         local.tier = i;
-                                        this.refresh();
+                                        paint();
                                     }
                                 }
-                            }))),
-                this.el("span", "t sm m",
-                    free ? "Free practice · nothing held"
-                        : matchedVenue ? `${venueName} \u00b7 USDT`
-                        : venueName)
+                            });
+                        tierChips.push(chip);
+                        return chip;
+                    })),
+                venueLine
             ], { style: { "--g": ".5em" } }),
-            this.el("div", "c p3d-nc-type", [
-                protoSeg(doc,
-                    ["Duel", "Bracket 4", "Bracket 8",
-                        "King of the Table"],
-                    free ? "Duel" : local.type,
-                    (v) => {
-                        local.type = v;
-                        if (free && v !== "Duel") local.tier = 1;
-                        this.refresh();
-                    })
-            ], { style: { "--g": ".5em" } }),
-            this.el("div", "cut pad c p3d-nc-money",
-                free ? [
-                    protoKv(doc, "Entry", "Free"),
-                    protoKv(doc, "Held from you now", "Nothing"),
-                    protoKv(doc, "Pot", "No pot - free practice")
-                ] : [
-                    protoKv(doc, "Held from you now",
-                        moneyPrize(entryUnits)),
-                    protoKv(doc, size === 2
-                        ? "Pot, two entries"
-                        : `Pot (${size} players)`,
-                        moneyPrize(entryUnits * size)),
-                    protoKv(doc,
-                        `Fee, ${platformFeePercentText()}`,
-                        moneyPrize(entryUnits * size -
-                            modePrizeUnits(entryUnits, size))),
-                    protoKv(doc, "Winner gets",
-                        moneyPrize(modePrizeUnits(
-                            entryUnits, size)))
-                ], { style: { "--g": "0" } }),
-            this.el("p", "t sm m p3d-nc-note",
-                (local.who === "friend" && !local.friendId
-                    ? "Pick a friend above to send. "
-                    : "") +
-                (free
-                    ? "Free practice: nothing is held and " +
-                        "no pot is paid. Not accepted in " +
-                        "10 minutes? It simply expires."
-                    : "Not accepted in 10 minutes? The whole " +
-                        "entry comes back to you."))
+            this.el("div", "c p3d-nc-type", [typeSeg],
+                { style: { "--g": ".5em" } }),
+            moneyPanel,
+            noteEl
         ], { style: { "--g": "1.1em" } });
-        const needFriend = local.who === "friend" &&
-            !local.friendId;
-        const foot = short
-            ? this.btn(`Add ${money(short)}`,
-                () => this.open("wallet-pop"), "y w")
-            : [
-                // Step421B1: CTA always names the real hold
-                // (design SEND · HOLD 1 USDT); disabled with
-                // the pick-a-friend hint until a friend is
-                // chosen, never a different promise.
-                this.btn(free ? "SEND · FREE"
-                    : `SEND · HOLD ${stakeUsdt} USDT`,
-                async () => {
-                    if (needFriend) return;
-                    const category = free ? "PRACTICE"
+        const derive = () => {
+            const stake = tiers[local.tier][2];
+            const isFree = stake === 0;
+            const sz = isFree ? 2
+                : local.type === "Bracket 4" ? 4
+                : local.type === "Bracket 8" ? 8 : 2;
+            const units = stake * 1_000_000;
+            const mv = isFree ? null
+                : venues.find((v) =>
+                    v && v.entryUnits === units);
+            return { stake, free: isFree, size: sz,
+                entryUnits: units,
+                short: isFree ? null
+                    : this._shortfall(units),
+                matchedVenue: mv,
+                venueName: isFree ? "Free practice"
+                    : mv?.name ||
+                        `${tiers[local.tier][0]} tier \u00b7 ` +
+                        `${stake} USDT`,
+                needFriend: local.who === "friend" &&
+                    !local.friendId };
+        };
+        const mainBtn = this.btn("", async () => {
+                    const d = derive();
+                    if (d.short) {
+                        this.open("wallet-pop");
+                        return;
+                    }
+                    if (d.needFriend) return;
+                    const category = d.free ? "PRACTICE"
                         : local.type === "Duel" ? "DUEL"
                             : local.type ===
                                 "King of the Table"
@@ -3640,9 +3697,9 @@ export const protoPopupScreens = {
                     const result = await this._call(() =>
                         this.clients.challenge.create({
                             category,
-                            entryFeeUnits: entryUnits,
+                            entryFeeUnits: d.entryUnits,
                             size: category === "BRACKET"
-                                ? size : null,
+                                ? d.size : null,
                             invitedUserId:
                                 local.who === "friend"
                                     ? local.friendId : null
@@ -3672,10 +3729,85 @@ export const protoPopupScreens = {
                             this.navigate("challenges");
                         }
                     }
-                }, "l w", needFriend
-                    ? { disabled: true } : {}),
-                this.btn("Cancel", () => this.back(), "q")
-            ];
+                }, "l w");
+        const cancelBtn = this.btn("Cancel",
+            () => this.back(), "q");
+        const foot = [mainBtn, cancelBtn];
+        // Step455B paint: same nodes, only state text /
+        // classes / visibility follow the selection.
+        paint = () => {
+            const d = derive();
+            whoSeg._set?.(local.who);
+            if (friendSection.style) {
+                friendSection.style.display =
+                    local.who === "friend" ? "" : "none";
+            }
+            for (const ref of friendRefs) {
+                const sel = Boolean(ref.id) &&
+                    local.friendId === ref.id;
+                ref.row.className =
+                    `li p3d-nc-friend${sel ? " on" : ""}`;
+                ref.row.setAttribute?.("aria-pressed",
+                    String(sel));
+                ref.radio.className =
+                    `p3d-nc-radio${sel ? " on" : ""}`;
+                ref.radio.textContent = sel ? "●" : "○";
+            }
+            tierChips.forEach((chip, i) => {
+                chip.className = i === local.tier ? "on" : "";
+                chip.setAttribute?.("aria-pressed",
+                    String(i === local.tier));
+            });
+            venueLine.textContent = d.free
+                ? "Free practice · nothing held"
+                : d.matchedVenue
+                    ? `${d.venueName} \u00b7 USDT`
+                    : d.venueName;
+            typeSeg._set?.(d.free ? "Duel" : local.type);
+            if (typeof moneyPanel.replaceChildren ===
+                    "function") {
+                moneyPanel.replaceChildren(
+                    ...moneyRows(d));
+            }
+            noteEl.textContent =
+                (d.needFriend
+                    ? "Pick a friend above to send. "
+                    : "") +
+                (d.free
+                    ? "Free practice: nothing is held and " +
+                        "no pot is paid. Not accepted in " +
+                        "10 minutes? It simply expires."
+                    : "Not accepted in 10 minutes? The whole " +
+                        "entry comes back to you.");
+            if (d.short) {
+                mainBtn.className = "b y w";
+                mainBtn.textContent =
+                    `Add ${money(d.short)}`;
+                mainBtn.disabled = false;
+                mainBtn.removeAttribute?.("aria-disabled");
+                if (cancelBtn.style) {
+                    cancelBtn.style.display = "none";
+                }
+            } else {
+                // Step421B1: CTA names the real hold.
+                mainBtn.className = "b l w";
+                mainBtn.textContent = d.free
+                    ? "SEND · FREE"
+                    : `SEND · HOLD ${d.stake} USDT`;
+                mainBtn.disabled = d.needFriend;
+                if (d.needFriend) {
+                    mainBtn.setAttribute?.(
+                        "aria-disabled", "true");
+                } else {
+                    mainBtn.removeAttribute?.(
+                        "aria-disabled");
+                }
+                if (cancelBtn.style) {
+                    cancelBtn.style.display = "";
+                }
+            }
+        };
+        paint();
         return { body, foot };
     },
 

@@ -1,5 +1,5 @@
 // Practice computer levels (2026-12-18; Step446C Sir):
-// Easy/Medium/Hard only, Pro hidden not deleted, caption
+// Easy/Medium/Hard + Impossible (Step455G), caption
 // "Practice vs the computer", win targets 30/50/70.
 // Pins: labels honest (computer, never human), tuning
 // ordered, planShot per level, no server/money import.
@@ -31,13 +31,15 @@ const seeded = (seed) => {
     };
 };
 
-check("M1 Easy/Medium/Hard only, in picker order",
+check("M1 Easy/Medium/Hard/Impossible, in picker order",
     MODEL_LEVELS.map((l) => l.label).join(",") ===
     "Easy,Medium,Hard" &&
-    PRACTICE_LEVELS.length === 3);
-check("M2 Pro hidden from picker, code kept, not human",
-    !PRACTICE_LEVELS.some((l) => l.id === "PRO") &&
-    practiceLevel("PRO")?.hidden === true &&
+    PRACTICE_LEVELS.map((l) => l.label).join(",") ===
+    "Easy,Medium,Hard,Impossible");
+check("M2 Impossible visible in Practice, not human",
+    PRACTICE_LEVELS.some((l) => l.id === "PRO") &&
+    practiceLevel("PRO")?.hidden === false &&
+    practiceLevel("PRO")?.label === "Impossible" &&
     tuningFor("PRO").aimSigmaDeg === 0 &&
     !PRACTICE_LEVELS.some((l) => /^human/i.test(l.label)));
 check("M3 opponent named COMPUTER, level on tag line",
@@ -105,9 +107,11 @@ check("M11 caption exact, free/no prize copy kept",
         banks.every((b) => b.trick === "BANK" &&
             b.cushion && b.englishX === 0 && b.chance > 0.30),
         `${banks.length} banks`);
-    check("M13 trick preference wired only for Hard",
+    check("M13 trick preference Hard; banks in strongest search",
         /trickBonus: level === PRACTICE_LEVEL.MODEL_HARD/.test(
-            read("../practice/PracticeAI.js")));
+            read("../practice/PracticeAI.js")) &&
+        /strongestOn = strongest && level === PRACTICE_LEVEL.PRO/
+            .test(read("../practice/PracticeAI.js")));
 }
 
 console.log(`\n  ${passed} passed, ${failed} failed\n`);

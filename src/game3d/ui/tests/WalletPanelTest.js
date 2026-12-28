@@ -413,12 +413,13 @@ const ready = panelFor(
 check("A1 the panel renders and reports READY",
     ready.panel.state === WALLET_STATE.READY);
 
-check("A2 available, locked and total are all shown",
+check("A2 cash headline, bonus and held separate (Step455E)",
     ready.text.includes("Cash") && ready.text.includes("Bonus") &&
     ready.text.includes("Held in matches") &&
     ready.text.includes("2.50") &&
     ready.text.includes("0.50") &&
-    ready.text.includes("3.00") && ready.text.includes("USDT"),
+    ready.text.includes("CASH BALANCE") &&
+    !ready.text.includes("3.00") && ready.text.includes("USDT"),
     ready.text.slice(0, 160));
 
 check("A3 total is exactly available + locked",
@@ -807,7 +808,7 @@ check("I2 a successful load renders server values",
 
         const text = allText(await panel.load());
 
-        return text.includes("5.00") &&
+        return text.includes("4.00") && !text.includes("5.00") && // Step455E cash-only headline
             text.includes("Match won");
     })(),
     "NON-VACUITY for I1");

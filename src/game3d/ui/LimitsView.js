@@ -479,8 +479,13 @@ export default class LimitsView {
         if (this.session) {
             const stats = this._el("div", "p3d-limits__stats");
             for (const [label, value, neg] of [
-                ["Entries paid", formatUsdt(this.session.stakedUnits), false],
-                ["Paid out to you", formatUsdt(this.session.paidOutUnits), false],
+                // Step455E: demo labels while deposits off.
+                [this.depositsEnabled === false
+                    ? "Demo entries" : "Entries paid",
+                    formatUsdt(this.session.stakedUnits), false],
+                [this.depositsEnabled === false
+                    ? "Demo prizes" : "Paid out to you",
+                    formatUsdt(this.session.paidOutUnits), false],
                 ["Net", formatUsdt(this.session.netUnits, { sign: true }),
                     this.session.netUnits < 0]
             ]) {
@@ -587,9 +592,16 @@ export default class LimitsView {
                 `${Math.round(share * 100)} percent of your limit used`);
             card.appendChild(bar);
             card.appendChild(this._el("div", "p3d-limits__used",
-                `${formatUsdt(usage.usedUnits).replace(/ USDT$/, "")} of ` +
-                `${formatUsdt(usage.limitUnits)} deposited ${words.used}. ` +
-                "A deposit that would pass the limit is refused."));
+                // Step455E: while deposits are off nothing
+                // was "deposited today" - the cap is saved.
+                this.depositsEnabled === false
+                    ? `${formatUsdt(usage.limitUnits)} cap saved. ` +
+                        "Deposits are off in this beta, so " +
+                        "nothing can be deposited; this cap " +
+                        "applies if they open."
+                    : `${formatUsdt(usage.usedUnits).replace(/ USDT$/, "")} of ` +
+                        `${formatUsdt(usage.limitUnits)} deposited ${words.used}. ` +
+                        "A deposit that would pass the limit is refused."));
         }
 
         if (pending) {
@@ -722,9 +734,11 @@ export default class LimitsView {
         breakCard.appendChild(breakHead);
         breakCard.appendChild(this._el("p",
             "p3d-limits__intro",
-            "Ask to be excluded from paid matches and " +
-            "deposits. Staff action the request and " +
-            "confirm it; it does not start instantly."));
+            // Step455E: no paid matches/deposits in beta.
+            "Ask to be excluded from demo matches. " +
+            "Deposits and payouts are off in this beta. " +
+            "Staff action the request and confirm it; " +
+            "it does not start instantly."));
         const breakThirds = this._el("div",
             "p3d-limits__periods");
         breakThirds.setAttribute("role", "group");
@@ -811,7 +825,8 @@ export default class LimitsView {
         // labelled SOON, and disabled - never fake-saved.
         for (const [label, text] of [
             ["LOSS LIMIT",
-                "The most you can lose in money matches each day. " +
+                "The most demo balance you can lose in " +
+                "demo matches each day. " +
                 "Not available yet - nothing here can be set."],
             ["HIGHEST TABLE",
                 "Hide venues with an entry above a cap you pick. " +
@@ -1050,12 +1065,12 @@ export default class LimitsView {
                     "by itself."));
         const rows = el("div", "p3d-sheet__rows");
         for (const [k, v] of [
-            ["Paid matches and knockouts",
+            // Step455E: beta truth - demo only, rails off.
+            ["Demo matches and knockouts",
                 wired ? "Paused once confirmed" : "Paused"],
-            ["Deposits",
-                wired ? "Paused once confirmed" : "Paused"],
+            ["Deposits (off in beta)", "Stay off"],
             ["Practice and friendly games", "Stay open"],
-            ["Withdrawals", "Stay open"],
+            ["Withdrawals (off in beta)", "Stay off"],
             ["Length", label.replace("-", " ")]
         ]) {
             const row = el("div", "p3d-sheet__row");
@@ -1065,9 +1080,9 @@ export default class LimitsView {
         }
         card.appendChild(rows);
         card.appendChild(el("p", "p3d-sheet__note",
-            "A break can't be ended early. Your " +
-            "balance stays yours, and withdrawals work " +
-            "during a break." +
+            "A break can't be ended early. Your demo " +
+            "balance has no cash value, and deposits " +
+            "and withdrawals stay off in this beta." +
             (wired
                 ? " Staff confirm the request; " +
                     "nothing pauses until they do."

@@ -10,6 +10,8 @@ import {
     profileCardActions
 } from "./ChatDrawer.js";
 import { mutedPlayers } from "./mutedPlayers.js";
+import { displayUid }
+    from "../../../shared/identity/publicUid.js";
 
 // ============================================================
 // CHAT DRAWER TAB BODIES (Step 277, 2026-12-22)
@@ -70,12 +72,38 @@ export const chatDrawerTabs = {
             return { ok: false, reason: "UNAVAILABLE" };
         }
         if (action === "add") {
+            // Step455D: ask by exact UID when known (a
+            // hex-shaped username resolves to its UID owner
+            // server-side), and never double-send on a
+            // double-tap - same guard as the popup card.
+            const key = player.publicUid || player.username;
+            if (this._addSentFor === key ||
+                    this._addBusyFor === key) {
+                return { ok: false, reason: "ALREADY_SENT" };
+            }
             const fn = typeof this.onAddFriend === "function"
                 ? this.onAddFriend
                 : (this.friendsClient?.request
                     ? (u) => this.friendsClient.request(u) : null);
             if (!fn) return { ok: false, reason: "UNAVAILABLE" };
-            const result = await fn(player.username);
+            this._addBusyFor = key;
+            let result;
+            try {
+                result = await fn(
+                    displayUid(player.publicUid, player.id) ||
+                    player.username);
+            } catch { result = null; }
+            this._addBusyFor = null;
+            if (result?.ok) {
+                this._addSentFor = key;
+                if (this.profileButtons?.add) {
+                    this.profileButtons.add.disabled = true;
+                }
+                if (this.profileActionLabels?.add) {
+                    this.profileActionLabels.add.textContent =
+                        "Request sent";
+                }
+            }
             say(result?.ok
                 ? `Friend request sent to ${player.username}.`
                 : "Could not send that request.");
@@ -239,6 +267,8 @@ export const chatDrawerTabs = {
         name.addEventListener("click",
             () => this.openProfileCard({
                 username: m.username,
+                ...(m.publicUid
+                    ? { publicUid: m.publicUid } : {}),
                 ...(Number.isFinite(m.rating)
                     ? { rating: m.rating } : {}),
                 ...(typeof m.body === "string" && m.body.trim()
@@ -396,7 +426,9 @@ export const chatDrawerTabs = {
             createdAt: message.createdAt ?? null,
             featuredBadge:
                 typeof message.featuredBadge === "string"
-                    ? message.featuredBadge : null
+                    ? message.featuredBadge : null,
+            // Step455D: author UID rides the live shape.
+            publicUid: displayUid(message.publicUid)
         };
         const wasEmpty = this.clubMessages.length === 0;
         this.clubMessages.push(clean);
@@ -580,6 +612,8 @@ export const chatDrawerTabs = {
             name.type = "button";
             name.addEventListener("click", () => this.openProfileCard({
                 username: friend.username, id: friend.id,
+                ...(friend.publicUid
+                    ? { publicUid: friend.publicUid } : {}),
                 ...(Number.isFinite(friend.rating)
                     ? { rating: friend.rating } : {}),
                 ...(convo?.lastMessage?.body

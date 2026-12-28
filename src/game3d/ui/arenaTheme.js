@@ -327,7 +327,7 @@ textarea:focus-visible, [role="button"]:focus-visible,
 .p3d-lobby__practice-label { color: ${LIME}; font: 700 10px/1 ${BODY}; letter-spacing: 0.2em; }
 .p3d-lobby__practice-title { color: ${TEXT}; font: 800 16px/1.1 ${DISPLAY}; letter-spacing: 0.04em; }
 .p3d-lobby__practice-sub { color: rgba(237,239,232,0.6); font: 500 12px/1.3 ${BODY}; }
-.p3d-lobby__practice-levels { display: flex; gap: 6px; flex: 0 0 auto; }
+.p3d-lobby__practice-levels { display: flex; flex-wrap: wrap; gap: 6px; flex: 0 0 auto; }
 .p3d-lobby .p3d-lobby__practice-level {
     min-height: 44px; min-width: 0; padding: 0 12px; border-radius: 12px;
     background: ${CARD1}; color: ${TEXT}; border: 1px solid rgba(198,255,90,0.3);
@@ -2471,6 +2471,43 @@ html,body{background:radial-gradient(90% 34% at 50% -4%,rgba(255,214,140,.11),rg
  #app .p3d-fineaim::before{left:0!important;right:auto!important;transform:none!important;width:48px!important;text-align:center!important;font-size:9px!important;letter-spacing:.04em!important}
  #app .px.px.p3d-shoot{width:46px!important;min-width:46px!important;font-size:13px!important;letter-spacing:.02em!important;padding:0!important}
  #app .px.px.p3d-shoot--blocked{width:auto!important;min-width:96px!important;max-width:150px!important;padding:0 10px!important;font-size:12px!important}
+}
+
+/* ---- Step455A banner/callout + sound (Claude deviations) ----
+   Callout 207.6x89, tilted -4deg, centred on the TABLE (not
+   the screen: portrait sidebar shifts the centre left).
+   Burst ring 44px (was 110 round the words); the pocket ring
+   itself is PocketFlash, on the pocket, ~44px. Sound kept
+   (Sir) clear of the chat line: portrait heading-row right,
+   landscape beside the heading. */
+#app .px.p3d-hud .p3d-banner{width:207.6px!important;min-height:89px!important;box-sizing:border-box!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;transform:translate(-50%,-50%) rotate(-4deg)!important}
+#app .px.p3d-hud .p3d-banner:not(.p3d-banner--show){opacity:0!important}
+#app .px.p3d-hud .p3d-banner__title{max-width:100%!important;padding:4px 10px 6px!important}
+#app .px.p3d-hud .p3d-banner--level3 .p3d-banner__burst,#app .px.p3d-hud .p3d-banner--level4 .p3d-banner__burst{width:44px!important;height:44px!important;margin:-22px 0 0 -22px!important}
+@media (orientation:portrait) and (max-width:700px){
+ #app .px.p3d-hud .p3d-banner{top:46%!important;left:calc((100dvw - 54px)/2)!important}
+ #app .px.px.p3d-hud .p3d-sound{top:0!important;bottom:auto!important;left:auto!important;right:6px!important;width:30px!important;height:26px!important;z-index:61!important}
+}
+@media (orientation:landscape) and (max-height:700px){
+ #app .px.p3d-hud .p3d-banner{top:53%!important;left:calc(50% + 10px)!important}
+ #app .px.px.p3d-hud .p3d-sound{top:11px!important;left:auto!important;right:272px!important;width:30px!important;height:30px!important;z-index:61!important}
+}
+@media (orientation:landscape) and (max-height:700px) and (max-width:700px){
+ #app .px.px.p3d-hud .p3d-sound{right:232px!important}
+}
+
+/* Step455A strip/called slots (arena wins last). */
+@media (orientation:portrait) and (max-width:700px){
+ #app .px.px.p3d-hud .p3d-strip{top:133px!important;left:88px!important;right:106px!important;width:auto!important;height:34px!important;transform:none!important}
+ #app .px.px.p3d-hud .p3d-strip__hint{font-size:10.5px!important;line-height:1.2!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;font-size:9.5px!important}
+}
+@media (orientation:landscape) and (max-height:700px){
+ #app .px.px.p3d-hud .p3d-strip{top:7px!important;left:252px!important;right:264px!important;width:auto!important;height:44px!important;transform:none!important}
+ #app .px.px.p3d-hud .p3d-strip__hint{font-size:10px!important;line-height:1.2!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
+ #app .px.px.p3d-call__called{left:auto!important;right:calc((100dvw - min(100dvw - 180px,(100dvh - 55px)*1.8))*0.2295 - 51px)!important;top:114px!important;bottom:auto!important;width:102px!important;height:48px!important}
+ #app .px.px.p3d-call__called--show{display:flex!important}
+ #app .px.px.p3d-call__called .p3d-call__called-cap{display:block!important;font-size:10px!important}
+ #app .p3d-fineaim.p3d-fineaim::before{top:calc(100% + 3px)!important;bottom:auto!important;font-size:8.5px!important}
 }
 
 ${TYPOGRAPHY_CSS}

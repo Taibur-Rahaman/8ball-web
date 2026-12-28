@@ -23,6 +23,8 @@
 // existing click handler / paint function. Nothing here
 // decides what a tab shows.
 
+import { canAnimate, slideIndicator } from "./motion.js";
+
 let tabUidSeq = 0;
 
 /** Unique id prefix for one tablist instance. */
@@ -120,4 +122,50 @@ export function wireTabKeys(buttons, onSelect) {
             }
         });
     });
+}
+
+/**
+ * Step455F: sliding indicator for hand-built tab bars
+ * (Friends/Challenges/Clubs .tb copies), same pill the
+ * protoPage tabs use. Decorative - aria-selected is truth.
+ * First placement instant, later selections slide
+ * (transform only). Returns { slide(id) } or null on a
+ * fake DOM without createElement.
+ */
+export function addTabIndicator(doc, tabsEl, buttonsById) {
+    if (!doc || typeof doc.createElement !== "function" ||
+            !tabsEl || typeof tabsEl.appendChild !==
+                "function") {
+        return null;
+    }
+    const indicator = doc.createElement("span");
+    indicator.className = "tb__indicator";
+    indicator.setAttribute?.("aria-hidden", "true");
+    tabsEl.appendChild(indicator);
+    let placed = false;
+    return {
+        indicator,
+        slide(id) {
+            const button = buttonsById && buttonsById[id];
+            if (!button ||
+                    typeof button.offsetLeft !== "number" ||
+                    !button.offsetWidth) {
+                slideIndicator(indicator, null, false);
+                return false;
+            }
+            const animate = placed;
+            placed = true;
+            const place = () => slideIndicator(indicator, {
+                x: button.offsetLeft,
+                width: button.offsetWidth
+            }, animate);
+            if (typeof requestAnimationFrame === "function" &&
+                    canAnimate(indicator)) {
+                requestAnimationFrame(place);
+            } else {
+                place();
+            }
+            return true;
+        }
+    };
 }

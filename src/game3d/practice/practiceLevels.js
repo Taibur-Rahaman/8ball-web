@@ -9,9 +9,11 @@
 // level means.
 //
 // Sir's Step446 ruling: the caption is exactly
-// "Practice vs the computer", the level names are Easy /
-// Medium / Hard only (no MODEL word anywhere user-facing),
-// and Pro is hidden from the UI but its code is NOT deleted.
+// "Practice vs the computer" and no MODEL word anywhere
+// user-facing. Step455G (Sir, 28 Dec 2026) supersedes the
+// hidden-Pro part: the strongest computer is now a visible
+// Practice level named "Impossible" (internal id PRO),
+// honestly labelled as the computer - never a human.
 // The internal ids keep their historical MODEL_* spelling so
 // saved games, sentiment styling and the next-tier ladder
 // keep resolving; ids are never printed. Practice is free,
@@ -25,10 +27,10 @@ export const PRACTICE_LEVEL = Object.freeze({
     EASY: "EASY",
     MEDIUM: "MEDIUM",
     HARD: "HARD",
-    // PRO (2026-12-12, Phase 0): Monte Carlo + depth-2
-    // Expectimax, no intentional execution error. Hidden
-    // from every picker since Step446C; definition and
-    // planning code stay (PracticeAI planShotPro).
+    // PRO (2026-12-12; Step455G): the strongest computer,
+    // shown as "Impossible" in Practice. No intentional
+    // execution error; run-out search in PracticeAI
+    // (planShotStrongest, disclosed practice only).
     PRO: "PRO",
     // Internal ids of the three visible computer levels.
     MODEL_EASY: "MODEL_EASY",
@@ -48,7 +50,7 @@ export const PRACTICE_WIN_TARGET = Object.freeze({
     [PRACTICE_LEVEL.MODEL_HARD]: 0.70
 });
 
-/** Every defined level, Pro included (hidden). */
+/** Every defined level, Impossible included. */
 export const ALL_PRACTICE_LEVELS = Object.freeze([
     Object.freeze({ id: PRACTICE_LEVEL.MODEL_EASY, label: "Easy",
         hidden: false, winTarget: PRACTICE_WIN_TARGET.MODEL_EASY,
@@ -64,28 +66,31 @@ export const ALL_PRACTICE_LEVELS = Object.freeze([
         hidden: false, winTarget: PRACTICE_WIN_TARGET.MODEL_HARD,
         description: "The computer plans ahead, plays position " +
             "and rarely misses. Free practice only." }),
-    // Hidden, not deleted (Sir, Step446): no picker shows
-    // Pro, but practiceLevel("PRO") still resolves and
-    // PracticeAI still plans/executes it exactly.
-    Object.freeze({ id: PRACTICE_LEVEL.PRO, label: "Pro",
-        hidden: true, winTarget: null,
-        description: "Monte Carlo + Expectimax, exact hand. " +
+    // Step455G: visible strongest level. No win-rate claim
+    // is printed (winTarget null); measured rates live in
+    // the Step455G summary, not in the picker.
+    Object.freeze({ id: PRACTICE_LEVEL.PRO, label: "Impossible",
+        hidden: false, winTarget: null,
+        description: "The computer plays its strongest " +
+            "run-out game: exact hand, position for the " +
+            "next ball, safety when no pot is on. " +
             "Free practice only." })
 ]);
 
-/** In the order pickers show them: Easy, Medium, Hard. */
+/** In picker order: Easy, Medium, Hard, Impossible. */
 export const PRACTICE_LEVELS = Object.freeze(
     ALL_PRACTICE_LEVELS.filter((level) => !level.hidden));
 
-/** The three visible computer tiers, in picker order. */
-export const MODEL_LEVELS = PRACTICE_LEVELS;
+/** The three MODEL tiers (Easy/Medium/Hard) only. */
+export const MODEL_LEVELS = Object.freeze(
+    PRACTICE_LEVELS.filter((level) => isModelLevel(level.id)));
 
 /** Internal-id check (never a user-facing word). */
 export function isModelLevel(id) {
     return typeof id === "string" && id.startsWith("MODEL_");
 }
 
-/** A known level (hidden Pro included), or null. */
+/** A known level (Impossible included), or null. */
 export function practiceLevel(id) {
     const listed = ALL_PRACTICE_LEVELS.find(
         (level) => level.id === id);

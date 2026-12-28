@@ -744,6 +744,18 @@ const CSS = `
   max-width:none!important}
 }
 
+/* Step455D: portrait marketing tiles clipped ("OWN YOU...",
+   "Your sta..."). Wider text column + smaller founding
+   label in portrait only; landscape already fits whole. */
+@media (orientation:portrait){
+ .px .p3d-profile__action{grid-template-columns:20px minmax(0,1fr);
+  column-gap:6px;padding:10px 8px}
+ .px .p3d-profile__action-fallback,
+ .px .p3d-profile__action-fallback svg{width:20px;height:20px}
+ .px .p3d-profile__action[data-nav="founding-table"] .h{
+  font-size:12.5px;letter-spacing:0}
+ .px .p3d-profile__action .t{font-size:10.5px}
+}
 /* Step443C cycle14 (FinalProfileL): 2nd LAST MATCHES
    row sat half under the PLAY dock (design: both rows
    whole). Compact L right-column pitch only. */
@@ -2315,7 +2327,7 @@ export default class ProfileView {
             ["affiliate", "INVITE", "Share link"],
             ["player-passport", "PASSPORT", "Your stamps"],
             ["founding-table", "OWN YOUR TABLE",
-                "Founding interest"],
+                "Interest only"],
             ["shop", "CUES", "Collection"],
             ["wallet", "WALLET", null],
             ["fair-play", "FAIR PLAY", "The rules"],

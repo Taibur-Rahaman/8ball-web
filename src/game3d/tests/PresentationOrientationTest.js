@@ -228,8 +228,8 @@ section("F. safe area letterbox rules");
 
     const letterbox = hudSafeArea(390, 844, {}, "landscape");
     // Step446 (Sir 27 Dec): letterbox heading54 / panel60 / sides6.
-    check("F2 letterbox reserves Step450B landscape top46 bottom2",
-        letterbox.top === 46 && letterbox.bottom === 2,
+    check("F2 letterbox reserves Step455A landscape top52 bottom3",
+        letterbox.top === 52 && letterbox.bottom === 3,
         JSON.stringify(letterbox));
     check("F3 letterbox sides exactly 52 slim columns (Step450B)",
         letterbox.left === 52 && letterbox.right === 52);
@@ -240,9 +240,9 @@ section("F. safe area letterbox rules");
     // RE-BASELINED Step446 (Sir 27 Dec 2026): pillarbox portrait
     // insets top108 bottom42 left4, right rail reserve clamped
     // 64+6=70 at wide widths. All four sides pinned exactly.
-    check("F5 pillarbox Step450B insets 128/52/48/4",
-        pillarbox.top === 128 && pillarbox.right === 52 &&
-        pillarbox.bottom === 48 && pillarbox.left === 4,
+    check("F5 pillarbox Step455A insets 181/54/62/2",
+        pillarbox.top === 181 && pillarbox.right === 54 &&
+        pillarbox.bottom === 62 && pillarbox.left === 2,
         JSON.stringify(pillarbox));
     check("F6 pillarbox centres the column",
         pillarbox.alignX === 0.5);

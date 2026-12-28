@@ -50,11 +50,11 @@ check("C1 caption exactly 'Practice vs the computer'",
     PRACTICE_CAPTION === "Practice vs the computer" &&
     practiceModel().caption === PRACTICE_CAPTION);
 
-// 9. Easy/Medium/Hard only, no MODEL user-facing.
-check("C2 visible levels Easy/Medium/Hard only",
+// 9. Easy/Medium/Hard/Impossible (Step455G), no MODEL word.
+check("C2 visible levels Easy/Medium/Hard/Impossible",
     PRACTICE_LEVELS.map((l) => l.label).join(",") ===
-        "Easy,Medium,Hard" &&
-    PRACTICE_LEVELS.every((l) => !/MODEL|PRO/.test(l.label) &&
+        "Easy,Medium,Hard,Impossible" &&
+    PRACTICE_LEVELS.every((l) => !/MODEL/.test(l.label) &&
         !/model/i.test(l.description)));
 {
     const owned = [
@@ -76,11 +76,12 @@ check("C4 seat COMPUTER, tag carries level name",
     practiceTag("MODEL_MEDIUM") === "PRACTICE · Medium" &&
     displaySeatName("COMPUTER", 2, 1) === "COMPUTER");
 
-// 10. Pro hidden, code not deleted.
-check("C5 Pro hidden from every picker list",
-    !PRACTICE_LEVELS.some((l) => l.id === "PRO") &&
-    practiceModel("PRO").selected === "MODEL_MEDIUM" &&
-    practiceLevel("PRO")?.hidden === true &&
+// 10. Impossible visible (Step455G supersedes hidden Pro).
+check("C5 Impossible visible in picker lists",
+    PRACTICE_LEVELS.some((l) => l.id === "PRO") &&
+    practiceModel("PRO").selected === "PRO" &&
+    practiceLevel("PRO")?.hidden === false &&
+    practiceLevel("PRO")?.label === "Impossible" &&
     ALL_PRACTICE_LEVELS.some((l) => l.id === "PRO"));
 check("C6 Pro code kept: tuning + depth-2 planner present",
     tuningFor("PRO").aimSigmaDeg === 0 &&
@@ -93,8 +94,9 @@ check("C7 win targets 30/50/70 recorded per level",
     PRACTICE_WIN_TARGET.MODEL_EASY === 0.30 &&
     PRACTICE_WIN_TARGET.MODEL_MEDIUM === 0.50 &&
     PRACTICE_WIN_TARGET.MODEL_HARD === 0.70 &&
-    PRACTICE_LEVELS.every((l) =>
-        l.winTarget === PRACTICE_WIN_TARGET[l.id]));
+    PRACTICE_LEVELS.every((l) => l.id === "PRO"
+        ? l.winTarget === null
+        : l.winTarget === PRACTICE_WIN_TARGET[l.id]));
 check("C8 selection: Easy loose/plain, Medium best/plain, Hard plans",
     LEVEL_TUNING.MODEL_EASY.planning === "plain" &&
     LEVEL_TUNING.MODEL_EASY.pick === "loose" &&
@@ -182,11 +184,12 @@ check("C9 hand ordered, Hard nonzero, think time human-like",
     });
     view.show();
     const text = allText(view.element);
-    check("C14 page: caption, 3 levels, no MODEL/Pro, free",
+    check("C14 page: caption, 4 levels incl Impossible, free",
         text.includes("Practice vs the computer") &&
         !/\bMODEL\b/.test(text) && !/\bPRO\b/.test(text) &&
         text.includes("Easy") && text.includes("Medium") &&
         text.includes("Hard") &&
+        text.includes("Impossible") &&
         text.includes("Free · Unranked") &&
         text.includes("never plays in money matches"),
         text.slice(0, 240));
@@ -204,9 +207,9 @@ check("C9 hand ordered, Hard nonzero, think time human-like",
     check("C16 nav click wired; re-render keeps single navbar",
         calls.includes("nav:play") && navBtns2.length === 5 &&
         view.levelId === "MODEL_HARD");
-    check("C17 hidden Pro cannot be selected on the page",
-        view.select("PRO") === false &&
-        view.levelId === "MODEL_HARD");
+    check("C17 Impossible can be selected on the page",
+        view.select("PRO") === true &&
+        view.levelId === "PRO");
 }
 {
     const doc = makeDocument();

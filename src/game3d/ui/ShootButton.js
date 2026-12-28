@@ -200,6 +200,20 @@ const CSS = `
 /* Step452B rail inside */
 @media (orientation:portrait){#app .px.px.p3d-shoot{right:4px!important;width:46px!important;min-width:46px!important}}
 
+/* Step455A SHOOT kept (Sir) at sidebar/column foot. */
+@media (orientation:portrait){
+ #app .px.px.p3d-shoot{top:auto!important;bottom:49px!important;right:4px!important;width:46px!important;min-width:46px!important;height:42px!important;min-height:42px!important;z-index:6!important}
+}
+@media (orientation:portrait) and (max-height:700px){
+ #app .px.px.p3d-shoot{bottom:44px!important;height:38px!important;min-height:38px!important}
+}
+@media (orientation:landscape) and (max-height:700px){
+ #app .px.px.p3d-shoot{top:auto!important;bottom:8px!important;right:calc((100dvw - min(100dvw - 180px,(100dvh - 55px)*1.8))*0.2295 - 32px)!important;width:64px!important;min-width:64px!important;height:44px!important;min-height:44px!important;z-index:6!important}
+}
+@media (orientation:landscape) and (max-height:340px){
+ #app .px.px.p3d-shoot{right:2px!important;width:48px!important;min-width:48px!important;height:40px!important;min-height:40px!important}
+}
+
 `;
 
 function ensureStyle(doc) {

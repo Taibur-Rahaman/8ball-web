@@ -307,7 +307,7 @@ export const TABLE_ENVIRONMENTS = Object.freeze({
         cloth: Object.freeze({
             key: "tournamentGreen",
             // CLASSIC GREEN #1d8a4e on the venue card.
-            tint: 0x006c3d,
+            tint: 0x0a8a4c,
             roughness: 1
         }),
 
@@ -333,7 +333,7 @@ export const TABLE_ENVIRONMENTS = Object.freeze({
             rim: 0x6b4a2f
         }),
 
-        cushion: Object.freeze({ tint: 0x10613a }),
+        cushion: Object.freeze({ tint: 0x147a46 }),
 
         lighting: Object.freeze({
             hemisphereSky: 0x8fa6c9,

@@ -6,7 +6,7 @@ import {
     tuningFor
 } from "./PracticeAI.js";
 import {
-    computerName, practiceLevel, practiceTag, MODEL_LEVELS
+    computerName, practiceLevel, practiceTag, PRACTICE_LEVELS
 } from "./practiceLevels.js";
 
 // ============================================================
@@ -284,19 +284,20 @@ export default class PracticeMatch {
 
         if (hud) {
             if (typeof hud.setMatchInfo === "function") {
-                hud.setMatchInfo({ tag: practiceTag(level) });
+                hud.setMatchInfo({ tag: practiceTag(level),
+                    prizeLabel: "PRACTICE", prizeText: "COMPUTER" });
             }
             if (typeof hud.setTournamentAvailable === "function") {
                 hud.setTournamentAvailable(false);
             }
             if (typeof hud.setPracticeMode === "function") {
                 // Step355C FinalFreeResult TRY THE NEXT
-                // LEVEL: only inside the MODEL ladder and
-                // only when a harder MODEL tier exists.
-                const tierIndex = MODEL_LEVELS.findIndex(
+                // LEVEL: inside the Practice ladder (Step455G
+                // Hard now leads to Impossible).
+                const tierIndex = PRACTICE_LEVELS.findIndex(
                     (entry) => entry.id === level);
                 const nextTier = tierIndex >= 0
-                    ? MODEL_LEVELS[tierIndex + 1] || null
+                    ? PRACTICE_LEVELS[tierIndex + 1] || null
                     : null;
                 hud.setPracticeMode({
                     computerSeat: COMPUTER_SEAT,
@@ -589,6 +590,9 @@ export default class PracticeMatch {
             const spot = planPlacement(table, {
                 level: this.level,
                 random: this.random,
+                // Step455G: disclosed practice is the one
+                // place the strongest search may run.
+                strongest: this.level === "PRO",
                 canPlace: (p) => g.ballInHand.canPlaceCueBall(p, zone).valid
             });
 
@@ -636,6 +640,7 @@ export default class PracticeMatch {
         const plan = planShot(table, {
             level: this.level,
             random: this.random,
+            strongest: this.level === "PRO",
             sentimentContext: { streak: this._streak }
         });
         const shot = execute(plan, { level: this.level, random: this.random });
@@ -670,10 +675,20 @@ export default class PracticeMatch {
         // deliberately. Non-MODEL plans carry no thinkMs and
         // keep the fixed sweep/hold.
         const thinkMs = Number.isFinite(shot.thinkMs) ? shot.thinkMs : null;
-        const sweepMs = thinkMs === null ? AIM_SWEEP_MS
+        // Step455G human presentation (Impossible): variable
+        // sweep/hold and a small aim wobble that settles to
+        // exactly the planned angle. Timing/cue movement
+        // only; _shoot still sets the exact final angle.
+        const human = shot.human &&
+            Number.isFinite(shot.human.sweepMs) ? shot.human : null;
+        const sweepMs = human ? human.sweepMs
+            : thinkMs === null ? AIM_SWEEP_MS
             : Math.min(800, Math.max(220, thinkMs * 0.4));
-        const holdMs = aimHoldMs(sweepMs, thinkMs === null ? AIM_HOLD_MS
+        const holdMs = aimHoldMs(sweepMs, human ? human.holdMs
+            : thinkMs === null ? AIM_HOLD_MS
             : Math.min(900, Math.max(120, thinkMs * 0.35)), previewShown);
+        const wobble = human && Number.isFinite(human.wobbleDeg)
+            ? human.wobbleDeg * Math.PI / 180 : 0;
 
         const steps = Math.max(1, Math.round(sweepMs / AIM_STEP_MS));
         let step = 0;
@@ -689,8 +704,12 @@ export default class PracticeMatch {
 
             const k = step / steps;
             const eased = 1 - Math.pow(1 - k, 3);
+            // Micro-correction wobble, zero at k=1 so the
+            // cue settles exactly on the planned line.
+            const settle = wobble *
+                Math.sin(k * Math.PI * 2) * (1 - k) * (1 - k);
 
-            g.aim.setAngle(from + turn * eased);
+            g.aim.setAngle(from + turn * eased + settle);
 
             if (step < steps) {
                 this._after(AIM_STEP_MS, sweep);
