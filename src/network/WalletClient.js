@@ -115,10 +115,23 @@ export default class WalletClient {
             // downstream is allowed to display them.
             const wallet = body && body.wallet;
 
+            // Step453D cycle21: bonus fields ride along too.
+            // The server row carries bonus_balance /
+            // bonus_locked_balance (Step411), but this narrowing
+            // dropped them, so the live wallet always showed
+            // Bonus 0.00 and a wrong total, and the knockout
+            // join dialog judged entry affordability on cash
+            // alone. Absent (pre-081 payload) reads as 0 in
+            // WalletModel; present-but-malformed is a bad
+            // payload, never a guessed balance.
+            const bonusOk = (v) => v === undefined ||
+                v === null || Number.isFinite(Number(v));
             const valid =
                 wallet &&
                 Number.isFinite(Number(wallet.available_balance)) &&
-                Number.isFinite(Number(wallet.locked_balance));
+                Number.isFinite(Number(wallet.locked_balance)) &&
+                bonusOk(wallet.bonus_balance) &&
+                bonusOk(wallet.bonus_locked_balance);
 
             if (!body || body.success !== true || !valid) {
                 return { ok: false, reason: "MALFORMED" };
@@ -129,6 +142,9 @@ export default class WalletClient {
                 wallet: {
                     availableBalance: Number(wallet.available_balance),
                     lockedBalance: Number(wallet.locked_balance),
+                    bonusBalance: Number(wallet.bonus_balance ?? 0),
+                    bonusLockedBalance:
+                        Number(wallet.bonus_locked_balance ?? 0),
                     currency: wallet.currency || "USDT"
                 }
             };

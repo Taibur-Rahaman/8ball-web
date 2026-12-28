@@ -1998,6 +1998,45 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
     // focus/scroll (probe P+L btnSame=false). Signature
     // guard: same data keeps every node.
     let friendsSig = null, liveSig = null;
+    // Step453A: changed-data rows rebuilt under a focused
+    // CHALLENGE/WATCH button (focus to <body>, probe P+L
+    // when a friend went in-match / watcher count moved).
+    // Remember the focused row action by aria-label (and
+    // by person/match name inside it) and hand focus to
+    // its successor; scroll of the home scroller stays.
+    function captureRowFocus(container) {
+        const active = doc && doc.activeElement;
+        if (!active || !container ||
+                typeof container.contains !== "function" ||
+                !container.contains(active)) return null;
+        const label = active.getAttribute?.("aria-label") ||
+            (active.textContent || "").trim();
+        const name = String(label).replace(
+            /^(Challenge|Watch|Message)\s+/i, "")
+            .split(" against ")[0].trim();
+        return { label, name };
+    }
+    function restoreRowFocus(container, want) {
+        if (!want || !container ||
+                typeof container.querySelectorAll !==
+                    "function") return;
+        if (doc && typeof container.contains === "function" &&
+                container.contains(doc.activeElement)) {
+            return;
+        }
+        const btns = [...container.querySelectorAll(
+            "button")].filter((b) => !b.disabled);
+        const next = btns.find((b) =>
+            (b.getAttribute?.("aria-label") || "") ===
+                want.label) ||
+            (want.name && btns.find((b) =>
+                (b.getAttribute?.("aria-label") || "")
+                    .includes(want.name)));
+        if (next && typeof next.focus === "function") {
+            try { next.focus({ preventScroll: true }); }
+            catch { next.focus(); }
+        }
+    }
     function renderFriends(state) {
         const rows = refs.friendsRowsEl;
         let sig = null;
@@ -2006,6 +2045,7 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
         if (sig !== null && sig === friendsSig &&
                 rows.children && rows.children.length) return;
         friendsSig = sig;
+        const wantFocus = captureRowFocus(rows);
         if (typeof rows.replaceChildren === "function") {
             rows.replaceChildren();
         } else {
@@ -2028,6 +2068,7 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
             rows.appendChild(el("div", "fh-empty",
                 "Find friends by name and see when " +
                 "they're online."));
+            restoreRowFocus(rows, wantFocus);
             return;
         }
         if (!list.length) {
@@ -2036,6 +2077,7 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
                     ? "Someone wants to be your friend " +
                         "— tap All to answer."
                     : "No friends yet — add one by name."));
+            restoreRowFocus(rows, wantFocus);
             return;
         }
         const sorted = [...list].sort((a, b) =>
@@ -2105,6 +2147,7 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
                 action
             ]));
         });
+        restoreRowFocus(rows, wantFocus);
     }
 
     function renderLive(matches) {
@@ -2115,6 +2158,7 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
         if (sig !== null && sig === liveSig &&
                 railEl.children && railEl.children.length) return;
         liveSig = sig;
+        const wantFocus = captureRowFocus(railEl);
         if (typeof railEl.replaceChildren === "function") {
             railEl.replaceChildren();
         } else {
@@ -2124,6 +2168,7 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
         if (!list.length) {
             railEl.appendChild(el("div", "fh-empty",
                 "No watchable matches right now."));
+            restoreRowFocus(railEl, wantFocus);
             return;
         }
         list.slice(0, 6).forEach((m, i) => {
@@ -2176,6 +2221,7 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
                 }
             }));
         });
+        restoreRowFocus(railEl, wantFocus);
     }
 
     function paintZero() {

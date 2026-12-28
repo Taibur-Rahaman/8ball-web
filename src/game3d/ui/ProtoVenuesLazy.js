@@ -514,7 +514,15 @@ export class ProtoVenues {
             // segment + money rows, no rebuild flash. A flow
             // change (entry from 1v1 vs Knockout) re-renders
             // the distinct page.
-            if (changed && sameFlow && this.doc &&
+            if (!changed && this.doc &&
+                    this._cardRefs && this._cardRefs.length) {
+                // Step453A: re-tapping the current size (and
+                // every Venues entry, which setMode()s the
+                // shared size) rebuilt the whole grid -
+                // card nodes lost, focus to <body> (probe
+                // P+L+P390). Same size paints in place.
+                this._paintFlow(false);
+            } else if (changed && sameFlow && this.doc &&
                     this._cardRefs && this._cardRefs.length) {
                 this._paintFlow();
             } else if (this.doc) {
@@ -590,7 +598,7 @@ export class ProtoVenues {
         return true;
     }
 
-    _paintFlow() {
+    _paintFlow(animate = true) {
         this._paintFlowChrome();
         for (const b of this._modeButtons || []) {
             const on = b._venueSize === this.modeSize;
@@ -598,7 +606,7 @@ export class ProtoVenues {
             b.setAttribute?.("aria-pressed", String(on));
         }
         for (const ref of this._cardRefs || []) {
-            this._paintCard(ref, true);
+            this._paintCard(ref, animate);
         }
     }
 

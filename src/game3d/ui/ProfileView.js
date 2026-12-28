@@ -731,7 +731,7 @@ const CSS = `
 /* Step442C cycle13 (FinalProfileP/L): UID copy row was
    the only sub-28px target in batch C (h20 P+L). Pad the
    hit area to 32px, negative margin keeps identity pitch. */
-.px .p3d-profile__uid{min-height:32px;padding:6px 4px;
+.px .p3d-profile__uid{min-height:44px;padding:6px 4px;
  margin:-6px -4px;box-sizing:border-box;align-items:center}
 @media (orientation:landscape) and (max-height:560px){
  .px .p3d-profile__uid{width:100%}
@@ -1142,9 +1142,16 @@ export default class ProfileView {
             return this._pending;
         }
 
-        this.state = "loading";
-
-        this._renderLoading();
+        // Step453C (Sir: transition no refresh): re-entry
+        // with a profile already on screen keeps those exact
+        // nodes/scroll/focus while the fresh read runs -
+        // no loading flash, no blank. First load (or after
+        // an error) still shows loading.
+        const stale = this.state === "ready" && this.profile;
+        if (!stale) {
+            this.state = "loading";
+            this._renderLoading();
+        }
 
         if (this.cueShop) {
             this.cueShop.refresh();
@@ -1179,8 +1186,12 @@ export default class ProfileView {
                 if (!profileResult || !profileResult.ok ||
                     !profileResult.profile) {
 
-                    this.state = "error";
-                    this._renderError();
+                    // Stale profile stays up on a failed
+                    // re-read; only a first load errors.
+                    if (!stale) {
+                        this.state = "error";
+                        this._renderError();
+                    }
 
                     return null;
 
@@ -1220,8 +1231,10 @@ export default class ProfileView {
 
             } catch {
 
-                this.state = "error";
-                this._renderError();
+                if (!stale) {
+                    this.state = "error";
+                    this._renderError();
+                }
 
                 return null;
 
@@ -1510,12 +1523,31 @@ export default class ProfileView {
             this.uidEl.append(uidText,
                 svgIcon(this.doc, "copy", 13), copyLabel);
             this.uidEl.addEventListener("click", async () => {
+                // Step453C: clipboard API is absent on
+                // non-secure contexts - fall back to a
+                // select+copy so the UID still copies, and
+                // hand focus back to the UID button itself.
+                let copied = false;
                 try {
                     await navigator.clipboard.writeText(uid);
-                    copyLabel.textContent = "Copied";
+                    copied = true;
                 } catch {
-                    copyLabel.textContent = "Copy failed";
+                    try {
+                        const ta = this.doc.createElement(
+                            "textarea");
+                        ta.value = uid;
+                        ta.style.position = "fixed";
+                        ta.style.opacity = "0";
+                        this.doc.body.appendChild(ta);
+                        ta.select();
+                        copied = this.doc.execCommand?.(
+                            "copy") === true;
+                        ta.remove();
+                    } catch { copied = false; }
                 }
+                copyLabel.textContent = copied
+                    ? "Copied" : "Copy failed";
+                this.uidEl.focus?.({ preventScroll: true });
                 // Tap feedback settles back to Copy.
                 setTimeout(() => {
                     copyLabel.textContent = "Copy";

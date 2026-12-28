@@ -560,8 +560,14 @@ export default class SeasonsView {
             this._render();
             return Promise.resolve({ ok: false, reason: "NO_CLIENT" });
         }
-        this.state = "loading";
-        this._render();
+        // Step453C: re-entry keeps the season on screen
+        // during the fresh read (no loading flash/scroll
+        // reset); first load still shows loading.
+        const stale = this.state === "idle" && this.season;
+        if (!stale) {
+            this.state = "loading";
+            this._render();
+        }
         this._pending = (async () => {
             let season = null;
             let me = null;
@@ -576,6 +582,14 @@ export default class SeasonsView {
                 me = null;
             }
             if (!season || !season.ok) {
+                if (stale) {
+                    this._status(
+                        "Couldn't refresh the season. " +
+                        "Showing the last one.", "bad");
+                    return { ok: false, reason:
+                        (season && season.reason) ||
+                        "REQUEST_FAILED" };
+                }
                 this.state = "error";
                 this.error = (season && season.reason) || "REQUEST_FAILED";
                 this._status(
@@ -744,6 +758,20 @@ export default class SeasonsView {
         }
         const focusLabel = this._captureFrameFocus();
         const el = (t, c, x) => this._el(t, c, x);
+        // Step453C: rebuild clamped scroll 180->0 P+L.
+        const scrollTop = this.bodyEl.scrollTop || 0;
+        const cardScroll = this.card?.scrollTop || 0;
+        const restoreScroll = () => {
+            if (scrollTop > 0 &&
+                    this.bodyEl.scrollTop !== scrollTop) {
+                this.bodyEl.scrollTop = scrollTop;
+            }
+            if (cardScroll > 0 && this.card &&
+                    this.card.scrollTop !== cardScroll) {
+                this.card.scrollTop = cardScroll;
+            }
+        };
+        this._restoreScroll453 = restoreScroll;
         clearNode(this.bodyEl);
 
         if (this.state === "loading") {
@@ -751,6 +779,7 @@ export default class SeasonsView {
                 el("div", "emp p3d-seasons__line",
                     "Loading the season…"));
             this._restoreFrameFocus(focusLabel);
+            this._restoreScroll453?.();
             return;
         }
 
@@ -778,6 +807,7 @@ export default class SeasonsView {
                 this.retryButton.focus?.();
             }
             this._restoreFrameFocus(focusLabel);
+            this._restoreScroll453?.();
             return;
         }
 
@@ -1083,6 +1113,7 @@ export default class SeasonsView {
         two.appendChild(right);
         this.bodyEl.appendChild(two);
         this._restoreFrameFocus(focusLabel);
+            this._restoreScroll453?.();
     }
 
 

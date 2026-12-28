@@ -361,6 +361,12 @@ const CSS = `
  #app .px.px.p3d-power__label{top:228px}
 }
 
+/* Step453B: rail-inside rule moved into the stylesheet - in
+   Step452B it was appended inside the pct template string, so
+   the POWER label read "55% /* Step452B..." and the grip/label
+   fix never applied. */
+@media (orientation:portrait){#app .px.px.p3d-power{right:14px!important}#app .px.px.p3d-power__label{right:4px!important;width:44px!important}#app .px.px.p3d-power .p3d-power__grip{width:32px!important;margin-left:-16px!important}}
+
 `;
 
 function ensureStyle() {
@@ -811,12 +817,7 @@ export default class AimPowerUI {
 
         this.root.classList.toggle("p3d-power--live", p > 0.001);
 
-        const pct = `${Math.round(p * 100)}%
-
-/* Step452B rail inside: grip/label not clipped */
-@media (orientation:portrait){#app .px.px.p3d-power{right:14px!important}#app .px.px.p3d-power__label{right:4px!important;width:44px!important}#app .px.px.p3d-power .p3d-power__grip{width:32px!important;margin-left:-16px!important}}
-
-`;
+        const pct = `${Math.round(p * 100)}%`;
         if (this.labelPct && this.labelPct.textContent !== pct) {
             this.labelPct.textContent = pct;
         }

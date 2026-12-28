@@ -292,7 +292,25 @@ const CSS = `
 #app .p3d-emote--open .p3d-emote__list{pointer-events:auto!important}
 #app .p3d-emote__phrase,#app .p3d-emote__close,#app .p3d-emote__mute{min-height:44px}
 #app .p3d-emote__send{background:#C6FF5A!important;color:#0A1205!important}
-`;
+/* Step453B: on short phones (568px portrait, 320px landscape)
+   the panel content is taller than its max-height and the
+   keyboard row sat below the scroll fold - Sir tapped chat
+   and saw no keyboard. The type row now sticks to the panel
+   bottom, always visible/tappable without scrolling; phrases
+   and emotes scroll above it. Local mode only (row hidden
+   online, so online preset+emoji layout is unchanged). */
+.p3d-emote--local .p3d-emote__typerow{position:sticky;bottom:-14px;z-index:2;
+ padding:10px 0 14px;margin-bottom:-14px;
+ background:#0d120d}
+/* Step453B: landscape phrase/emoji rows measured 34/38px -
+   the Step446D landscape min-height beat the later 44px rule
+   on specificity. Tap targets are 44px in both orientations;
+   the panel scrolls and the type row sticks (above). */
+#app .p3d-emote.p3d-emote .p3d-emote__phrase,
+#app .p3d-emote.p3d-emote .p3d-emote__phrase--emoji,
+#app .p3d-emote.p3d-emote .p3d-emote__close,
+#app .p3d-emote.p3d-emote .p3d-emote__mute{min-height:44px}
+`
 
 const SVG = "http://www.w3.org/2000/svg";
 

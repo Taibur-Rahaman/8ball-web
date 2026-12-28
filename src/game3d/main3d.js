@@ -6428,7 +6428,9 @@ async function boot() {
 
             if (id === "leaderboard") {
                 viewState.show(VIEW.LEADERBOARD);
-                leaderboardView.refresh(1);
+                // Step453C: keep page/mode/scroll place on
+                // re-entry (no refresh to page 1).
+                leaderboardView.refresh();
                 return;
             }
 
@@ -6913,8 +6915,14 @@ async function boot() {
             // lazy pages render their headers).
             homeChip.show(name);
             enhanceLogoTargets(document, name);
-            setTimeout(() =>
-                enhanceLogoTargets(document, name), 450);
+            // Step453C: a fast move to MATCH/SEARCHING
+            // inside 450ms must not enhance logos with the
+            // stale view name (inert there).
+            setTimeout(() => {
+                if (viewState.getCurrentView() === name) {
+                    enhanceLogoTargets(document, name);
+                }
+            }, 450);
             // Wave24-A integration point: chat bar lives on
             // the lobby only; leaving closes the drawer.
             chatDrawer.setLobbyVisible(name === VIEW.LOBBY);

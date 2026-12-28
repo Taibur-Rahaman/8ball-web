@@ -1456,8 +1456,16 @@ export default class ClubsView {
             this._render();
             return Promise.resolve({ ok: false, reason: "NO_CLIENT" });
         }
-        this.state = "loading";
-        this._render();
+        // Step453C: re-entry with clubs already shown
+        // keeps nodes/scroll/focus/draft during the fresh
+        // read (no "Loading clubs" flash, scroll 180->0).
+        const stale = this.state === "idle" &&
+            (this.myClub || (this.leaderboard &&
+                this.leaderboard.length));
+        if (!stale) {
+            this.state = "loading";
+            this._render();
+        }
         this._pending = (async () => {
             let mine = null;
             let board = null;
@@ -1472,6 +1480,14 @@ export default class ClubsView {
                 board = null;
             }
             if (!mine || !mine.ok) {
+                if (stale) {
+                    this._status(
+                        "Couldn't refresh clubs. " +
+                        "Showing the last list.", "bad");
+                    return { ok: false,
+                        reason: (mine && mine.reason) ||
+                            "REQUEST_FAILED" };
+                }
                 this.state = "error";
                 this.error = (mine && mine.reason) || "REQUEST_FAILED";
                 this._status(
@@ -1937,6 +1953,20 @@ export default class ClubsView {
         }
         const el = (t, c, x) => this._el(t, c, x);
         const cap = this._captureRenderFocus();
+        // Step453C: rebuilding bodyEl clamped the page
+        // scroll to 0 (probe 180->0 P+L); keep the place.
+        const scrollTop = this.bodyEl.scrollTop || 0;
+        const cardScroll = this.card?.scrollTop || 0;
+        const restoreScroll = () => {
+            if (scrollTop > 0 &&
+                    this.bodyEl.scrollTop !== scrollTop) {
+                this.bodyEl.scrollTop = scrollTop;
+            }
+            if (cardScroll > 0 && this.card &&
+                    this.card.scrollTop !== cardScroll) {
+                this.card.scrollTop = cardScroll;
+            }
+        };
         this._paintTabs();
         this.bodyEl.replaceChildren();
 
@@ -1945,6 +1975,7 @@ export default class ClubsView {
                 "t m p3d-clubs__line p3d-clubs__dim",
                 "Loading clubs\u2026"));
             this._pendingRenderFocus = cap;
+            restoreScroll();
             return;
         }
 
@@ -1971,6 +2002,7 @@ export default class ClubsView {
                 this.retryButton.focus?.();
             }
             this._restoreRenderFocus(cap);
+            restoreScroll();
             return;
         }
 
@@ -1989,6 +2021,7 @@ export default class ClubsView {
             this._renderLeaderboardTab(el);
         } else this._renderFindTab(el);
         this._restoreRenderFocus(cap);
+        restoreScroll();
     }
 
     /**

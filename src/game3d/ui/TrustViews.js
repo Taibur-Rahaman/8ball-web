@@ -236,6 +236,10 @@ export function historyAmountUnits(match) {
             ? match.potUnits - historyFeeUnits(match.potUnits) -
                 match.entryFeeUnits
             : null;
+        if (this._scroll453 > 0 &&
+                this.bodyEl.scrollTop !== this._scroll453) {
+            this.bodyEl.scrollTop = this._scroll453;
+        }
     }
     return Number.isFinite(match.entryFeeUnits)
         ? -match.entryFeeUnits : null;
@@ -715,8 +719,14 @@ export class YourGameView extends TrustPage {
 
     refresh() {
         if (this._pending) return this._pending;
-        this.state = "loading";
-        this._render();
+        // Step453C: re-entry keeps stats on screen during
+        // the fresh read (no "Loading your game" flash);
+        // a failed re-read keeps the last stats too.
+        const stale = this.state === "ready" && this.yourGame;
+        if (!stale) {
+            this.state = "loading";
+            this._render();
+        }
         this._pending = (async () => {
             const client = this.profileClient;
             let result = null;
@@ -731,13 +741,17 @@ export class YourGameView extends TrustPage {
             if (!result || result.ok !== true ||
                 !result.yourGame ||
                 typeof result.yourGame !== "object") {
-                this.state = "error";
-                this.yourGame = null;
+                if (!stale) {
+                    this.state = "error";
+                    this.yourGame = null;
+                }
             } else {
                 this.state = "ready";
                 this.yourGame = result.yourGame;
             }
-            this._render();
+            if (!stale || this.state === "ready") {
+                this._render();
+            }
             return result;
         })().finally(() => { this._pending = null; });
         return this._pending;
@@ -745,6 +759,7 @@ export class YourGameView extends TrustPage {
 
     _render() {
         if (!this.bodyEl) return;
+        const scrollTop = this.bodyEl.scrollTop || 0;
         this._clear();
         const el = (t, c, x) => this._el(t, c, x);
 
@@ -754,6 +769,7 @@ export class YourGameView extends TrustPage {
                     "Loading your game…"));
             return;
         }
+        this._scroll453 = scrollTop;
 
         if (this.state === "error") {
             const box = this._empty("cueball",
@@ -1317,14 +1333,30 @@ export class ReportProblemView extends TrustPage {
                 this.message = "";
             }
             this.statusText = "REPORT SENT";
+            // Step453E: success re-render (and the reports
+            // refresh re-render after it) destroyed the
+            // focused SEND and dropped focus to BODY, and
+            // REPORT SENT had no live region. Focus the
+            // sent panel's Back once renders settle.
             this._render();
             // The new report joins the list below from the
             // server's own read, not from a local guess.
-            this.refresh();
+            const settled = this.refresh();
+            Promise.resolve(settled).then(() => {
+                const back = this.backHistoryButton;
+                if (back && this.submitState ===
+                        "success" &&
+                        (typeof back.getClientRects !==
+                            "function" ||
+                        back.getClientRects().length > 0)) {
+                    back.focus?.();
+                }
+            }).catch(() => {});
             return result;
         }
 
         this.submitState = "error";
+        this._focusSend = true;
         // Step345 FormErrors: mapped plain sentences only,
         // never a raw server message or reason code.
         this.statusText =
@@ -1504,6 +1536,11 @@ export class ReportProblemView extends TrustPage {
                 protoSec(this.doc, "Your reports"));
             this.bodyEl.appendChild(this._reportsList());
         }
+        if (this._focusSend &&
+                this.submitState === "error") {
+            this._focusSend = false;
+            this.sendButton?.focus?.();
+        }
 
     }
 
@@ -1556,6 +1593,8 @@ export class ReportProblemView extends TrustPage {
             "cut pad c p3d-trust__report-sent");
         const title = el("div", "h p3d-trust__sent-title",
             "REPORT SENT");
+        title.setAttribute?.("role", "status");
+        title.setAttribute?.("aria-live", "polite");
         setVar(title, "--z", "2.2em");
         card.appendChild(title);
         const sub = [

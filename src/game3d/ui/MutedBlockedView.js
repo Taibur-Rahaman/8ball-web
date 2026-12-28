@@ -240,7 +240,33 @@ export default class MutedBlockedView {
         this.message = null;
         this._returnFocus = null;
         this._onKey = (event) => {
-            if (event && event.key === "Escape") this.close();
+            if (!event || !this.isOpen) return;
+            if (event.key === "Escape") { this.close(); return; }
+            // Step453E: aria-modal="true" must hold Tab
+            // (RealityCheck/Limits sheets already trap;
+            // here Tab walked out to the dock/home behind
+            // the modal). Cycle inside this element only.
+            if (event.key !== "Tab" || !this.element ||
+                    typeof this.element.querySelectorAll !==
+                        "function") return;
+            const items = [...this.element.querySelectorAll(
+                "button, a[href], input, select, textarea, " +
+                "[tabindex]")].filter((n) => n &&
+                !n.disabled && n.tabIndex !== -1 &&
+                (typeof n.getClientRects !== "function" ||
+                    n.getClientRects().length > 0));
+            if (!items.length) return;
+            const idx = items.indexOf(
+                this.doc && this.doc.activeElement);
+            if (idx === -1 && !event.shiftKey) return;
+            const next = event.shiftKey
+                ? items[(idx <= 0 ? items.length : idx) - 1]
+                : items[(idx + 1) % items.length];
+            if (next === items[0] && !event.shiftKey ||
+                    event.shiftKey && idx <= 0) {
+                event.preventDefault?.();
+                next?.focus?.();
+            }
         };
     }
 
@@ -364,6 +390,25 @@ export default class MutedBlockedView {
         return this.blocks;
     }
 
+    // Step453E: unmute/unblock re-render destroyed the
+    // focused row button and dropped focus to BODY.
+    // Land on the next same-section action, else Close.
+    _restoreActionFocus(section) {
+        try {
+            const host = section === "blocked"
+                ? this.blockedSection : this.mutedSection;
+            const next = host &&
+                typeof host.querySelectorAll === "function"
+                ? [...host.querySelectorAll(
+                    ".p3d-mb__action")]
+                    .find((b) => b && !b.disabled)
+                : null;
+            const target = next || this.closeButton;
+            if (target && typeof target.focus ===
+                    "function") target.focus();
+        } catch { /* focus restore is best-effort */ }
+    }
+
     async unblock(username) {
         if (this.busy || !this.client ||
             typeof this.client.unblockUser !== "function") return null;
@@ -376,10 +421,12 @@ export default class MutedBlockedView {
             this.message = { tone: "bad",
                 text: `Couldn't unblock ${username}. Nothing has changed - try again.` };
             this.render();
+            this._restoreActionFocus("blocked");
             return result;
         }
         this.message = { tone: "ok", text: `Unblocked ${username}.` };
         await this.loadBlocks();
+        this._restoreActionFocus("blocked");
         return result;
     }
 
@@ -392,9 +439,16 @@ export default class MutedBlockedView {
             "in global chat, club chat or in a match. " +
             "They aren\u2019t told."));
         if (this.message) {
-            body.appendChild(this._el("p",
+            // Step453E: unmute/unblock outcome was visual
+            // only - announce it like every other status.
+            const msg = this._el("p",
                 `p3d-mb__message p3d-mb__message--${this.message.tone}`,
-                this.message.text));
+                this.message.text);
+            msg.setAttribute?.("role",
+                this.message.tone === "bad"
+                    ? "alert" : "status");
+            msg.setAttribute?.("aria-live", "polite");
+            body.appendChild(msg);
         }
         const cols = this._el("div", "p3d-mb__cols");
         const muted = this._el("section",
@@ -463,6 +517,7 @@ export default class MutedBlockedView {
                         text: "Could not unmute on this device." };
                 }
                 this.render();
+                this._restoreActionFocus("muted");
             });
             row.appendChild(unmute);
             body.appendChild(row);

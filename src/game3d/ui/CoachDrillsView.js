@@ -523,9 +523,13 @@ export default class CoachDrillsView {
             !b.disabled &&
             (b.textContent || "").replace(/\s+/g, " ")
                 .trim() === want);
+        // Step453E: symmetric - COMPLETE DRILL re-render
+        // dropped focus to BODY; land back on START DRILL.
         const target = byLabel(label) ||
             (label === "START DRILL"
-                ? byLabel("COMPLETE DRILL") : null);
+                ? byLabel("COMPLETE DRILL")
+                : label === "COMPLETE DRILL"
+                    ? byLabel("START DRILL") : null);
         if (target && typeof target.focus === "function") {
             target.focus();
         }

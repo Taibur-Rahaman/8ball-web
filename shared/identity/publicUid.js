@@ -58,6 +58,20 @@ export function normalizePublicUid(value) {
 
 }
 
+/**
+ * Step453C: while a player types/pastes a UID into a
+ * name-or-UID search box, show hex in ALL CAPITAL as they
+ * go (the UID's one true form) without touching a username
+ * being typed. Only a value that is entirely hex digits
+ * (plus space/hyphen grouping) is uppercased; the caller
+ * restores the caret, so the input node never refreshes.
+ */
+export function uppercaseUidTyping(value) {
+    if (typeof value !== "string" || !value) return value;
+    return /^[0-9a-f\s-]+$/i.test(value)
+        ? value.toUpperCase() : value;
+}
+
 /** First candidate that yields a display UID, else null. */
 export function displayUid(...candidates) {
 

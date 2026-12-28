@@ -12,10 +12,11 @@
 // back UP when it plainly can, with enough hysteresis that
 // the picture never oscillates.
 //
-//   rung 0  High     3x (full phone DPR), 2048 PCFSoft, clearcoat
-//   rung 1  Balanced 2.25x, 1024 PCF shadows, clearcoat
-//   rung 2  Low      1.75x, 1024 PCF shadows, no clearcoat
-//   rung 3  Minimum  1.25x, no shadows, no clearcoat,
+//   rung 0  High     2.5x DPR cap, 1024 PCFSoft, clearcoat
+//   rung 1  Balanced 2x, 1024 PCF shadows, clearcoat
+//                    (phones start here - Step452B/F)
+//   rung 2  Low      1.75x, 512 PCF shadows, no clearcoat
+//   rung 3  Minimum  1.5x (never blurry), no shadows, no clearcoat,
 //                    renders capped at 30 FPS (physics still
 //                    steps every animation frame; only the
 //                    draw is skipped)

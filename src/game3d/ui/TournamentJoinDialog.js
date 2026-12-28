@@ -414,6 +414,8 @@ export default class TournamentJoinDialog {
         // read. null is NOT zero - a wallet that failed to load
         // must not look like an empty one.
         this.availableUnits = null;
+        // Step453D: bonus (playing-only) beside cash, separate.
+        this.bonusUnits = null;
 
         this.submitting = false;
         this.error = null;
@@ -619,7 +621,22 @@ export default class TournamentJoinDialog {
             return false;
         }
 
-        return this.availableUnits < this.feeUnits;
+        // Step453D cycle21: the server locks a knockout entry
+        // bonus-first from cash+bonus (TournamentService
+        // splitStake), so affordability is cash+bonus, not
+        // cash alone. Cash-only here told a bonus-funded
+        // player INSUFFICIENT and offered DEPOSIT while the
+        // entry was already covered. Bonus stays labelled
+        // playing-only; it is never withdrawable.
+        return this.entryUnits < this.feeUnits;
+
+    }
+
+    /** Cash + bonus the entry can be held from (bonus-first). */
+    get entryUnits() {
+
+        return (this.availableUnits || 0) +
+            (this.bonusUnits || 0);
 
     }
 
@@ -647,6 +664,7 @@ export default class TournamentJoinDialog {
         this.joined = null;
         this.submitting = false;
         this.availableUnits = null;
+        this.bonusUnits = null;
 
         this._applyVisibility();
         this._render();
@@ -675,6 +693,11 @@ export default class TournamentJoinDialog {
 
             this.availableUnits =
                 Number(result.wallet.availableBalance);
+            // Absent bonus (older payload) is 0, never guessed;
+            // bonus_locked is already held and cannot pay entry.
+            this.bonusUnits = Number.isFinite(
+                Number(result.wallet.bonusBalance))
+                ? Number(result.wallet.bonusBalance) : 0;
 
         }
 
@@ -951,6 +974,21 @@ export default class TournamentJoinDialog {
 
         if (this.insufficient) {
             this._renderInsufficient();
+        } else if (this.feeUnits > 0 &&
+                (this.bonusUnits || 0) > 0 &&
+                this.availableUnits !== null) {
+            // Step453D: say which pocket the hold comes from
+            // (server splits bonus-first), cash/bonus separate.
+            const bonusPart = Math.min(
+                this.bonusUnits, this.feeUnits);
+            const cashPart = this.feeUnits - bonusPart;
+            this.bodyEl.appendChild(el(
+                "div", "p3d-tjoin__note",
+                `Entry held bonus first: Bonus ` +
+                `${formatUsdt(bonusPart)}` +
+                (cashPart > 0
+                    ? ` + Cash ${formatUsdt(cashPart)}` : "") +
+                `. Bonus is playing-only.`));
         }
 
         if (this.error) {
@@ -998,9 +1036,19 @@ export default class TournamentJoinDialog {
             "div", "p3d-tjoin__warn-line",
             `Required: ${formatUsdt(this.feeUnits)}`));
 
+        // Step453D: cash and bonus separate, entry total last.
         warn.appendChild(el(
             "div", "p3d-tjoin__warn-line",
-            `Available: ${formatUsdt(this.availableUnits)}`));
+            `Cash: ${formatUsdt(this.availableUnits)}`));
+        if ((this.bonusUnits || 0) > 0) {
+            warn.appendChild(el(
+                "div", "p3d-tjoin__warn-line",
+                `Bonus (playing only): ` +
+                `${formatUsdt(this.bonusUnits)}`));
+        }
+        warn.appendChild(el(
+            "div", "p3d-tjoin__warn-line",
+            `Available for entry: ${formatUsdt(this.entryUnits)}`));
 
         this.bodyEl.appendChild(warn);
 

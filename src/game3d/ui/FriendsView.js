@@ -4,7 +4,8 @@ import RankManager from "../../ranking/RankManager.js";
 import { ensureOverlayStyles } from "./overlayPrimitive.js";
 
 import { initialsFor } from "./initials.js";
-import { displayUid }
+import { displayUid, classifyUidQuery,
+    uppercaseUidTyping }
     from "../../../shared/identity/publicUid.js";
 import { paintAvatar } from "./avatars.js";
 import { formatUsdt } from "../../shared/money.js";
@@ -803,6 +804,27 @@ export default class FriendsView {
             "Find a player by username or UID");
         this.input.setAttribute?.("autocomplete", "off");
         this.input.setAttribute?.("maxlength", "36");
+        // Step453C: UID is ALL CAPITAL - phone keyboard
+        // starts capitalised, no autocorrect mangling a
+        // pasted/typed UID, hex uppercases as typed
+        // (caret kept, same input node).
+        this.input.setAttribute?.("autocapitalize",
+            "characters");
+        this.input.setAttribute?.("autocorrect", "off");
+        this.input.setAttribute?.("spellcheck", "false");
+        this.input.addEventListener("input", () => {
+            const v = this.input.value;
+            const up = uppercaseUidTyping(v);
+            if (up !== v) {
+                const at = this.input.selectionStart;
+                this.input.value = up;
+                if (Number.isInteger(at)) {
+                    try {
+                        this.input.setSelectionRange(at, at);
+                    } catch { /* noop */ }
+                }
+            }
+        });
         this.input.addEventListener("keydown", (event) => {
             if (event && event.key === "Enter") {
                 this.search(this.input.value);
@@ -947,7 +969,16 @@ export default class FriendsView {
                     : null;
 
                 if (!result || !result.ok) {
-                    this.state = "error";
+                    // Step453C: a failed re-read keeps the
+                    // lists already on screen (no refresh
+                    // wipe); first load still errors.
+                    if (this.state !== "ready") {
+                        this.state = "error";
+                    } else {
+                        this._status(
+                            "Couldn't refresh friends. " +
+                            "Showing the last list.", "bad");
+                    }
                     return null;
                 }
 
@@ -974,7 +1005,9 @@ export default class FriendsView {
 
             } catch {
 
-                this.state = "error";
+                if (this.state !== "ready") {
+                    this.state = "error";
+                }
                 return null;
 
             } finally {
@@ -995,7 +1028,12 @@ export default class FriendsView {
 
         const query = String(raw || "").trim();
 
-        if (!QUERY_PATTERN.test(query)) {
+        // Step453C: the client pattern rejected every UID
+        // form the server accepts except bare 8-hex -
+        // grouped "B7C8 D9E0", the old full UUID and the
+        // 32-hex form all failed here before any search.
+        if (!QUERY_PATTERN.test(query) &&
+                !classifyUidQuery(query)) {
             this.results = null;
             this._renderResults();
             this._status(MESSAGES.INVALID_QUERY, "bad");
@@ -1022,7 +1060,9 @@ export default class FriendsView {
         this._renderResults();
         this._status(this.results.length
             ? ""
-            : `No player names start with "${query}".`);
+            : classifyUidQuery(query)
+                ? `No player has UID ${query.toUpperCase()}.`
+                : `No player names start with "${query}".`);
 
         return this.results;
 
@@ -1285,6 +1325,18 @@ export default class FriendsView {
         const friendsEl = this.paneEls.friends;
         const requestsEl = this.paneEls.requests;
         const recentEl = this.paneEls.recent;
+        // Step453C: rebuild must not clamp pane scroll.
+        const scrolls = [friendsEl, requestsEl, recentEl]
+            .map((n) => n.scrollTop || 0);
+        this._restorePaneScrolls = () => {
+            [friendsEl, requestsEl, recentEl]
+                .forEach((n, i) => {
+                    if (scrolls[i] > 0 &&
+                            n.scrollTop !== scrolls[i]) {
+                        n.scrollTop = scrolls[i];
+                    }
+                });
+        };
         this._clear(friendsEl);
         this._clear(requestsEl);
         this._clear(recentEl);
@@ -1680,6 +1732,7 @@ export default class FriendsView {
             }));
         }
 
+        this._restorePaneScrolls?.();
     }
 
     /**

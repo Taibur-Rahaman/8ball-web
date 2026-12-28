@@ -1057,6 +1057,21 @@ export class SupportView extends RemainingPage {
         } finally {
             this._busy = false;
             this._paintSend();
+            // Step453E: disabling the focused SEND during
+            // the send dropped focus to BODY, and success
+            // clears the draft so SEND stays disabled.
+            // Only reclaim focus that was actually lost.
+            const active = this.doc &&
+                this.doc.activeElement;
+            if (!active || active === this.doc.body ||
+                    (active === this._send &&
+                        this._send.disabled)) {
+                const target = this._send &&
+                        !this._send.disabled
+                    ? this._send : this._message;
+                if (target && typeof target.focus ===
+                        "function") target.focus();
+            }
         }
     }
 
@@ -1173,7 +1188,30 @@ export class BlockedView extends RemainingPage {
         await this._loadBlocks();
     }
 
-    async _loadBlocks() {
+    // Step453E: unblock re-render destroyed the focused
+    // UNBLOCK and dropped focus to BODY. Land on the next
+    // UNBLOCK, else TRY AGAIN, else the page Back.
+    _restoreBlockFocus() {
+        try {
+            const q = (sel) => this.element &&
+                typeof this.element.querySelector ===
+                    "function"
+                ? this.element.querySelector(sel) : null;
+            const back = this.element &&
+                typeof this.element.querySelectorAll ===
+                    "function"
+                ? [...this.element.querySelectorAll("button")]
+                    .find((b) => /^BACK$/.test(
+                        (b.textContent || "").trim()))
+                : null;
+            const target = q(".p3d345-unblock:not([disabled])") ||
+                q(".p3d345-retry") || back;
+            if (target && typeof target.focus ===
+                    "function") target.focus();
+        } catch { /* best-effort */ }
+    }
+
+    async _loadBlocks(restoreFocus = false) {
         if (!this._blocksEl) return;
         // Step443E: overlapping refreshes (leave/return,
         // two unblocks) both appended to the newest list
@@ -1187,6 +1225,7 @@ export class BlockedView extends RemainingPage {
             host.appendChild(this._status(
                 "Your block list is not available just now.",
                 "bad"));
+            if (restoreFocus) this._restoreBlockFocus();
             return;
         }
         let result = null;
@@ -1206,12 +1245,14 @@ export class BlockedView extends RemainingPage {
             host.appendChild(protoButton(this.doc,
                 "TRY AGAIN", "s p3d345-retry",
                 () => this._loadBlocks()));
+            if (restoreFocus) this._restoreBlockFocus();
             return;
         }
         if (!blocks.length) {
             host.appendChild(protoEmpty(this.doc,
                 "crest", "Nobody blocked",
                 "Players you block in chat are listed here."));
+            if (restoreFocus) this._restoreBlockFocus();
             return;
         }
         for (const block of blocks) {
@@ -1222,11 +1263,12 @@ export class BlockedView extends RemainingPage {
                         await this.chatClient
                             .unblockUser(block.username);
                     } catch { /* reload shows the truth */ }
-                    await this._loadBlocks();
+                    await this._loadBlocks(true);
                 });
             host.appendChild(this._row(
                 block.username, "Chat hidden", unblock));
         }
+        if (restoreFocus) this._restoreBlockFocus();
     }
 
 }

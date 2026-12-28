@@ -347,6 +347,11 @@ const CSS = `
  #app .px.px.p3d-english{top:128px!important;left:calc(var(--s448-colx,2px) + 2px)!important;width:44px!important;height:44px!important}
  #app .px.px.p3d-english .p3d-english__presets{top:128px!important;left:calc(var(--s448-colx,2px) + 54px)!important}
 }
+/* Step453B: rail-inside rule moved into the stylesheet - in
+   Step452B it sat inside the spin pct template, polluting the
+   aria-label ("right 60% /* Step452B...") and never applying. */
+@media (orientation:portrait){#app .px.px.p3d-english{right:6px!important}}
+
 `;
 
 function ensureStyle() {
@@ -908,12 +913,7 @@ export default class CueBallEnglishUI {
         // Step435B: arrows changed spin silently - the
         // label never named the offset. Name it in words
         // so the focused control announces its value.
-        const pct = (v) => `${Math.round(Math.abs(v) * 100)}%
-
-/* Step452B rail inside phone edge */
-@media (orientation:portrait){#app .px.px.p3d-english{right:6px!important}}
-
-`;
+        const pct = (v) => `${Math.round(Math.abs(v) * 100)}%`;
         const parts = [];
         if (this.y > 0.01) parts.push(`follow ${pct(this.y)}`);
         if (this.y < -0.01) parts.push(`draw ${pct(this.y)}`);

@@ -559,8 +559,12 @@ export default class RewardsView {
         }
 
         if (!result || result.ok === false) {
-            this.state = "error";
-            this._render();
+            // Step453C: failed re-read keeps rewards on
+            // screen; only a first load errors.
+            if (this.state !== "ready") {
+                this.state = "error";
+                this._render();
+            }
             return null;
         }
 

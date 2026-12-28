@@ -1328,18 +1328,37 @@ export default class Pool3D {
 
             seen.add(object);
 
+            // Step453B phone perf: numeric compare against a
+            // stored Float32Array copy. The old signature built
+            // a 16-number string (plus material join) for every
+            // caster on every frame - thousands of number-to-
+            // string conversions a second on a slow phone, for
+            // a yes/no answer.
             const material = Array.isArray(object.material)
                 ? object.material.map((m) => m && m.uuid).join(",")
                 : (object.material && object.material.uuid);
-
-            const signature =
-                (object.geometry && object.geometry.uuid) + "|" +
-                material + "|" +
-                object.matrixWorld.elements.join(",");
-
-            if (this._shadowCasterState.get(object) !== signature) {
+            const elements = object.matrixWorld.elements;
+            const prev = this._shadowCasterState.get(object);
+            let same = prev &&
+                prev.geometry === (object.geometry &&
+                    object.geometry.uuid) &&
+                prev.material === material;
+            if (same) {
+                for (let i = 0; i < 16; i++) {
+                    if (prev.elements[i] !== elements[i]) {
+                        same = false;
+                        break;
+                    }
+                }
+            }
+            if (!same) {
                 moved = true;
-                this._shadowCasterState.set(object, signature);
+                this._shadowCasterState.set(object, {
+                    geometry: object.geometry &&
+                        object.geometry.uuid,
+                    material,
+                    elements: Float32Array.from(elements)
+                });
             }
 
         });

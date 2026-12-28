@@ -308,6 +308,38 @@ export default class LimitsView {
         this.element = this._el("section", "px p3d-limits");
         this.element.setAttribute("aria-label", "Limits");
         if (parent) parent.appendChild(this.element);
+        // Step453E: Escape is Back here too (dead before,
+        // unlike Settings/Help/Admin/Coach/Affiliate -
+        // only the remove/break sheets heard it). Never
+        // while typing the amount, never while a sheet is
+        // open (the sheet's own Escape closes it first),
+        // only while on screen.
+        if (this.doc && !this._onEscape &&
+                typeof this.doc.addEventListener ===
+                    "function") {
+            this._onEscape = (event) => {
+                if (!event || event.key !== "Escape" ||
+                        this._sheetEl ||
+                        typeof this.onBack !==
+                            "function") return;
+                const tag = event.target?.tagName;
+                if (tag === "INPUT" ||
+                        tag === "TEXTAREA" ||
+                        tag === "SELECT" ||
+                        event.target?.isContentEditable) {
+                    return;
+                }
+                const elx = this.element;
+                if (!elx ||
+                        (typeof elx.getClientRects ===
+                            "function" &&
+                        elx.getClientRects().length ===
+                            0)) return;
+                this.onBack();
+            };
+            this.doc.addEventListener("keydown",
+                this._onEscape);
+        }
         this.renderLoading();
         return this.element;
     }

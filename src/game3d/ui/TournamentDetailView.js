@@ -1312,12 +1312,19 @@ export default class TournamentDetailView {
      */
     setSubscriptionNotice(reason) {
 
-        this.subscriptionNotice = reason
+        const next = reason
             ? (TournamentDetailView.SUBSCRIPTION_TEXT[reason] ||
                 "Live updates are unavailable right now.")
             : null;
-
-        this._render();
+        // Step453A: socket notices repainted the whole
+        // bracket (PLAY node+focus to <body>, probe P+L);
+        // same value keeps every node, a change renders
+        // preserving scroll + focus successor.
+        if (next === this.subscriptionNotice) {
+            return this.subscriptionNotice;
+        }
+        this.subscriptionNotice = next;
+        this._renderPreserving();
 
         return this.subscriptionNotice;
 
@@ -1337,14 +1344,15 @@ export default class TournamentDetailView {
         // Own properties only. Object.freeze does not detach
         // Object.prototype, so REFUSAL_TEXT.constructor and
         // .toString are truthy and the fallback could not fire.
-        this.refusal = reason
+        const next = reason
             ? (Object.prototype.hasOwnProperty.call(
                 TournamentDetailView.REFUSAL_TEXT, reason)
                 ? TournamentDetailView.REFUSAL_TEXT[reason]
                 : "That match could not be started.")
             : null;
-
-        this._render();
+        if (next === this.refusal) return this.refusal;
+        this.refusal = next;
+        this._renderPreserving();
 
         return this.refusal;
 
@@ -1358,9 +1366,13 @@ export default class TournamentDetailView {
      */
     setPlayerState(state) {
 
-        this.playerState = state || null;
-
-        this._render();
+        const next = state || null;
+        if (JSON.stringify(next) ===
+                JSON.stringify(this.playerState || null)) {
+            return this.playerState;
+        }
+        this.playerState = next;
+        this._renderPreserving();
 
         return this.playerState;
 
@@ -1410,7 +1422,22 @@ export default class TournamentDetailView {
 
         this.state = "ready";
 
-        this._render();
+        // Step453A: a session snapshot with the same data
+        // keeps every node (socket re-push rebuilt PLAY
+        // under the player, focus to <body> P+L); changed
+        // data renders preserving scroll/focus.
+        let signature = null;
+        try {
+            signature = JSON.stringify([this.tournament,
+                this.players, this.bracket, this.you,
+                this.myMatch, this.payouts,
+                this.playerState]);
+        } catch { signature = null; }
+        if (!(signature !== null &&
+                signature === this._detailSignature)) {
+            this._detailSignature = signature;
+            this._renderPreserving();
+        }
 
         return true;
 

@@ -1901,6 +1901,14 @@ const CSS = `
  #app .px.px.p3d-hud .p3d-hud__match-line{left:206px!important;right:206px!important;font-size:13px!important}
 }
 
+/* Step453B: EXIT/rotate/chat visual buttons are 36px tall
+   (32px on short portrait) - under a fingertip, Sir's chat/
+   rotate taps missed. Hit area expands to 44px+ via ::after
+   with no layout shift (board/heading/cards untouched). */
+@media (orientation:portrait),(orientation:landscape) and (max-height:700px){
+ #app .px.px.p3d-hud .p3d-hud__phrases::after,
+ #app .px.px.p3d-hud .p3d-hud__rotate::after{content:"";position:absolute;inset:-6px}
+}
 `;
 
 // How long a shot banner stays up.

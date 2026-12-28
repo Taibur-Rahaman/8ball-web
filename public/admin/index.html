@@ -60,6 +60,8 @@ main{padding:22px 26px;min-width:0}
 .btn.sm{min-height:40px}
 button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--lime2);outline-offset:2px}
 input:focus,select:focus{border-color:var(--lime3);box-shadow:0 0 0 2px rgba(198,255,90,.25)}
+/* Step453E: invalid branding hex flagged at the field (status line sits below the fold) */
+input[aria-invalid="true"]{border-color:var(--red);box-shadow:0 0 0 2px rgba(255,90,90,.25)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;margin-bottom:22px}
 .tile{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
 .tile .k{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink3)}
@@ -119,7 +121,7 @@ tr:hover td{background:#0f120d}td.r,th.r{text-align:right}
 <div id="app">
   <nav>
     <div class="brand">ARENA <span>ADMIN</span></div>
-    <button data-tab="overview" class="on">Overview</button>
+    <button data-tab="overview" class="on" aria-current="page">Overview</button>
     <button data-tab="live">Live <span class="pill live" id="pillLive">0</span></button>
     <button data-tab="players">Players <span class="pill" id="pillPlayers">–</span></button>
     <button data-tab="transactions">Transactions</button>
@@ -229,6 +231,20 @@ $("#logout").addEventListener("click", async (e)=>{ e.preventDefault(); try{ awa
 // ---------- navigation ----------
 let tab = "overview", pollT = null;
 document.querySelectorAll("nav button").forEach(b => b.addEventListener("click", () => show(b.dataset.tab)));
+// Step453E: 15 nav stops, arrows dead (every in-app tab/
+// segment group answers arrows). Move focus only; Enter/
+// Space still activates, like a nav list.
+document.querySelector("nav").addEventListener("keydown", (e) => {
+  if (!["ArrowDown","ArrowUp","ArrowRight","ArrowLeft","Home","End"].includes(e.key)) return;
+  const btns = [...document.querySelectorAll("nav button")];
+  const at = btns.indexOf(document.activeElement);
+  if (at === -1) return;
+  e.preventDefault();
+  const next = e.key === "Home" ? btns[0]
+    : e.key === "End" ? btns[btns.length - 1]
+    : btns[(at + (e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : -1) + btns.length) % btns.length];
+  next.focus();
+});
 function show(t){ tab = t; document.querySelectorAll("nav button").forEach(b=>{ const on=b.dataset.tab===t; b.classList.toggle("on", on); if(on) b.setAttribute("aria-current","page"); else b.removeAttribute("aria-current"); }); render(); }
 function stopPolling(){ clearInterval(pollT); pollT=null; }
 function showLoginError(message){ signOut(); $("#loginErr").textContent = message; }
@@ -1051,19 +1067,30 @@ views.branding = async () => {
   colours.forEach(c => {
     const picker = $(`#brandColour-${c.key}`), hex = $(`#brandHex-${c.key}`);
     picker.oninput = () => { hex.value = picker.value.toUpperCase();
-      state.brandColourDraft[c.key] = hex.value; };
+      state.brandColourDraft[c.key] = hex.value;
+      hex.removeAttribute("aria-invalid"); };
     hex.oninput = () => { state.brandColourDraft[c.key] = hex.value; };
     hex.onchange = () => {
       const v = normaliseHex(hex.value);
       if (v) { hex.value = v; picker.value = v.toLowerCase();
         state.brandColourDraft[c.key] = v;
         hex.removeAttribute("aria-invalid"); }
+      else {
+        // Step453E: an invalid hex sat silent until Save
+        // colours refused it. Flag it where it was typed.
+        hex.setAttribute("aria-invalid", "true");
+        const status = $("#brandColourStatus");
+        if (status) { status.textContent =
+          `"${c.label}" is not a colour - use a hex value like #C6FF5A. Nothing was saved.`;
+          status.className = "cfg-status bad"; }
+      }
     };
   });
   document.querySelectorAll("[data-brand-reset-colour]").forEach(btn =>
     btn.onclick = () => {
       const key = btn.dataset.brandResetColour;
       $(`#brandHex-${key}`).value = btn.dataset.default;
+      $(`#brandHex-${key}`).removeAttribute("aria-invalid");
       $(`#brandColour-${key}`).value = btn.dataset.default.toLowerCase();
       state.brandColourDraft[key] = btn.dataset.default;
     });

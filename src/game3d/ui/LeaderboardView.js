@@ -1077,7 +1077,7 @@ export default class LeaderboardView {
     }
 
     /** The league's own request: this week, me, last week. */
-    _refreshWeek() {
+    _refreshWeek(stale = false) {
 
         if (!this.leagueClient ||
             typeof this.leagueClient.getLeague !== "function") {
@@ -1102,8 +1102,10 @@ export default class LeaderboardView {
                 if (!result || !result.ok ||
                     !Array.isArray(result.entries)) {
 
-                    this.state = "error";
-                    this._renderError();
+                    if (!stale) {
+                        this.state = "error";
+                        this._renderError();
+                    }
 
                     return null;
 
@@ -1124,6 +1126,7 @@ export default class LeaderboardView {
                 this.hasMore = false;
 
                 this.state = "ready";
+                this._entriesMode = this.mode;
 
                 this._render();
 
@@ -1131,7 +1134,7 @@ export default class LeaderboardView {
 
             } catch {
 
-                if (this.mode === "week") {
+                if (this.mode === "week" && !stale) {
                     this.state = "error";
                     this._renderError();
                 }
@@ -1156,18 +1159,32 @@ export default class LeaderboardView {
             return this._pending;
         }
 
+        // Step453C: re-entry / pager refresh with rows
+        // already shown keeps them (nodes/scroll/focus)
+        // during the fresh read - no loading flash. A
+        // tab switch to a mode with no rows yet, or the
+        // first load, still shows loading. Mode change
+        // clears entries in setMode via page reset only
+        // when the mode actually differs; the stale rows
+        // belong to the old mode, so setMode marks them.
+        const stale = this.state === "ready" &&
+            this.entries && this.entries.length &&
+            this._entriesMode === this.mode;
         if (this.mode === "week") {
 
-            this.state = "loading";
-            this._renderLoading();
+            if (!stale) {
+                this.state = "loading";
+                this._renderLoading();
+            }
 
-            return this._refreshWeek();
+            return this._refreshWeek(stale);
 
         }
 
-        this.state = "loading";
-
-        this._renderLoading();
+        if (!stale) {
+            this.state = "loading";
+            this._renderLoading();
+        }
 
         if (!this.profileClient ||
             typeof this.profileClient.getLeaderboard !== "function") {
@@ -1198,8 +1215,10 @@ export default class LeaderboardView {
                 if (!result || !result.ok ||
                     !Array.isArray(result.entries)) {
 
-                    this.state = "error";
-                    this._renderError();
+                    if (!stale) {
+                        this.state = "error";
+                        this._renderError();
+                    }
 
                     return null;
 
@@ -1215,6 +1234,7 @@ export default class LeaderboardView {
                 this.hasMore = result.hasMore === true;
 
                 this.state = "ready";
+                this._entriesMode = this.mode;
 
                 this._render();
 
@@ -1222,7 +1242,7 @@ export default class LeaderboardView {
 
             } catch {
 
-                if (this.mode === requestedMode) {
+                if (this.mode === requestedMode && !stale) {
                     this.state = "error";
                     this._renderError();
                 }
@@ -1298,6 +1318,9 @@ export default class LeaderboardView {
 
     _render() {
 
+        // Step453C: keep scroll place across rebuilds.
+        const scrollTop = this.bodyEl?.scrollTop || 0;
+        const cardScroll = this.card?.scrollTop || 0;
         this._clearBody();
 
         const el = (t, c, x) => this._el(t, c, x);
@@ -1370,6 +1393,14 @@ export default class LeaderboardView {
             }
         }
 
+        if (scrollTop > 0 &&
+                this.bodyEl.scrollTop !== scrollTop) {
+            this.bodyEl.scrollTop = scrollTop;
+        }
+        if (cardScroll > 0 && this.card &&
+                this.card.scrollTop !== cardScroll) {
+            this.card.scrollTop = cardScroll;
+        }
         const onPage = myId
             ? this.entries.find((e) => e.id === myId) : null;
         this._renderYou(this.me || onPage || null);

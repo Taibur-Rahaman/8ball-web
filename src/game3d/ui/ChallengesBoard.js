@@ -1612,9 +1612,36 @@ export default class ChallengesBoard {
 
     async _create() {
 
-        if (!this.challengeClient) {
+        // Step453A: every other board action guards its
+        // in-flight id; _create did not, so a double/triple
+        // tap on Post posted 2-3 challenges (probe P+L
+        // creates=3, each holding its stake). Guard +
+        // aria-busy paint; never disable the focused
+        // button (disabling drops focus to <body>).
+        if (!this.challengeClient || this._creating) {
             return;
         }
+        this._creating = true;
+        if (this.createButton) {
+            this.createButton.setAttribute?.(
+                "aria-busy", "true");
+            this.createButton.setAttribute?.(
+                "aria-disabled", "true");
+        }
+        try {
+            return await this._createOnce();
+        } finally {
+            this._creating = false;
+            if (this.createButton) {
+                this.createButton.removeAttribute?.(
+                    "aria-busy");
+                this.createButton.removeAttribute?.(
+                    "aria-disabled");
+            }
+        }
+    }
+
+    async _createOnce() {
 
         const category = this.categorySelect.value;
         const invitedUserId = this.pendingInvite

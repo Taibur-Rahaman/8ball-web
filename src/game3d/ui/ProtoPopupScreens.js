@@ -33,7 +33,7 @@ import {
     rewardCollectState
 } from "./HomeView.js";
 import { formatUsdt } from "../../shared/money.js";
-import { displayUid }
+import { displayUid, uppercaseUidTyping }
     from "../../../shared/identity/publicUid.js";
 import {
     modePrizeUnits, platformFeePercentText
@@ -1163,6 +1163,14 @@ export const protoPopupScreens = {
             const current = wrapVenueIndex(
                 entry.local.venue, count);
             if (target === current) return;
+            // Step453A: rapid dot/keyboard input mid-slide
+            // (or mid drag-commit) lands the current venue
+            // in place first, like stepBy - a pending
+            // finishSlide timer must not snap the new
+            // slide's track back under it.
+            if (entry.local.animating && !fromDrag) {
+                finishSlide();
+            }
             entry.local.hintDone = true;
             markVenueHintSeen(storage);
             const adjNext = target ===
@@ -1536,8 +1544,15 @@ export const protoPopupScreens = {
                         entryLabel(v),
                     attrs: i === selected
                         ? { "aria-current": "true" } : {},
+                    // Step453A: direction from the CURRENT
+                    // venue at click time, not the render-
+                    // time `selected` - after an in-place
+                    // slide the stale sign slid a dot-back
+                    // tap forwards (probe P+L tx -272 =
+                    // next, prev reference -942).
                     on: { click: () => goTo(i, `dot-${i}`,
-                        Math.sign(i - selected)) }
+                        Math.sign(i - wrapVenueIndex(
+                            entry.local.venue, count))) }
                 })),
             { attrs: { role: "group",
                 "aria-label": "Venue dots" } }) : null;
@@ -2599,7 +2614,25 @@ export const protoPopupScreens = {
         const searchInput = this.el("input", "in", null, {
             placeholder: "Name or UID",
             ariaLabel: "Search players by username or UID",
-            attrs: { maxlength: "36", autocomplete: "off" }
+            attrs: { maxlength: "36", autocomplete: "off",
+                autocapitalize: "characters",
+                autocorrect: "off", spellcheck: "false" }
+        });
+        // Step453C: hex UID uppercases as typed (caret
+        // kept, same node); Enter searches like the
+        // Friends page (was: Enter did nothing here).
+        searchInput.addEventListener?.("input", () => {
+            const v = searchInput.value;
+            const up = uppercaseUidTyping(v);
+            if (up !== v) {
+                const at = searchInput.selectionStart;
+                searchInput.value = up;
+                if (Number.isInteger(at)) {
+                    try {
+                        searchInput.setSelectionRange(at, at);
+                    } catch { /* noop */ }
+                }
+            }
         });
         const resultsEl = this.el("div", "lst", [
             this.el("p", "t sm m",
@@ -2608,7 +2641,8 @@ export const protoPopupScreens = {
         const findPane = this.el("div", "pn", [
             this.el("div", "cin", [
                 searchInput,
-                this.el("button", "b l",
+                (() => {
+                    const searchBtn = this.el("button", "b l",
                     [protoGlyph(doc, "search", 18)], {
                         type: "button", ariaLabel: "Search",
                         on: {
@@ -2669,8 +2703,12 @@ export const protoPopupScreens = {
                                                         "--g": ".3em"
                                                     }
                                                 }),
-                                            this.btn("Add",
-                                                async (event) => {
+                                            (() => {
+                                                const addBtn =
+                                                    this.btn("Add",
+                                                async () => {
+                                                    if (addBtn.disabled) return;
+                                                    addBtn.disabled = true;
                                                     const r =
                                                         await this
                                                             ._call(
@@ -2684,12 +2722,36 @@ export const protoPopupScreens = {
                                                         r?.ok
                                                             ? "Friend request sent"
                                                             : "Could not send request");
-                                                }, "s l")
+                                                    // Step453C: same
+                                                    // node becomes
+                                                    // Sent (was:
+                                                    // stayed Add,
+                                                    // double-tap
+                                                    // re-sent).
+                                                    if (r?.ok) {
+                                                        addBtn.textContent =
+                                                            "Sent";
+                                                    } else {
+                                                        addBtn.disabled =
+                                                            false;
+                                                    }
+                                                }, "s l");
+                                                return addBtn;
+                                            })()
                                         ]));
                                 });
                             }
                         }
-                    })
+                    });
+                    searchInput.addEventListener?.(
+                        "keydown", (event) => {
+                            if (event && event.key ===
+                                    "Enter") {
+                                searchBtn.click?.();
+                            }
+                        });
+                    return searchBtn;
+                })()
             ]),
             this.el("span", "lb", "Suggested"),
             resultsEl

@@ -1250,21 +1250,46 @@ export default class GlobalChatView {
     }
 
     _renderMessages(messages) {
+        const prev = this.messages || [];
         this.messages = Array.isArray(messages) ? messages.slice(-50) : [];
         this._renderStrip();
         if (!this.listEl) {
             return;
         }
+        // Step453C (transition no refresh): a history
+        // re-read / drawer re-open rebuilt every node and
+        // yanked a reader who had scrolled up back to the
+        // bottom, dropping focus on a tapped name. Reuse
+        // the node for an unchanged message id, keep the
+        // scroll place unless already near the bottom
+        // (then follow new messages as before), and keep
+        // focus on the same author's name button.
+        const nearBottom = this._isNearBottom();
+        const scrollTop = this.listEl.scrollTop || 0;
+        const doc = this.doc;
+        const active = doc?.activeElement;
+        const focusName = active && this.listEl.contains?.(active)
+            ? (active.getAttribute?.("aria-label") ||
+                (active.textContent || "").trim() || null)
+            : null;
+        const prevById = new Map(prev.filter((m) => m.id)
+            .map((m) => [m.id, m]));
+        const oldNodes = this._nodes;
         // Replace children without innerHTML: message text is
         // never parsed as HTML.
         while (this.listEl.firstChild) {
             this.listEl.removeChild(this.listEl.firstChild);
         }
-        this._nodes.clear();
+        this._nodes = new Map();
         this._emptyEl = null;
         for (const message of this.messages) {
             if (this._isMuted(message)) continue;
-            const node = this._messageNode(message);
+            const old = message.id && prevById.get(message.id);
+            const reusable = old && old.body === message.body &&
+                old.username === message.username &&
+                old.kind === message.kind
+                ? oldNodes.get(message.id) : null;
+            const node = reusable || this._messageNode(message);
             this.listEl.appendChild(node);
             if (message.id) {
                 this._nodes.set(message.id, node);
@@ -1272,7 +1297,27 @@ export default class GlobalChatView {
         }
         this._syncEmptyState();
         this._setUnseen(0);
-        this._scrollToBottom();
+        if (nearBottom) {
+            this._scrollToBottom();
+        } else if (scrollTop > 0) {
+            this.listEl.scrollTop = scrollTop;
+        }
+        if (focusName && doc &&
+                (!doc.activeElement ||
+                    doc.activeElement === doc.body)) {
+            const target = [...this.listEl.querySelectorAll(
+                "button")].find((n) =>
+                (n.getAttribute?.("aria-label") ||
+                    (n.textContent || "").trim()) === focusName);
+            if (target) {
+                try {
+                    target.focus({ preventScroll: true });
+                } catch { target.focus(); }
+                if (!nearBottom && scrollTop > 0) {
+                    this.listEl.scrollTop = scrollTop;
+                }
+            }
+        }
         this._activity(null);
     }
 

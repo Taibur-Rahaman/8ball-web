@@ -1178,8 +1178,12 @@ export default class SettingsView {
             "p", "t m p3d-settings__note",
             "Quality is saved on this device. " +
             "Other settings save to your account too."));
-        body.appendChild(this._el(
-            "p", "t sm m p3d-settings__status", this.status));
+        // Step453E: save outcome was visual only.
+        const statusEl = this._el(
+            "p", "t sm m p3d-settings__status", this.status);
+        statusEl.setAttribute?.("role", "status");
+        statusEl.setAttribute?.("aria-live", "polite");
+        body.appendChild(statusEl);
         this.element.appendChild(body);
         if (activeKey && this._controls[activeKey] &&
                 typeof this._controls[activeKey].focus ===
