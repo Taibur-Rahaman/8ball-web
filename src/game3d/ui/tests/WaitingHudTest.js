@@ -239,14 +239,14 @@ check("D1 the strip reads the model field",
     /model\.waitingText/.test(HUD));
 
 check("D2 and the wait is FIRST in the ladder - ahead of ball in "
-    + "hand, break and open table",
+    + "hand and break (open table has no strip, Step458B)",
     (() => {
         const strip = HUD.slice(HUD.indexOf("_renderStrip(model)"));
         const w = strip.indexOf("model.waitingText");
         const b = strip.indexOf("model.ballInHand");
         const k = strip.indexOf("model.isBreak");
-        const o = strip.indexOf("model.openTable");
-        return w > 0 && w < b && b < k && k < o;
+        return w > 0 && w < b && b < k &&
+            !strip.includes('text = "OPEN TABLE"');
     })());
 
 check("D3 it is not drawn as a fault - `bad` stays false on the "

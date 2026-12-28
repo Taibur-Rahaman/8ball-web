@@ -30,10 +30,10 @@ check("pocket rings phone scale max58 pad6 (452B)",
 check("cue stub readable + above rail",
  cue.includes("MIN_VISIBLE_LENGTH: 0.62")&&cue.includes("renderOrder = 950")&&
  cue.includes("depthTest = false"));
-check("DPR/perf ladder not blurry, phone starts balanced",
- QUALITY_RUNGS[0].pixelRatioCap===2.5&&QUALITY_RUNGS[1].pixelRatioCap===2&&
- QUALITY_RUNGS[3].pixelRatioCap===1.5&&QUALITY_RUNGS[0].shadowMapSize===1024&&
- pool.includes("rung: phoneLike ? 1 : 0")&&
+check("DPR/perf ladder not blurry, phone starts sharp (Step458B)",
+ QUALITY_RUNGS[0].pixelRatioCap===3&&QUALITY_RUNGS[1].pixelRatioCap===2.5&&
+ QUALITY_RUNGS[3].pixelRatioCap===2&&QUALITY_RUNGS[0].shadowMapSize===1024&&
+ pool.includes("new AdaptiveQuality({ rung: 0 })")&&
  new AdaptiveQuality({rung:1}).rung===1);
 check("ball return balls out from timber (452B)",
  ret.includes("EDGE: 0.24")&&ret.includes("SHADE_ALPHA: 0.34"));

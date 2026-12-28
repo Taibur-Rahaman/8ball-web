@@ -265,6 +265,11 @@ export default class BallReturn {
      * @param {object} [options.sound] - rackRoll/rackEnd/rackClick
      * @param {boolean} [options.hook=true] - move on the scene's
      *   onBeforeRender; tests call update() themselves
+     * @param {boolean} [options.visual=true] - draw the ledge
+     *   and ball copies. Step458B: the live game passes false
+     *   (the HUD tray between the profile cards is the tray;
+     *   the 3D ledge only peeked half-balls over the top rail
+     *   on Sir's phone). Logic and rack sounds run either way.
      * @param {Function} [options.now] - seconds
      */
     constructor({
@@ -273,12 +278,14 @@ export default class BallReturn {
         materials = null,
         sound = null,
         hook = true,
+        visual = true,
         now = () => (typeof performance !== "undefined" ? performance.now() : Date.now()) / 1000
     } = {}) {
 
         this.scene = scene;
         this.gameplay = gameplay;
         this.sound = sound;
+        this.visual = visual !== false;
         this.now = now;
 
         const C = BALL_RETURN;
@@ -307,6 +314,7 @@ export default class BallReturn {
 
         this.group = this._build(Object.assign(fallbackMaterials(), materials || {}));
         this.group.position.set(C.SHIFT, 0, this.z);
+        this.group.visible = this.visual;
 
         if (scene) {
             scene.add(this.group);
@@ -334,6 +342,7 @@ export default class BallReturn {
         this.shadows = new BallShadows(this._shadowSlots, { radius: R });
         this.shadows.mesh.name = "BallReturnShadows";
         this.shadows.mesh.position.y = C.FLOOR_Y;
+        this.shadows.mesh.visible = this.visual;
 
         if (scene) {
             scene.add(this.shadows.mesh);
@@ -501,7 +510,7 @@ export default class BallReturn {
                 proxy.position.set(entry.mesh.position.x,
                     entry.mesh.position.y - BALL_RETURN.FLOOR_Y,
                     entry.mesh.position.z);
-                proxy.visible = entry.mesh.visible;
+                proxy.visible = this.visual && entry.mesh.visible;
             } else {
                 proxy.visible = false;
             }
@@ -640,7 +649,7 @@ export default class BallReturn {
 
             // Already potted when first seen: simply there.
             entry.u = this.slotU(entry.slot);
-            mesh.visible = true;
+            mesh.visible = this.visual;
 
         }
 
@@ -740,7 +749,7 @@ export default class BallReturn {
                 entry.v = C.SPEED;
                 entry.u = Math.min(0, behind);
                 this._place(entry);
-                entry.mesh.visible = true;
+                entry.mesh.visible = this.visual;
                 entry.rollId = ++this._rollSeq;
 
                 this._sound("rackRoll", this.rollTime(entry.u, target), C.SPEED, entry.rollId);

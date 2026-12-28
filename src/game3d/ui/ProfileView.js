@@ -765,6 +765,54 @@ const CSS = `
  .px.p3d-profile .p3d-profile__action{min-height:46px;height:46px}
  .px.p3d-profile .p3d-history__row{min-height:40px;padding:5px 12px}
 }
+/* Step458C native depth + tile labels: the tile also
+   carries .c (flex column, same specificity as the
+   action grid rule), so cascade order made it a flex
+   column and title/sub flex-shrank to height 0 -
+   icon-only tiles, labels in DOM but invisible. The
+   higher-specificity grid below always wins; fallback
+   icon and brand img share cell 1, explicit rows keep
+   labels whole in every load state. Cards get inset
+   highlight + drop shadow; avatar ring; press spring. */
+.px.p3d-profile .p3d-profile__action{display:grid}
+.px .p3d-profile__action>img,
+.px .p3d-profile__action-fallback,
+.px .p3d-profile__action-gear{
+ grid-column:1;grid-row:1/3;align-self:center}
+.px .p3d-profile__action .h{grid-row:1}
+.px .p3d-profile__action .t{grid-row:2}
+.px.p3d-profile .p3d-profile__identity,
+.px.p3d-profile .p3d-profile__season,
+.px .p3d-profile__action,
+.px [data-profile-section="stats"] .p3d-stats,
+.px .p3d-history__row,
+.px .p3d-badges__cell,.px .p3d-badges__slot,
+.px .p3d-avatars__cell{
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.07),
+  0 10px 24px rgba(0,0,0,.45)}
+.px .p3d-profile__identity .avw{
+ box-shadow:0 0 0 2px rgba(198,255,90,.75),
+  0 8px 20px rgba(0,0,0,.55)}
+.px .p3d-badges__cell,.px .p3d-avatars__cell{
+ transition:transform .16s cubic-bezier(.3,1.6,.5,1)}
+.px .p3d-badges__cell:active,.px .p3d-avatars__cell:active{
+ transform:scale(.96);transition-duration:.06s}
+@media (prefers-reduced-motion:reduce){
+ .px .p3d-badges__cell,.px .p3d-avatars__cell{
+  transition:none!important}}
+/* Step458C portrait tiles: labels whole, no ellipsis
+   subs (Share li.../Your st... at 390px). Slimmer icon
+   column/padding, smaller title, sub may wrap. */
+@media (orientation:portrait){
+ .px.p3d-profile .p3d-profile__action{
+  grid-template-columns:18px minmax(0,1fr);
+  column-gap:5px;padding:8px 6px}
+ .px.p3d-profile .p3d-profile__action .h{font-size:13px}
+ .px.p3d-profile .p3d-profile__action[data-nav="founding-table"] .h{
+  font-size:11.5px}
+ .px.p3d-profile .p3d-profile__action .t{
+  font-size:10px;white-space:normal;line-height:1.1}
+}
 `;
 
 function ensureStyle(doc) {
@@ -1490,7 +1538,9 @@ export default class ProfileView {
         setVar(this.nameEl, "--z", "3em");
         this.badgeEl = el(
             "span", "tg g p3d-profile__badge", rank.name);
-        this.badgeEl.style.color = rank.tone;
+        // Step458C: .tg.g is a gold fill; rank.tone text
+        // on it was gold-on-gold (blank pill). Dark ink
+        // from the tag rule reads at every rank tone.
         nameRow.append(this.nameEl, this.badgeEl);
 
         this.partnerBadgeEl = null;

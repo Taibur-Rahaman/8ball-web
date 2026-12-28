@@ -711,6 +711,23 @@ const CSS = `
  .px.p3d-board .p3d-board__you{min-height:34px}
  .px.p3d-board .pbd{gap:2px}
 }
+/* Step458C native depth: rank rows + pinned You lift
+   (inset highlight + drop shadow), avatar discs
+   ringed, press spring where rows are tappable. */
+.px.p3d-board .p3d-board__row,
+.px.p3d-board .p3d-board__you{
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.06),
+  0 8px 20px rgba(0,0,0,.42)}
+.px.p3d-board .p3d-board__ava{
+ box-shadow:0 0 0 2px rgba(198,255,90,.4),
+  0 5px 14px rgba(0,0,0,.5)}
+.px.p3d-board button.p3d-board__row{
+ transition:transform .16s cubic-bezier(.3,1.6,.5,1)}
+.px.p3d-board button.p3d-board__row:active{
+ transform:scale(.985);transition-duration:.06s}
+@media (prefers-reduced-motion:reduce){
+ .px.p3d-board button.p3d-board__row{
+  transition:none}}
 `;
 
 function ensureStyle(doc) {

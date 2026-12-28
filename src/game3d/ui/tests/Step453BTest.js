@@ -49,10 +49,10 @@ check("pocket rings phone scale max58, cue above rail",
  pocket.includes("MAX_MARKER = 58")&&
  cue.includes("MIN_VISIBLE_LENGTH: 0.62")&&
  cue.includes("renderOrder = 950")&&cue.includes("depthTest = false"));
-check("DPR adaptive caps not blurry, phone starts balanced",
- QUALITY_RUNGS[0].pixelRatioCap===2.5&&QUALITY_RUNGS[1].pixelRatioCap===2&&
- QUALITY_RUNGS[2].pixelRatioCap===1.75&&QUALITY_RUNGS[3].pixelRatioCap===1.5&&
- pool.includes("rung: phoneLike ? 1 : 0")&&
+check("DPR adaptive caps not blurry, phone starts sharp (Step458B)",
+ QUALITY_RUNGS[0].pixelRatioCap===3&&QUALITY_RUNGS[1].pixelRatioCap===2.5&&
+ QUALITY_RUNGS[2].pixelRatioCap===2.25&&QUALITY_RUNGS[3].pixelRatioCap===2&&
+ pool.includes("new AdaptiveQuality({ rung: 0 })")&&
  new AdaptiveQuality({rung:1}).rung===1);
 check("practice caption/levels 30/50/70 Human Model",
  PRACTICE_CAPTION==="Practice vs the computer"&&

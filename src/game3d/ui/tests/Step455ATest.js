@@ -33,14 +33,14 @@ check("portrait insets 181/54/62/2 -> table 334x601 at 2,181",
  PORTRAIT_INSETS.bottom===62&&PORTRAIT_INSETS.left===2&&
  390-P.left-P.right===334&&844-P.top-P.bottom===601,
  JSON.stringify(P));
-check("landscape top52 bottom3, slack split -> ~602x335 at ~131,52",
- LANDSCAPE_TOP===52&&LANDSCAPE_BOTTOM===3&&L.top===52&&
- Math.abs((844-L.left-L.right)-602)<=2&&390-L.top-L.bottom===335&&
- Math.abs(L.left-131)<=2,JSON.stringify(L));
+check("landscape top58 bottom3, slack split -> ~592x329 at ~136,58 (Step458A tray gap)",
+ LANDSCAPE_TOP===58&&LANDSCAPE_BOTTOM===3&&L.top===58&&
+ Math.abs((844-L.left-L.right)-592)<=2&&390-L.top-L.bottom===329&&
+ Math.abs(L.left-136)<=2,JSON.stringify(L));
 check("short portrait keeps board large (top136/bottom48)",
  hudSafeArea(375,667).top===136&&hudSafeArea(375,667).bottom===48);
 check("short landscape compact columns",
- hudSafeArea(667,375).top===52&&hudSafeArea(568,320).left===52);
+ hudSafeArea(667,375).top===58&&hudSafeArea(568,320).left===52);
 
 // Cards / EXIT / WINNER / You.
 check("portrait cards 182x97 slot, avatar40, chips19",

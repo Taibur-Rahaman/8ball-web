@@ -33,6 +33,7 @@ import {
 import { glossyIconEl, SETTINGS_GEAR_SVG }
     from "./glossyIcons.js";
 import { paintAvatar, isAvatar } from "./avatars.js";
+import { DOCK_CSS_VARS } from "./PageNav.js";
 import { displayUid }
     from "../../../shared/identity/publicUid.js";
 
@@ -878,6 +879,7 @@ export function protoButton(doc, label, onClick,
  * Returns {element, refs, update(state)}.
  */
 const FH_CSS = `
+${DOCK_CSS_VARS}
 /* Step214 live-fail: design lengths are root-relative.
    em compounds with each element's own font-size (PLAY
    height 5.4em at font 2.2em = 11.9 root units), which
@@ -1147,31 +1149,37 @@ const FH_CSS = `
 .fh .fh-chat-slot>.p3d-chatbar{position:relative;left:auto;right:auto;
  bottom:auto;width:auto;max-width:none;height:calc(var(--u)*5.2);min-height:0}
 /* tab bar */
+/* Step458C: dock icon/text fixed tokens, never --u
+   scaled (wide Home icon was 50.7px vs Ranks 26px). */
 .fh .fh-tabs{position:relative;flex:none;display:grid;
  grid-template-columns:repeat(2,minmax(0,1fr)) minmax(0,1.2fr) repeat(2,minmax(0,1fr));
- align-items:end;gap:calc(var(--u)*.2);height:calc(var(--u)*7);padding:0 calc(var(--u)*.6) calc(var(--u)*.8);
+ align-items:end;gap:2px;height:70px;padding:0 6px 8px;
  border-top:1px solid rgba(198,255,90,.28);
  background:linear-gradient(180deg,#10180C,#070906);
  box-shadow:0 calc(var(--u)*-1) calc(var(--u)*2.6) rgba(0,0,0,.5)}
 .fh .fh-tab{position:relative;display:flex;
- flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--u)*.4);
+ flex-direction:column;align-items:center;justify-content:center;gap:4px;
  color:#A9B2A2;font-family:'Barlow Condensed',sans-serif;font-weight:700;
- font-size:calc(var(--u)*1.2);letter-spacing:calc(var(--u)*.06);text-transform:uppercase}
-.fh .fh-tab .fh-ic{width:calc(var(--u)*2);height:calc(var(--u)*2)}
-.fh .fh-tab .fh-tabimg{width:calc(var(--u)*3.2);height:calc(var(--u)*3.2);object-fit:contain;filter:drop-shadow(0 3px 6px rgba(0,0,0,.65))}
-.fh .fh-tab-play .fh-tabimg{width:calc(var(--u)*3.8);height:calc(var(--u)*3.8);object-fit:contain;margin-top:calc(var(--u)*-1.4);filter:drop-shadow(0 4px 8px rgba(0,0,0,.55))}
+ font-size:var(--dock-label);letter-spacing:.72px;text-transform:uppercase;
+ transition:transform .16s cubic-bezier(.3,1.6,.5,1)}
+.fh .fh-tab .fh-tabimg{transition:transform .16s cubic-bezier(.3,1.6,.5,1)}
+.fh .fh-tab:active .fh-tabimg{transform:scale(.88)}
+.fh .fh-tab .fh-ic{width:var(--dock-icon);height:var(--dock-icon)}
+.fh .fh-tab .fh-tabimg{width:var(--dock-icon);height:var(--dock-icon);object-fit:contain;filter:drop-shadow(0 3px 6px rgba(0,0,0,.65))}
+.fh .fh-tab-play .fh-tabimg{width:var(--dock-play-icon);height:var(--dock-play-icon);object-fit:contain;margin-top:-10px;filter:drop-shadow(0 4px 8px rgba(0,0,0,.55))}
 
-.fh .fh-tabdot{position:absolute;top:calc(var(--u)*.58);left:calc(50% + calc(var(--u)*.58));
- width:calc(var(--u)*.67);height:calc(var(--u)*.67);border-radius:50%;background:#F7D250;
- box-shadow:0 0 calc(var(--u)*.5) #F7D250}
-.fh .fh-tab-play{position:relative;z-index:2;align-self:end;margin-top:calc(var(--u)*-2);
- height:calc(var(--u)*7);border-radius:calc(var(--u)*1.6) calc(var(--u)*1.6) calc(var(--u)*1.2) calc(var(--u)*1.2);
+.fh .fh-tabdot{position:absolute;top:6px;left:calc(50% + 6px);
+ width:7px;height:7px;border-radius:50%;background:#F7D250;
+ box-shadow:0 0 5px #F7D250}
+.fh .fh-tab-play{position:relative;z-index:2;align-self:end;margin-top:-20px;
+ height:70px;border-radius:16px 16px 12px 12px;
  background:linear-gradient(180deg,#E6FFA0,#C6FF5A 40%,#9BE22D);color:#0A1205;
- box-shadow:0 0 calc(var(--u)*2.2) rgba(198,255,90,.5),inset 0 1px 0 rgba(255,255,255,.6),0 calc(var(--u)*.4) 0 #5E8A1C;
- display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--u)*.1);
+ box-shadow:0 0 22px rgba(198,255,90,.5),inset 0 1px 0 rgba(255,255,255,.6),0 4px 0 #5E8A1C;
+ display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
  font-family:'Barlow Condensed',sans-serif;font-style:italic;
- font-weight:800;font-size:calc(var(--u)*2);letter-spacing:calc(var(--u)*.02)}
-.fh .fh-tab-play .fh-ic{width:calc(var(--u)*1.3);height:calc(var(--u)*1.3)}
+ font-weight:800;font-size:var(--dock-play-font);letter-spacing:.4px}
+/* icon() inlines a --u size; the dock token wins. */
+.fh .fh-tab-play .fh-ic{width:var(--dock-play-icon)!important;height:var(--dock-play-icon)!important;margin-top:-10px}
 .fh .fh-hidden{display:none!important}
 .fh .fh-img{display:block;object-fit:contain}
 .fh .fh-hero-img{position:absolute;inset:0;width:100%;height:100%;
@@ -1282,11 +1290,18 @@ const FH_CSS = `
 .fh .fh-match{flex:none;width:100%}
 .fh .fh-chat{display:none}
 .fh .fh-chat-slot{display:none}
-.fh .fh-tabs{height:calc(var(--u)*5);padding:0 calc(var(--u)*6) calc(var(--u)*.4)}
-.fh .fh-tab{flex-direction:row;gap:calc(var(--u)*.58)}
-.fh .fh-tabdot{top:calc(var(--u)*.75);left:calc(50% - calc(var(--u)*1.83))}
-.fh .fh-tab-play{margin-top:calc(var(--u)*-1);height:calc(var(--u)*5.4);flex-direction:row;
- gap:calc(var(--u)*.36);font-size:calc(var(--u)*2.2)}
+/* Step458C: landscape/wide dock = same floating pill
+   and fixed tokens as PageNav (56px, row items). */
+.fh .fh-tabs{width:min(860px,calc(100% - 24px));
+ margin:0 auto 8px;height:56px;padding:0 10px 4px;
+ border:1px solid rgba(198,255,90,.32);border-radius:18px;
+ background:linear-gradient(180deg,#161F16,#0D120D);
+ box-shadow:0 14px 34px rgba(0,0,0,.55)}
+.fh .fh-tab{flex-direction:row;gap:7px;min-height:48px;border-radius:12px}
+.fh .fh-tabdot{top:8px;left:calc(50% - 18px)}
+.fh .fh-tab-play{margin-top:0;height:48px;flex-direction:row;
+ gap:8px;border-radius:14px}
+.fh .fh-tab-play .fh-ic{margin-top:0}
 }
 /* Step 223E tap floors: the --u scale shrinks these under
    40px on phones (brand 21px, tabs 30px, pill 39px measured
@@ -1319,10 +1334,8 @@ const FH_CSS = `
 .fh .fh-tile-chat .fh-tile-art{width:calc(var(--u)*4.1)}
 .fh .fh-tile-chat .fh-tile-art .fh-img{
  width:calc(var(--u)*4.6);height:calc(var(--u)*4.2)}
-.fh .fh-tabs{padding-left:max(calc(var(--u)*6),
- calc((100vw - 1100px)/2));
- padding-right:max(calc(var(--u)*6),
- calc((100vw - 1100px)/2))}
+/* Step458C: wide dock width capped by the landscape
+   floating-pill rule above (was 1100px padding cap). */
 .fh .fh-bottom>*{min-width:0}
 .fh .fh-week,.fh .fh-promo,.fh .fh-live{min-width:0;
  overflow:hidden}

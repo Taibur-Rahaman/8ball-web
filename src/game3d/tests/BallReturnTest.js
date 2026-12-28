@@ -451,7 +451,7 @@ section("G. the wiring");
 {
     const main = read("src/game3d/main3d.js");
     const at = main.indexOf("new BallReturn({");
-    const around = main.slice(Math.max(0, at - 600), at + 400);
+    const around = main.slice(Math.max(0, at - 600), at + 600);
 
     check("G1 main3d builds the rack with the scene, the game, the table's " +
         "materials and the sound - in a try of its own",
@@ -459,6 +459,7 @@ section("G. the wiring");
         /scene: pool\.scene/.test(around) && /gameplay,/.test(around) &&
         /materials: pool\.table && pool\.table\.materials/.test(around) &&
         /sound: gameSound/.test(around) &&
+        /visual: false/.test(around) &&
         /try \{\s*new BallReturn/.test(around) && /\[rack\] setup failed/.test(around));
 
     const scene = new THREE.Scene();

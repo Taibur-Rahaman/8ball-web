@@ -90,19 +90,19 @@ console.log("  -- A. the insets --");
         JSON.stringify(notched));
 
     check("A4 a desktop or tablet in landscape keeps the Step 334 wide insets",
-        JSON.stringify(hudSafeArea(900, 560)) === JSON.stringify({ top: 64, right: 106, bottom: 64, left: 106 }) &&
-        JSON.stringify(hudSafeArea(1280, 720)) === JSON.stringify({ top: 72, right: 116, bottom: 72, left: 116 }));
+        JSON.stringify(hudSafeArea(900, 560)) === JSON.stringify({ top: 84, right: 104, bottom: 68, left: 104 }) &&
+        JSON.stringify(hudSafeArea(1280, 720)) === JSON.stringify({ top: 92, right: 112, bottom: 76, left: 112 }));
 
     // A phone held sideways (2026-12-08): a column of controls each side.
     const side = hudSafeArea(844, 390);
-    check("A4b Step455A landscape bigger-table: top52, slack columns130/111, bottom3",
-        side.left === 130 && side.right === 111 && side.top === 52 && side.bottom === 3 && side.tight === true,
+    check("A4b Step458A landscape tray-gap: top58, slack columns136/116, bottom3",
+        side.left === 136 && side.right === 116 && side.top === 58 && side.bottom === 3 && side.tight === true,
         JSON.stringify(side));
     const notchedSide = hudSafeArea(844, 390, { left: 47, right: 47, bottom: 21 });
     // Step427A: side extra capped at 30, home bar budgeted to 0.
-    check("A4c side notch budgeted: columns +30 each, top52/bottom3 stay",
-        notchedSide.left === 160 && notchedSide.right === 141 &&
-        notchedSide.top === 52 && notchedSide.bottom === 3,
+    check("A4c side notch budgeted: columns +30 each, top58/bottom3 stay",
+        notchedSide.left === 166 && notchedSide.right === 146 &&
+        notchedSide.top === 58 && notchedSide.bottom === 3,
         JSON.stringify(notchedSide));
 
     check("A5 with no DOM the device has no insets", JSON.stringify(readDeviceInsets(null)) ===
@@ -188,17 +188,17 @@ function frame(width, height, insets) {
 {
     // Sideways at 844 x 390: the table between the two columns.
     const box = frame(844, 390, hudSafeArea(844, 390));
-    const loose = frame(844, 390, { top: 52, right: 111, bottom: 3, left: 130 });
-    check("B8 Step455A sideways 844x390: board 603x335@130,52 bigger-table, zero overlap",
-        Math.abs(box.left - 130) < 0.5 && Math.abs(box.right - 733) < 0.5 &&
-        Math.abs(box.top - 52) < 0.5 && Math.abs(box.bottom - 387) < 0.5,
+    const loose = frame(844, 390, { top: 58, right: 116, bottom: 3, left: 136 });
+    check("B8 Step458A sideways 844x390: board 592x329@136,58 tray-gap, zero overlap",
+        Math.abs(box.left - 136) < 0.5 && Math.abs(box.right - 728) < 0.5 &&
+        Math.abs(box.top - 58) < 0.5 && Math.abs(box.bottom - 387) < 0.5,
         `left ${box.left.toFixed(1)} right ${box.right.toFixed(1)} top ${box.top.toFixed(1)} bottom ${box.bottom.toFixed(1)}`);
     // Step412: wide margin is exact-fit too, so tight and loose
     // frames agree; the table fills the slot either way.
-    check("B9 and fills its band exactly (tight == loose, 603x335 bigger-table)",
+    check("B9 and fills its band exactly (tight == loose, 592x329 tray-gap)",
         Math.abs((box.right - box.left) - (loose.right - loose.left)) < 0.5 &&
-        Math.abs((box.right - box.left) - 603) < 0.5 &&
-        Math.abs((box.bottom - box.top) - 335) < 0.5,
+        Math.abs((box.right - box.left) - 592) < 0.5 &&
+        Math.abs((box.bottom - box.top) - 329) < 0.5,
         `${(box.right - box.left).toFixed(1)} vs ${(loose.right - loose.left).toFixed(1)}`);
 }
 

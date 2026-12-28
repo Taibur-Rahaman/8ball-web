@@ -1981,6 +1981,44 @@ const CSS = `
  #app .px.px.p3d-hud .p3d-hud__prize{top:46px!important;right:2px!important;width:48px!important;height:44px!important}
  #app .px.px.p3d-hud::before,#app .px.px.p3d-hud::after{top:46px!important;width:52px!important}
 }
+
+/* ---- Step458B BALL TRAY (Sir: pocketed/remaining clearly
+   visible in the space between the profile cards; the 3D
+   ledge peeked half-balls over the top rail). One clean DOM
+   tray: 15 slots, pocketed balls glossy in pot order, empty
+   sockets for the rest; remaining also stays in the cards.
+   Portrait: the old WAITING strip slot between EXIT and the
+   rotate/chat buttons. Landscape: centre between the cards.
+   A relevant strip message (BALL IN HAND / BREAK / OPEN
+   TABLE / genuine network wait) takes the slot instead. */
+#app .px.px.p3d-hud .p3d-tray{position:absolute;z-index:4;display:flex;align-items:center;justify-content:center;gap:3px;padding:4px 8px;box-sizing:border-box;border-radius:14px;background:linear-gradient(180deg,#161f16,#0d120d);border:1px solid rgba(237,239,232,.14);box-shadow:0 8px 18px rgba(0,0,0,.45);pointer-events:none}
+#app .px.px.p3d-hud .p3d-tray .p3d-chip{flex:1 1 0;min-width:0;max-width:19px;width:auto;height:auto;aspect-ratio:1;font-size:9px}
+#app .px.px.p3d-hud .p3d-tray__empty{flex:1 1 0;min-width:0;max-width:19px;aspect-ratio:1;border-radius:50%;border:1.5px solid rgba(237,239,232,.38);box-sizing:border-box;background:rgba(237,239,232,.08)}
+@media (orientation:portrait){
+ #app .px.px.p3d-hud.p3d-hud--strip-show .p3d-tray{display:none}
+ #app .px.px.p3d-hud .p3d-tray{top:133px;left:88px;right:106px;height:34px}
+}
+@media (orientation:portrait) and (max-height:700px){
+ #app .px.px.p3d-hud .p3d-tray{top:103px;left:80px;right:94px;height:32px}
+}
+@media (orientation:landscape) and (max-height:700px){
+ #app .px.px.p3d-hud.p3d-hud--strip-show .p3d-tray{display:none}
+ #app .px.px.p3d-hud .p3d-tray{top:7px;left:252px;right:306px;height:44px}
+ #app .px.px.p3d-hud .p3d-tray .p3d-chip{max-width:17px}
+ #app .px.px.p3d-hud .p3d-tray__empty{max-width:17px}
+}
+@media (orientation:landscape) and (max-height:700px) and (max-width:800px){
+ #app .px.px.p3d-hud .p3d-tray{left:246px;right:246px}
+}
+@media (orientation:landscape) and (max-height:700px) and (max-width:640px){
+ #app .px.px.p3d-hud .p3d-tray{left:206px;right:206px;padding:4px 5px;gap:2px}
+ #app .px.px.p3d-hud .p3d-tray .p3d-chip{font-size:7px}
+}
+@media (min-width:901px){
+ #app .px.px.p3d-hud .p3d-tray{top:22px;left:50%;right:auto;transform:translateX(-50%);width:min(380px,38vw);height:44px}
+ #app .px.px.p3d-hud .p3d-tray .p3d-chip{max-width:20px;font-size:10px}
+ #app .px.px.p3d-hud .p3d-tray__empty{max-width:20px}
+}
 `;
 
 // How long a shot banner stays up.
@@ -2119,6 +2157,7 @@ export default class GameplayHUD {
         this._buildBanner();
         this._buildGroupCall();
         this._buildStrip();
+        this._buildTray();
         this._buildMatchInfo();
         this._buildSpectator();
         this._buildTurnClock();
@@ -2421,7 +2460,11 @@ export default class GameplayHUD {
      */
     _renderCardChips(model) {
 
-        const potted = new Set(model.pottedBalls || []);
+        // Ghosts land as soon as the ball drops (trayBalls),
+        // not only at rules evaluation (Step458B).
+        const potted = new Set([
+            ...(model.pottedBalls || []),
+            ...(model.trayBalls || [])]);
 
         this.panels.forEach((panel, index) => {
 
@@ -2457,6 +2500,10 @@ export default class GameplayHUD {
             // reads BALL IN HAND with the real shot seconds
             // appended below; the fouling card names the
             // foul instead of a bare WAITING.
+            // Step458B: inactive card says nothing (was
+            // WAITING on every frame); the active card is
+            // the one turn indicator. A foul still names
+            // itself - that is relevant information.
             const who = active && model.ballInHand
                 ? "BALL IN HAND"
                 : active ? (mine ? "YOUR SHOT" : "SHOOTING")
@@ -2464,7 +2511,7 @@ export default class GameplayHUD {
                         model.foulLabel)
                     ? `FOUL · ${String(model.foulLabel)
                         .toUpperCase()}`
-                    : "WAITING";
+                    : "";
 
             // As the design board writes it: the state, then the
             // count picked out in white, then "/7 POTTED" muted.
@@ -2680,6 +2727,57 @@ export default class GameplayHUD {
 
     }
 
+    /** Step458B ball tray: pocketed balls in pot order. */
+    _buildTray() {
+
+        this.trayEl = el("div", "p3d-tray");
+        this.trayEl.setAttribute?.("role", "img");
+        this.trayEl.setAttribute?.("aria-label",
+            "No balls pocketed yet");
+        this._trayKey = null;
+        this.root.appendChild(this.trayEl);
+
+    }
+
+    _renderTray(model) {
+
+        if (!this.trayEl) {
+            return;
+        }
+
+        const potted = (model.trayBalls || model.pottedBalls || [])
+            .filter((n) => Number.isInteger(n) && n >= 1 && n <= 15);
+        const key = potted.join(",");
+
+        if (key === this._trayKey) {
+            return;
+        }
+
+        this._trayKey = key;
+        this.trayEl.replaceChildren();
+
+        for (let slot = 0; slot < 15; slot += 1) {
+            const number = potted[slot];
+            if (number === undefined) {
+                this.trayEl.appendChild(
+                    el("span", "p3d-tray__empty"));
+            } else {
+                this.trayEl.appendChild(el("span",
+                    `p3d-chip p3d-chip--${number}` +
+                    (number > 8 ? " p3d-chip--stripe" : "") +
+                    (this._isJustPotted(number)
+                        ? " p3d-chip--just-potted" : ""),
+                    String(number)));
+            }
+        }
+
+        this.trayEl.setAttribute?.("aria-label", potted.length
+            ? `Pocketed: ${potted.join(", ")}. ` +
+              `${15 - potted.length} remaining`
+            : "No balls pocketed yet");
+
+    }
+
     /**
      * ---- THE MATCH LINE AND PRIZE (ARENA, 2026-12) ----
      *
@@ -2751,7 +2849,7 @@ export default class GameplayHUD {
             typeof info.watchLabel === "string" &&
             info.watchLabel.trim()
             ? info.watchLabel.trim() : null;
-        this.matchTag.textContent = tag ? `${tag} · ` : "";
+        this.matchTag.textContent = tag;
 
         // A new match line is a new match: last match's watcher
         // count must not sit on this table. The server re-feeds
@@ -2866,45 +2964,26 @@ export default class GameplayHUD {
             return;
         }
 
-        const strip = this._stripState || { text: "", hint: "", bad: false };
-        const active = model.currentPlayer;
-        // Never "mine" for a watcher - see _renderCardChips.
-        const mine = this._watching
-            ? false
-            : Number.isInteger(model.localSeat)
-                ? model.localSeat === active
-                : true;
+        // Step458B (Sir extra-text removal): the heading is
+        // the match tag only ("PRACTICE · MEDIUM", venue /
+        // round) - never a turn suffix. Whose shot it is
+        // lives on the active profile card with the seconds;
+        // repeating WAITING / YOUR SHOT / COMPUTER'S SHOT
+        // here, in the strip and on SHOOT was the clutter in
+        // Sir's screenshot. Disclosure stays: the tag and
+        // the COMPUTER card still name the computer.
+        const tag = this._matchInfo && this._matchInfo.tag
+            ? this._matchInfo.tag : "";
+        const strip = this._stripState ||
+            { text: "", hint: "", bad: false };
 
-        let turn = strip.text;
-        let tone = strip.bad ? "bad" : "info";
-
-        if (model.gameOver) {
-            turn = "";
-        } else if (!turn) {
-            turn = this._watching
-                ? "SHOOTING"
-                : mine
-                ? "YOUR SHOT"
-                // Decision #9 (2026-12-13): a bot match must never
-                // disclose COMPUTER; only solo practice the player
-                // chose against the computer may name it.
-                : (this._practice && this._practice.discloseComputer !== false
-                    ? "COMPUTER'S SHOT" : "OPPONENT'S SHOT");
-            tone = mine ? "mine" : "info";
-        } else if (strip.text === "BALL IN HAND" && !strip.bad && mine) {
-            tone = "mine";
-        }
-
-        const key = `${turn}|${tone}|${strip.hint}|${strip.waiting}`;
-
-        this._set("matchLine", key, () => {
+        this._set("matchLine", `${tag}|${strip.waiting}`, () => {
 
             this._paintWaitbar(this.matchWaitbar, strip.waiting);
-
-            this.matchTurn.textContent = turn;
-            this.matchTurn.className = `p3d-hud__match-turn p3d-hud__match-turn--${tone}`;
-            this.matchHint.textContent = strip.hint || "";
-            this.matchHint.style.display = strip.hint ? "" : "none";
+            this.matchTag.textContent = tag;
+            this.matchTurn.textContent = "";
+            this.matchHint.textContent = "";
+            this.matchHint.style.display = "none";
 
         });
 
@@ -3658,6 +3737,7 @@ export default class GameplayHUD {
         this._renderPlayers(model);
         this._renderMobileBallPanel(model);
         this._renderCardChips(model);
+        this._renderTray(model);
         this._renderStrip(model);
         this._renderMatchLine(model);
         this._renderTurnClock(model);
@@ -4007,17 +4087,16 @@ export default class GameplayHUD {
                     : "Click the cue ball to move it, or just break";
             }
 
-        } else if (model.openTable && !model.gameOver) {
-
-            text = "OPEN TABLE";
-
         }
+        // Step458B: no OPEN TABLE strip - both profile cards
+        // already say it, and the strip hid the ball tray in
+        // the centre slot for the whole open-table phase.
 
         // The cue ball was placed after a foul and may still be
         // moved until the shot (2026-12-08): say so where nothing
         // more pressing is being said.
         if (model.breakPlacement && !model.isBreak && hint === "" &&
-            (text === "" || text === "OPEN TABLE")) {
+            text === "") {
             text = text || "CUE BALL";
             hint = model.touch
                 ? "Drag the cue ball to move it again"
@@ -4039,6 +4118,13 @@ export default class GameplayHUD {
                 "p3d-strip--show",
                 text !== ""
             );
+
+            // Step458B: a relevant strip message takes the
+            // tray's slot; the tray returns when it clears.
+            if (this.root && this.root.classList) {
+                this.root.classList.toggle(
+                    "p3d-hud--strip-show", text !== "");
+            }
 
             this.stripEl.classList.toggle("p3d-strip--bad", bad);
 

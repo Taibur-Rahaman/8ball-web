@@ -60,7 +60,7 @@ check("cue above rail, pocket rings phone scale",
  cue.includes("renderOrder = 950")&&
  pocket.includes("MAX_MARKER = 58"));
 check("DPR caps not blurry",
- QUALITY_RUNGS.map(r=>r.pixelRatioCap).join()==="2.5,2,1.75,1.5");
+ QUALITY_RUNGS.map(r=>r.pixelRatioCap).join()==="3,2.5,2.25,2");
 check("practice caption/levels 30/50/70",
  PRACTICE_CAPTION==="Practice vs the computer"&&
  PRACTICE_LEVELS.map(l=>l.label).join()==="Easy,Medium,Hard,Human Model"&&

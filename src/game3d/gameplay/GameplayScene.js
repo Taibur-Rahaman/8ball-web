@@ -5,7 +5,7 @@ import {
     FIXED_TIMESTEP,
     MAX_STEPS_PER_FRAME
 } from "../physics/PhysicsConstants.js";
-import { setBigBallNumbers } from "../balls/BallTextures.js";
+import { setBigBallNumbers, clearBallTextureCache } from "../balls/BallTextures.js";
 import PoolRack, {
     HEAD_SPOT_Z,
     FOOT_SPOT_Z
@@ -169,6 +169,31 @@ export default class GameplayScene {
         this.scene = scene;
 
         this.rack = new PoolRack(physicsWorld, scene);
+
+        // Step458B: ball numbers are canvas textures; if the
+        // Barlow Condensed webfont had not landed when the
+        // rack was drawn, numerals sit in a fallback face
+        // forever (cached). Redraw once the font is ready.
+        if (typeof document !== "undefined" && document.fonts &&
+            typeof document.fonts.load === "function") {
+            const drawnInFont = typeof document.fonts.check ===
+                "function" &&
+                document.fonts.check(
+                    '800 100px "Barlow Condensed"');
+            if (!drawnInFont) {
+                document.fonts.load(
+                    '800 100px "Barlow Condensed"'
+                ).then(() => {
+                    clearBallTextureCache();
+                    for (const ball of this.rack.balls || []) {
+                        if (typeof ball.refreshTexture ===
+                            "function") {
+                            ball.refreshTexture();
+                        }
+                    }
+                }).catch(() => {});
+            }
+        }
 
         this.pockets = new PocketController(
             physicsWorld,
@@ -2396,70 +2421,31 @@ export default class GameplayScene {
      */
     _transitionWait() {
 
-        let key = null;
-        let text = null;
-
-        if (this._isVisualShotActive() || !this.turn.canAim()) {
-            key = "BALLS_MOVING";
-            text = "Balls moving";
-        } else if (!this._humanMayAct() ||
-            (this.isNetworkMatch && !this._localOnTurn())) {
-            key = "OPPONENT_TURN";
-            text = "Opponent's turn";
-        }
-
-        if (!key) {
-            this._transitionWaitKey = null;
-            return null;
-        }
-
-        const now = Date.now();
-
-        if (this._transitionWaitKey !== key) {
-            this._transitionWaitKey = key;
-            this._transitionWaitSince = now;
-        }
-
-        const seconds = Math.floor(
-            (now - this._transitionWaitSince) / 1000);
-
-        return {
-            key: `TRANSITION_${key}`,
-            tone: "busy",
-            text: seconds >= 2
-                ? `${text} — waiting ${seconds}s…`
-                : `${text}…`,
-            persist: true,
-            progress: null
-        };
+        // Step458B (Sir: remove extra text like waiting /
+        // ball moving): the transition no longer names
+        // itself in the strip or heading. The ONE turn
+        // indicator is the active profile card (YOUR SHOT /
+        // SHOOTING + shot seconds) plus the tray; genuine
+        // network waits (WAITING_RESULT, TABLE_WAIT) still
+        // surface through _waitingModel above.
+        this._transitionWaitKey = null;
+        return null;
 
     }
 
     /** Why the shot controls are held, as button copy, or null. */
     _controlsHeldReason(aiming, strictGate) {
 
+        // Step458B: only the actionable hold is named on
+        // SHOOT ("Select pocket first"). OPPONENT'S TURN /
+        // BALLS MOVING / WAITING duplicated the active card
+        // and cluttered the board (Sir screenshot) - the
+        // dimmed SHOOT + active card already say it.
         if (aiming) {
             return strictGate ? strictGate.reason : null;
         }
 
-        if (this.rules && this.rules.gameOver) {
-            return null;
-        }
-
-        if (!this._humanMayAct() ||
-            (this.isNetworkMatch && !this._localOnTurn())) {
-            return "OPPONENT'S TURN";
-        }
-
-        if (this._awaitingBreakClock()) {
-            return "WAITING";
-        }
-
-        if (this._isVisualShotActive() || !this.turn.canAim()) {
-            return "BALLS MOVING";
-        }
-
-        return "WAIT";
+        return null;
 
     }
 
@@ -4211,9 +4197,9 @@ export default class GameplayScene {
                 strictPocketReady: strictGate.ready
             }));
 
-            // Name the hold on the button ("Select pocket
-            // first", "OPPONENT'S TURN", "BALLS MOVING") instead
-            // of a silently dimmed SHOOT.
+            // Name only the actionable hold on the button
+            // ("Select pocket first"); turn/moving holds stay
+            // unlabelled (Step458B, Sir extra-text removal).
             if (typeof this.shootButton.setBlockedReason ===
                 "function") {
                 this.shootButton.setBlockedReason(
@@ -5250,6 +5236,12 @@ export default class GameplayScene {
                     ...this._waitingModel(),
                     localSeat: this.localSeat,
                     timeoutNotice: this._timeoutNotice,
+                    trayBalls: this.pockets &&
+                        this.pockets.pocketed
+                        ? [...this.pockets.pocketed]
+                            .map((b) => b && b.number)
+                            .filter((n) => n >= 1 && n <= 15)
+                        : null,
                     shotNotice: this._shotNoticeModel(),
                     breakPlacement: this._mayGrabForBreak()
                 })

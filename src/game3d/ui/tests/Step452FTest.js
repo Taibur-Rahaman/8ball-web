@@ -33,8 +33,8 @@ check("fallback transform rotate90 swapped vars kept",
 // Quality: starts full DPR, steps down only on proven slow.
 check("quality starts rung0 DPR3, anisotropy ladder",
  new AdaptiveQuality().rung===0&&
- QUALITY_RUNGS[0].pixelRatioCap===2.5&&
- QUALITY_RUNGS.map(r=>r.anisotropy).join()==="8,4,2,1"&&
+ QUALITY_RUNGS[0].pixelRatioCap===3&&
+ QUALITY_RUNGS.map(r=>r.anisotropy).join()==="16,8,8,4"&&
  pool.includes("material.map.anisotropy = rung.anisotropy"));
 check("slow proof faster: down22 severe34 cooldown2000",
  QUALITY_THRESHOLDS.DOWN_AVG_MS===22&&
@@ -44,9 +44,9 @@ check("slow proof faster: down22 severe34 cooldown2000",
  for(let i=0;i<200&&!ch;i++)ch=q.sample(16.7);
  check("60fps never steps down (not blurry by default)",
   q.rung===0&&ch===null);}
-check("ball textures 1024x512 aniso8 (memory/upload)",
- ballTex.includes("const WIDTH = 1024;")&&
- ballTex.includes("texture.anisotropy = 8;"));
+check("ball textures 1280x640 aniso16 (Step458B)",
+ ballTex.includes("const WIDTH = 1280;")&&
+ ballTex.includes("texture.anisotropy = 16;"));
 
 // Chat: practice/bot local keyboard+emoji; online preset only.
 check("practice+bot local chat, online clears local",

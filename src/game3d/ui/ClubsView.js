@@ -564,6 +564,25 @@ const CSS = `
  .px.p3d-clubs .p3d-clubs__member-act{min-height:36px}
  .px.p3d-clubs .p3d-clubs__msg-btn{width:36px;height:36px}
 }
+/* Step458C native depth: club/clash/members cards and
+   member rows lift (inset highlight + drop shadow),
+   member discs ringed, press spring on actions. */
+.px.p3d-clubs .p3d-clubs__home-card,
+.px.p3d-clubs .p3d-clubs__clash,
+.px.p3d-clubs .p3d-clubs__members-card,
+.px.p3d-clubs .p3d-clubs__member-card,
+.px.p3d-clubs .p3d-clubs__item{
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.07),
+  0 10px 24px rgba(0,0,0,.45)}
+.px.p3d-clubs .p3d-clubs__member-row .avw{
+ box-shadow:0 0 0 2px rgba(198,255,90,.45),
+  0 6px 16px rgba(0,0,0,.5)}
+.px.p3d-clubs button{
+ transition:transform .16s cubic-bezier(.3,1.6,.5,1)}
+.px.p3d-clubs button:active{
+ transform:scale(.96);transition-duration:.06s}
+@media (prefers-reduced-motion:reduce){
+ .px.p3d-clubs button{transition:none!important}}
 `;
 
 function ensureStyle(doc) {

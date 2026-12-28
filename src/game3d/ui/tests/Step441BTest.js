@@ -63,7 +63,7 @@ check("8 spectator trap kept (Step440B)",
     spect.includes("p3d-scrim--show"));
 check("9 replay + live board DPR cap 3",
     replay3d.includes("Math.min(dpr, 3)") &&
-    /devicePixelRatio \|\| 1, 3\)/.test(pool) &&
+    pool.includes("QUALITY_RUNGS[this.quality.rung].pixelRatioCap") &&
     ladder.includes("pixelRatioCap: 3"));
 check("10 fullscreen first-tap kept (Step439)",
     full.includes("armFirstTapFullscreen") ||

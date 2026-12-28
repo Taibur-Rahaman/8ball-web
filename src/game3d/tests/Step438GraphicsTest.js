@@ -10,10 +10,10 @@ check("minimum still >1 (never sub-native default)", QUALITY_RUNGS[3].pixelRatio
 check("shadow 2048 high", QUALITY_RUNGS[0].shadowMapSize===2048);
 const pool=read("../core/Pool3D.js");
 check("renderer antialias+high-performance", /antialias: true/.test(pool)&&/powerPreference: "high-performance"/.test(pool));
-check("initial pixelRatio cap 3 not 1.5", /devicePixelRatio \|\| 1, 3\)/.test(pool)&&!/devicePixelRatio, 1\.5\)/.test(pool));
+check("initial pixelRatio from rung0 cap 3 (Step458B)", pool.includes("QUALITY_RUNGS[this.quality.rung].pixelRatioCap")&&QUALITY_RUNGS[0].pixelRatioCap===3);
 const bt=read("../balls/BallTextures.js");
-check("ball texture 1024x512 (Step452F memory, still >6 texel/px)", /WIDTH = 1024/.test(bt)&&/HEIGHT = 512/.test(bt));
-check("ball anisotropy 8 srgb (Step452F rung ladder)", /anisotropy = 8/.test(bt)&&/SRGBColorSpace/.test(bt));
+check("ball texture 1280x640 (Step458B sharper numeral)", /WIDTH = 1280/.test(bt)&&/HEIGHT = 640/.test(bt));
+check("ball anisotropy 16 srgb (Step458B)", /anisotropy = 16/.test(bt)&&/SRGBColorSpace/.test(bt));
 const pb=read("../balls/PoolBall.js");
 check("sphere 64x48 smooth silhouette", /SPHERE_SEGMENTS = 64/.test(pb)&&/SPHERE_RINGS = 48/.test(pb));
 check("glossy clearcoat low roughness", /roughness: 0\.045/.test(pb)&&/clearcoat:/.test(pb));

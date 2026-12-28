@@ -3250,7 +3250,10 @@ async function startEngine(container) {
                 scene: pool.scene,
                 gameplay,
                 materials: pool.table && pool.table.materials,
-                sound: gameSound
+                sound: gameSound,
+                // Step458B: HUD tray is the tray; the 3D
+                // ledge peeked over the rail on phones.
+                visual: false
             });
         } catch (error) {
             console.error("[rack] setup failed:", error && error.message);

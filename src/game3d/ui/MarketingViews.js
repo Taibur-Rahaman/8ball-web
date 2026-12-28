@@ -60,6 +60,22 @@ const num = (value) => {
  * carries the real figure behind it, earned or not.
  */
 export function passportStamps(profile, foundingInterest) {
+    // Step458D: the stamp itself validates the founding
+    // record (same checks as the form / stored record), so
+    // no caller can light it with a garbage country - the
+    // exported honesty boundary holds on its own.
+    const foundingCheck = foundingInterest &&
+        typeof foundingInterest.country === "string"
+        ? validateFoundingInterest({
+            country: foundingInterest.country,
+            displayName: typeof foundingInterest.displayName ===
+                    "string"
+                ? foundingInterest.displayName : "",
+            agree: true
+        })
+        : null;
+    const founding = foundingCheck && foundingCheck.ok
+        ? { country: foundingCheck.country } : null;
     const p = profile || {};
     const matches = num(p.matchesPlayed);
     const wins = num(p.wins);
@@ -94,10 +110,10 @@ export function passportStamps(profile, foundingInterest) {
                 : `Level ${level || "—"} / 5`,
             level >= 5),
         stamp("founding-interest", "Founding interest",
-            foundingInterest && foundingInterest.country
-                ? `Interest saved: ${foundingInterest.country}`
+            founding
+                ? `Interest saved: ${founding.country}`
                 : "Register founding-table interest",
-            !!(foundingInterest && foundingInterest.country))
+            !!founding)
     ]);
 }
 

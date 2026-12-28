@@ -55,12 +55,15 @@ export const CUE_DOT_ANGLE = 0.44;
 // and pure white blows out under the overhead lamp.
 const BASE_WHITE = "#f4f1e4";
 
-// Step452F: was 2048x1024 x16 textures (~128 MB GPU with
-// mips, slow upload on Sir's phone). A ball is ~30px on a
-// phone, ~80px on PC; 1024x512 still gives >6 texels per
-// screen pixel on the visible hemisphere - no visible blur.
-const WIDTH = 1024;
-const HEIGHT = 512;
+// Step458B: 1280x640 (was 1024x512 Step452F, 2048x1024
+// before that at ~128 MB GPU). At the new DPR-3 phone cap a
+// ball is ~100 device px and its number disc ~48px; 1280
+// gives the numeral edge >2.5 texels per screen pixel with
+// aniso 16, at ~69 MB for the set with mips.
+const WIDTH = 1280;
+const HEIGHT = 640;
+export const BALL_TEXTURE_WIDTH = WIDTH;
+export const BALL_TEXTURE_HEIGHT = HEIGHT;
 
 // Stripe band in texture v. v is polar angle / PI, so the band
 // edge sits at y = cos(v * PI) on the ball: v 0.30..0.70 puts
@@ -114,7 +117,7 @@ function drawNumberCircle(ctx, cx, cy, number, radius) {
     ctx.fillStyle = "#101010";
     // Bold condensed numerals, as in the reference: one digit
     // fills the disc height, two digits fill its width.
-    ctx.font = `700 ${Math.round(radius * (twoDigit ? 1.18 : 1.42))}px ` +
+    ctx.font = `800 ${Math.round(radius * (twoDigit ? 1.18 : 1.42))}px ` +
         `"Barlow Condensed", "Arial Narrow", Arial, sans-serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
@@ -235,7 +238,7 @@ export function getBallTexture(number, striped) {
     );
 
     texture.colorSpace = THREE.SRGBColorSpace;
-    texture.anisotropy = 8;
+    texture.anisotropy = 16;
 
     // No wrapping needed - the sphere consumes the full 0..1 UV
     // range exactly once.
@@ -259,6 +262,13 @@ export function getBallHexColor(number, striped) {
         striped ? BASE_WHITE : BALL_COLORS[number]
     ).getHex();
 
+}
+
+/** Step458B: drop cached textures so the next getBallTexture
+ * redraws - used when the Barlow Condensed webfont lands
+ * after the first balls were drawn in a fallback face. */
+export function clearBallTextureCache() {
+    disposeBallTextures();
 }
 
 export function disposeBallTextures() {

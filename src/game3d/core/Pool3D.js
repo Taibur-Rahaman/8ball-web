@@ -175,16 +175,13 @@ export default class Pool3D {
         // shotCriticalProvider is assigned by main3d: while
         // it reports true (stroke / balls rolling) a decided
         // change is held, never applied under the shot.
-        // Step452B: phones start Balanced (DPR cap 2, 1024 shadows)
-        // not High (was DPR3/2048: slow, then ladder crashed to
-        // blurry minimum). Auto steps up on headroom evidence.
-        const phoneLike = typeof window !== "undefined" &&
-            ((window.matchMedia &&
-                window.matchMedia("(pointer: coarse)").matches) ||
-             Math.min(window.innerWidth || 9999,
-                window.innerHeight || 9999) <= 520);
-        this.quality = new AdaptiveQuality(
-            { rung: phoneLike ? 1 : 0 });
+        // Step458B (Sir phone verdict): EVERY device starts
+        // High/sharp (DPR cap 3, aniso 16). Phones used to
+        // start Balanced (cap 2 - his screenshot was exactly
+        // 2x and blurry) and one slow window dropped them
+        // further. Now the ladder steps down only on proven
+        // slow frames (qualityLadder DOWN_WINDOWS).
+        this.quality = new AdaptiveQuality({ rung: 0 });
         this.shotCriticalProvider = null;
         this._appliedQualityRung = this.quality.rung; // Step452B
         this._lastRenderTime = null;

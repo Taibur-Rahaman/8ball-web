@@ -40,7 +40,27 @@ export const PAGE_NAV_ICON_SLOTS = Object.freeze({
 /** The space a page keeps free at its bottom for the menu. */
 export const PAGE_NAV_HEIGHT = 70;
 
+/**
+ * Step458C (Sir: footer icon+text size changed page to
+ * page, Ranks smaller): ONE fixed dock metric set for
+ * every dock copy (this bar, Home .fh-tabs, Practice
+ * navbar) at every page/orientation/size. Before: Home
+ * scaled with --u (W icon 50.7px/label 19px), this bar
+ * shrank in landscape/wide (icon 26 vs portrait 32,
+ * PLAY 30/22 vs 38/20), Practice had no icons at all.
+ * Container shape may adapt (full-width portrait bar,
+ * floating landscape dock); icon/text never do.
+ */
+export const DOCK_METRICS = Object.freeze({
+    iconPx: 32, labelPx: 12,
+    playIconPx: 32, playFontPx: 20
+});
+export const DOCK_CSS_VARS =
+    ":root{--dock-icon:32px;--dock-label:12px;" +
+    "--dock-play-icon:32px;--dock-play-font:20px}";
+
 const CSS = `
+${DOCK_CSS_VARS}
 .p3d-pagenav {
     position: fixed;
     left: 0; right: 0; bottom: 0;
@@ -72,14 +92,17 @@ const CSS = `
     background: none;
     cursor: pointer;
     color: #A9B2A2;
-    font: 700 12px/1 "Barlow Condensed", "Barlow", system-ui, sans-serif;
+    font: 700 var(--dock-label)/1 "Barlow Condensed", "Barlow", system-ui, sans-serif;
     letter-spacing: 0.06em;
     text-transform: uppercase;
     -webkit-tap-highlight-color: transparent;
     transition: transform .16s cubic-bezier(.3,1.6,.5,1);
 }
 .p3d-pagenav__item:active { transform: scale(.96); transition-duration: .06s; }
-.p3d-pagenav__icon { width: 32px; height: 32px; display: block; flex: none; }
+.p3d-pagenav__icon { width: var(--dock-icon); height: var(--dock-icon); display: block; flex: none;
+    transition: transform .16s cubic-bezier(.3,1.6,.5,1); }
+.p3d-pagenav__item:active .p3d-pagenav__icon { transform: scale(.88); }
+.p3d-pagenav__item--current .p3d-pagenav__label { font-weight: 800; }
 .p3d-pagenav__icon svg { width: 100%; height: 100%; display: block; }
 .p3d-pagenav__icon img { width: 100%; height: 100%; display: block; object-fit: contain; filter: drop-shadow(0 3px 6px rgba(0,0,0,0.65)); }
 .p3d-pagenav__item--current .p3d-pagenav__icon img { filter: drop-shadow(0 0 9px rgba(198,255,90,0.75)); }
@@ -98,10 +121,12 @@ const CSS = `
     gap: 1px;
     font-style: italic;
     font-weight: 800;
-    font-size: 20px;
+    font-size: var(--dock-play-font);
     letter-spacing: 0.02em;
 }
-.p3d-pagenav__item--play .p3d-pagenav__icon { width: 38px; height: 38px; margin-top: -14px; }
+.p3d-pagenav__item--play .p3d-pagenav__icon {
+    width: var(--dock-play-icon); height: var(--dock-play-icon);
+    margin-top: -10px; }
 .p3d-pagenav__item--play.p3d-pagenav__item--current { color: #0A1205; }
 .p3d-pagenav__item:focus-visible { outline: 2px solid #C6FF5A; outline-offset: -2px; border-radius: 8px; }
 /* Step 328 Batch B: landscape/wide the bar becomes a
@@ -127,20 +152,20 @@ const CSS = `
         background: linear-gradient(180deg, #161F16 0%, #0D120D 100%);
         box-shadow: 0 14px 34px rgba(0,0,0,0.55);
     }
+    /* Step458C: row layout only - icon/label/PLAY sizes
+       stay the fixed dock tokens (no landscape shrink). */
     .p3d-pagenav__item { min-height: 48px; flex-direction: row; gap: 7px;
         border-radius: 12px; }
-    .p3d-pagenav__icon { width: 26px; height: 26px; }
     .p3d-pagenav__item--play {
         margin-top: 0;
         height: 48px;
         min-height: 48px;
         flex-direction: row;
         gap: 8px;
-        font-size: 22px;
         border-radius: 14px;
     }
     .p3d-pagenav__item--play .p3d-pagenav__icon {
-        width: 30px; height: 30px; margin-top: 0; }
+        margin-top: 0; }
 }
 /* CTA clearance inside an inset page: the page box
    already ends above the bar/dock, so the ms/mp wraps'

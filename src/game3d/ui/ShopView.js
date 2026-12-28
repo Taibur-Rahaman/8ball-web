@@ -347,7 +347,31 @@ const CSS = `
 .px.b328-shop .p3d-shop__skin-preview{gap:6px;border-radius:16px;clip-path:none;background:#141b11;border:1px solid rgba(198,255,90,.45);padding:12px}
 .px.b328-shop .p3d-shop__cloth--big{height:84px}
 .px.b328-shop .p3d-shop__tile--previewing{outline:1.5px solid #C6FF5A;outline-offset:-1.5px}
-
+/* Step458C native depth: cue/badge/avatar/skin cards
+   lift off the ground (inset highlight + drop shadow),
+   selected keeps its lime ring above the shadow,
+   avatar discs carry a frame ring, press spring on
+   every tappable card. */
+.px.b328-shop .pn>.gd2>.cut,
+.px.b328-shop .pn>.cut,
+.px.b328-shop .b353-doom-hero,
+.px.b328-shop .b353-edition,
+.px.b328-shop .lst .li{
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.07),
+  0 10px 24px rgba(0,0,0,.45)}
+.px.b328-shop .pn>.gd2>.cut.on{
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.08),
+  0 0 0 1px rgba(198,255,90,.55),
+  0 10px 24px rgba(0,0,0,.45)}
+.px.b328-shop .pn>.gd2 .avw{
+ box-shadow:0 0 0 2px rgba(198,255,90,.55),
+  0 6px 16px rgba(0,0,0,.5)}
+.px.b328-shop .pn button.cut{
+ transition:transform .16s cubic-bezier(.3,1.6,.5,1)}
+.px.b328-shop .pn button.cut:active{
+ transform:scale(.96);transition-duration:.06s}
+@media (prefers-reduced-motion:reduce){
+ .px.b328-shop .pn button.cut{transition:none!important}}
 `;
 
 function ensureStyle(doc) {

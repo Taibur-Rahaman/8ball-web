@@ -279,22 +279,20 @@ console.log("\n  -- 4. turn transition: banner, progress, honest controls --");
 
     g.inputGate = () => false; // the computer's turn in practice
     const waiting = g._waitingModel().waiting;
-    check("D1 opponent turn names itself in the waiting strip",
-        waiting && /Opponent's turn/.test(waiting.text) &&
-        waiting.progress === null);
+    check("D1 opponent turn adds NO waiting text (Step458B Sir)",
+        waiting === null);
     const model = buildHudModel(new GameRules(), { waiting });
-    check("D2 the HUD model carries the progress state",
-        model.waitingText === waiting.text &&
-        model.waitingProgress === null);
+    check("D2 the HUD model carries no waiting text",
+        model.waitingText === null);
 
     g.step(1 / 60);
     check("D3 controls stay visible through the transition",
         !g.shootButton.root.classList.contains("p3d-hidden") &&
         !g.powerUI.root.classList.contains("p3d-hidden"));
-    check("D4 SHOOT is disabled with the reason on it",
+    check("D4 SHOOT disabled, plain label, no turn text (Step458B)",
         g.shootButton.enabled === false &&
         g.shootButton.root.disabled === true &&
-        g.shootButton.root.textContent === "OPPONENT'S TURN",
+        g.shootButton.root.textContent === "SHOOT",
         g.shootButton.root.textContent);
     check("D5 the power bar is inert while held",
         g.powerUI.enabled === false &&
@@ -303,11 +301,11 @@ console.log("\n  -- 4. turn transition: banner, progress, honest controls --");
     g.inputGate = null;
     g.turn.reset(); // balls moving / not aiming
     const moving = g._waitingModel().waiting;
-    check("D6 balls moving names itself too",
-        moving && /Balls moving/.test(moving.text));
+    check("D6 balls moving adds NO waiting text (Step458B Sir)",
+        moving === null);
     g.step(1 / 60);
-    check("D7 and the button says BALLS MOVING",
-        g.shootButton.root.textContent === "BALLS MOVING",
+    check("D7 and the button stays plain SHOOT",
+        g.shootButton.root.textContent === "SHOOT",
         g.shootButton.root.textContent);
     g.dispose();
 }

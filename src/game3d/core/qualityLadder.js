@@ -12,11 +12,14 @@
 // back UP when it plainly can, with enough hysteresis that
 // the picture never oscillates.
 //
-//   rung 0  High     2.5x DPR cap, 1024 PCFSoft, clearcoat
-//   rung 1  Balanced 2x, 1024 PCF shadows, clearcoat
-//                    (phones start here - Step452B/F)
-//   rung 2  Low      1.75x, 512 PCF shadows, no clearcoat
-//   rung 3  Minimum  1.5x (never blurry), no shadows, no clearcoat,
+//   rung 0  High     3x DPR cap, aniso 16, 1024 PCFSoft, clearcoat
+//                    (EVERY device starts here - Step458B: Sir's
+//                    phone screenshot was exactly 2x, the old
+//                    phone start cap, and read blurry)
+//   rung 1  Balanced 2.5x, aniso 8, 1024 PCF shadows, clearcoat
+//   rung 2  Low      2.25x, aniso 8, 512 PCF shadows, clearcoat
+//   rung 3  Minimum  2x (never blurry), aniso 4, no shadows,
+//                    clearcoat KEPT (gloss is the ball look),
 //                    renders capped at 30 FPS (physics still
 //                    steps every animation frame; only the
 //                    draw is skipped)
@@ -39,13 +42,13 @@
 // straight back down and do not retry that rung for a while.
 // Hence the asymmetry:
 //
-//   down  average frame > 22 ms (< ~45 FPS) over a 1.5 s
-//         window (Step452F: Sir's phone felt slow at the old
-//         24 ms floor). Fast, because slow play is the
-//         complaint. A severe window (> 34 ms, < ~29 FPS)
-//         drops two
-//         rungs at once rather than spending another window
-//         still unplayable.
+//   down  average frame > 22 ms (< ~45 FPS) over TWO
+//         consecutive 1.5 s windows (Step458B: proven slow,
+//         not one window of shader compile / GC / a pot
+//         burst - one bad window used to drop Sir's phone
+//         to a blurry rung for the whole match). A severe
+//         window (> 34 ms, < ~29 FPS) is proof on its own
+//         but drops ONE rung, never two.
 //   hold  17.8-24 ms. The hysteresis band: playable, not
 //         proven headroom, change nothing.
 //   up    average <= 17.8 ms (hitting a 60 Hz refresh) for
@@ -96,8 +99,8 @@ export function normalizeQualityMode(value) {
 export const QUALITY_RUNGS = Object.freeze([
     Object.freeze({
         name: "high",
-        anisotropy: 8,
-        pixelRatioCap: 2.5,
+        anisotropy: 16,
+        pixelRatioCap: 3,
         shadowMapSize: 1024,
         shadowType: "pcfsoft",
         clearcoat: 1,
@@ -105,8 +108,8 @@ export const QUALITY_RUNGS = Object.freeze([
     }),
     Object.freeze({
         name: "balanced",
-        anisotropy: 4,
-        pixelRatioCap: 2,
+        anisotropy: 8,
+        pixelRatioCap: 2.5,
         shadowMapSize: 1024,
         shadowType: "pcf",
         clearcoat: 1,
@@ -114,20 +117,20 @@ export const QUALITY_RUNGS = Object.freeze([
     }),
     Object.freeze({
         name: "low",
-        anisotropy: 2,
-        pixelRatioCap: 1.75,
+        anisotropy: 8,
+        pixelRatioCap: 2.25,
         shadowMapSize: 512,
         shadowType: "pcf",
-        clearcoat: 0,
+        clearcoat: 1,
         renderCapFps: null
     }),
     Object.freeze({
         name: "minimum",
-        anisotropy: 1,
-        pixelRatioCap: 1.5,
+        anisotropy: 4,
+        pixelRatioCap: 2,
         shadowMapSize: 0,
         shadowType: "pcf",
-        clearcoat: 0,
+        clearcoat: 1,
         renderCapFps: 30
     })
 ]);
@@ -137,21 +140,23 @@ export const QUALITY_THRESHOLDS = Object.freeze({
     EVAL_MS: 1500,
     /** Average frame above this steps down. */
     DOWN_AVG_MS: 22,
-    /** Average frame above this drops two rungs. */
+    /** Average frame above this is proven slow in one window. */
     SEVERE_AVG_MS: 34,
+    /** Consecutive slow windows before stepping down. */
+    DOWN_WINDOWS: 2,
     /** Average frame at or below this counts as headroom. */
     UP_AVG_MS: 17.8,
     /** Consecutive headroom windows before stepping up. */
-    UP_WINDOWS: 6,
+    UP_WINDOWS: 4,
     /** Samples discarded after a change (recompile hitch). */
     COOLDOWN_MS: 2000,
     /** No return to a rung that just failed, for this long. */
-    BLOCKED_RETURN_MS: 45000,
+    BLOCKED_RETURN_MS: 30000,
     /** Frames longer than this are a tab switch / stall, not
      * a frame rate, and are ignored. */
     MAX_FRAME_MS: 250,
     /** Grace after the render loop (re)starts. */
-    START_GRACE_MS: 1000
+    START_GRACE_MS: 2500
 });
 
 /** The rung a fixed mode pins, or null for Auto. Low pins the
@@ -214,6 +219,7 @@ export class AdaptiveQuality {
         this._windowMs = 0;
         this._windowFrames = 0;
         this._goodWindows = 0;
+        this._slowWindows = 0;
         this._cooldownUntilMs = 0;
         this._blockedRung = -1;
         this._blockedUntilMs = 0;
@@ -239,6 +245,7 @@ export class AdaptiveQuality {
         this._windowMs = 0;
         this._windowFrames = 0;
         this._goodWindows = 0;
+        this._slowWindows = 0;
         this._cooldownUntilMs = Math.max(
             this._cooldownUntilMs,
             this._clockMs + QUALITY_THRESHOLDS.START_GRACE_MS);
@@ -339,18 +346,28 @@ export class AdaptiveQuality {
 
             this._goodWindows = 0;
 
-            const steps =
-                avg > QUALITY_THRESHOLDS.SEVERE_AVG_MS ? 2 : 1;
+            // Step458B proven-slow: one slow window is a
+            // hitch, two in a row (or one severe) is the
+            // device. Until then hold the sharp rung.
+            this._slowWindows += 1;
+            const proven =
+                avg > QUALITY_THRESHOLDS.SEVERE_AVG_MS ||
+                this._slowWindows >=
+                    QUALITY_THRESHOLDS.DOWN_WINDOWS;
+            if (!proven) {
+                return null;
+            }
+            this._slowWindows = 0;
+
             const target = Math.min(
-                QUALITY_RUNGS.length - 1, this.rung + steps);
+                QUALITY_RUNGS.length - 1, this.rung + 1);
 
             if (target === this.rung) {
                 return null;
             }
 
             // Do not bounce straight back into the rung that
-            // just failed. (On a two-rung drop the rung in
-            // between is untested and stays allowed.)
+            // just failed.
             this._blockedRung = this.rung;
             this._blockedUntilMs = this._clockMs +
                 QUALITY_THRESHOLDS.BLOCKED_RETURN_MS;
@@ -361,6 +378,7 @@ export class AdaptiveQuality {
 
         if (avg <= QUALITY_THRESHOLDS.UP_AVG_MS) {
 
+            this._slowWindows = 0;
             this._goodWindows += 1;
 
             if (this._goodWindows < QUALITY_THRESHOLDS.UP_WINDOWS ||
@@ -384,6 +402,7 @@ export class AdaptiveQuality {
         }
 
         // Hysteresis band: playable, no proven headroom.
+        this._slowWindows = 0;
         this._goodWindows = 0;
         return null;
 
@@ -413,6 +432,7 @@ export class AdaptiveQuality {
         this._windowMs = 0;
         this._windowFrames = 0;
         this._goodWindows = 0;
+        this._slowWindows = 0;
         this._cooldownUntilMs = this._clockMs +
             QUALITY_THRESHOLDS.COOLDOWN_MS;
 

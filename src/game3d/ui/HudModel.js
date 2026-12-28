@@ -198,6 +198,12 @@ export function buildHudModel(rules, extra = {}) {
         // last attempt was not refused.
         shotNotice = null,
 
+        // Step458B tray: balls physically pocketed right now
+        // (PocketController set, pot order). Rules pottedBalls
+        // only lands at shot evaluation, so a tray fed from
+        // rules alone sat empty while balls were already in.
+        trayBalls = null,
+
         // The local player may pick the cue ball up for the break
         // (2026-12-08). Decided by the scene; only a hint is shown.
         breakPlacement = false,
@@ -260,6 +266,10 @@ export function buildHudModel(rules, extra = {}) {
         player1BallNumbers: p1 ? ballsInGroup(p1.group) : [],
         player2BallNumbers: p2 ? ballsInGroup(p2.group) : [],
         pottedBalls: [...rules.pottedBalls],
+        trayBalls: Array.isArray(trayBalls)
+            ? trayBalls.filter((n) =>
+                Number.isInteger(n) && n >= 1 && n <= 15)
+            : [...rules.pottedBalls],
 
         // Per player, so the HUD can never imply the 8 is
         // playable for the wrong side.

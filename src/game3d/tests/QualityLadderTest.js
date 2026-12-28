@@ -68,8 +68,11 @@ check("A1 four rungs, high to minimum",
     QUALITY_RUNGS.length === 4 &&
     QUALITY_RUNGS[0].name === "high" &&
     QUALITY_RUNGS[3].name === "minimum");
-check("A2 rung 0 premium caps, phone-sane (Step453B: was stale Step438 3/2048)",
-    QUALITY_RUNGS[0].pixelRatioCap === 2.5 &&
+check("A2 rung 0 sharp caps (Step458B: DPR3/aniso16, Sir blurry phone)",
+    QUALITY_RUNGS[0].pixelRatioCap === 3 &&
+    QUALITY_RUNGS[0].anisotropy === 16 &&
+    QUALITY_RUNGS[3].pixelRatioCap === 2 &&
+    QUALITY_RUNGS.every((r) => r.clearcoat === 1) &&
     QUALITY_RUNGS[0].shadowMapSize === 1024 &&
     QUALITY_RUNGS[0].shadowType === "pcfsoft" &&
     QUALITY_RUNGS[0].clearcoat === 1 &&
@@ -131,13 +134,15 @@ section("C. step-down");
     const q = new AdaptiveQuality();
     check("C1 a brief slow patch (< one window) changes nothing",
         feed(q, 33, 1).length === 0 && q.rung === 0);
-    const changes = feed(q, 33, 1);
+    check("C1b one slow window alone is not proven slow (Step458B)",
+        feed(q, 33, 1).length === 0 && q.rung === 0);
+    const changes = feed(q, 33, 2.5);
     check("C2 sustained ~30 FPS steps down one rung",
         changes.length === 1 && changes[0].rung === 1 &&
         changes[0].reason === "step-down");
     check("C3 cooldown: the recompile hitch cannot re-trigger",
         feed(q, 33, 2.5).length === 0 && q.rung === 1);
-    const next = feed(q, 33, 4);
+    const next = feed(q, 33, 5.5);
     check("C4 still slow after cooldown: next rung down",
         next.length >= 1 && q.rung === 2);
     feed(q, 33, 30);
@@ -148,8 +153,8 @@ section("C. step-down");
 {
     const q = new AdaptiveQuality();
     const changes = feed(q, 50, 2);
-    check("C6 severe frames (<25 FPS) drop two rungs at once",
-        changes.length === 1 && changes[0].rung === 2);
+    check("C6 severe frames (<25 FPS) drop ONE rung at once (Step458B)",
+        changes.length === 1 && changes[0].rung === 1);
 }
 
 {
@@ -171,11 +176,11 @@ section("D. step-up + hysteresis");
     feed(q, 20, 20);
     check("D1 hysteresis band (~50 FPS) holds the rung",
         q.rung === 2);
-    const early = feed(q, 16.7, 6);
+    const early = feed(q, 16.7, 4.5);
     check("D2 headroom must be sustained: no early step-up",
         early.length === 0 && q.rung === 2);
-    const up = feed(q, 16.7, 6);
-    check("D3 ~9 s of headroom steps up one rung",
+    const up = feed(q, 16.7, 3);
+    check("D3 ~6 s of headroom steps up one rung (Step458B)",
         up.length === 1 && up[0].rung === 1);
 }
 
@@ -183,12 +188,12 @@ section("D. step-up + hysteresis");
     // Down from 1 to 2, then fast frames: the rung that just
     // failed is not retried until the block expires.
     const q = new AdaptiveQuality({ rung: 1 });
-    feed(q, 33, 2);
+    feed(q, 33, 4);
     check("D4 setup: stepped down to rung 2", q.rung === 2);
-    feed(q, 16.7, 30);
-    check("D5 no bounce back into the failed rung (45 s block)",
+    feed(q, 16.7, 20);
+    check("D5 no bounce back into the failed rung (30 s block)",
         q.rung === 2);
-    feed(q, 16.7, 25);
+    feed(q, 16.7, 12);
     check("D6 after the block, headroom retries the rung",
         q.rung === 1);
 }

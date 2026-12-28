@@ -43,11 +43,23 @@ export function isReservedAiHostUsername(username) {
     if (typeof username !== "string") {
         return false;
     }
-    const norm = username.toLowerCase().replace(/_/g, "");
-    return norm.includes("8ballhost") ||
+    // Step458D: leet spellings read as the host in chat too
+    // ("8Ball_H0st", "AIH057", "8B4llHo5t" all passed the
+    // plain normalisation). Fold the common digit swaps
+    // (0=o, 4=a, 5=s, 7=t; 1 reads as both l and i, so
+    // both folds are checked) before the same test.
+    // Normal names stay untouched: "HostKarim",
+    // "GhostBall", "BallHost99", "Aisha_7".
+    const base = username.toLowerCase().replace(/_/g, "");
+    const fold = (one) => base
+        .replace(/0/g, "o").replace(/4/g, "a")
+        .replace(/5/g, "s").replace(/7/g, "t")
+        .replace(/1/g, one);
+    return [base, fold("l"), fold("i")].some((norm) =>
+        norm.includes("8ballhost") ||
         norm === "aihost" ||
         norm.startsWith("aihost") ||
-        norm.endsWith("aihost");
+        norm.endsWith("aihost"));
 }
 
 export function isAiHostMessage(message) {

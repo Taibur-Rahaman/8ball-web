@@ -46,7 +46,7 @@ check("7 replay canvas DPR cap 3, not 1.5",
     replay3d.includes("Math.min(dpr, 3)") &&
     !replay3d.includes("Math.min(dpr, 1.5)"));
 check("8 live board DPR cap 3 kept (Step438)",
-    /devicePixelRatio \|\| 1, 3\)/.test(pool) &&
+    pool.includes("QUALITY_RUNGS[this.quality.rung].pixelRatioCap") &&
     ladder.includes("pixelRatioCap: 3"));
 check("9 win SKIP reserve keeps payout amount clear",
     result.includes(

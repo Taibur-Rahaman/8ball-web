@@ -99,7 +99,7 @@ export const LANDSCAPE_PHONE_HEIGHT = 520;
 // columns, compressed), cards row above, no bottom panel eating
 // board height - table maximum, gutters only what aspect leaves.
 export const LANDSCAPE_COLUMN = 52;
-export const LANDSCAPE_TOP = 52;
+export const LANDSCAPE_TOP = 58;
 export const LANDSCAPE_BOTTOM = 3;
 
 /** Step427A: how much of each device inset may move the table. */
@@ -116,6 +116,23 @@ const HUD_TOP = 6;
 const HUD_RIGHT = 6;
 
 const PROBE_ID = "p3d-safe-probe";
+
+/**
+ * Step458A: four distinct board designs, by device class and
+ * orientation. Phone = short edge <=520 (the landscape-phone
+ * breakpoint); everything else is PC/tablet. Effective app dims
+ * (swapped when the whole screen is rotated) decide, so a
+ * rotated phone keeps the phone-landscape design.
+ */
+export const BOARD_LAYOUT_CLASSES = Object.freeze([
+    "p3d-board--phone-portrait", "p3d-board--phone-landscape",
+    "p3d-board--pc-portrait", "p3d-board--pc-landscape"
+]);
+export function boardLayoutClass(width, height) {
+    const phone = Math.min(width, height) <= LANDSCAPE_PHONE_HEIGHT;
+    const portrait = height > width;
+    return `p3d-board--${phone ? "phone" : "pc"}-${portrait ? "portrait" : "landscape"}`;
+}
 
 /**
  * @param {number} width - the canvas, CSS px
@@ -188,6 +205,19 @@ export function hudSafeArea(width, height, device = {},
         };
     }
 
+    // Step458A PC portrait (tall window/tablet): centred board
+    // column with real side columns for EXIT/chat (left) and
+    // prize/spin/power/fine/SHOOT (right), header above, called
+    // bar below - the earlier desktop feel, not the phone rail
+    // stretched across a wide screen.
+    if (height > width && Math.min(width, height) > LANDSCAPE_PHONE_HEIGHT) {
+        return {
+            top: 148 + extraTop, right: 104 + extraRight,
+            bottom: 80 + extraBottom, left: 104 + extraLeft,
+            alignX: 0.5, alignY: 0.5
+        };
+    }
+
     if (height > width) {
         const short = height <= 700;
         return {
@@ -227,7 +257,7 @@ export function hudSafeArea(width, height, device = {},
         const left = Math.round(slack * 0.541) + sideExtra("left");
         return {
             top: LANDSCAPE_TOP,
-            right: Math.max(52, slack - Math.round(slack * 0.541)) +
+            right: Math.max(52, Math.round(slack - Math.round(slack * 0.541))) +
                 sideExtra("right"),
             bottom: LANDSCAPE_BOTTOM + Math.min(inset("bottom"),
                 DEVICE_INSET_BUDGET.landscapeBottom),
@@ -237,9 +267,11 @@ export function hudSafeArea(width, height, device = {},
         };
     }
 
+    // Step458A PC landscape: header row above, control columns
+    // both sides, strip/called row below the board.
     return height >= 600
-        ? { top: 72, right: 116, bottom: 72, left: 116 }
-        : { top: 64, right: 106, bottom: 64, left: 106 };
+        ? { top: 92, right: 112, bottom: 76, left: 112 }
+        : { top: 84, right: 104, bottom: 68, left: 104 };
 
 }
 

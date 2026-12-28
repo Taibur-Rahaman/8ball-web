@@ -202,7 +202,14 @@ export const AI_HOST_INTENTS = Object.freeze([
 //   * money-safety is the one exception: a free-money /
 //     send-money pitch earns the warning even unaddressed.
 const ADDRESSED = /@\s*host\b|\bai host\b|\b8ball host\b|^\s*host\b(?!\s+(the|a|an|your|my|this|that)\b)|\b(hi|hello|hey|thanks|thank you)\s+host\b|\bhost\s*[.!]?\s*$/i;
-const HELP_QUESTION = /\bhow (do|to|can)\b|\bwhere (is|are|do i|can i)\b|\bwhat (is|are)\b|\bcan i (deposit|withdraw|practice|play|chat|report|block|challenge)\b|\bcan i (join|add)\b[^?]*\?|\bhelp\b[^.!]*\b(how|where|what|can)\b/i;
+const HELP_QUESTION = /\bhow (do|to|can)\b|\bwhere (is|are|do i|can i)\b|\bwhat (is|are)\b|\bcan i (deposit|withdraw|practice|play|chat|report|block|challenge)\b|\bcan i (join|add)\b[^?]*\?|\bhelp\b[^.!]*\b(how|where|what|can)\b|\b(who|what) are you\b|\bare you (a )?(real|human|bot|ai|player)\b/i;
+// Step458D: the address itself must not pick the intent.
+// "8ball host" alone matched the rules intent (\b8 ?ball\b)
+// and earned a rules lecture instead of the help menu, and
+// "@host 8 ball" style addresses skewed the same way.
+// Strip address tokens before matching intents; the
+// addressed/help-question gates still read the raw text.
+const ADDRESS_TOKENS = /@\s*host\b|\bai host\b|\b8ball host\b/gi;
 
 /** Which intent a message asks about, or null. Pure.
  *  A reply needs the host addressed OR a recognisable help
@@ -220,11 +227,12 @@ export function matchAiHostIntent(text) {
         const safety = AI_HOST_INTENTS[0];
         return safety.pattern.test(text) ? safety : null;
     }
+    const body = text.replace(ADDRESS_TOKENS, " ");
     for (const intent of AI_HOST_INTENTS) {
         if (intent.addressedOnly && !addressed) {
             continue;
         }
-        if (intent.pattern.test(text)) {
+        if (intent.pattern.test(body)) {
             return intent;
         }
     }

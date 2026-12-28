@@ -2510,6 +2510,139 @@ html,body{background:radial-gradient(90% 34% at 50% -4%,rgba(255,214,140,.11),rg
  #app .p3d-fineaim.p3d-fineaim::before{top:calc(100% + 3px)!important;bottom:auto!important;font-size:8.5px!important}
 }
 
+
+/* ============================================================
+   Step458A cycle26 batch A: FOUR board designs (Sir verdict:
+   phone portrait perfect, landscape ok, power works - those
+   slots are preserved; only the overlaps in his screenshots
+   move). One class per device class + orientation, set from
+   effective app dims (presentationOrientation), so rotated
+   phone-landscape uses the phone-landscape design instead of
+   portrait media rules. --bw/--bh are the app dims in both
+   native (dvw/dvh) and rotated (--p3d-app-w/h) cases.
+   Fixes: tray balls peeking cut behind the top rail (smaller
+   top bar + clear gap above the board), OPPONENT'S TURN pill
+   expanding over the board (blocked SHOOT wraps inside its
+   rail slot), waiting strip covering the board in rotated
+   landscape (strip lives in the header row), left-column
+   features colliding (one spaced column), EXIT never over
+   the board, PC portrait/landscape restored to the earlier
+   desktop feel (centred board, side columns, header above,
+   strip/called below) instead of stretched phone slots.
+   ============================================================ */
+#app{--bw:var(--p3d-app-w,100dvw);--bh:var(--p3d-app-h,100dvh)}
+#app .px.px.p3d-shoot--blocked{white-space:normal!important;overflow:hidden!important;line-height:1.05!important;text-align:center!important}
+#app .px.px.p3d-hud .p3d-strip{box-sizing:border-box!important;overflow:hidden!important}
+#app .px.px.p3d-call__called{box-sizing:border-box!important;overflow:hidden!important}
+#app.p3d-board--phone-landscape:has(.p3d-strip--show) .px.px.p3d-hud .p3d-hud__match-line{visibility:hidden!important}
+
+/* ---- 1. PHONE PORTRAIT: board/power/spin/fine/shoot slots
+   untouched (Sir: perfect). Top bar smaller: heading 16,
+   cards 84, EXIT row 38 ends 148; board top stays 181, so a
+   33px clear band shows the ball-return tray whole instead
+   of balls peeking cut behind the rail. ---- */
+#app.p3d-board--phone-portrait .px.px.p3d-hud .p3d-hud__match-line{top:1px!important;height:16px!important;font-size:14px!important}
+#app.p3d-board--phone-portrait .px.px.p3d-hud .p3d-hud__players{top:20px!important}
+#app.p3d-board--phone-portrait .px.px.p3d-hud .p3d-player{height:84px!important;padding:7px 9px!important;grid-template-rows:17px 13px 13px 20px!important;row-gap:2px!important}
+#app.p3d-board--phone-portrait .px.px.p3d-hud .p3d-player__avatar{width:36px!important;height:36px!important}
+#app.p3d-board--phone-portrait .px.px.p3d-hud .p3d-chip{width:17px!important;height:17px!important;flex-basis:17px!important}
+#app.p3d-board--phone-portrait .px.px.p3d-hud button.p3d-btn.p3d-hud__exit{top:110px!important;height:38px!important;min-height:38px!important}
+#app.p3d-board--phone-portrait .px.px.p3d-hud .p3d-hud__rotate{top:110px!important;height:38px!important}
+#app.p3d-board--phone-portrait .px.px.p3d-hud .p3d-hud__phrases{top:110px!important;height:38px!important}
+#app.p3d-board--phone-portrait .px.px.p3d-hud .p3d-strip{top:110px!important;height:38px!important}
+#app.p3d-board--phone-portrait .p3d-emote__bubble{top:110px!important;height:38px!important}
+#app.p3d-board--phone-portrait .px.px.p3d-hud .p3d-sound{top:0!important;height:18px!important;width:26px!important}
+#app.p3d-board--phone-portrait .px.px.p3d-shoot--blocked{width:46px!important;min-width:46px!important;max-width:46px!important;padding:0 2px!important;font-size:9px!important}
+@media (orientation:portrait) and (max-height:700px){
+ #app.p3d-board--phone-portrait .px.px.p3d-hud .p3d-hud__players{top:18px!important}
+ #app.p3d-board--phone-portrait .px.px.p3d-hud .p3d-player{height:64px!important}
+ #app.p3d-board--phone-portrait .px.px.p3d-hud button.p3d-btn.p3d-hud__exit{top:88px!important;height:34px!important;min-height:34px!important}
+ #app.p3d-board--phone-portrait .px.px.p3d-hud .p3d-hud__rotate{top:88px!important;height:34px!important}
+ #app.p3d-board--phone-portrait .px.px.p3d-hud .p3d-hud__phrases{top:88px!important;height:34px!important}
+ #app.p3d-board--phone-portrait .px.px.p3d-hud .p3d-strip{top:88px!important;height:34px!important}
+}
+
+/* ---- 2. PHONE LANDSCAPE (native + rotated): smaller top
+   bar (cards/strip 38 at y4), board top 58 with tray gap,
+   left column EXIT/rotate/spin/fine/phrases spaced in the
+   aspect-slack column, right prize/called/power/SHOOT.
+   Waiting strip in the header row, never over the board. ---- */
+#app.p3d-board--phone-landscape .px.px.p3d-hud .p3d-hud__players{top:4px!important;left:10px!important;right:10px!important}
+#app.p3d-board--phone-landscape .px.px.p3d-hud .p3d-player{height:38px!important;padding:3px 10px!important}
+#app.p3d-board--phone-landscape .px.px.p3d-hud .p3d-player__avatar{width:26px!important;height:26px!important}
+#app.p3d-board--phone-landscape .px.px.p3d-hud .p3d-hud__match-line{top:4px!important;left:262px!important;right:288px!important;height:38px!important;font-size:14px!important}
+#app.p3d-board--phone-landscape .px.px.p3d-hud .p3d-strip{top:4px!important;left:262px!important;right:288px!important;padding:2px 8px!important;height:38px!important;transform:none!important;width:auto!important}
+#app.p3d-board--phone-landscape .px.px.p3d-hud .p3d-sound{top:9px!important;right:254px!important;left:auto!important;width:28px!important;height:28px!important}
+#app.p3d-board--phone-landscape .px.px.p3d-hud button.p3d-btn.p3d-hud__exit{top:50px!important;left:calc((var(--bw) - min(var(--bw) - 180px,(var(--bh) - 61px)*1.8))*0.2705 - 34px)!important;width:68px!important;min-width:68px!important;height:36px!important;min-height:36px!important}
+#app.p3d-board--phone-landscape .px.px.p3d-hud .p3d-hud__rotate{top:92px!important;left:calc((var(--bw) - min(var(--bw) - 180px,(var(--bh) - 61px)*1.8))*0.2705 - 22px)!important;width:44px!important;height:36px!important}
+#app.p3d-board--phone-landscape .px.px.p3d-english{top:134px!important;left:calc((var(--bw) - min(var(--bw) - 180px,(var(--bh) - 61px)*1.8))*0.2705 - 23px)!important;right:auto!important;width:46px!important;height:46px!important}
+#app.p3d-board--phone-landscape .px.px.p3d-english .p3d-english__presets{top:134px!important;left:calc((var(--bw) - min(var(--bw) - 180px,(var(--bh) - 61px)*1.8))*0.2705 + 31px)!important;right:auto!important;bottom:auto!important}
+#app.p3d-board--phone-landscape .p3d-fineaim.p3d-fineaim{display:flex!important;flex-direction:column!important;top:auto!important;bottom:54px!important;left:calc((var(--bw) - min(var(--bw) - 180px,(var(--bh) - 61px)*1.8))*0.2705 - 22px)!important;right:auto!important;width:44px!important;height:96px!important}
+#app.p3d-board--phone-landscape .p3d-fineaim.p3d-fineaim::before{top:-16px!important;bottom:auto!important}
+#app.p3d-board--phone-landscape .px.px.p3d-hud .p3d-strip__hint{font-size:9.5px!important;line-height:1.1!important}
+#app.p3d-board--phone-landscape .px.px.p3d-hud .p3d-hud__phrases{top:auto!important;bottom:6px!important;left:calc((var(--bw) - min(var(--bw) - 180px,(var(--bh) - 61px)*1.8))*0.2705 - 22px)!important;width:44px!important;height:38px!important}
+#app.p3d-board--phone-landscape .p3d-emote.p3d-emote{top:auto!important;bottom:6px!important;left:calc((var(--bw) - min(var(--bw) - 180px,(var(--bh) - 61px)*1.8))*0.2705 - 22px)!important;right:auto!important;width:44px!important;height:38px!important}
+#app.p3d-board--phone-landscape .px.px.p3d-hud .p3d-hud__prize{top:50px!important;right:calc((var(--bw) - min(var(--bw) - 180px,(var(--bh) - 61px)*1.8))*0.2295 - 32px)!important;width:64px!important;height:48px!important}
+#app.p3d-board--phone-landscape .px.px.p3d-call__called{top:104px!important;bottom:auto!important;left:auto!important;right:calc((var(--bw) - min(var(--bw) - 180px,(var(--bh) - 61px)*1.8))*0.2295 - 51px)!important;width:102px!important;height:44px!important}
+#app.p3d-board--phone-landscape .px.px.p3d-power__label{top:154px!important;right:calc((var(--bw) - min(var(--bw) - 180px,(var(--bh) - 61px)*1.8))*0.2295 - 24px)!important;left:auto!important;width:48px!important}
+#app.p3d-board--phone-landscape .px.px.p3d-power{top:172px!important;right:calc((var(--bw) - min(var(--bw) - 180px,(var(--bh) - 61px)*1.8))*0.2295 - 14px)!important;left:auto!important;width:28px!important;height:calc(var(--bh) - 232px)!important;min-height:64px!important}
+#app.p3d-board--phone-landscape .px.px.p3d-shoot{top:auto!important;bottom:6px!important;right:calc((var(--bw) - min(var(--bw) - 180px,(var(--bh) - 61px)*1.8))*0.2295 - 32px)!important;left:auto!important;width:64px!important;min-width:64px!important;height:42px!important;min-height:42px!important;transform:none!important}
+#app.p3d-board--phone-landscape .px.px.p3d-shoot--blocked{width:64px!important;min-width:64px!important;max-width:64px!important;padding:0 3px!important;font-size:10px!important}
+#app.p3d-board--phone-landscape .px.px.p3d-hud::before,#app.p3d-board--phone-landscape .px.px.p3d-hud::after{top:46px!important}
+#app.p3d-board--phone-landscape .px.px.p3d-hud::before{width:calc((var(--bw) - min(var(--bw) - 180px,(var(--bh) - 61px)*1.8))*0.541)!important}
+#app.p3d-board--phone-landscape .px.px.p3d-hud::after{width:calc((var(--bw) - min(var(--bw) - 180px,(var(--bh) - 61px)*1.8))*0.459)!important}
+
+/* ---- 3. PC PORTRAIT: centred board column, header above,
+   EXIT/chat left column, prize/spin/power/fine/SHOOT right
+   column, called bar below the board. ---- */
+#app.p3d-board--pc-portrait .px.px.p3d-hud .p3d-hud__match,#app.p3d-board--pc-landscape .px.px.p3d-hud .p3d-hud__match{display:block!important;position:absolute!important;inset:0!important;pointer-events:none!important}
+#app.p3d-board--pc-portrait .px.px.p3d-hud .p3d-hud__match-line{position:absolute!important;display:flex!important;align-items:center!important;justify-content:center!important;top:8px!important;left:120px!important;right:120px!important;height:20px!important;font:italic 800 16px/1 "Barlow Condensed",sans-serif!important;color:#EEF1E8!important;text-transform:uppercase!important}
+#app.p3d-board--pc-portrait .px.px.p3d-hud .p3d-hud__players{display:flex!important;top:34px!important;left:max(16px,calc((var(--bw) - 760px)/2))!important;right:auto!important;width:min(760px,calc(var(--bw) - 32px))!important;gap:12px!important}
+#app.p3d-board--pc-portrait .px.px.p3d-hud .p3d-player{flex:none!important;width:calc((min(var(--bw),760px) - 92px)/2)!important;max-width:none!important;height:76px!important;padding:8px 12px!important}
+#app.p3d-board--pc-portrait .px.px.p3d-hud button.p3d-btn.p3d-hud__exit{top:120px!important;left:20px!important;width:84px!important;min-width:84px!important;height:44px!important;min-height:44px!important}
+#app.p3d-board--pc-portrait .px.px.p3d-hud .p3d-hud__rotate{top:172px!important;left:20px!important;width:48px!important;height:44px!important}
+#app.p3d-board--pc-portrait .px.px.p3d-hud .p3d-hud__phrases{top:224px!important;left:20px!important;right:auto!important;width:48px!important;height:44px!important}
+#app.p3d-board--pc-portrait .p3d-emote.p3d-emote{top:224px!important;left:20px!important;right:auto!important;width:48px!important;height:44px!important}
+#app.p3d-board--pc-portrait .px.px.p3d-hud .p3d-strip{top:120px!important;left:120px!important;right:120px!important;height:40px!important;transform:none!important;width:calc(var(--bw) - 240px)!important;max-width:none!important}
+#app.p3d-board--pc-portrait .px.px.p3d-hud .p3d-hud__prize{top:120px!important;right:20px!important;width:64px!important;height:52px!important}
+#app.p3d-board--pc-portrait .px.px.p3d-hud .p3d-sound{top:180px!important;right:28px!important;left:auto!important;width:40px!important;height:40px!important}
+#app.p3d-board--pc-portrait .px.px.p3d-english{top:292px!important;right:24px!important;left:auto!important;width:56px!important;height:56px!important}
+#app.p3d-board--pc-portrait .px.px.p3d-english .p3d-english__presets{top:292px!important;right:88px!important;left:auto!important;bottom:auto!important}
+#app.p3d-board--pc-portrait .px.px.p3d-power__label{top:364px!important;right:20px!important;left:auto!important;width:64px!important}
+#app.p3d-board--pc-portrait .px.px.p3d-power{top:384px!important;right:38px!important;left:auto!important;width:28px!important;height:min(260px,calc(var(--bh) - 720px))!important;min-height:110px!important}
+#app.p3d-board--pc-portrait .p3d-fineaim.p3d-fineaim{display:flex!important;flex-direction:column!important;top:auto!important;bottom:168px!important;right:28px!important;left:auto!important;width:48px!important;height:118px!important}
+#app.p3d-board--pc-portrait .px.px.p3d-shoot{top:auto!important;bottom:96px!important;right:20px!important;left:auto!important;width:64px!important;min-width:64px!important;height:52px!important;min-height:52px!important;transform:none!important}
+#app.p3d-board--pc-portrait .px.px.p3d-shoot--blocked{width:64px!important;min-width:64px!important;max-width:64px!important;padding:0 3px!important;font-size:10px!important}
+#app.p3d-board--pc-portrait .px.px.p3d-call__called{top:auto!important;bottom:16px!important;left:120px!important;right:120px!important;width:auto!important;height:52px!important}
+#app.p3d-board--pc-portrait .px.px.p3d-hud::before,#app.p3d-board--pc-portrait .px.px.p3d-hud::after{content:none!important}
+#app.p3d-board--pc-portrait .px.px.p3d-hud .p3d-practice-tag,#app.p3d-board--pc-landscape .px.px.p3d-hud .p3d-practice-tag{display:none!important}
+#app.p3d-board--pc-portrait .px.px.p3d-hud--practice .p3d-hud__prize,#app.p3d-board--pc-landscape .px.px.p3d-hud--practice .p3d-hud__prize{display:none!important}
+#app.p3d-board--pc-portrait .px.px.p3d-hud .p3d-mobile-balls,#app.p3d-board--pc-landscape .px.px.p3d-hud .p3d-mobile-balls{display:none!important}
+
+/* ---- 4. PC LANDSCAPE: earlier desktop feel - cards top,
+   EXIT/chat/fine left column, prize/spin/power/SHOOT right
+   column, strip + called in the row below the board. ---- */
+#app.p3d-board--pc-landscape .px.px.p3d-hud .p3d-hud__match-line{position:absolute!important;display:flex!important;align-items:center!important;justify-content:center!important;top:34px!important;left:380px!important;right:380px!important;height:24px!important;font:italic 800 17px/1 "Barlow Condensed",sans-serif!important;color:#EEF1E8!important;text-transform:uppercase!important}
+#app.p3d-board--pc-landscape .px.px.p3d-hud .p3d-hud__players{top:10px!important;left:16px!important;right:16px!important;gap:16px!important}
+#app.p3d-board--pc-landscape .px.px.p3d-hud .p3d-player{flex:0 1 340px!important;max-width:340px!important;height:72px!important;padding:8px 14px!important}
+#app.p3d-board--pc-landscape .px.px.p3d-hud button.p3d-btn.p3d-hud__exit{top:100px!important;left:20px!important;width:84px!important;min-width:84px!important;height:44px!important;min-height:44px!important}
+#app.p3d-board--pc-landscape .px.px.p3d-hud .p3d-hud__rotate{top:152px!important;left:20px!important;width:48px!important;height:44px!important}
+#app.p3d-board--pc-landscape .px.px.p3d-hud .p3d-hud__phrases{top:204px!important;left:20px!important;right:auto!important;width:48px!important;height:44px!important}
+#app.p3d-board--pc-landscape .p3d-emote.p3d-emote{top:204px!important;left:20px!important;right:auto!important;width:48px!important;height:44px!important}
+#app.p3d-board--pc-landscape .p3d-fineaim.p3d-fineaim{display:flex!important;flex-direction:column!important;top:auto!important;bottom:96px!important;left:28px!important;right:auto!important;width:48px!important;height:118px!important}
+#app.p3d-board--pc-landscape .px.px.p3d-hud .p3d-hud__prize{top:100px!important;right:20px!important;width:64px!important;height:52px!important}
+#app.p3d-board--pc-landscape .px.px.p3d-hud .p3d-sound{top:160px!important;right:28px!important;left:auto!important;width:40px!important;height:40px!important}
+#app.p3d-board--pc-landscape .px.px.p3d-english{top:252px!important;right:24px!important;left:auto!important;width:56px!important;height:56px!important}
+#app.p3d-board--pc-landscape .px.px.p3d-english .p3d-english__presets{top:252px!important;right:88px!important;left:auto!important;bottom:auto!important}
+#app.p3d-board--pc-landscape .px.px.p3d-power__label{top:324px!important;right:20px!important;left:auto!important;width:64px!important}
+#app.p3d-board--pc-landscape .px.px.p3d-power{top:344px!important;right:38px!important;left:auto!important;width:28px!important;height:min(180px,calc(var(--bh) - 540px))!important;min-height:80px!important}
+#app.p3d-board--pc-landscape .px.px.p3d-shoot{top:auto!important;bottom:96px!important;right:20px!important;left:auto!important;width:72px!important;min-width:72px!important;height:52px!important;min-height:52px!important;transform:none!important}
+#app.p3d-board--pc-landscape .px.px.p3d-shoot--blocked{width:72px!important;min-width:72px!important;max-width:72px!important;padding:0 3px!important;font-size:10px!important}
+#app.p3d-board--pc-landscape .px.px.p3d-hud .p3d-strip{top:auto!important;bottom:16px!important;left:320px!important;right:180px!important;height:44px!important;transform:none!important;width:calc(var(--bw) - 500px)!important;max-width:none!important}
+#app.p3d-board--pc-landscape .px.px.p3d-call__called{display:none!important;top:auto!important;bottom:16px!important;left:20px!important;right:auto!important;width:280px!important;height:48px!important}
+#app.p3d-board--pc-landscape .px.px.p3d-call__called--show{display:flex!important}
+#app.p3d-board--pc-landscape .px.px.p3d-hud::before,#app.p3d-board--pc-landscape .px.px.p3d-hud::after{content:none!important}
+
 ${TYPOGRAPHY_CSS}
 `;
 

@@ -228,8 +228,8 @@ section("F. safe area letterbox rules");
 
     const letterbox = hudSafeArea(390, 844, {}, "landscape");
     // Step446 (Sir 27 Dec): letterbox heading54 / panel60 / sides6.
-    check("F2 letterbox reserves Step455A landscape top52 bottom3",
-        letterbox.top === 52 && letterbox.bottom === 3,
+    check("F2 letterbox reserves Step458A landscape top58 bottom3",
+        letterbox.top === 58 && letterbox.bottom === 3,
         JSON.stringify(letterbox));
     check("F3 letterbox sides exactly 52 slim columns (Step450B)",
         letterbox.left === 52 && letterbox.right === 52);
@@ -301,7 +301,7 @@ section("H. page classes and the opportunistic lock");
         classes.has("p3d-present-portrait") &&
         classes.has("p3d-present-native") &&
         !classes.has("p3d-present-letterbox") &&
-        classes.size === 2);
+        classes.size === 3); // + Step458A board class
 }
 
 {

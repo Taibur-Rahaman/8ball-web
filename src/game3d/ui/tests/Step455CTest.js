@@ -55,8 +55,8 @@ check("bot fire floor 2232ms after popup start (455C)",
  CALL_PREVIEW_MS===2200 && BOT_FIRE_MARGIN_MS===32 &&
  aimHoldMs(520,320,true)+512>=2232 &&
  aimHoldRemainingMs(1000,1000+512,320)>=2232-512);
-check("DPR adaptive caps 2.5/2/1.75/1.5, phone Balanced",
- QUALITY_RUNGS.map(r=>r.pixelRatioCap).join(",")==="2.5,2,1.75,1.5");
+check("DPR adaptive caps 3/2.5/2.25/2, phone sharp (Step458B)",
+ QUALITY_RUNGS.map(r=>r.pixelRatioCap).join(",")==="3,2.5,2.25,2");
 check("chat SEND inside panel, input flexes from zero (455C)",
  emote.includes(".p3d-emote--local .p3d-emote__typerow{width:100%") &&
  emote.includes(".p3d-emote__input{flex:1 1 0;width:0") &&

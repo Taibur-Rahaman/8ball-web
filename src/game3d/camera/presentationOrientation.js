@@ -56,6 +56,7 @@ import {
     presentationLayout
 } from "../../../shared/preferences/preferences.js";
 import { requestAppFullscreen } from "../ui/fullscreenApp.js";
+import { boardLayoutClass, BOARD_LAYOUT_CLASSES } from "./hudSafeArea.js";
 
 const STYLE_ID = "pool3d-presentation-style";
 
@@ -156,7 +157,7 @@ const CSS = `
 #app.p3d-app-rotated-to-landscape .p3d-emote__typerow{position:sticky;bottom:0;background:#141b11;padding-top:6px}
 #app.p3d-app-rotated-to-landscape.p3d-app-tiny .p3d-fineaim.p3d-fineaim{bottom:40px!important;height:92px!important}
 #app.p3d-app-rotated-to-landscape .px.px.p3d-hud .p3d-strip{display:none!important}
-#app.p3d-app-rotated-to-landscape .px.px.p3d-hud .p3d-strip--show{display:flex!important;top:48px!important;bottom:auto!important;left:50%!important;right:auto!important;transform:translateX(-50%)!important;width:min(420px,60%)!important;height:32px!important}
+#app.p3d-app-rotated-to-landscape .px.px.p3d-hud .p3d-strip--show{display:flex!important;top:4px!important;bottom:auto!important;left:262px!important;right:274px!important;transform:none!important;width:auto!important;height:38px!important}
 /* rotated TO PORTRAIT (physical landscape, app portrait) */
 #app.p3d-app-rotated-to-portrait .px.px.p3d-hud .p3d-hud__match-line{display:flex!important;top:2px!important;left:6px!important;right:6px!important;height:20px!important;font-size:15px!important}
 #app.p3d-app-rotated-to-portrait .px.px.p3d-hud .p3d-hud__players{top:26px!important;left:4px!important;right:4px!important;gap:6px!important}
@@ -302,6 +303,14 @@ export function applyPresentationClasses(app, orientation,
         app.classList.add(`p3d-present-${layout.orientation}`);
         app.classList.add(`p3d-present-${layout.mode}`);
         applyWholeAppRotation(app, layout, width, height);
+        // Step458A: one of four board designs, from the EFFECTIVE
+        // app dims (swapped when rotated), so native and rotated
+        // phone-landscape share one design and PC never inherits
+        // phone slots.
+        const effW = app.clientWidth || width;
+        const effH = app.clientHeight || height;
+        for (const name of BOARD_LAYOUT_CLASSES) app.classList.remove(name);
+        if (effW > 0 && effH > 0) app.classList.add(boardLayoutClass(effW, effH));
     }
 
     return layout;

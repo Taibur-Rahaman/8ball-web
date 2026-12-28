@@ -23,7 +23,9 @@
 import { formatUsdt } from "../../shared/money.js";
 import { PRACTICE_CAPTION, PRACTICE_LEVELS }
     from "../practice/practiceLevels.js";
-import { PAGE_NAV_ITEMS } from "./PageNav.js";
+import { PAGE_NAV_ITEMS, PAGE_NAV_ICON_SLOTS,
+    DOCK_CSS_VARS } from "./PageNav.js";
+import { slotUrl, guardBrandImage } from "./branding.js";
 import { BasePage } from "./missingPages223Shared.js";
 
 /* ------------------------------------------------------------
@@ -283,12 +285,16 @@ export class DailySpinView extends BasePage {
 
 const PRACTICE_NAV_STYLE_ID = "pool3d-practice-nav-style";
 const PRACTICE_NAV_CSS = `
+${DOCK_CSS_VARS}
 .mp-page.mp-screen-practice .mp-wrap{
  padding-bottom:calc(104px + env(safe-area-inset-bottom,0px))}
 .mp-screen-practice .mp-practice-vs{text-transform:none}
 .mp-screen-practice .mp-level-name{text-transform:none}
-.mp-screen-practice .mp-practice-start{
- bottom:calc(86px + env(safe-area-inset-bottom,0px))}
+/* Step458C: sticky START clears the raised PLAY
+   (70 bar + 20 raise + gap); shared sheet sticky
+   bottom:14px slid it under the dock. */
+.mp-page.mp-screen-practice .mp-practice-start{
+ bottom:calc(98px + env(safe-area-inset-bottom,0px))}
 .mp-practice-nav{position:fixed;left:0;right:0;bottom:0;z-index:45;
  display:grid;grid-template-columns:repeat(5,minmax(0,1fr));
  align-items:end;gap:2px;box-sizing:border-box;
@@ -301,10 +307,25 @@ const PRACTICE_NAV_CSS = `
 .mp-practice-nav__item{min-height:56px;min-width:0;display:flex;
  flex-direction:column;align-items:center;justify-content:center;
  gap:4px;padding:0;border:0;background:none;cursor:pointer;
- color:#A9B2A2;font:700 12px/1 "Barlow Condensed","Barlow",sans-serif;
+ color:#A9B2A2;font:700 var(--dock-label)/1 "Barlow Condensed","Barlow",sans-serif;
  letter-spacing:.06em;text-transform:uppercase;
- -webkit-tap-highlight-color:transparent}
-.mp-practice-nav__item:active{transform:scale(.96)}
+ -webkit-tap-highlight-color:transparent;
+ transition:transform .16s cubic-bezier(.3,1.6,.5,1)}
+/* Step458C: same fixed dock icons as every page
+   (was text-only, so Practice read smaller). */
+.mp-practice-nav__icon{width:var(--dock-icon);
+ height:var(--dock-icon);display:block;flex:none;
+ transition:transform .16s cubic-bezier(.3,1.6,.5,1)}
+.mp-practice-nav__icon img,.mp-practice-nav__icon svg{
+ width:100%;height:100%;display:block;object-fit:contain;
+ filter:drop-shadow(0 3px 6px rgba(0,0,0,.65))}
+.mp-practice-nav__item--play .mp-practice-nav__icon{
+ width:var(--dock-play-icon);height:var(--dock-play-icon);
+ margin-top:-10px}
+.mp-practice-nav__item:active{transform:scale(.96);
+ transition-duration:.06s}
+.mp-practice-nav__item:active .mp-practice-nav__icon{
+ transform:scale(.88)}
 .mp-practice-nav__item:focus-visible{outline:2px solid #C6FF5A;
  outline-offset:-2px;border-radius:8px}
 .mp-practice-nav__item--play{align-self:end;margin-top:-20px;
@@ -312,7 +333,7 @@ const PRACTICE_NAV_CSS = `
  background:linear-gradient(180deg,#E6FFA0 0%,#C6FF5A 40%,#9BE22D 100%);
  color:#0A1205;box-shadow:0 0 22px rgba(198,255,90,.5),
  inset 0 1px 0 rgba(255,255,255,.6),0 4px 0 #5E8A1C;
- font:italic 800 20px/1 "Barlow Condensed","Barlow",sans-serif;
+ font:italic 800 var(--dock-play-font)/1 "Barlow Condensed","Barlow",sans-serif;
  letter-spacing:.02em}
 @media (orientation:landscape),(min-width:1000px){
  .mp-page.mp-screen-practice .mp-wrap{
@@ -325,9 +346,13 @@ const PRACTICE_NAV_CSS = `
   background:linear-gradient(180deg,#161F16 0%,#0D120D 100%);
   box-shadow:0 14px 34px rgba(0,0,0,.55)}
  .mp-practice-nav__item{min-height:48px;flex-direction:row;
-  border-radius:12px}
+  gap:7px;border-radius:12px}
+ .mp-page.mp-screen-practice .mp-practice-start{
+  bottom:calc(72px + env(safe-area-inset-bottom,0px))}
  .mp-practice-nav__item--play{margin-top:0;height:48px;
-  min-height:48px;font-size:22px;border-radius:14px}}
+  min-height:48px;gap:8px;border-radius:14px}
+ .mp-practice-nav__item--play .mp-practice-nav__icon{
+  margin-top:0}}
 @media (orientation:portrait) and (max-height:800px){
  /* Small portrait (360x740): compact so Start clears the
     navbar at first paint, not only after scrolling. */
@@ -344,6 +369,26 @@ const PRACTICE_NAV_CSS = `
  .mp-screen-practice .mp-practice-start{min-height:48px}}
 @media (prefers-reduced-motion:reduce){
  .mp-practice-nav *{transition:none!important;animation:none!important}}
+/* Step458C portrait first paint: START whole above the
+   dock (was clipped behind raised PLAY; sticky cannot
+   lift it, its parent column runs past the fold).
+   Compact hero/levels/fixed pitch, disclosure kept. */
+@media (orientation:portrait){
+ .mp-page.mp-screen-practice .mp-wrap{gap:8px;padding-top:8px}
+ .mp-page.mp-screen-practice .mp-practice-hero{
+  padding:10px 12px}
+ .mp-page.mp-screen-practice .mp-practice-vs{font-size:29px}
+ .mp-page.mp-screen-practice .mp-robot{
+  width:min(96px,26vw)}
+ .mp-page.mp-screen-practice .mp-practice-levels{
+  padding:10px 12px;gap:6px}
+ .mp-page.mp-screen-practice .mp-level{
+  min-height:44px;padding:5px 10px}
+ .mp-page.mp-screen-practice .mp-practice-note{display:none}
+ .mp-page.mp-screen-practice .mp-practice-fixed{
+  padding:8px 12px;gap:6px}
+ .mp-page.mp-screen-practice .mp-practice-start{
+  min-height:52px}}
 `;
 
 function ensurePracticeNavStyle(doc) {
@@ -579,9 +624,36 @@ export class PracticeView extends BasePage {
         for (const item of items) {
             const button = this._el("button",
                 "mp-practice-nav__item" +
-                (item.play ? " mp-practice-nav__item--play" : ""),
-                item.label);
+                (item.play ? " mp-practice-nav__item--play" : ""));
             button.type = "button";
+            // Step458C: same design-art dock icons +
+            // fixed tokens as PageNav/Home.
+            const icon = this._el("span",
+                "mp-practice-nav__icon");
+            icon.setAttribute?.("aria-hidden", "true");
+            const slot = PAGE_NAV_ICON_SLOTS[item.id];
+            const src = slot ? slotUrl(slot) : null;
+            if (src && this.doc) {
+                const img = this.doc.createElement("img");
+                img.src = src;
+                img.alt = "";
+                img.setAttribute?.("loading", "lazy");
+                img.setAttribute?.("decoding", "async");
+                img.setAttribute?.("data-brand-slot", slot);
+                guardBrandImage(img, slot, this.doc);
+                icon.appendChild(img);
+                button.appendChild(icon);
+            } else if (item.play) {
+                icon.innerHTML =
+                    '<svg viewBox="0 0 24 24" fill="none" ' +
+                    'stroke="currentColor" stroke-width="1.8" ' +
+                    'stroke-linejoin="round"><circle cx="12" ' +
+                    'cy="12" r="9"/><path d="M10 8.6v6.8l5.4-3.4z" ' +
+                    'fill="currentColor"/></svg>';
+                button.appendChild(icon);
+            }
+            button.appendChild(this._el("span",
+                "mp-practice-nav__label", item.label));
             button.setAttribute?.("data-nav", item.id);
             button.setAttribute?.("data-focus-key",
                 `practice-nav-${item.id}`);
