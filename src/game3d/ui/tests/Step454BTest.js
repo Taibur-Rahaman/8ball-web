@@ -63,7 +63,7 @@ check("DPR caps not blurry",
  QUALITY_RUNGS.map(r=>r.pixelRatioCap).join()==="2.5,2,1.75,1.5");
 check("practice caption/levels 30/50/70",
  PRACTICE_CAPTION==="Practice vs the computer"&&
- PRACTICE_LEVELS.map(l=>l.label).join()==="Easy,Medium,Hard"&&
+ PRACTICE_LEVELS.map(l=>l.label).join()==="Easy,Medium,Hard,Human Model"&&
  PRACTICE_WIN_TARGET.MODEL_EASY===0.30&&
  PRACTICE_WIN_TARGET.MODEL_MEDIUM===0.50&&
  PRACTICE_WIN_TARGET.MODEL_HARD===0.70);

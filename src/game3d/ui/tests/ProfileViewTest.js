@@ -124,7 +124,7 @@ section("B. a loaded profile renders the server's figures");
     check("B13 the player's own UID renders, labelled",
         Boolean(view.uidEl) &&
         // Step214: UID once (was duplicated), Copy label beside.
-        text.split("UID: A3F90C1B").length === 2 &&
+        text.split("UID A3F90C1B").length === 2 && // Step456D: one UID form, no colon
         text.includes("Copy"));
 }
 
@@ -457,7 +457,7 @@ section("G. resilience to missing fields");
     check("G7 a missing id renders no UID line",
         noId.state === "ready" &&
         noId.uidEl === null &&
-        !allText(noId.element).includes("UID:"));
+        !allText(noId.element).includes("UID "));
 }
 
 section("H. LOG OUT lives on the profile page");

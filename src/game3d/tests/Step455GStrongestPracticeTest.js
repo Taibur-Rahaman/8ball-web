@@ -1,4 +1,4 @@
-// Step455G: strongest Practice computer ("Impossible").
+// Step455G: strongest Practice computer ("Human Model").
 // Sir 28 Dec 2026: visible in Practice, honestly labelled
 // "Practice vs the computer", human-like timing/cue
 // movement, run-out planning from the first visit, break
@@ -37,17 +37,19 @@ const seeded = (seed) => {
 };
 
 // ---- visible, honest labelling ----
-check("G1 picker Easy/Medium/Hard/Impossible, caption exact",
+check("G1 picker Easy/Medium/Hard/Human Model, caption exact",
     PRACTICE_LEVELS.map((l) => l.label).join(",") ===
-        "Easy,Medium,Hard,Impossible" &&
+        "Easy,Medium,Hard,Human Model" &&
     PRACTICE_CAPTION === "Practice vs the computer" &&
-    practiceTag("PRO") === "PRACTICE · Impossible");
+    practiceTag("PRO") === "PRACTICE · Human Model");
 check("G2 opponent is COMPUTER, never human, free practice",
     computerName("PRO") === "COMPUTER" &&
     practiceLevel("PRO").hidden === false &&
     /computer/i.test(practiceLevel("PRO").description) &&
     /Free practice only/.test(practiceLevel("PRO").description) &&
-    !PRACTICE_LEVELS.some((l) => /human/i.test(l.label)));
+    PRACTICE_LEVELS.filter((l) => /human/i.test(l.label))
+        .every((l) => l.label === "Human Model") &&
+    /never a human opponent/.test(practiceLevel("PRO").description));
 check("G3 Easy/Medium/Hard targets + tuning unchanged",
     PRACTICE_WIN_TARGET.MODEL_EASY === 0.30 &&
     PRACTICE_WIN_TARGET.MODEL_MEDIUM === 0.50 &&
@@ -124,8 +126,10 @@ const open = {
     };
     const plan = planShot(snookered, { level: "PRO",
         random: seeded(3), strongest: true });
-    check("G9 snookered: searched safety/kick, not a blind hit",
-        plan.kind === "SAFETY" && plan.number === 1 &&
+    check("G9 snookered: searched safety/kick-pot, not blind",
+        (plan.kind === "SAFETY" ||
+            (plan.kind === "POT" && plan.trick === "KICK")) &&
+        plan.number === 1 &&
         plan.calledPocket !== null && plan.human,
         JSON.stringify(plan));
     check("G10 safety search returns legal-shaped plan or null",
@@ -145,8 +149,8 @@ const open = {
         random: seeded(3), strongest: true });
     const plain = planShot(brk, { level: "PRO",
         random: seeded(3) });
-    check("G11 strongest break: full power, slight cut, human timing",
-        plan.kind === "BREAK" && plan.power >= 0.98 &&
+    check("G11 strongest break: searched recipe, cut, human timing",
+        plan.kind === "BREAK" && plan.power >= 0.95 &&
         Math.abs(plan.direction.x) > 0.001 && plan.human &&
         plain.power === 0.95 && plain.direction.x === 0);
     const spot = planPlacement({ ...open, ballInHand: true },

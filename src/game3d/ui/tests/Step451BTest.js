@@ -25,13 +25,13 @@ check("spin re-shown on re-arm after practice stop/start (451B)",
  scene.includes("Step451B: re-arm means VISIBLE again")&&
  /_rearmEnglishUI\(\) \{[\s\S]{0,900}englishUI\.setVisible\(true\)/.test(scene)&&
  practice.includes("g.hideShotControls()"));
-check("practice caption/levels 30/50/70 Pro hidden code kept",
+check("practice caption/levels 30/50/70 Human Model code kept",
  PRACTICE_CAPTION==="Practice vs the computer"&&
- PRACTICE_LEVELS.map(l=>l.label).join()==="Easy,Medium,Hard"&&
+ PRACTICE_LEVELS.map(l=>l.label).join()==="Easy,Medium,Hard,Human Model"&&
  PRACTICE_WIN_TARGET.MODEL_EASY===0.30&&
  PRACTICE_WIN_TARGET.MODEL_MEDIUM===0.50&&
  PRACTICE_WIN_TARGET.MODEL_HARD===0.70&&
- ALL_PRACTICE_LEVELS.find(l=>l.label==="Pro")?.hidden===true&&
+ ALL_PRACTICE_LEVELS.find(l=>l.label==="Human Model")?.hidden===false&&
  read("../../practice/PracticeAI.js").includes("planShotPro"));
 check("bot never fires before called-pocket popup (2232ms floor)",
  CALL_PREVIEW_MS===2200&&BOT_FIRE_MARGIN_MS===32&&

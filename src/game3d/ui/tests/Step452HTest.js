@@ -176,8 +176,8 @@ const ROW = {
     });
     await view.refresh();
     const text = allText(view.element);
-    check("E1 profile shows UID: A3F90C1B once",
-        text.split("UID: A3F90C1B").length === 2, text.slice(0, 200));
+    check("E1 profile shows UID A3F90C1B once",
+        text.split("UID A3F90C1B").length === 2, text.slice(0, 200));
     view.uidEl.click();
     await new Promise((r) => setTimeout(r, 10));
     check("E2 tap copies exactly the 8-hex UID + feedback",

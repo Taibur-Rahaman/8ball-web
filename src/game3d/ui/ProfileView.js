@@ -1524,7 +1524,7 @@ export default class ProfileView {
             setVar(this.uidEl, "--g", ".4em");
             this.uidEl.style.alignSelf = "flex-start";
             const uidText = el("span",
-                "p3d-profile__uid-text", `UID: ${uid}`);
+                "p3d-profile__uid-text", `UID ${uid}`);
             // Step214: setting uidEl.textContent AND appending
             // uidText rendered the UID twice. Label for
             // readers is the aria-label; visible text once.

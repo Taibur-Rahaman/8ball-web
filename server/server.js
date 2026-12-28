@@ -71,7 +71,8 @@ import {
     sendVoidDetails
 } from "./net/voidDetail.js";
 import ChatService, { PostgresChatStore } from "./services/ChatService.js";
-import { bind as bindChatNotifier, setViewerBlockCheck as setChatBlockCheck, setBlockersOfCheck as setChatBlockersOfCheck } from "./net/chatNotifier.js";
+import AiHostService from "./services/AiHostService.js";
+import { bind as bindChatNotifier, setViewerBlockCheck as setChatBlockCheck, setBlockersOfCheck as setChatBlockersOfCheck, announceChatMessage } from "./net/chatNotifier.js";
 import { registerChatSocket } from "./socket/chatSocket.js";
 import {
     bind as bindClubChatNotifier,
@@ -2627,6 +2628,27 @@ const chatService = new ChatService({
     store: chatStore
 });
 
+// Step456B AI Host: exactly one labelled automated host for
+// Global/World chat (welcome + tips + basic help answers,
+// canned and rate-limited - see AiHostService). One instance
+// serves the REST router and the socket handler below, so
+// its cooldown clocks are room-wide, and the tip timer here
+// only ever posts into a room with recent real player
+// activity. The host is not a player and is never counted
+// in any online count (onlinePlayers is sockets only).
+const aiHostService = new AiHostService({ chatService });
+const aiHostTipTimer = setInterval(async () => {
+    try {
+        const tip = await aiHostService.maybeTip();
+        if (tip) {
+            announceChatMessage(tip, {});
+        }
+    } catch { /* host is best-effort */ }
+}, 15 * 60 * 1000);
+if (typeof aiHostTipTimer.unref === "function") {
+    aiHostTipTimer.unref();
+}
+
 // Notifications (2026-12-13, plan P5). One instance serves
 // the REST router below, the challenge hooks (join / start)
 // and the turn hook in this file, so a notification is
@@ -2665,6 +2687,7 @@ app.use(
 // listening. See server/routes/chat.routes.js.
 app.use("/api/chat", createChatRouter({
     chatService,
+    aiHost: aiHostService,
     getOnlineCount: () => Object.keys(onlinePlayers).length,
     // Step 201: the admin reported-messages review queue
     // merges club chat's ephemeral reports with Global's
@@ -7110,6 +7133,7 @@ io.on("connection", (socket) => {
     // payload. See server/socket/chatSocket.js.
     registerChatSocket(socket, {
         chatService,
+        aiHost: aiHostService,
         getOnlineCount: () =>
             Object.keys(onlinePlayers).length
     });

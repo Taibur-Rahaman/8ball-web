@@ -272,6 +272,68 @@ export function slideIndicator(indicator, box, animate = true) {
 }
 
 /**
+ * Keep a sliding indicator glued to its tab across layout
+ * changes (Step456C). slideIndicator() measures once, at
+ * selection time; rotating the phone, the proto font-fit
+ * rescaling, or a hidden tab copy becoming the visible one
+ * (portrait strip <-> landscape head tabs) then left the
+ * pill at the old x/width - or invisible - until the next
+ * tap, a visible glitch on exactly the rotate Sir checks.
+ * measure() returns the current target box (or null to
+ * hide); it is re-read, instant (no slide), whenever the
+ * indicator's track resizes or the window does. Transform/
+ * opacity only, so the observer cannot loop on its own
+ * writes. Returns a stop function; fake DOMs get a no-op.
+ */
+export function watchIndicator(indicator, measure) {
+    if (!indicator || typeof measure !== "function") {
+        return () => {};
+    }
+    let raf = 0;
+    const place = () => {
+        raf = 0;
+        try {
+            slideIndicator(indicator, measure(), false);
+        } catch { /* decorative; selection state is truth */ }
+    };
+    const schedule = () => {
+        if (raf) return;
+        if (typeof requestAnimationFrame === "function") {
+            raf = requestAnimationFrame(place);
+        } else {
+            place();
+        }
+    };
+    let observer = null;
+    try {
+        const track = indicator.parentElement;
+        if (track && typeof ResizeObserver === "function") {
+            observer = new ResizeObserver(schedule);
+            observer.observe(track);
+        }
+    } catch { observer = null; }
+    const win = typeof window !== "undefined" ? window : null;
+    if (win && typeof win.addEventListener === "function") {
+        win.addEventListener("resize", schedule);
+        win.addEventListener("orientationchange", schedule);
+    }
+    return () => {
+        if (raf && typeof cancelAnimationFrame ===
+                "function") {
+            cancelAnimationFrame(raf);
+        }
+        raf = 0;
+        if (observer) observer.disconnect();
+        if (win && typeof win.removeEventListener ===
+                "function") {
+            win.removeEventListener("resize", schedule);
+            win.removeEventListener(
+                "orientationchange", schedule);
+        }
+    };
+}
+
+/**
  * Exit-then-hide helper for sheets/drawers/popups: animate
  * out, then run hide() (display:none / remove). Pointer
  * events die at once so a closing sheet cannot be tapped,

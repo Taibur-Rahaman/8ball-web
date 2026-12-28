@@ -221,7 +221,7 @@ section("B6 wallet");
     const text = allText(panel.element);
     check("two cards: USDT + Coins, Demo tags",
         text.includes("USDT") && text.includes("Coins") &&
-        text.includes("2.50 USDT") /* Step328 Batch E two-decimal format */ && has(panel.element, "two"));
+        text.includes("2.00") /* Step455E cash-only headline (was total 2.50) */ && has(panel.element, "two"));
     check("demo top-up labelled, deposit/withdraw soon (Wave 27 design)",
         text.includes("Demo top-up") &&
         text.includes("Deposit soon") &&
@@ -360,7 +360,7 @@ section("B8 profile");
     const text = allText(view.element);
     check("two columns, identity card, UID copy, featured badges",
         has(view.element, "two") && text.includes("PlayerOne") &&
-        text.includes("UID: A3F90C1B") && text.includes("Copy") &&
+        text.includes("UID A3F90C1B") && text.includes("Copy") &&
         text.includes("Featured badges"));
     check("stats grid + match history rows",
         has(view.element, "st") && text.includes("Win rate") &&

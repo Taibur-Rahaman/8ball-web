@@ -1,4 +1,5 @@
-// Strongest Practice computer (hidden PRO) measurement.
+// Human Model (strongest Practice computer, internal PRO)
+// measurement, Step456A.
 // Real physics + the game's own rules (ServerPoolSimulation),
 // PRO vs each visible Practice tier (MODEL_EASY/MEDIUM/HARD),
 // alternating who breaks. Practice only: free, disclosed
@@ -58,6 +59,8 @@ function playGame(opponentLevel, proSeat, random) {
     let proPlanMaxMs = 0;
     let safetyShots = 0;
     let bankShots = 0;
+    let kickShots = 0;
+    let comboShots = 0;
     // Visit tracking for the run-out definitions.
     let proVisits = 0;
     let lastSeat = null;
@@ -88,7 +91,8 @@ function playGame(opponentLevel, proSeat, random) {
             if (!spot || !g.placeCueBall(spot).placed) {
                 return { winner: null, shots, refused: true,
                     proShots, proPots, proPlanMs, proPlanMaxMs,
-                    safetyShots, bankShots, firstVisitWon,
+                    safetyShots, bankShots, kickShots, comboShots,
+                    firstVisitWon,
                     breakAndRun, proVisits };
             }
             table = describeTable(g);
@@ -102,6 +106,8 @@ function playGame(opponentLevel, proSeat, random) {
             proShots += 1;
             if (plan.kind === "SAFETY") safetyShots += 1;
             if (plan.trick === "BANK") bankShots += 1;
+            if (plan.trick === "KICK") kickShots += 1;
+            if (plan.trick === "COMBO") comboShots += 1;
         }
         const shot = execute(plan, { level, random });
         const result = quiet(() => sim.executeShot(
@@ -111,7 +117,8 @@ function playGame(opponentLevel, proSeat, random) {
         if (!result.accepted) {
             return { winner: null, shots, refused: true,
                 proShots, proPots, proPlanMs, proPlanMaxMs,
-                safetyShots, bankShots, firstVisitWon,
+                safetyShots, bankShots, kickShots, comboShots,
+                    firstVisitWon,
                 breakAndRun, proVisits };
         }
         if (seat === proSeat && result.result &&
@@ -128,7 +135,7 @@ function playGame(opponentLevel, proSeat, random) {
         breakAndRun = proSeat === 1;
     }
     return { winner, shots, refused: false, proShots, proPots,
-        proPlanMs, proPlanMaxMs, safetyShots, bankShots,
+        proPlanMs, proPlanMaxMs, safetyShots, bankShots, kickShots, comboShots,
         firstVisitWon, breakAndRun, proVisits };
 }
 
@@ -137,7 +144,8 @@ for (const tier of TIERS) {
     const agg = { games, wins: 0, losses: 0, unfinished: 0,
         firstVisitRunOuts: 0, breakGames: 0, breakAndRuns: 0,
         shots: 0, proShots: 0, proPots: 0, safetyShots: 0,
-        bankShots: 0, planMs: 0, planMaxMs: 0, proVisits: 0 };
+        bankShots: 0, kickShots: 0, comboShots: 0,
+        planMs: 0, planMaxMs: 0, proVisits: 0 };
     for (let i = 0; i < games; i += 1) {
         const proSeat = i % 2 === 0 ? 1 : 2; // alternate break
         const r = playGame(tier, proSeat,
@@ -156,6 +164,8 @@ for (const tier of TIERS) {
         agg.proPots += r.proPots;
         agg.safetyShots += r.safetyShots;
         agg.bankShots += r.bankShots;
+        agg.kickShots += r.kickShots || 0;
+        agg.comboShots += r.comboShots || 0;
         agg.planMs += r.proPlanMs;
         agg.planMaxMs = Math.max(agg.planMaxMs, r.proPlanMaxMs);
         agg.proVisits += r.proVisits;
@@ -167,7 +177,7 @@ for (const tier of TIERS) {
     agg.avgPlanMs = agg.proShots ? agg.planMs / agg.proShots : 0;
     report.tiers[tier] = agg;
     console.log(
-        `PRO vs ${tier}: win ${agg.wins}/${games} ` +
+        `Human Model vs ${tier}: win ${agg.wins}/${games} ` +
         `(${(100 * agg.winRate).toFixed(1)}%) loss ${agg.losses} ` +
         `unfinished ${agg.unfinished} | first-visit run-out ` +
         `${agg.firstVisitRunOuts}/${games} ` +
@@ -175,8 +185,9 @@ for (const tier of TIERS) {
         `break-and-run ${agg.breakAndRuns}/${agg.breakGames} ` +
         `(${(100 * agg.breakAndRunRate).toFixed(1)}%) | ` +
         `avg shots ${(agg.shots / games).toFixed(1)} ` +
-        `PRO visits/game ${(agg.proVisits / games).toFixed(2)} ` +
-        `safeties ${agg.safetyShots} banks ${agg.bankShots} | ` +
+        `Human Model visits/game ${(agg.proVisits / games).toFixed(2)} ` +
+        `safeties ${agg.safetyShots} banks ${agg.bankShots} ` +
+        `kicks ${agg.kickShots} combos ${agg.comboShots} | ` +
         `plan avg ${agg.avgPlanMs.toFixed(1)}ms ` +
         `max ${agg.planMaxMs.toFixed(1)}ms`);
 }

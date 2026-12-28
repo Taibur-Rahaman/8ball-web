@@ -23,7 +23,8 @@
 // existing click handler / paint function. Nothing here
 // decides what a tab shows.
 
-import { canAnimate, slideIndicator } from "./motion.js";
+import { canAnimate, slideIndicator, watchIndicator }
+    from "./motion.js";
 
 let tabUidSeq = 0;
 
@@ -143,9 +144,25 @@ export function addTabIndicator(doc, tabsEl, buttonsById) {
     indicator.setAttribute?.("aria-hidden", "true");
     tabsEl.appendChild(indicator);
     let placed = false;
+    let currentId = null;
+    // Step456C: rotate/resize re-glues the pill (see
+    // motion.watchIndicator); hidden copy becoming visible
+    // is a track resize, so it places then too.
+    watchIndicator(indicator, () => {
+        const button = currentId !== null && buttonsById
+            ? buttonsById[currentId] : null;
+        if (!button ||
+                typeof button.offsetLeft !== "number" ||
+                !button.offsetWidth) {
+            return null;
+        }
+        return { x: button.offsetLeft,
+            width: button.offsetWidth };
+    });
     return {
         indicator,
         slide(id) {
+            currentId = id;
             const button = buttonsById && buttonsById[id];
             if (!button ||
                     typeof button.offsetLeft !== "number" ||

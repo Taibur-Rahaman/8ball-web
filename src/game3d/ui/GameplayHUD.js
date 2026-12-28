@@ -4230,12 +4230,13 @@ export default class GameplayHUD {
         // a foul still says so. TRY THE NEXT LEVEL shows
         // only on a win when PracticeMatch wired a next
         // tier - never a dead button.
+        // Step456A: keep the level label verbatim - the
+        // strongest level is exactly "Human Model", and
+        // lower-casing would print "Human model".
         const levelWord = practice
             ? String(practice.label || "")
                 .replace(/^PRACTICE · /, "")
                 .replace(/^MODEL /, "")
-                .toLowerCase()
-                .replace(/^./, (c) => c.toUpperCase())
             : "";
         const youWon = practice &&
             Number.isInteger(model.winner) &&

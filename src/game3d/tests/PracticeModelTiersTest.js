@@ -1,5 +1,5 @@
 // Practice computer levels (2026-12-18; Step446C Sir):
-// Easy/Medium/Hard + Impossible (Step455G), caption
+// Easy/Medium/Hard + Human Model (Step455G), caption
 // "Practice vs the computer", win targets 30/50/70.
 // Pins: labels honest (computer, never human), tuning
 // ordered, planShot per level, no server/money import.
@@ -31,17 +31,18 @@ const seeded = (seed) => {
     };
 };
 
-check("M1 Easy/Medium/Hard/Impossible, in picker order",
+check("M1 Easy/Medium/Hard/Human Model, in picker order",
     MODEL_LEVELS.map((l) => l.label).join(",") ===
     "Easy,Medium,Hard" &&
     PRACTICE_LEVELS.map((l) => l.label).join(",") ===
-    "Easy,Medium,Hard,Impossible");
-check("M2 Impossible visible in Practice, not human",
+    "Easy,Medium,Hard,Human Model");
+check("M2 Human Model visible, disclosed computer not human",
     PRACTICE_LEVELS.some((l) => l.id === "PRO") &&
     practiceLevel("PRO")?.hidden === false &&
-    practiceLevel("PRO")?.label === "Impossible" &&
+    practiceLevel("PRO")?.label === "Human Model" &&
     tuningFor("PRO").aimSigmaDeg === 0 &&
-    !PRACTICE_LEVELS.some((l) => /^human/i.test(l.label)));
+    /never a human opponent/.test(practiceLevel("PRO").description) &&
+    /Practice vs the computer/.test(practiceLevel("PRO").description));
 check("M3 opponent named COMPUTER, level on tag line",
     computerName("MODEL_HARD") === "COMPUTER" &&
     computerName("PRO") === "COMPUTER" &&

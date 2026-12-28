@@ -122,6 +122,34 @@ export function aimHoldRemainingMs(startedAt, nowMs, holdMs) {
         CALL_PREVIEW_MS + BOT_FIRE_MARGIN_MS - elapsed);
 }
 
+/**
+ * Human Model presentation timing (Step456A): how the
+ * strongest computer's plan.human is consumed. It looks at
+ * the table first (pauseMs, cue drifting part-way round),
+ * then sweeps the rest with a micro-correction wobble that
+ * settles to exactly the planned angle, then holds. The
+ * called-pocket preview floor (CALL_PREVIEW_MS from aim
+ * start) still binds: holdMs is stretched so the shot
+ * never fires before it. Timing only - direction/power
+ * are never touched. Routine balls stay brisk; hard /
+ * safety decisions take visibly longer, like a person.
+ */
+export function humanAimTiming(human) {
+    const thinkMs = Number.isFinite(human?.thinkMs)
+        ? human.thinkMs : 1200;
+    const sweepMs = Math.max(420, Math.min(1250,
+        Number.isFinite(human?.sweepMs) ? human.sweepMs : 700));
+    const ownHold = Math.max(240, Math.min(980,
+        Number.isFinite(human?.holdMs) ? human.holdMs : 420));
+    // _check already waited a short first look for PRO.
+    const pauseMs = Math.max(0, Math.min(1600, thinkMs - 650));
+    const holdMs = Math.max(ownHold,
+        CALL_PREVIEW_MS + BOT_FIRE_MARGIN_MS -
+            pauseMs - aimSweepElapsedMs(sweepMs));
+    return { pauseMs, sweepMs, holdMs,
+        totalMs: pauseMs + aimSweepElapsedMs(sweepMs) + holdMs };
+}
+
 function defaultSchedule(fn, ms) {
     return setTimeout(fn, ms);
 }
@@ -293,7 +321,7 @@ export default class PracticeMatch {
             if (typeof hud.setPracticeMode === "function") {
                 // Step355C FinalFreeResult TRY THE NEXT
                 // LEVEL: inside the Practice ladder (Step455G
-                // Hard now leads to Impossible).
+                // Hard now leads to Human Model).
                 const tierIndex = PRACTICE_LEVELS.findIndex(
                     (entry) => entry.id === level);
                 const nextTier = tierIndex >= 0
@@ -561,8 +589,16 @@ export default class PracticeMatch {
 
         const token = this._turnToken;
         const [low, high] = tuningFor(this.level).thinkMs;
+        // Human Model (Step456A): a short first look here;
+        // the difficulty-scaled think/approach runs in _aim
+        // from plan.human, so routine balls are brisk and
+        // hard ones visibly take longer - total turn time
+        // stays in the same human band as before.
+        const firstLook = this.level === "PRO"
+            ? 300 + this.random() * 350
+            : low + (high - low) * this.random();
 
-        this._after(low + (high - low) * this.random(), () => this._place(token));
+        this._after(firstLook, () => this._place(token));
 
     }
 
@@ -675,23 +711,30 @@ export default class PracticeMatch {
         // deliberately. Non-MODEL plans carry no thinkMs and
         // keep the fixed sweep/hold.
         const thinkMs = Number.isFinite(shot.thinkMs) ? shot.thinkMs : null;
-        // Step455G human presentation (Impossible): variable
+        // Step455G/456A human presentation (Human Model): variable
         // sweep/hold and a small aim wobble that settles to
         // exactly the planned angle. Timing/cue movement
         // only; _shoot still sets the exact final angle.
         const human = shot.human &&
             Number.isFinite(shot.human.sweepMs) ? shot.human : null;
-        const sweepMs = human ? human.sweepMs
+        const humanPlan = human ? humanAimTiming(human) : null;
+        const sweepMs = humanPlan ? humanPlan.sweepMs
             : thinkMs === null ? AIM_SWEEP_MS
             : Math.min(800, Math.max(220, thinkMs * 0.4));
-        const holdMs = aimHoldMs(sweepMs, human ? human.holdMs
-            : thinkMs === null ? AIM_HOLD_MS
-            : Math.min(900, Math.max(120, thinkMs * 0.35)), previewShown);
+        const holdMs = humanPlan ? humanPlan.holdMs
+            : aimHoldMs(sweepMs,
+                thinkMs === null ? AIM_HOLD_MS
+                : Math.min(900, Math.max(120, thinkMs * 0.35)),
+                previewShown);
         const wobble = human && Number.isFinite(human.wobbleDeg)
             ? human.wobbleDeg * Math.PI / 180 : 0;
+        const pauseMs = humanPlan ? humanPlan.pauseMs : 0;
 
         const steps = Math.max(1, Math.round(sweepMs / AIM_STEP_MS));
         let step = 0;
+        // Fraction of the turn already covered by the
+        // thinking drift (0 when there is no pause).
+        let covered = 0;
 
         const sweep = () => {
 
@@ -704,12 +747,17 @@ export default class PracticeMatch {
 
             const k = step / steps;
             const eased = 1 - Math.pow(1 - k, 3);
-            // Micro-correction wobble, zero at k=1 so the
-            // cue settles exactly on the planned line.
+            // Two-stage micro-correction (Step456A): a broad
+            // settle plus a finer second correction, both
+            // zero at k=1 so the cue ends exactly on the
+            // planned line - presentation only.
             const settle = wobble *
-                Math.sin(k * Math.PI * 2) * (1 - k) * (1 - k);
+                Math.sin(k * Math.PI * 2) * (1 - k) * (1 - k) +
+                0.35 * wobble * Math.sin(k * Math.PI * 5) *
+                Math.pow(1 - k, 3);
 
-            g.aim.setAngle(from + turn * eased + settle);
+            g.aim.setAngle(from + turn *
+                (covered + (1 - covered) * eased) + settle);
 
             if (step < steps) {
                 this._after(AIM_STEP_MS, sweep);
@@ -722,7 +770,35 @@ export default class PracticeMatch {
 
         };
 
-        sweep();
+        if (pauseMs > 0) {
+            // Thinking/approach: the cue drifts the first
+            // part of the way round slowly, like a person
+            // walking into the shot, then the sweep proper.
+            const approachSteps = Math.max(1,
+                Math.round(pauseMs / AIM_STEP_MS));
+            let approach = 0;
+            const drift = () => {
+                if (!this._still(token)) {
+                    this._release(token);
+                    return;
+                }
+                approach += 1;
+                const k = approach / approachSteps;
+                const eased = k * k * (3 - 2 * k);
+                g.aim.setAngle(from + turn * 0.3 * eased);
+                if (approach < approachSteps) {
+                    this._after(AIM_STEP_MS, drift);
+                } else {
+                    // Sweep continues from the drifted angle,
+                    // no jump: it covers only the rest.
+                    covered = 0.3;
+                    sweep();
+                }
+            };
+            drift();
+        } else {
+            sweep();
+        }
 
     }
 

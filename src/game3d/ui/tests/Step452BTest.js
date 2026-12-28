@@ -37,13 +37,13 @@ check("DPR/perf ladder not blurry, phone starts balanced",
  new AdaptiveQuality({rung:1}).rung===1);
 check("ball return balls out from timber (452B)",
  ret.includes("EDGE: 0.24")&&ret.includes("SHADE_ALPHA: 0.34"));
-check("practice caption/levels 30/50/70 Pro hidden",
+check("practice caption/levels 30/50/70 Human Model",
  PRACTICE_CAPTION==="Practice vs the computer"&&
- PRACTICE_LEVELS.map(l=>l.label).join()==="Easy,Medium,Hard"&&
+ PRACTICE_LEVELS.map(l=>l.label).join()==="Easy,Medium,Hard,Human Model"&&
  PRACTICE_WIN_TARGET.MODEL_EASY===0.30&&
  PRACTICE_WIN_TARGET.MODEL_MEDIUM===0.50&&
  PRACTICE_WIN_TARGET.MODEL_HARD===0.70&&
- ALL_PRACTICE_LEVELS.find(l=>l.label==="Pro")?.hidden===true);
+ ALL_PRACTICE_LEVELS.find(l=>l.label==="Human Model")?.hidden===false);
 check("bot 2232ms floor",CALL_PREVIEW_MS===2200&&BOT_FIRE_MARGIN_MS===32&&
  aimHoldRemainingMs(0,0,320)>=2232);
 check("board reserves slim rail",PORTRAIT_INSETS.right===52&&LANDSCAPE_COLUMN===52&&

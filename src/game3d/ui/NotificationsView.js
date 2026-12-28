@@ -347,6 +347,14 @@ const CSS = `
  .px.p3d-notifications .tb button{height:34px}
  .px.p3d-notifications .p3d-notifications__item > .h.go{width:34px;height:34px}
  .px.p3d-notifications .p3d-notifications__action{height:34px;margin-top:5px}
+ /* Step456D: 34px compact actions/tabs keep their drawn
+    size but get a 44px hit area (invisible ::after), so
+    ACCEPT/DECLINE are not dead-feeling small targets. */
+ .px.p3d-notifications .p3d-notifications__action,
+ .px.p3d-notifications .tb button{position:relative}
+ .px.p3d-notifications .p3d-notifications__action::after,
+ .px.p3d-notifications .tb button::after{content:"";
+  position:absolute;inset:-5px 0}
  .px.p3d-notifications .p3d-notifications__actions{margin-top:5px}
  .px.p3d-notifications .p3d-notifications__body{line-height:1.25!important}
  .px.p3d-notifications .p3d-notifications__item .nm{line-height:1.15}

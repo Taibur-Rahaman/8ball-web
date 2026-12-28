@@ -971,7 +971,10 @@ const SCRATCH_RADIUS = 0.17;
 export function cueAfter(candidate, englishY = 0) {
 
     const v1 = speedAfter(candidate.speed, candidate.d1);
-    const { direction: u, objectDir: d, cut } = candidate;
+    // Kick pots arrive at the ghost off a cushion, not along
+    // the launch direction (Step456A).
+    const u = candidate.arrivalDir || candidate.direction;
+    const { objectDir: d, cut } = candidate;
 
     // Across the line of centres.
     let tx = u.x - d.x * Math.cos(cut);
@@ -1497,7 +1500,7 @@ export function planShotPro(table, {
 
 
 // ============================================================
-// STRONGEST (Step455G, Sir 28 Dec 2026) - "Impossible"
+// STRONGEST (Step455G/456A, Sir 28 Dec 2026) - "Human Model"
 // ============================================================
 //
 // The strongest computer, for DISCLOSED PRACTICE ONLY. It is
@@ -1609,7 +1612,7 @@ function railGap(x, z) {
  */
 function strongestVariants(table, balls, cx, cz, candidate,
     { light = false } = {}) {
-    const ghost = {
+    const ghost = candidate.ghost ? { ...candidate.ghost } : {
         x: cx + candidate.direction.x * candidate.d1,
         z: cz + candidate.direction.z * candidate.d1
     };
@@ -1731,7 +1734,8 @@ function strongestVariants(table, balls, cx, cz, candidate,
  * Returns the probability of clearing `targets` then the 8
  * in this visit along that line (0 when the line dies).
  */
-function chainProbability(table, balls, cuePos, targets, depth = 0) {
+function chainProbability(table, balls, cuePos, targets,
+        depth = 0, budget = { n: 70 }) {
     if (targets.length === 0) return 1;
     if (depth > 9) return 0;
     const rest = { ...table, balls };
@@ -1746,6 +1750,15 @@ function chainProbability(table, balls, cuePos, targets, depth = 0) {
             }).filter((c) => c.chance >= 0.55));
         candidates = candidates.concat(comboCandidates(rest,
             cuePos.x, cuePos.z, { targets, balls }));
+        const kickTargets = targets.filter((n) =>
+            !candidates.some((c) => c.number === n &&
+                c.chance >= 0.35));
+        if (kickTargets.length) {
+            candidates = candidates.concat(kickPotCandidates(rest,
+                cuePos.x, cuePos.z,
+                { targets: kickTargets, balls })
+                .filter((c) => c.chance >= 0.23));
+        }
     }
     if (candidates.length === 0) return 0;
     candidates.sort((a, b) => b.chance - a.chance);
@@ -1757,23 +1770,45 @@ function chainProbability(table, balls, cuePos, targets, depth = 0) {
         if (seen >= 2) continue;
         perBall.set(c.number, seen + 1);
         short.push(c);
-        if (short.length >= 5) break;
+        if (short.length >= 6) break;
     }
-    let best = null;
+    // Step456A branching rollout: the old greedy line took
+    // only the best one-shot score, so a slightly worse pot
+    // that opened the whole table (or cleared the clustered
+    // problem ball first) was invisible. Now the top few
+    // distinct variants are each rolled out and the best
+    // full chain wins, under a node budget so planning
+    // stays phone-fast.
+    const variants = [];
     for (const c of short) {
-        const variants = strongestVariants(table, balls,
-            cuePos.x, cuePos.z, c, { light: true });
-        if (variants.length && (!best ||
-                variants[0].score1 > best.score1)) {
-            best = variants[0];
-        }
+        variants.push(...strongestVariants(table, balls,
+            cuePos.x, cuePos.z, c, { light: true }).slice(0, 2));
     }
-    if (!best) return 0;
-    const ballsAfter = balls.filter((b) => b.number !== best.number);
-    const next = nextTargetsFrom(table, ballsAfter, best.number);
-    if (next.length === 0) return best.potChance;
-    return best.potChance * chainProbability(
-        table, ballsAfter, best.end, next, depth + 1);
+    if (variants.length === 0) return 0;
+    variants.sort((a, b) => b.score1 - a.score1);
+    const seenLine = new Set();
+    const lines = [];
+    for (const v of variants) {
+        const key = `${v.number}:${v.pocket}`;
+        if (seenLine.has(key)) continue;
+        seenLine.add(key);
+        lines.push(v);
+        if (lines.length >= (depth === 0 ? 3 : 2)) break;
+    }
+    let bestChain = 0;
+    for (const variant of lines) {
+        if (budget.n-- <= 0) break;
+        const ballsAfter = balls.filter(
+            (b) => b.number !== variant.number);
+        const next = nextTargetsFrom(table, ballsAfter,
+            variant.number);
+        const chain = next.length === 0 ? variant.potChance
+            : variant.potChance * chainProbability(
+                table, ballsAfter, variant.end, next,
+                depth + 1, budget);
+        if (chain > bestChain) bestChain = chain;
+    }
+    return bestChain;
 }
 
 /** The opponent's best pot chance from a cue position. */
@@ -1883,6 +1918,145 @@ export function comboCandidates(table, cx, cz, { targets, balls }) {
     return out;
 }
 
+
+/**
+ * Kick-pot candidates (Step456A): cue ball off one cushion
+ * into a legal ball that is blocked direct, potting it.
+ * Mirror method on the ghost position; both legs and the
+ * object path checked clear, cut kept makeable, chance
+ * discounted for cushion rebound variance. Only considered
+ * when no direct pot is good (same gate as banks/combos),
+ * so a kick never replaces a makeable direct ball.
+ */
+export function kickPotCandidates(table, cx, cz, { targets, balls }) {
+    // (Callers pass only balls with no makeable direct pot,
+    // which keeps this search phone-fast.)
+    const out = [];
+    const cushions = [
+        { name: "left", axis: "x", at: -(HALF_W - R) },
+        { name: "right", axis: "x", at: HALF_W - R },
+        { name: "bottom", axis: "z", at: -(HALF_L - R) },
+        { name: "top", axis: "z", at: HALF_L - R }
+    ];
+    for (const number of targets) {
+        const object = balls.find((b) => b.number === number);
+        if (!object) continue;
+        const ignore = new Set([number]);
+        for (const pocket of POCKETS) {
+            const line = pocketLine(pocket, object.x, object.z);
+            if (!line) continue;
+            if (!pathClear(object.x, object.z, line.ax, line.az,
+                    balls, ignore, 2 * R + 0.002)) continue;
+            const ghost = {
+                x: object.x - line.dx * 2 * R,
+                z: object.z - line.dz * 2 * R
+            };
+            if (!onTable(ghost.x, ghost.z)) continue;
+            for (const cushion of cushions) {
+                // Rebound solve (Step456A calibration): this
+                // engine's cushions do not mirror a slow ball
+                // (tan(out) ~ k*tan(in), k from reboundFactor,
+                // firm pace needed - see KICK_SPEED below).
+                // First mirror version potted 0/4 with 3 fouls
+                // on real physics; bounce point is solved
+                // with k like strongestKickSafety, and the
+                // launch is firm enough to reach the cushion
+                // at KICK_SPEED.
+                const a = cushion.axis === "x"
+                    ? Math.abs(cushion.at - cx)
+                    : Math.abs(cushion.at - cz);
+                const b = cushion.axis === "x"
+                    ? Math.abs(cushion.at - ghost.x)
+                    : Math.abs(cushion.at - ghost.z);
+                if (a < 0.05 || b < 0.05) continue;
+                const cAlong = cushion.axis === "x" ? cz : cx;
+                const tAlong = cushion.axis === "x"
+                    ? ghost.z : ghost.x;
+                let k = 1.05;
+                let h = 0;
+                for (let pass = 0; pass < 2; pass += 1) {
+                    h = (tAlong + ((k * b) / a) * cAlong) /
+                        (1 + (k * b) / a);
+                    k = reboundFactor(
+                        Math.atan2(Math.abs(h - cAlong), a));
+                }
+                const bx = cushion.axis === "x" ? cushion.at : h;
+                const bz = cushion.axis === "z" ? cushion.at : h;
+                if (Math.abs(bx) > HALF_W - R + 0.01 ||
+                        Math.abs(bz) > HALF_L - R + 0.01) continue;
+                if (POCKETS.some((pk) =>
+                        Math.hypot(pk.mx - bx, pk.mz - bz) < 0.4)) {
+                    continue;
+                }
+                let ux = bx - cx;
+                let uz = bz - cz;
+                const leg1 = Math.hypot(ux, uz);
+                if (leg1 < 0.15) continue;
+                ux /= leg1; uz /= leg1;
+                let ax = ghost.x - bx;
+                let az = ghost.z - bz;
+                const leg2 = Math.hypot(ax, az);
+                if (leg2 < 0.1) continue;
+                ax /= leg2; az /= leg2;
+                const total = leg1 + leg2;
+                const cosCut = ax * line.dx + az * line.dz;
+                if (cosCut <= Math.cos(50 * DEG)) continue;
+                const normalDot = cushion.axis === "x"
+                    ? Math.abs(ux) : Math.abs(uz);
+                if (normalDot < Math.cos(45 * DEG)) continue;
+                if (!pathClear(cx, cz, bx, bz, balls,
+                        new Set(), 2 * R)) continue;
+                if (!pathClear(bx, bz, ghost.x, ghost.z, balls,
+                        ignore, 2 * R)) continue;
+                const cut = Math.acos(Math.min(1, cosCut));
+                const run = line.dist + 0.5 + 0.25 * line.dist;
+                const objectSpeed =
+                    Math.sqrt(2 * ROLL_DECEL * run) / ROLL_SHARE;
+                const contactSpeed = objectSpeed /
+                    (Math.max(0.25, cosCut) * TRANSFER);
+                const potLaunch = Math.sqrt(
+                    (contactSpeed / 0.8) ** 2 +
+                    2 * ROLL_DECEL * total) / ROLL_SHARE;
+                const firmLaunch = Math.sqrt(
+                    KICK_SPEED * KICK_SPEED +
+                    2 * ROLL_DECEL * leg1) / ROLL_SHARE;
+                const launch = Math.max(SHOT.MIN_SPEED,
+                    potLaunch, firmLaunch);
+                // A kick that needs a blast is not a pot
+                // attempt, it is a foul/scratch lottery.
+                if (powerForSpeed(launch) > 0.72) continue;
+                const eps = Math.atan(line.w /
+                    Math.max(line.dist, 0.05));
+                const allowed = (eps * 2 * R * cosCut) /
+                    Math.max(total, 3 * R);
+                // Honest discount: cushion rebound variance
+                // measured on real physics (Step456A kick
+                // calibration in the summary).
+                // Calibrated Step456A: 5/22 potted, 3/22
+                // fouls on real physics at mean analytic
+                // 0.32, so the discount lands near measured.
+                const chance = Math.min(0.34,
+                    erf(allowed / (STRONGEST_SIGMA_DEG * DEG *
+                        Math.SQRT2)) * 0.26);
+                if (chance < 0.2) continue;
+                out.push({
+                    number, pocket: pocket.index,
+                    direction: { x: ux, z: uz },
+                    arrivalDir: { x: ax, z: az },
+                    ghost, power: powerForSpeed(launch),
+                    speed: launch, cut, d1: total,
+                    d2: line.dist,
+                    objectDir: { x: line.dx, z: line.dz },
+                    chance, trick: "KICK",
+                    cushion: cushion.name,
+                    bounce: { x: bx, z: bz }, englishX: 0
+                });
+            }
+        }
+    }
+    return out;
+}
+
 /**
  * The strongest pot: run-out value over power/spin variants,
  * direct and bank. Null when nothing pots.
@@ -1905,6 +2079,14 @@ export function strongestPot(table, { light = false } = {}) {
             .filter((c) => c.chance >= 0.55));
         candidates = candidates.concat(comboCandidates(table,
             cue.x, cue.z, { targets, balls }));
+        const kickTargets = targets.filter((n) =>
+            !candidates.some((c) => c.number === n &&
+                c.chance >= 0.35));
+        if (kickTargets.length) {
+            candidates = candidates.concat(kickPotCandidates(table,
+                cue.x, cue.z, { targets: kickTargets, balls })
+                .filter((c) => c.chance >= 0.23));
+        }
     }
     if (candidates.length === 0) return null;
     candidates.sort((a, b) => b.chance - a.chance);
@@ -1925,7 +2107,7 @@ export function strongestPot(table, { light = false } = {}) {
     if (variants.length === 0) return null;
     variants.sort((a, b) => b.score1 - a.score1);
     let best = null;
-    for (const variant of variants.slice(0, light ? 3 : 6)) {
+    for (const variant of variants.slice(0, light ? 3 : 7)) {
         const ballsAfter = balls.filter(
             (b) => b.number !== variant.number);
         const next = nextTargetsFrom(table, ballsAfter,
@@ -1948,13 +2130,34 @@ export function strongestPot(table, { light = false } = {}) {
                 0.06 * variant.nextBest -
                 (1 - variant.potChance) * 0.3 * opponentBest -
                 0.3 * variant.scratch;
-        // Clear a problem ball early while it is on: a target
-        // with few pocket options is worth a small premium.
+        // Clear a problem ball early while insurance balls
+        // remain (Step456A cluster-first ordering): a
+        // clustered / rail-frozen / few-options target is
+        // worth a real premium now, because leaving it to
+        // last is where run-outs died (Step455G measured
+        // first-visit run-out 0-10%). The premium scales
+        // with how many other balls can still rescue the
+        // visit, and never outweighs the chain itself.
         const options = candidates.filter(
             (c) => c.number === variant.number).length;
-        if (variant.number !== 8 && options <= 2 &&
-                targets.length > 2) {
-            value += 0.02 * variant.potChance;
+        if (variant.number !== 8 && targets.length > 2) {
+            const ball = balls.find(
+                (b) => b.number === variant.number);
+            let problem = options <= 2 ? 0.35 : 0;
+            if (ball) {
+                const clustered = balls.some((o) =>
+                    o.number !== ball.number &&
+                    Math.hypot(o.x - ball.x, o.z - ball.z) <
+                        3 * R + 0.05);
+                if (clustered) problem += 0.45;
+                if (railGap(ball.x, ball.z) < 0.16) {
+                    problem += 0.3;
+                }
+            }
+            const insurance = Math.min(1,
+                (targets.length - 1) / 4);
+            value += 0.08 * variant.potChance *
+                Math.min(1, problem) * insurance;
         }
         if (!best || value > best.value) {
             best = { variant, value, chain, runOutProb,
@@ -2265,6 +2468,11 @@ export function planShotStrongest(table, { random = Math.random } = {}) {
     if (!pot) return safety();
     const chance = pot.variant.potChance;
     const oppLeft = oppRemainingCount(table);
+    // Note (Step456A measured): widening this gate to
+    // low-chance trick shots was tried and reverted - vs
+    // Hard it cut first-visit run-out 15% -> 0% and win
+    // 90% -> 85% (20 games, seed 455), so trick shots on
+    // a live chain stay taken.
     const safetyWorth = table.eightOn && pot.variant.number === 8
         ? chance < 0.28
         : oppLeft <= 1 ? chance < 0.3
@@ -2609,18 +2817,34 @@ export function planShot(table, {
         let tx = apex ? apex.x - cue.x : 0;
         let tz = apex ? apex.z - cue.z : -1;
         let len = Math.hypot(tx, tz) || 1;
+        let breakPower = tuning.breakPower;
         if (strongestOn && apex) {
-            // Searched break recipe (Step455G, fresh-table
-            // physics grid): a slight cut on the apex at full
-            // power pots more and spreads better than the
-            // dead-centre hit in this engine. Offset is
-            // perpendicular to the cue->apex line.
+            // Searched break recipes (Step456A fresh-table
+            // physics grid, offset x power): a firmer cut
+            // on the apex (offset about -0.06) potted 3 at
+            // every power 0.94-1.00 with no foul and a
+            // wide spread, where the old -0.012 recipe
+            // scratched/fouled at some powers. Recipes
+            // rotate with small human variation: an 8 on
+            // the break re-racks, and an identical exact
+            // break would loop forever. Offset is
+            // perpendicular to the cue->apex line. Single
+            // deterministic rack, so this is a searched
+            // recipe for this engine, not a guarantee.
+            const recipes = [
+                { offset: -0.06, power: 0.97 },
+                { offset: -0.055, power: 1.0 },
+                { offset: -0.05, power: 0.96 },
+                { offset: -0.065, power: 0.98 }
+            ];
+            const recipe = recipes[Math.min(recipes.length - 1,
+                Math.floor(random() * recipes.length))];
             const px = -tz / len;
             const pz = tx / len;
-            // Small per-break variation: an 8 on the break
-            // re-racks, and an identical exact break would
-            // loop forever. Human breaks vary a little too.
-            const offset = -0.012 + (random() - 0.5) * 0.03;
+            const offset = recipe.offset +
+                (random() - 0.5) * 0.012;
+            breakPower = Math.max(0.95, Math.min(1,
+                recipe.power + (random() - 0.5) * 0.02));
             tx += px * offset;
             tz += pz * offset;
             len = Math.hypot(tx, tz) || 1;
@@ -2629,7 +2853,7 @@ export function planShot(table, {
         return {
             kind: "BREAK",
             direction: { x: tx / len, z: tz / len },
-            power: strongestOn ? 0.98 + random() * 0.02 : tuning.breakPower,
+            power: breakPower,
             englishX: 0,
             englishY: 0,
             calledPocket: null,
@@ -2921,11 +3145,11 @@ export function planPlacement(table, {
             !table.isBreak) {
         // Ball in hand is a run-out start: judge the best
         // spots by the whole chain they open, not one pot.
-        const rescored = scored.slice(0, 8).map(({ spot }) => {
+        const rescored = scored.slice(0, 12).map(({ spot }) => {
             const pot = strongestPot({ ...table, cue: spot },
                 { light: true });
             return { spot, best: pot
-                ? pot.value + pot.runOutProb : 0 };
+                ? pot.value + 1.5 * pot.runOutProb : 0 };
         }).sort((a, b) => b.best - a.best);
         if (rescored.length && rescored[0].best > 0) {
             return rescored[0].spot;

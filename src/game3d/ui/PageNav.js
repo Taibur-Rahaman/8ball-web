@@ -19,7 +19,8 @@
 const STYLE_ID = "pool3d-pagenav-style";
 
 import { slotUrl, guardBrandImage } from "./branding.js";
-import { MOTION, canAnimate, slideIndicator } from "./motion.js";
+import { MOTION, canAnimate, slideIndicator,
+    watchIndicator } from "./motion.js";
 
 /**
  * Sir 20 Dec: tab icons must be beautiful like the ChatGPT
@@ -342,6 +343,23 @@ export default class PageNav {
         this.indicator.setAttribute?.("aria-hidden", "true");
         this.element.appendChild(this.indicator);
         this._exitTimer = null;
+        // Step456C: re-glue the pill after rotate/resize/
+        // font-fit; selection-time measurement went stale
+        // (portrait-width pill on the landscape dock).
+        this._stopIndicatorWatch = watchIndicator(
+            this.indicator, () => {
+                const button = this.current &&
+                    this.current !== "play"
+                    ? this.items[this.current] : null;
+                if (!button || !this.visible ||
+                        typeof button.offsetLeft !==
+                            "number" ||
+                        !button.offsetWidth) {
+                    return null;
+                }
+                return { x: button.offsetLeft,
+                    width: button.offsetWidth };
+            });
 
         for (const item of PAGE_NAV_ITEMS) {
 

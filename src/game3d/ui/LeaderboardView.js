@@ -1500,6 +1500,13 @@ export default class LeaderboardView {
         stepName.style.maxWidth = "100%";
         step.appendChild(stepName);
 
+        // Step456D: UID in place on the row (8 hex capital),
+        // not only inside the tap-opened player card.
+        const stepUid = displayUid(entry.publicUid, entry.id);
+        if (stepUid) {
+            step.appendChild(el("span",
+                "t sm m p3d-board__uid", `UID ${stepUid}`));
+        }
         if (entry.featuredBadge) {
             const chip = el("div", "p3d-board__featured-badge");
             chip.style.width = "2.4em";
@@ -1572,6 +1579,12 @@ export default class LeaderboardView {
             nameRow.appendChild(el("span",
                 "t sm m p3d-board__week-rating",
                 fmtNum(entry.rating)));
+        }
+        // Step456D: UID in place on the row (8 hex capital).
+        const rowUid = displayUid(entry.publicUid, entry.id);
+        if (rowUid) {
+            nameRow.appendChild(el("span",
+                "t sm m p3d-board__uid", `\u00b7 UID ${rowUid}`));
         }
         if (entry.featuredBadge) {
             const chip = el("div", "p3d-board__featured-badge");

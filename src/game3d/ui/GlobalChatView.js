@@ -3,6 +3,11 @@ import { paintBadge } from "./badges.js";
 import { paintAvatar } from "./avatars.js";
 import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
 import { mutedPlayers } from "./mutedPlayers.js";
+import {
+    AI_HOST_NAME, AI_HOST_BADGE, isAiHostMessage
+} from "../../../shared/chat/aiHost.js";
+
+export { isAiHostMessage };
 
 // ============================================================
 // GLOBAL CHAT VIEW (2026-12-12, Phase 1)
@@ -416,6 +421,30 @@ button.p3d-chat__name {
  .px.p3d-chat .p3d-chat__input{height:44px;min-height:44px}
  .px.p3d-chat .p3d-chat__send{width:44px;height:44px;min-height:44px}
  .px.p3d-chat .p3d-chat__gate-text{font-size:11px;line-height:1.2}
+}
+
+/* Step456B AI Host: one labelled automated host row.
+   Lime-edged card, AI disc, AI HOST pill beside the name -
+   visibly not a player row (no rating, no UID, name not
+   tappable). Straight Barlow body, no weight 900. */
+.px.p3d-chat .p3d-chat__msg--ai-host{gap:10px;
+ border:1px solid rgba(198,255,90,.38);
+ border-left:3px solid var(--li);border-radius:14px;
+ padding:9px 11px;background:rgba(198,255,90,.06)}
+.px.p3d-chat .p3d-chat__ai-disc{width:32px;height:32px;
+ min-width:32px;border-radius:50%;display:grid;
+ place-items:center;background:rgba(198,255,90,.16);
+ border:1px solid rgba(198,255,90,.5);color:var(--li);
+ font:800 11px/1 var(--fb);letter-spacing:.04em}
+.px.p3d-chat .p3d-chat__msg--ai-host .p3d-chat__name{
+ color:var(--li)}
+.px.p3d-chat .p3d-chat__ai-badge{display:inline-flex;
+ align-items:center;height:18px;padding:0 7px;
+ border-radius:999px;background:var(--li);color:#101408;
+ font:800 10px/1 var(--fb);letter-spacing:.07em;
+ white-space:nowrap}
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-chat .p3d-chat__msg--ai-host{padding:7px 10px}
 }
 
 /* Step441C cycle12 (FinalChatP/L): sender names were
@@ -929,7 +958,8 @@ export default class GlobalChatView {
             // the level gate only while it actually gates.
             this.gateText.textContent = this.canPost
                 ? "No links, no selling, no asking for " +
-                    "money. Tap a name to mute or report."
+                    "money. Tap a name to mute or report. " +
+                    "Ask the AI Host for help: \"@host help\"."
                 : `\u{1F512} World chat opens at level ${gate}.` +
                     (this.level !== null
                         ? ` You are level ${this.level}.` : "");
@@ -1337,8 +1367,12 @@ export default class GlobalChatView {
         }
         // Winning cards shared the system strip slot when they
         // rode kind 'system'; kind 'winning' keeps that place.
+        // Step456B: AI Host lines never take the strip - the
+        // strip is for challenges/wins, the host speaks in
+        // the list where its badge is visible.
         const system = this.messages.filter(
-            (m) => m.kind === "system" || m.kind === "winning");
+            (m) => (m.kind === "system" || m.kind === "winning") &&
+                !isAiHostMessage(m));
         const latest = system[system.length - 1];
         this.stripEl.textContent = latest
             ? latest.body
@@ -1352,7 +1386,8 @@ export default class GlobalChatView {
         if (this.messages.length > 50) {
             this.messages.splice(0, this.messages.length - 50);
         }
-        if (message.kind === "system" ||
+        if ((message.kind === "system" &&
+                !isAiHostMessage(message)) ||
             message.kind === "challenge" ||
             message.kind === "winning") {
             this._renderStrip();
@@ -1411,6 +1446,43 @@ export default class GlobalChatView {
         // \u00a76: kind 'winning' since 065; legacy system/WINNER:
         // rows render as the same gold card (isWinningCardMessage).
         const isWinningCard = isWinningCardMessage(message);
+        // Step456B AI Host: the one automated host, rendered
+        // as its own badged row - AI disc, host name (never
+        // a tappable player name: no profile, report or
+        // block behind it), AI HOST pill, then the line.
+        // isAiHostMessage requires the server-speech kind,
+        // so player text copying the name earns no badge.
+        if (isAiHostMessage(message)) {
+            const node = this._el("div",
+                "msg p3d-chat__msg p3d-chat__msg--ai-host");
+            node.setAttribute?.("aria-label",
+                `${AI_HOST_NAME}, AI host message`);
+            const disc = this._el("span",
+                "p3d-chat__ai-disc", "AI");
+            disc.setAttribute?.("aria-hidden", "true");
+            const col = this._el("div", "c");
+            const whoRow = this._el("span", "p3d-chat__who");
+            whoRow.append(
+                this._el("span", "p3d-chat__name",
+                    AI_HOST_NAME),
+                this._el("span", "p3d-chat__ai-badge",
+                    AI_HOST_BADGE));
+            if (message.createdAt) {
+                const time = new Date(message.createdAt);
+                if (!Number.isNaN(time.getTime())) {
+                    whoRow.appendChild(this._el(
+                        "span", "p3d-chat__time",
+                        time.toLocaleTimeString("en-GB", {
+                            hour: "2-digit", minute: "2-digit",
+                            hour12: false
+                        })));
+                }
+            }
+            col.append(whoRow,
+                this._el("span", "bub", message.body));
+            node.append(disc, col);
+            return node;
+        }
         if (message.kind === "system" &&
                 !isWinningCard) {
             return this._el("div",

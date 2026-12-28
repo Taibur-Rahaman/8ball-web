@@ -2055,8 +2055,9 @@ export const protoPopupScreens = {
 
     // ---------- A15 practice ----------
     // Final Practice design: robot hero, level rows with
-    // radio. Standing: opponent is a labelled MODEL, never
-    // human, never in money matches.
+    // radio. Standing: exact practice caption; Human
+    // Model is a level name, opponent is
+    // the computer, never human, never in money matches.
     _scr_practice(entry) {
         const doc = this.doc;
         const levelId = entry.local?.level ||
@@ -2066,7 +2067,7 @@ export const protoPopupScreens = {
             MODEL_EASY: "Misses often, leaves you easy shots",
             MODEL_MEDIUM: "Plays the obvious ball well",
             MODEL_HARD: "Plans two shots ahead, rarely misses",
-            PRO: "Strongest computer: run-out play, exact hand"
+            PRO: "Practice vs the computer, strongest: human-like cue and timing, run-out play"
         };
         const hero = this.el("div", "cut on pad r", [
             this.el("div", "c f1", [

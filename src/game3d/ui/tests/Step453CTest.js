@@ -53,7 +53,7 @@ check("popup search enter/uppercase/sent",
     /autocapitalize: "characters"/.test(popup));
 // Profile UID stays in place, 44px target, copy fallback.
 check("profile UID place/target/copy",
-    /UID: \$\{uid\}/.test(profile) &&
+    /UID \$\{uid\}/.test(profile) &&
     /p3d-profile__uid\{min-height:44px/.test(profile) &&
     /execCommand/.test(profile) &&
     /displayUid\(p\.publicUid, p\.id\)/.test(profile));

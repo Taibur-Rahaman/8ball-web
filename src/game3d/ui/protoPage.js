@@ -28,7 +28,8 @@ import { paintAvatar, isAvatar } from "./avatars.js";
 import { slotUrl, guardBrandImage } from "./branding.js";
 import { initialsFor } from "./initials.js";
 import { tabUid, paintTab, wireTabKeys } from "./tablist.js";
-import { canAnimate, slideIndicator } from "./motion.js";
+import { canAnimate, slideIndicator, watchIndicator }
+    from "./motion.js";
 
 /** Element helper matching the views' own _el shape. */
 export function pel(doc, tag, className, text) {
@@ -854,7 +855,22 @@ export function protoPage(doc, options = {}) {
         const indicator = pel(doc, "span", "tb__indicator");
         indicator.setAttribute?.("aria-hidden", "true");
         tb.appendChild(indicator);
-        tabCopies.push({ buttons, indicator, placed: false });
+        const copyState = { buttons, indicator,
+            placed: false, index: activeTab };
+        tabCopies.push(copyState);
+        // Step456C: rotate/resize re-glues each copy's
+        // indicator; the copy that was display:none at
+        // selection time places when it becomes visible.
+        watchIndicator(indicator, () => {
+            const button = buttons[copyState.index];
+            if (!button ||
+                    typeof button.offsetLeft !== "number" ||
+                    !button.offsetWidth) {
+                return null;
+            }
+            return { x: button.offsetLeft,
+                width: button.offsetWidth };
+        });
         return tb;
     };
 
@@ -929,6 +945,7 @@ export function protoPage(doc, options = {}) {
             // Step455F: slide each copy's indicator to the
             // newly selected tab (transform only).
             for (const copy of tabCopies) {
+                copy.index = index;
                 const button = copy.buttons[index];
                 if (!button ||
                         typeof button.offsetLeft !== "number" ||

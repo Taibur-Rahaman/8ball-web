@@ -54,12 +54,12 @@ check("DPR adaptive caps not blurry, phone starts balanced",
  QUALITY_RUNGS[2].pixelRatioCap===1.75&&QUALITY_RUNGS[3].pixelRatioCap===1.5&&
  pool.includes("rung: phoneLike ? 1 : 0")&&
  new AdaptiveQuality({rung:1}).rung===1);
-check("practice caption/levels 30/50/70 Pro hidden",
+check("practice caption/levels 30/50/70 Human Model",
  PRACTICE_CAPTION==="Practice vs the computer"&&
- PRACTICE_LEVELS.map(l=>l.label).join()==="Easy,Medium,Hard"&&
+ PRACTICE_LEVELS.map(l=>l.label).join()==="Easy,Medium,Hard,Human Model"&&
  PRACTICE_WIN_TARGET.MODEL_EASY===0.30&&
  PRACTICE_WIN_TARGET.MODEL_MEDIUM===0.50&&
  PRACTICE_WIN_TARGET.MODEL_HARD===0.70&&
- ALL_PRACTICE_LEVELS.find(l=>l.label==="Pro")?.hidden===true);
+ ALL_PRACTICE_LEVELS.find(l=>l.label==="Human Model")?.hidden===false);
 console.log(`\nSTEP453B ${passed}/${passed+failed}`);
 if(failed)process.exit(1);

@@ -1640,9 +1640,14 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
         "", "",
         "icon-knockouts-trophy");
     refs.practiceTile = tile("coach", "PRACTICE",
-        "Free vs CPU", open("practice"), "practice",
+        "vs the computer", open("practice"), "practice",
         "", "fh-tilt",
         "robot-practice-cpu");
+    // Step456D: caption is "Practice vs the computer"
+    // (Sir), never "CPU" jargon; tile sub carries the
+    // second half, aria carries the whole caption.
+    refs.practiceTile.setAttribute?.("aria-label",
+        "Practice vs the computer");
     refs.chatCountEl = el("span", "fh-tile-s", "—");
     refs.chatTile = tile("chat", "WORLD CHAT",
         refs.chatCountEl,

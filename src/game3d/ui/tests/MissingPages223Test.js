@@ -406,7 +406,7 @@ console.log("H. Step 247 practice full page (A7 dedupe: spin already a page)");
         // (MissingPages223Lazy), global bar mapping is
         // coordinator wiring - not pinned here.
     const model = practiceModel();
-    check("H2 default Medium, unknown id falls back, Impossible valid",
+    check("H2 default Medium, unknown id falls back, Human Model valid",
         model.selected === "MODEL_MEDIUM" &&
         practiceModel("NOPE").selected === "MODEL_MEDIUM" &&
         practiceModel("PRO").selected === "PRO" &&
@@ -424,13 +424,13 @@ console.log("H. Step 247 practice full page (A7 dedupe: spin already a page)");
         onCoach: () => calls.push("coach")
     });
     const text = allText(view.element);
-    check("H3 caption + levels incl Impossible, free/unranked, honest",
+    check("H3 caption + levels incl Human Model, free/unranked, honest",
         text.includes("Practice vs the computer") &&
         !text.includes("MODEL") &&
         text.includes("Easy") &&
         text.includes("Medium") &&
         text.includes("Hard") &&
-        text.includes("Impossible") &&
+        text.includes("Human Model") &&
         text.includes("Free · Unranked") &&
         text.includes("30 s per shot") &&
         text.includes("No USDT in, none out") &&

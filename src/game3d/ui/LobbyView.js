@@ -2875,7 +2875,7 @@ export default class LobbyView {
                 "button", "p3d-btn p3d-lobby__practice-level", level.label);
             button.type = "button";
             button.setAttribute?.(
-                "aria-label", `Practice vs the computer, ${level.label.toLowerCase()}`);
+                "aria-label", `Practice vs the computer, ${level.label}`);
             button.addEventListener("click", () => this._onPracticeClicked(level.id));
 
             this.practiceButtons.set(level.id, button);

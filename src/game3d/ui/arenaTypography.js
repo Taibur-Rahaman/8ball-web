@@ -62,7 +62,6 @@ export const TYPOGRAPHY_CSS = `
 #app .p3d-clubs__title,#app .p3d-rewards__title,
 #app .p3d-notifications__title,#app .p3d-admin__title,
 #app .p3d-coach__title,#app .p3d-fair__title,
-#app .p3d-deposit__title,#app .p3d-withdraw__title,
 #app .p3d-limits__title,#app .p3d-replays__title,
 #app .p3d-chat__title,#app .p3d-drawer__title,
 #app .p3d-chal__title,#app .p3d-tour__title,
@@ -76,6 +75,16 @@ export const TYPOGRAPHY_CSS = `
  font-family:var(--type-body)!important;
  font-style:normal!important;font-weight:700!important;
  letter-spacing:0;text-transform:none}
+/* Step456D: deposit/withdraw __title are SECTION heads
+   (Amount / Send to / Send exactly), not page titles -
+   the page-title token slanted them at 28P/24L. Straight
+   condensed subheading size, per straight-rest rule. */
+#app .px .h.p3d-deposit__title,#app .px .h.p3d-withdraw__title,
+#app .p3d-deposit__title,#app .p3d-withdraw__title{
+ font-family:var(--type-display)!important;
+ font-style:normal!important;font-weight:800!important;
+ font-size:var(--type-sub-size)!important;line-height:1.1!important;
+ letter-spacing:.02em}
 /* SUBHEADING / CARD TITLE: straight condensed 800 */
 #app [class*="__subtitle"],#app [class*="__subheading"],
 #app .p3d-section__title{

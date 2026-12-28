@@ -9,11 +9,12 @@
 // level means.
 //
 // Sir's Step446 ruling: the caption is exactly
-// "Practice vs the computer" and no MODEL word anywhere
-// user-facing. Step455G (Sir, 28 Dec 2026) supersedes the
-// hidden-Pro part: the strongest computer is now a visible
-// Practice level named "Impossible" (internal id PRO),
-// honestly labelled as the computer - never a human.
+// "Practice vs the computer" everywhere. Step455G (Sir,
+// 28 Dec 2026) made the strongest computer a visible
+// Practice level; Step456A renames it exactly "Human Model"
+// (internal id PRO kept for saved games). The name is a
+// level name only: the caption and seat still disclose the
+// computer - never a human opponent, never paid.
 // The internal ids keep their historical MODEL_* spelling so
 // saved games, sentiment styling and the next-tier ladder
 // keep resolving; ids are never printed. Practice is free,
@@ -27,8 +28,8 @@ export const PRACTICE_LEVEL = Object.freeze({
     EASY: "EASY",
     MEDIUM: "MEDIUM",
     HARD: "HARD",
-    // PRO (2026-12-12; Step455G): the strongest computer,
-    // shown as "Impossible" in Practice. No intentional
+    // PRO (2026-12-12; Step455G/456A): strongest computer,
+    // shown exactly as "Human Model" in Practice. No intentional
     // execution error; run-out search in PracticeAI
     // (planShotStrongest, disclosed practice only).
     PRO: "PRO",
@@ -50,7 +51,7 @@ export const PRACTICE_WIN_TARGET = Object.freeze({
     [PRACTICE_LEVEL.MODEL_HARD]: 0.70
 });
 
-/** Every defined level, Impossible included. */
+/** Every defined level, Human Model included. */
 export const ALL_PRACTICE_LEVELS = Object.freeze([
     Object.freeze({ id: PRACTICE_LEVEL.MODEL_EASY, label: "Easy",
         hidden: false, winTarget: PRACTICE_WIN_TARGET.MODEL_EASY,
@@ -69,15 +70,17 @@ export const ALL_PRACTICE_LEVELS = Object.freeze([
     // Step455G: visible strongest level. No win-rate claim
     // is printed (winTarget null); measured rates live in
     // the Step455G summary, not in the picker.
-    Object.freeze({ id: PRACTICE_LEVEL.PRO, label: "Impossible",
+    Object.freeze({ id: PRACTICE_LEVEL.PRO, label: "Human Model",
         hidden: false, winTarget: null,
-        description: "The computer plays its strongest " +
-            "run-out game: exact hand, position for the " +
-            "next ball, safety when no pot is on. " +
-            "Free practice only." })
+        description: "Practice vs the computer at its " +
+            "strongest: human-like cue movement and " +
+            "timing, run-out planning, exact hand, " +
+            "safety when no pot is on. It is the " +
+            "computer, never a human opponent. " +
+            "Free practice only, never paid." })
 ]);
 
-/** In picker order: Easy, Medium, Hard, Impossible. */
+/** In picker order: Easy, Medium, Hard, Human Model. */
 export const PRACTICE_LEVELS = Object.freeze(
     ALL_PRACTICE_LEVELS.filter((level) => !level.hidden));
 
@@ -90,7 +93,7 @@ export function isModelLevel(id) {
     return typeof id === "string" && id.startsWith("MODEL_");
 }
 
-/** A known level (Impossible included), or null. */
+/** A known level (Human Model included), or null. */
 export function practiceLevel(id) {
     const listed = ALL_PRACTICE_LEVELS.find(
         (level) => level.id === id);

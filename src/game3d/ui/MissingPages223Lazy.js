@@ -16,8 +16,8 @@
 // Standing kept: deposits/payouts OFF (nothing here
 // sells), computer opponent disclosed, coins hidden, no
 // fake counters or prices, images via slotUrl().
-// Step446C (Sir): caption "Practice vs the computer",
-// levels Easy/Medium/Hard only, Pro hidden (code kept),
+// Step446C/456A (Sir): exact practice caption, levels
+// Easy/Medium/Hard/Human Model,
 // and the practice page carries the app navbar itself.
 
 import { formatUsdt } from "../../shared/money.js";
@@ -47,15 +47,17 @@ export function spinModel() {
 }
 
 /**
- * Practice-page model (Step 247; Step446C). Visible levels
- * are Easy / Medium / Hard only - Pro is hidden and an
- * unknown or hidden id falls back to the default (Medium),
- * never to a level the picker does not show.
+ * Practice-page model (Step 247; Step446C/456A). Visible
+ * levels are Easy / Medium / Hard / Human Model (the
+ * strongest computer, disclosed by the caption); an
+ * unknown id falls back to the default (Medium), never
+ * to a level the picker does not show.
  */
 const PRACTICE_SUBS = Object.freeze({
     MODEL_EASY: "Misses often, leaves you easy shots",
     MODEL_MEDIUM: "Plays the obvious ball well",
-    MODEL_HARD: "Plans two shots ahead, rarely misses"
+    MODEL_HARD: "Plans two shots ahead, rarely misses",
+    PRO: "Practice vs the computer, strongest run-out play"
 });
 
 export function practiceModel(levelId = null) {

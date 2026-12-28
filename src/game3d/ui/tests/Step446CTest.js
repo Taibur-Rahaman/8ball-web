@@ -50,12 +50,16 @@ check("C1 caption exactly 'Practice vs the computer'",
     PRACTICE_CAPTION === "Practice vs the computer" &&
     practiceModel().caption === PRACTICE_CAPTION);
 
-// 9. Easy/Medium/Hard/Impossible (Step455G), no MODEL word.
-check("C2 visible levels Easy/Medium/Hard/Impossible",
+// 9. Easy/Medium/Hard/Human Model (Step455G/456A): the
+// strongest level is exactly "Human Model"; no other
+// MODEL word user-facing.
+check("C2 visible levels Easy/Medium/Hard/Human Model",
     PRACTICE_LEVELS.map((l) => l.label).join(",") ===
-        "Easy,Medium,Hard,Impossible" &&
-    PRACTICE_LEVELS.every((l) => !/MODEL/.test(l.label) &&
-        !/model/i.test(l.description)));
+        "Easy,Medium,Hard,Human Model" &&
+    PRACTICE_LEVELS.every((l) =>
+        (l.id === "PRO" ? l.label === "Human Model"
+            : !/model/i.test(l.label)) &&
+        !/\bMODEL\b/.test(l.description)));
 {
     const owned = [
         "../../practice/practiceLevels.js",
@@ -76,12 +80,12 @@ check("C4 seat COMPUTER, tag carries level name",
     practiceTag("MODEL_MEDIUM") === "PRACTICE · Medium" &&
     displaySeatName("COMPUTER", 2, 1) === "COMPUTER");
 
-// 10. Impossible visible (Step455G supersedes hidden Pro).
-check("C5 Impossible visible in picker lists",
+// 10. Human Model visible (Step455G supersedes hidden Pro).
+check("C5 Human Model visible in picker lists",
     PRACTICE_LEVELS.some((l) => l.id === "PRO") &&
     practiceModel("PRO").selected === "PRO" &&
     practiceLevel("PRO")?.hidden === false &&
-    practiceLevel("PRO")?.label === "Impossible" &&
+    practiceLevel("PRO")?.label === "Human Model" &&
     ALL_PRACTICE_LEVELS.some((l) => l.id === "PRO"));
 check("C6 Pro code kept: tuning + depth-2 planner present",
     tuningFor("PRO").aimSigmaDeg === 0 &&
@@ -184,12 +188,12 @@ check("C9 hand ordered, Hard nonzero, think time human-like",
     });
     view.show();
     const text = allText(view.element);
-    check("C14 page: caption, 4 levels incl Impossible, free",
+    check("C14 page: caption, 4 levels incl Human Model, free",
         text.includes("Practice vs the computer") &&
         !/\bMODEL\b/.test(text) && !/\bPRO\b/.test(text) &&
         text.includes("Easy") && text.includes("Medium") &&
         text.includes("Hard") &&
-        text.includes("Impossible") &&
+        text.includes("Human Model") &&
         text.includes("Free · Unranked") &&
         text.includes("never plays in money matches"),
         text.slice(0, 240));
@@ -207,7 +211,7 @@ check("C9 hand ordered, Hard nonzero, think time human-like",
     check("C16 nav click wired; re-render keeps single navbar",
         calls.includes("nav:play") && navBtns2.length === 5 &&
         view.levelId === "MODEL_HARD");
-    check("C17 Impossible can be selected on the page",
+    check("C17 Human Model can be selected on the page",
         view.select("PRO") === true &&
         view.levelId === "PRO");
 }

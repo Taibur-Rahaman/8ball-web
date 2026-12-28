@@ -93,7 +93,7 @@ const STATUS = Object.freeze({
 
 export function createChatRouter(
     { chatService, clubService = null, db = pool,
-        getOnlineCount = null } = {}) {
+        getOnlineCount = null, aiHost = null } = {}) {
     if (!chatService) {
         throw new Error("createChatRouter needs a chatService.");
     }
@@ -127,6 +127,19 @@ export function createChatRouter(
     }
 
     router.get("/global", guarded(async (req, res) => {
+        // Step456B AI Host welcome for REST-only readers,
+        // same once-per-cooldown clock the socket join
+        // uses; posted before history is read so it is in
+        // the page, announced for the live room. Best
+        // effort: a host failure never fails history.
+        if (aiHost) {
+            try {
+                const welcome = await aiHost.maybeWelcome();
+                if (welcome) {
+                    announceChatMessage(welcome, {});
+                }
+            } catch { /* host is best-effort */ }
+        }
         const { messages, slowMode, canPost, minLevel, level } =
             await chatService.listRecent({ viewerId: req.userId });
         res.set("Cache-Control", "no-store");
@@ -159,6 +172,22 @@ export function createChatRouter(
         announceChatMessage(result.message, {
             authorUserId: req.userId
         });
+        // Step456B AI Host reply, same rule as the socket
+        // path: accepted message only, addressed/help
+        // intent only, rate-limited in the service. The
+        // reply rides the room announce; a REST-only sender
+        // sees it on the next history fetch.
+        if (aiHost && result.message.kind === "message") {
+            try {
+                const reply = await aiHost.maybeReply({
+                    userId: req.userId,
+                    text: result.message.body
+                });
+                if (reply) {
+                    announceChatMessage(reply, {});
+                }
+            } catch { /* host is best-effort */ }
+        }
         res.set("Cache-Control", "no-store");
         return res.json({ success: true, message: result.message });
     }));

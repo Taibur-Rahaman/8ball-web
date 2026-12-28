@@ -983,7 +983,12 @@ export default class WalletPanel {
         } else {
             const stats = el("div", "p3d-wallet__stats");
             for (const [label, value] of [
-                ["Cash \u00b7 withdrawable",
+                // Step456D: "withdrawable" only when payouts
+                // are actually open; demo/soon cash must not
+                // read as money that can leave today.
+                [this._railOpen("payoutsEnabled")
+                    ? "Cash \u00b7 withdrawable"
+                    : "Cash \u00b7 withdrawals soon",
                     twoDecimalUsdt(balance.availableUnits)
                         .replace(/ USDT$/, "")],
                 ["Bonus \u00b7 cannot withdraw",

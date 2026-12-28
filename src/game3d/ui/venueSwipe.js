@@ -223,11 +223,14 @@ export const VENUE_SWIPE_CSS = `
 /* Step 230 M2: 40px tap height in both orientations
    (width is flex across 16 dots and cannot reach 40px
    on a phone; height is the reachable floor). */
-.px .vs-dot{flex:1 1 0;min-width:0;height:40px;padding:0;display:flex;
+.px .vs-dot{flex:1 1 0;min-width:0;height:40px;padding:0;display:flex;position:relative;
   align-items:center;justify-content:center;cursor:pointer;background:none}
 .px .vs-dot-mark{display:block;width:.6em;height:.6em;border-radius:999px;
   background:#283528;border:1px solid #2A362A;
   transition:width .2s,background .2s,border-color .2s}
+/* Step456D: landscape dots shrink to 24-36px tall; keep
+   the drawn mark, expand the hit area to >=44px. */
+.px .vs-dot::after{content:"";position:absolute;inset:-10px 0}
 .px .vs-dot:hover .vs-dot-mark,.px .vs-dot:focus-visible .vs-dot-mark{
   border-color:#C6FF5A}
 .px .vs-dot:focus-visible{outline:2px solid #C6FF5A;outline-offset:-2px;
