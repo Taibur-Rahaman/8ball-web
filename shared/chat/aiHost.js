@@ -29,6 +29,27 @@ export const AI_HOST_BADGE = "AI HOST";
 
 /** Whether a public chat message is the AI Host speaking.
  *  Pure; shared by client rendering and tests. */
+/** Whether a player-chosen username is a lookalike of the
+ *  host identity (Step457B daily check). The exact name is
+ *  already unregistrable (space), but "8Ball_Host",
+ *  "8BallHost", "AIHost" and decorated variants passed the
+ *  username pattern and read as the host in chat. Normalised
+ *  (lowercase, underscores stripped) names that contain
+ *  "8ballhost", or start/end with "aihost", are reserved:
+ *  registration, profile rename and OAuth username minting
+ *  all refuse/replace them. Pure; shared so every minting
+ *  path applies the identical rule. */
+export function isReservedAiHostUsername(username) {
+    if (typeof username !== "string") {
+        return false;
+    }
+    const norm = username.toLowerCase().replace(/_/g, "");
+    return norm.includes("8ballhost") ||
+        norm === "aihost" ||
+        norm.startsWith("aihost") ||
+        norm.endsWith("aihost");
+}
+
 export function isAiHostMessage(message) {
     return Boolean(message) &&
         message.kind === "system" &&

@@ -222,5 +222,38 @@ export const TYPOGRAPHY_CSS = `
  letter-spacing:0!important;text-transform:none!important}
 #app .px .p3d-replays__empty-disc{font-style:normal!important;
  font-variant-numeric:tabular-nums}
+/* Step457E cycle25 batch E all-pages deep QA (P420x912 +
+   L912x420, ~78 screens): self-found fixes.
+   1. PracticeView level rows: name + note were condensed
+      italic (missingPages223Shared Step385B) - names/body
+      are straight per Sir font rule. Title/hero/kicker
+      display italic unchanged.
+   2. Page titles off token: goals 30P/21L, lounge
+      32P/28L, matchmaking search 28L -> 28P/24L italic
+      Condensed 800 (found-state vs head keeps 14px).
+   3. Sub-44px taps in landscape/short rows keep drawn
+      size, gain invisible 44px hit area (456D pattern):
+      result buttons 30/34, report reason rows 31,
+      hello chips 32, chat BLOCKED 32, settings/practice
+      switches 28-32 tall (knob is ::after, use ::before). */
+#app .mp-level-name{font-style:normal!important}
+#app .mp-level .mp-note{font-family:var(--type-body)!important;
+ font-style:normal!important;font-weight:600!important}
+#app .ms-screen-goals .ms-title,#app .ms-screen-lounge .ms-title,
+#app .px.p3d-mm:not([data-found="1"]) h1.h{
+ font-size:var(--type-title-size)!important;line-height:1!important}
+#app .px.p3d-result .p3d-btn,
+#app .px .p3d-trust__reason-row,#app .px.p3d-mm .p3d-mm-hellochip,
+#app .px.p3d-chat .p3d-chat__blocked-btn{position:relative}
+#app .px.p3d-result .p3d-btn::after,
+#app .px .p3d-trust__reason-row::after,
+#app .px.p3d-mm .p3d-mm-hellochip::after,
+#app .px.p3d-chat .p3d-chat__blocked-btn::after{
+ content:"";position:absolute;left:0;right:0;top:50%;
+ height:44px;transform:translateY(-50%)}
+#app .px .p3d-settings__switch,#app .mp-switch{position:relative}
+#app .px .p3d-settings__switch::before,#app .mp-switch::before{
+ content:"";position:absolute;left:0;right:0;top:50%;
+ height:44px;transform:translateY(-50%)}
 `;
 export default TYPOGRAPHY_CSS;

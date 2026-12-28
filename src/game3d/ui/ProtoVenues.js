@@ -550,7 +550,9 @@ export class ProtoMatchmaking {
     }
 
     setActivity(count) {
-        this.playing = Number.isInteger(count) ? count : null;
+        // Step457D: negative is not a crowd - dash, not "-5".
+        this.playing = Number.isInteger(count) && count >= 0
+            ? count : null;
         this._renderCrowd();
     }
 

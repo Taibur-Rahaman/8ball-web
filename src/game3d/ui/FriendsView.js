@@ -1034,6 +1034,11 @@ export default class FriendsView {
     async search(raw) {
 
         const query = String(raw || "").trim();
+        // Step457D: sequence guard - a slow earlier search
+        // landing after a newer one overwrote its results
+        // (and the add-by-UID row) with the stale query's.
+        const seq = (this._searchSeq =
+            (this._searchSeq || 0) + 1);
 
         // Step453C: the client pattern rejected every UID
         // form the server accepts except bare 8-hex -
@@ -1056,6 +1061,8 @@ export default class FriendsView {
 
         const result = await this.client.search(query).catch(() => null);
 
+        if (seq !== this._searchSeq) return null;
+
         if (!result || !result.ok) {
             this.results = null;
             this._renderResults();
@@ -1065,10 +1072,15 @@ export default class FriendsView {
 
         this.results = Array.isArray(result.players) ? result.players : [];
         this._renderResults();
+        const uidQuery = classifyUidQuery(query);
         this._status(this.results.length
             ? ""
-            : classifyUidQuery(query)
-                ? `No player has UID ${query.toUpperCase()}.`
+            : uidQuery
+                ? uidQuery.kind === "legacy"
+                    // The old full UID is not the 8-digit
+                    // form; never echo it back as "the UID".
+                    ? "No player has that old UID."
+                    : `No player has UID ${uidQuery.uid}.`
                 : `No player names start with "${query}".`);
 
         return this.results;

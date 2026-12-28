@@ -945,8 +945,15 @@ export default class ChatDrawer {
         this.profileUid.addEventListener("click", async () => {
             const uid = this.profilePlayer?.publicUid;
             if (!uid) return;
+            // Step457D: no clipboard != copied (optional
+            // chaining resolved and still claimed Copied).
+            const clip = typeof navigator !== "undefined"
+                ? navigator.clipboard : null;
+            if (!clip || typeof clip.writeText !== "function") {
+                return;
+            }
             try {
-                await navigator?.clipboard?.writeText(uid);
+                await clip.writeText(uid);
                 this.profileUid.textContent =
                     `UID ${uid} · Copied`;
             } catch { /* UID stays readable to copy by eye */ }

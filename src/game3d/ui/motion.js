@@ -55,10 +55,76 @@ export function canAnimate(element) {
  * cleans up; callers MUST cancel() when done so no transform
  * lingers (a lingering transform re-parents fixed children).
  */
+/**
+ * The element's CURRENT visual transform/opacity (Step457C).
+ * Mid-animation the inline style already holds the TARGET, so
+ * retargeting from style.transform teleports: rapid dock taps
+ * jumped the pill 331px (P) / 678px (L) in one frame, and a
+ * rotate mid-slide left the WAAPI fill overriding the instant
+ * re-glue until it finished. Computed style is where the
+ * player's eye actually is; every retarget starts there.
+ */
+export function currentVisual(element) {
+    try {
+        if (!element || typeof getComputedStyle !== "function") {
+            return null;
+        }
+        const cs = getComputedStyle(element);
+        if (!cs) return null;
+        const transform = cs.transform &&
+            cs.transform !== "none" ? cs.transform : null;
+        const opacity = cs.opacity !== undefined &&
+            cs.opacity !== "" ? String(cs.opacity) : null;
+        return transform || opacity !== null
+            ? { transform, opacity } : null;
+    } catch {
+        return null;
+    }
+}
+
+/** Cancel running WAAPI animations on one element. */
+export function cancelMotion(element) {
+    try {
+        if (element && typeof element.getAnimations ===
+                "function") {
+            for (const anim of element.getAnimations()) {
+                try { anim.cancel(); } catch { /* done */ }
+            }
+        }
+    } catch { /* decorative */ }
+}
+
 export function runMotion(element, keyframes, options = {}) {
     if (!canAnimate(element)) return null;
     try {
-        return element.animate(keyframes, {
+        // Step457C continuity: if this element is already
+        // moving (sheet re-opened mid-exit, tab pane re-swapped,
+        // page reversed), start from its current visual frame
+        // instead of the keyframe endpoint - no teleport, no
+        // stacked animations fighting over the same transform.
+        // options.fromVisual lets ViewState pass a frame it
+        // captured before finalizing the previous move.
+        let frames = keyframes;
+        const visual = options.fromVisual ||
+            currentVisual(element);
+        const running = typeof element.getAnimations ===
+            "function" && element.getAnimations().length > 0;
+        if (visual && (running || options.fromVisual) &&
+                Array.isArray(keyframes) && keyframes.length) {
+            const first = { ...keyframes[0] };
+            if (visual.transform &&
+                    "transform" in first) {
+                first.transform = visual.transform;
+            }
+            if (visual.opacity !== null &&
+                    visual.opacity !== undefined &&
+                    "opacity" in first) {
+                first.opacity = visual.opacity;
+            }
+            frames = [first, ...keyframes.slice(1)];
+        }
+        if (running) cancelMotion(element);
+        return element.animate(frames, {
             duration: options.duration ?? MOTION.swapMs,
             easing: options.easing || MOTION.ease,
             fill: "both"
@@ -241,6 +307,7 @@ export function swapIn(element, direction = "forward") {
 export function slideIndicator(indicator, box, animate = true) {
     if (!indicator || !indicator.style) return false;
     if (!box || !(box.width > 0)) {
+        cancelMotion(indicator);
         indicator.style.opacity = "0";
         return false;
     }
@@ -248,7 +315,18 @@ export function slideIndicator(indicator, box, animate = true) {
     const scale = trackWidth > 0 ? box.width / trackWidth : 1;
     const target =
         `translate3d(${box.x}px, 0, 0) scaleX(${scale})`;
-    const from = indicator.style.transform || "";
+    // Step457C: retarget from the CURRENT visual frame, not
+    // the inline target of the slide already in flight
+    // (rapid taps teleported the pill to the previous tab).
+    // Cancelling first also lets an instant re-glue (rotate
+    // mid-slide, watchIndicator) win at once instead of the
+    // old animation's fill holding the stale box.
+    const visual = currentVisual(indicator);
+    const wasRunning = typeof indicator.getAnimations ===
+        "function" && indicator.getAnimations().length > 0;
+    if (wasRunning) cancelMotion(indicator);
+    const from = (wasRunning && visual && visual.transform) ||
+        indicator.style.transform || "";
     indicator.style.opacity = "1";
     if (!animate || !from || from === target ||
             !canAnimate(indicator)) {

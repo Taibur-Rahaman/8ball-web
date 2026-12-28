@@ -904,8 +904,10 @@ export default class WalletPanel {
         button.setAttribute("title", surface.reason);
         button.setAttribute("aria-label",
             (surface.id === "deposit"
-                ? "Deposit soon" : "Withdraw soon") +
-            " - see the design, deposits are off");
+                ? "Deposit soon - see the design, " +
+                    "deposits are off"
+                : "Withdraw soon - see the design, " +
+                    "withdrawals are off"));
 
         button.appendChild(svgIcon(this.doc, "lock", 14, 2.4));
         button.appendChild(

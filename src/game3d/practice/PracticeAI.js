@@ -1607,6 +1607,93 @@ function railGap(x, z) {
 }
 
 /**
+ * Step457A collision-aware cue finish: the modelled cue path
+ * used to run straight through other balls, so the planned
+ * finish (and the whole chain built on it) was fiction
+ * whenever position play crossed the pack - exactly where
+ * run-outs died. Walk the path, stop the cue ball at the
+ * first ball it would meet (deflecting a little across the
+ * line of centres), and push that ball on along the cue
+ * direction by a share of the remaining run. A clustered
+ * own ball pushed into the open is a modelled break-out:
+ * the chain then sees the freed ball, not the old cluster.
+ */
+function modelCueCollision(points, ballsAfter, next) {
+    let travelled = 0;
+    const total = points.reduce((sum, pt, i) =>
+        i ? sum + Math.hypot(pt.x - points[i - 1].x,
+            pt.z - points[i - 1].z) : sum, 0);
+    for (let i = 1; i < points.length; i += 1) {
+        const a = points[i - 1];
+        const c = points[i];
+        const segLen = Math.hypot(c.x - a.x, c.z - a.z);
+        if (segLen < 1e-9) continue;
+        const ux = (c.x - a.x) / segLen;
+        const uz = (c.z - a.z) / segLen;
+        let hit = null;
+        for (const b of ballsAfter) {
+            const relX = b.x - a.x;
+            const relZ = b.z - a.z;
+            const along = relX * ux + relZ * uz;
+            if (along < 0 || along > segLen) continue;
+            const perp = Math.abs(relX * uz - relZ * ux);
+            if (perp >= 2 * R) continue;
+            const contact = along -
+                Math.sqrt(Math.max(0, (2 * R) ** 2 - perp ** 2));
+            if (contact < 0) continue;
+            if (!hit || contact < hit.contact) {
+                hit = { ball: b, contact };
+            }
+        }
+        if (!hit) { travelled += segLen; continue; }
+        const remaining = Math.max(0,
+            total - travelled - hit.contact);
+        const cueEnd = {
+            x: a.x + ux * hit.contact - uz * 0.4 * R,
+            z: a.z + uz * hit.contact + ux * 0.4 * R
+        };
+        // The struck ball takes most of the remaining run;
+        // neighbours in a cluster get nudged apart too.
+        const push = Math.min(1.6, remaining * 0.75);
+        const clustered = ballsAfter.some((o) =>
+            o.number !== hit.ball.number &&
+            Math.hypot(o.x - hit.ball.x,
+                o.z - hit.ball.z) < 3 * R + 0.05);
+        const modelled = ballsAfter.map((b) => {
+            if (b.number === hit.ball.number) {
+                return { ...b,
+                    x: Math.max(-(HALF_W - R), Math.min(HALF_W - R,
+                        b.x + ux * push)),
+                    z: Math.max(-(HALF_L - R), Math.min(HALF_L - R,
+                        b.z + uz * push)) };
+            }
+            const d = Math.hypot(b.x - hit.ball.x,
+                b.z - hit.ball.z);
+            if (clustered && d < 3.5 * R && d > 1e-6) {
+                const nudge = Math.min(0.35, push * 0.3);
+                return { ...b,
+                    x: Math.max(-(HALF_W - R), Math.min(HALF_W - R,
+                        b.x + ((b.x - hit.ball.x) / d) * nudge)),
+                    z: Math.max(-(HALF_L - R), Math.min(HALF_L - R,
+                        b.z + ((b.z - hit.ball.z) / d) * nudge)) };
+            }
+            return b;
+        });
+        const ownCluster = clustered &&
+            next.includes(hit.ball.number);
+        return { end: cueEnd, ballsAfter: modelled,
+            hitBall: hit.ball.number, clustered,
+            breakout: ownCluster
+                ? 0.03 + 0.03 * Math.min(1, push / 0.8)
+                : 0,
+            collision: ownCluster ? 0.04 : 0.1 };
+    }
+    return { end: points[points.length - 1],
+        ballsAfter, hitBall: null, clustered: false,
+        breakout: 0, collision: 0 };
+}
+
+/**
  * Power/spin variants of one pot candidate, each scored for
  * where the cue ball finishes and the next shot from there.
  */
@@ -1620,19 +1707,35 @@ function strongestVariants(table, balls, cx, cz, candidate,
     const next = nextTargetsFrom(table, ballsAfter, candidate.number);
     // Measured on the real physics (Step455G diag): soft
     // power + extreme draw fouls (miscue / no contact), so
-    // variants only add pace to the candidate's own power
-    // and keep spin in the range the engine strikes cleanly.
-    const scales = light ? [1, 1.15, 1.32] : [1, 1.1, 1.22, 1.38];
+    // draw variants keep extra pace and spin stays in the
+    // range the engine strikes cleanly. Step457A adds a
+    // softer pace rung (position play often wants the cue
+    // ball to die near the next ball, and every old variant
+    // only added pace): the soft rung is skipped when the
+    // object ball would not reach the pocket with margin,
+    // and its pot chance is discounted honestly. Side spin
+    // (englishX) is deliberately not a variant: measured
+    // cushion response in this engine is asymmetric
+    // (CushionEnglish: +1 moves rebound 4.4deg, -1 ~0), so
+    // planning position on it would be fiction.
+    const scales = light ? [0.96, 1, 1.18, 1.36]
+        : [0.95, 1, 1.12, 1.26, 1.42];
     const spins = candidate.trick ? [0] // bank/combo: centre ball
         : candidate.cut > 50 * DEG
         ? [-0.25, 0, 0.3]
         : (light ? [-0.3, 0, 0.35]
             : [-0.35, -0.15, 0, 0.2, 0.4]);
+    // Softest scale whose object ball still arrives: planned
+    // run is d2 + 0.5 + 0.25*d2; require d2 + 0.2 of it.
+    const d2 = candidate.d2 || 1;
+    const minScale = Math.sqrt((d2 + 0.2) / (1.25 * d2 + 0.5));
     const out = [];
     for (const scale of scales) {
+        if (scale < minScale) continue;
         const speed = candidate.speed * scale;
         const potChance = Math.min(0.999, candidate.chance *
-            (scale > 1.22 ? 0.95 : scale > 1.1 ? 0.98 : 1));
+            (scale > 1.3 ? 0.93 : scale > 1.18 ? 0.96
+                : scale > 1.08 ? 0.98 : scale < 1 ? 0.94 : 1));
         for (const englishY of spins) {
             if (englishY < -0.2 && scale < 1.1) continue;
             const variant = { ...candidate, speed,
@@ -1641,79 +1744,51 @@ function strongestVariants(table, balls, cx, cz, candidate,
             const after = cueAfter(variant, englishY);
             const risk = scratchRisk(after.points);
             if (risk >= 1) continue;
-            let nextBest = 0; // filled in stage two below
-            // Cue-ball quality: frozen to a rail is poor unless
-            // the next ball is already easy; centre table with
-            // a mid-length next shot is what a run-out wants.
-            const gap = railGap(after.end.x, after.end.z);
-            const railPenalty = gap < 0.16 && nextBest < 0.9
-                ? 0.08 : 0;
-            // Break-out: cue path running through a cluster of
-            // our remaining balls frees a problem ball.
-            let breakout = 0;
-            for (const b of ballsAfter) {
-                if (!next.includes(b.number)) continue;
-                const clustered = ballsAfter.some((o) =>
-                    o.number !== b.number &&
-                    Math.hypot(o.x - b.x, o.z - b.z) < 3 * R + 0.05);
-                if (!clustered) continue;
-                for (let i = 1; i < after.points.length; i += 1) {
-                    const a = after.points[i - 1];
-                    const c = after.points[i];
-                    if (segmentDistance(a.x, a.z, c.x, c.z,
-                        b.x, b.z) < 2 * R + 0.06) {
-                        breakout = 0.05;
-                    }
-                }
-            }
-            variant.end = after.end;
+            // Step457A: finish where the cue ball would
+            // really stop (first ball met), with that ball
+            // pushed on - break-outs are modelled, not
+            // just bonused.
+            const modelled = modelCueCollision(
+                after.points, ballsAfter, next);
+            variant.end = modelled.end;
+            variant.ballsAfter = modelled.ballsAfter;
+            variant.hitBall = modelled.hitBall;
+            variant.breakout = modelled.breakout;
+            variant.collision = modelled.collision;
             variant.scratch = risk;
-            variant.nextBest = nextBest;
-            variant.railPenalty = railPenalty;
-            variant.breakout = breakout;
-            // Stage-one heuristic: near a next ball at a
-            // playable distance, off the rail, no scratch.
+            variant.nextBest = 0; // filled in stage two below
+            const gap = railGap(variant.end.x, variant.end.z);
+            variant.railPenalty = gap < 0.16 ? 0.08 : 0;
             const nearestNext = next.length
-                ? Math.min(...ballsAfter
+                ? Math.min(...variant.ballsAfter
                     .filter((b) => next.includes(b.number))
-                    .map((b) => Math.hypot(b.x - after.end.x,
-                        b.z - after.end.z)))
+                    .map((b) => Math.hypot(b.x - variant.end.x,
+                        b.z - variant.end.z)))
                 : 1.2;
-            // Cue path through another ball: the real cue
-            // deflects/stops there, so the modelled end is
-            // fiction. Penalise unless it is the breakout.
-            let collision = 0;
-            for (const b of ballsAfter) {
-                for (let i = 1; i < after.points.length; i += 1) {
-                    const a = after.points[i - 1];
-                    const c = after.points[i];
-                    if (segmentDistance(a.x, a.z, c.x, c.z,
-                            b.x, b.z) < 2 * R) {
-                        collision = breakout ? 0.04 : 0.12;
-                    }
-                }
-            }
-            variant.collision = collision;
             variant.preScore = potChance - 0.3 * risk -
-                railPenalty + breakout - collision -
+                variant.railPenalty + variant.breakout -
+                variant.collision -
                 0.06 * Math.abs(nearestNext - 1.2);
             out.push(variant);
         }
     }
     // Stage two: exact next-ball chance only for the most
-    // promising finishes (planning stays phone-fast).
+    // promising finishes (planning stays phone-fast). The
+    // next ball is judged on the modelled table (pushed
+    // balls moved), so a break-out line scores the freed
+    // ball it creates.
     out.sort((a, b) => b.preScore - a.preScore);
-    const kept = out.slice(0, light ? 5 : 8);
+    const kept = out.slice(0, light ? 6 : 8);
     for (const variant of kept) {
         if (next.length === 0) {
             variant.nextBest = 1;
         } else {
-            const rest = { ...table, balls: ballsAfter };
+            const rest = { ...table, balls: variant.ballsAfter };
             for (const n of potCandidates(rest,
                 variant.end.x, variant.end.z, {
                     sigmaDeg: STRONGEST_SIGMA_DEG,
                     throwComp: true, targets: next,
-                    balls: ballsAfter, tight: true
+                    balls: variant.ballsAfter, tight: true
                 })) {
                 variant.nextBest = Math.max(
                     variant.nextBest, n.chance);
@@ -1735,7 +1810,7 @@ function strongestVariants(table, balls, cx, cz, candidate,
  * in this visit along that line (0 when the line dies).
  */
 function chainProbability(table, balls, cuePos, targets,
-        depth = 0, budget = { n: 70 }) {
+        depth = 0, budget = { n: 85 }) {
     if (targets.length === 0) return 1;
     if (depth > 9) return 0;
     const rest = { ...table, balls };
@@ -1743,22 +1818,34 @@ function chainProbability(table, balls, cuePos, targets,
         sigmaDeg: STRONGEST_SIGMA_DEG, throwComp: true,
         targets, balls, tight: true
     });
-    if (!candidates.some((c) => c.chance > 0.6)) {
+    // Step457A problem-ball trick shots: a target with no
+    // makeable direct pot gets bank/combo/kick candidates
+    // even when another ball is easy - clearing the problem
+    // ball while insurance balls remain is how a visit
+    // becomes a run-out, and the old gate (tricks only when
+    // nothing direct was good) hid those lines from the
+    // chain entirely.
+    const problem = targets.filter((n) =>
+        !candidates.some((c) => c.number === n &&
+            c.chance >= 0.35));
+    if (problem.length) {
+        candidates = candidates.concat(bankCandidates(rest,
+            cuePos.x, cuePos.z, {
+                sigmaDeg: 0.05, targets: problem, balls
+            }).filter((c) => c.chance >= 0.55));
+        candidates = candidates.concat(comboCandidates(rest,
+            cuePos.x, cuePos.z, { targets: problem, balls }));
+        candidates = candidates.concat(kickPotCandidates(rest,
+            cuePos.x, cuePos.z,
+            { targets: problem, balls })
+            .filter((c) => c.chance >= 0.23));
+    } else if (!candidates.some((c) => c.chance > 0.6)) {
         candidates = candidates.concat(bankCandidates(rest,
             cuePos.x, cuePos.z, {
                 sigmaDeg: 0.05, targets, balls
             }).filter((c) => c.chance >= 0.55));
         candidates = candidates.concat(comboCandidates(rest,
             cuePos.x, cuePos.z, { targets, balls }));
-        const kickTargets = targets.filter((n) =>
-            !candidates.some((c) => c.number === n &&
-                c.chance >= 0.35));
-        if (kickTargets.length) {
-            candidates = candidates.concat(kickPotCandidates(rest,
-                cuePos.x, cuePos.z,
-                { targets: kickTargets, balls })
-                .filter((c) => c.chance >= 0.23));
-        }
     }
     if (candidates.length === 0) return 0;
     candidates.sort((a, b) => b.chance - a.chance);
@@ -1798,7 +1885,9 @@ function chainProbability(table, balls, cuePos, targets,
     let bestChain = 0;
     for (const variant of lines) {
         if (budget.n-- <= 0) break;
-        const ballsAfter = balls.filter(
+        // Modelled table: balls the cue ball would push
+        // (break-out) are already moved (Step457A).
+        const ballsAfter = variant.ballsAfter || balls.filter(
             (b) => b.number !== variant.number);
         const next = nextTargetsFrom(table, ballsAfter,
             variant.number);
@@ -1843,6 +1932,13 @@ export function comboCandidates(table, cx, cz, { targets, balls }) {
     const out = [];
     const own = balls.filter((b) => targets.includes(b.number) &&
         (b.number !== 8 || table.eightOn));
+    // Step457A: the via ball is any own-group ball, not only
+    // a passed target - callers pass problem balls as
+    // targets, and restricting the via ball to that list
+    // made every problem-ball combo impossible.
+    const via = balls.filter((b) =>
+        ownTargetsFor(table, balls).includes(b.number) &&
+        b.number !== 8);
     for (const bBall of own) {
         for (const pocket of POCKETS) {
             const line = pocketLine(pocket, bBall.x, bBall.z);
@@ -1851,7 +1947,7 @@ export function comboCandidates(table, cx, cz, { targets, balls }) {
                 x: bBall.x - line.dx * 2 * R,
                 z: bBall.z - line.dz * 2 * R
             };
-            for (const aBall of own) {
+            for (const aBall of via) {
                 if (aBall.number === bBall.number) continue;
                 let dx = ghostB.x - aBall.x;
                 let dz = ghostB.z - aBall.z;
@@ -1898,7 +1994,7 @@ export function comboCandidates(table, cx, cz, { targets, balls }) {
                 const allowed = (eps * 2 * R * cosCut) /
                     Math.max(d1, 3 * R);
                 const chance = erf(allowed /
-                    (STRONGEST_SIGMA_DEG * DEG * Math.SQRT2)) * 0.55;
+                    (STRONGEST_SIGMA_DEG * DEG * Math.SQRT2)) * 0.38;
                 if (chance < 0.25) continue;
                 out.push({
                     number: bBall.number,
@@ -2073,20 +2169,30 @@ export function strongestPot(table, { light = false } = {}) {
     // never considered them), but only when no direct pot is
     // good: measured bank success is far below the analytic
     // chance, so a bank never beats a makeable direct ball.
-    if (!candidates.some((c) => c.chance > 0.6)) {
+    // Step457A: bank/combo/kick for problem balls (no
+    // makeable direct pot) even when another ball is easy,
+    // so the problem ball can be cleared while insurance
+    // remains; tricks for makeable balls still only enter
+    // when no direct pot is good (a bank/kick never beats
+    // a makeable direct ball on the same target).
+    const problem = targets.filter((n) =>
+        !candidates.some((c) => c.number === n &&
+            c.chance >= 0.35));
+    if (problem.length) {
+        candidates = candidates.concat(bankCandidates(table,
+            cue.x, cue.z, { sigmaDeg: 0.05, targets: problem })
+            .filter((c) => c.chance >= 0.55));
+        candidates = candidates.concat(comboCandidates(table,
+            cue.x, cue.z, { targets: problem, balls }));
+        candidates = candidates.concat(kickPotCandidates(table,
+            cue.x, cue.z, { targets: problem, balls })
+            .filter((c) => c.chance >= 0.23));
+    } else if (!candidates.some((c) => c.chance > 0.6)) {
         candidates = candidates.concat(bankCandidates(table,
             cue.x, cue.z, { sigmaDeg: 0.05, targets })
             .filter((c) => c.chance >= 0.55));
         candidates = candidates.concat(comboCandidates(table,
             cue.x, cue.z, { targets, balls }));
-        const kickTargets = targets.filter((n) =>
-            !candidates.some((c) => c.number === n &&
-                c.chance >= 0.35));
-        if (kickTargets.length) {
-            candidates = candidates.concat(kickPotCandidates(table,
-                cue.x, cue.z, { targets: kickTargets, balls })
-                .filter((c) => c.chance >= 0.23));
-        }
     }
     if (candidates.length === 0) return null;
     candidates.sort((a, b) => b.chance - a.chance);
@@ -2097,7 +2203,7 @@ export function strongestPot(table, { light = false } = {}) {
         if (seen >= 3) continue;
         perBall.set(c.number, seen + 1);
         short.push(c);
-        if (short.length >= (light ? 8 : 14)) break;
+        if (short.length >= (light ? 8 : 11)) break;
     }
     const variants = [];
     for (const c of short) {
@@ -2107,8 +2213,8 @@ export function strongestPot(table, { light = false } = {}) {
     if (variants.length === 0) return null;
     variants.sort((a, b) => b.score1 - a.score1);
     let best = null;
-    for (const variant of variants.slice(0, light ? 3 : 7)) {
-        const ballsAfter = balls.filter(
+    for (const variant of variants.slice(0, light ? 4 : 7)) {
+        const ballsAfter = variant.ballsAfter || balls.filter(
             (b) => b.number !== variant.number);
         const next = nextTargetsFrom(table, ballsAfter,
             variant.number);
@@ -2122,12 +2228,23 @@ export function strongestPot(table, { light = false } = {}) {
         // position: pot chance carries the base value, the
         // chain and next ball lift it, a miss that leaves the
         // opponent out is punished.
+        // Step457A per-ball chain quality: the raw chain is
+        // a product over every remaining ball, so early in a
+        // visit it is always tiny next to nextBest and the
+        // run-out line barely influenced the choice. The
+        // geometric mean (chain per remaining ball) puts
+        // the whole-visit line on the same scale as the
+        // next-ball chance it competes with.
+        const chainPerBall = next.length === 0 ? 1
+            : Math.pow(Math.max(chain, 1e-9),
+                1 / Math.max(1, next.length));
         let value = variant.number === 8
             ? variant.potChance * 1.25 - 0.4 * variant.scratch
             : variant.potChance *
-                (0.38 + 0.62 * Math.max(chain,
+                (0.38 + 0.62 * Math.max(0.85 * chainPerBall,
                     0.55 * variant.nextBest)) +
-                0.06 * variant.nextBest -
+                0.06 * variant.nextBest +
+                (variant.breakout || 0) -
                 (1 - variant.potChance) * 0.3 * opponentBest -
                 0.3 * variant.scratch;
         // Clear a problem ball early while insurance balls
@@ -2160,7 +2277,7 @@ export function strongestPot(table, { light = false } = {}) {
                 Math.min(1, problem) * insurance;
         }
         if (!best || value > best.value) {
-            best = { variant, value, chain, runOutProb,
+            best = { variant, value, chain, chainPerBall, runOutProb,
                 opponentBest };
         }
     }
@@ -2299,10 +2416,31 @@ export function strongestSafety(table) {
                             b.z - objectPath.end.z)), 1);
                     const openness = 0.08 *
                         Math.min(1, nearestBall / 0.8);
+                    // Step457A cluster-break safety: when no
+                    // pot is on, a safety that also frees a
+                    // clustered own ball (contacted ball was
+                    // clustered and ends in the open, or its
+                    // path runs through the cluster) turns
+                    // next visit into a run-out chance
+                    // instead of the same dead table.
+                    const wasClustered = balls.some((o) =>
+                        o.number !== ball.number &&
+                        Math.hypot(o.x - ball.x,
+                            o.z - ball.z) < 3 * R + 0.05);
+                    const throughCluster = ballsAfter.some((o) =>
+                        o.number !== ball.number &&
+                        targets.includes(o.number) &&
+                        segmentDistance(ball.x, ball.z,
+                            objectPath.end.x, objectPath.end.z,
+                            o.x, o.z) < 2 * R + 0.06);
+                    const clusterBreak = (wasClustered &&
+                            nearestBall > 0.45 ? 0.07 : 0) +
+                        (throughCluster ? 0.05 : 0);
                     const score = (1 - opponentBest) * 0.62 +
                         hideShare * 0.16 +
                         Math.min(1, nearestOpp / 4) * 0.1 +
-                        cueRailBonus + objectRailBonus + openness -
+                        cueRailBonus + objectRailBonus + openness +
+                        clusterBreak -
                         0.35 * risk - 0.25 * pocketDanger;
                     if (!best || score > best.score) {
                         best = {
@@ -2499,8 +2637,16 @@ export function planShotStrongest(table, { random = Math.random } = {}) {
         cushion: variant.cushion || null,
         calledPocket: variant.pocket,
         human: humanTiming({
-            difficulty: 1 - Math.min(1, chance *
-                (0.5 + 0.5 * variant.nextBest)),
+            // Pressure reads human: the 8-ball and a
+            // nearly-out opponent get a longer look than a
+            // routine run-out ball (Step457A timing only;
+            // direction/power never move).
+            difficulty: Math.min(1,
+                1 - Math.min(1, chance *
+                    (0.5 + 0.5 * variant.nextBest)) +
+                (variant.number === 8 ? 0.3 : 0) +
+                (oppLeft <= 1 ? 0.15 : 0) +
+                (variant.trick ? 0.15 : 0)),
             kind: "POT", random
         }),
         pro: {
@@ -2818,33 +2964,43 @@ export function planShot(table, {
         let tz = apex ? apex.z - cue.z : -1;
         let len = Math.hypot(tx, tz) || 1;
         let breakPower = tuning.breakPower;
+        let breakEnglishY = 0;
         if (strongestOn && apex) {
-            // Searched break recipes (Step456A fresh-table
-            // physics grid, offset x power): a firmer cut
-            // on the apex (offset about -0.06) potted 3 at
-            // every power 0.94-1.00 with no foul and a
-            // wide spread, where the old -0.012 recipe
-            // scratched/fouled at some powers. Recipes
-            // rotate with small human variation: an 8 on
-            // the break re-racks, and an identical exact
-            // break would loop forever. Offset is
-            // perpendicular to the cue->apex line. Single
-            // deterministic rack, so this is a searched
-            // recipe for this engine, not a guarantee.
+            // Searched break recipes. Step457A re-ran the
+            // grid on real physics (offset x power x
+            // englishY, 144 breaks, deterministic rack,
+            // step457A-qa/break-grid.json): best clean
+            // breaks potted 5 (-0.065/0.90/follow, -0.09/
+            // 1.00/centre) and 4 with no clusters left
+            // (-0.09/0.94/centre), vs 3 for the Step456A
+            // recipes. The 5-pot recipes were tried in the
+            // Step457A sim and reverted on measurement (win
+            // vs Hard fell, break-and-run 0/10: they open
+            // the opponent's balls too and leave the cue
+            // ball on a rail). Rotating set below is the
+            // measured 3-4 pot, low-cluster recipes; small
+            // human variation stops an
+            // identical-break re-rack loop (8 on the break
+            // re-racks). Single deterministic rack, so a
+            // searched recipe for this engine, not a
+            // guarantee on a differently racked table.
             const recipes = [
-                { offset: -0.06, power: 0.97 },
-                { offset: -0.055, power: 1.0 },
-                { offset: -0.05, power: 0.96 },
-                { offset: -0.065, power: 0.98 }
+                { offset: 0.06, power: 1.0, englishY: 0 },
+                { offset: -0.05, power: 0.97, englishY: 0.25 },
+                { offset: -0.04, power: 1.0, englishY: 0.25 },
+                { offset: -0.055, power: 1.0, englishY: 0 },
+                { offset: 0.03, power: 0.97, englishY: 0 },
+                { offset: -0.06, power: 0.97, englishY: 0 }
             ];
             const recipe = recipes[Math.min(recipes.length - 1,
                 Math.floor(random() * recipes.length))];
             const px = -tz / len;
             const pz = tx / len;
             const offset = recipe.offset +
-                (random() - 0.5) * 0.012;
-            breakPower = Math.max(0.95, Math.min(1,
-                recipe.power + (random() - 0.5) * 0.02));
+                (random() - 0.5) * 0.008;
+            breakPower = Math.max(0.88, Math.min(1,
+                recipe.power + (random() - 0.5) * 0.015));
+            breakEnglishY = recipe.englishY;
             tx += px * offset;
             tz += pz * offset;
             len = Math.hypot(tx, tz) || 1;
@@ -2855,7 +3011,7 @@ export function planShot(table, {
             direction: { x: tx / len, z: tz / len },
             power: breakPower,
             englishX: 0,
-            englishY: 0,
+            englishY: breakEnglishY,
             calledPocket: null,
             ...(strongestOn ? { human: humanTiming({
                 difficulty: 0.6, kind: "BREAK", random }) } : {})
@@ -3145,9 +3301,11 @@ export function planPlacement(table, {
             !table.isBreak) {
         // Ball in hand is a run-out start: judge the best
         // spots by the whole chain they open, not one pot.
-        const rescored = scored.slice(0, 12).map(({ spot }) => {
+        const rescored = scored.slice(0, 16).map(({ spot }, i) => {
+            // Full search for the best few spots, light for
+            // the rest (ball in hand is once a visit).
             const pot = strongestPot({ ...table, cue: spot },
-                { light: true });
+                { light: i >= 5 });
             return { spot, best: pot
                 ? pot.value + 1.5 * pot.runOutProb : 0 };
         }).sort((a, b) => b.best - a.best);

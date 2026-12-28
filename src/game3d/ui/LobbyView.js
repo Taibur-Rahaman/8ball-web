@@ -4645,16 +4645,25 @@ export default class LobbyView {
                 if (result && result.ok === true &&
                     Array.isArray(result.tables)) {
 
-                    this._online = Number.isInteger(result.online)
+                    // Step457D: counts are shown as live
+                    // truth, so a negative/fractional/string
+                    // figure must never reach a venue card.
+                    const count = (v) =>
+                        Number.isInteger(v) && v >= 0 ? v : 0;
+                    this._online = Number.isInteger(result.online) &&
+                            result.online >= 0
                         ? result.online
                         : null;
 
                     next = new Map();
 
                     for (const row of result.tables) {
+                        if (!row || typeof row !== "object") {
+                            continue;
+                        }
                         next.set(`${row.size}:${row.entryFeeUnits}`, {
-                            playing: row.playing,
-                            waiting: row.waiting
+                            playing: count(row.playing),
+                            waiting: count(row.waiting)
                         });
                     }
 

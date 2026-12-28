@@ -6,6 +6,8 @@ import { passwordHashGate } from "./PasswordHashGate.js";
 import WalletService from "./WalletService.js";
 import AffiliateService from "./AffiliateService.js";
 import { refreshDecision } from "./refreshTokenPolicy.js";
+import { isReservedAiHostUsername }
+    from "../../shared/chat/aiHost.js";
 
 import {
     ACCESS_TOKEN_SECRET,
@@ -260,6 +262,13 @@ export default class AuthService {
             throw new Error(
                 "Username must be 3-30 characters, letters, numbers or underscore."
             );
+
+        }
+
+        // Step457B: no AI-Host lookalikes (8Ball_Host etc).
+        if (isReservedAiHostUsername(username)) {
+
+            throw new Error("That username is reserved.");
 
         }
 

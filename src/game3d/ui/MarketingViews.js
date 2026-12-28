@@ -138,12 +138,23 @@ export function loadFoundingInterest(storage) {
         const raw = store.getItem(FOUNDING_STORAGE_KEY);
         if (!raw) return null;
         const parsed = JSON.parse(raw);
-        if (!parsed || typeof parsed.country !== "string" ||
-                !parsed.country.trim()) return null;
-        return {
-            country: parsed.country.trim(),
+        if (!parsed || typeof parsed.country !== "string") {
+            return null;
+        }
+        // Step457D: a stored record earns the passport
+        // founding stamp, so it must pass the same checks
+        // as the form - a hand-edited/short/garbage country
+        // in storage must not light the stamp.
+        const check = validateFoundingInterest({
+            country: parsed.country,
             displayName: typeof parsed.displayName === "string"
                 ? parsed.displayName : "",
+            agree: true
+        });
+        if (!check.ok) return null;
+        return {
+            country: check.country,
+            displayName: check.displayName,
             savedAt: typeof parsed.savedAt === "string"
                 ? parsed.savedAt : ""
         };
@@ -334,6 +345,96 @@ const CSS = `
  .px.p3d-mkt .p3d-mkt__uid{min-height:36px;padding:2px}
  .px.p3d-mkt .p3d-mkt__row{padding:4px 2px}
  .p3d-mkt__cols{gap:12px}
+}
+/* Step457F cycle25 batch F (Sir wide screenshots 28 Dec
+   19:56): on a wide tall desktop the card shrink-wrapped
+   to ~460px (the 880px width only applied in short
+   landscape), leaving huge empty sides, a cramped form,
+   clipped username/stamp words, and the head sat under
+   the fixed HUD gradient so the title read dim. The
+   page now insets below the HUD, the card takes a
+   sensible wide measure with a real two-column grid,
+   and every long word wraps inside its own box at
+   every width. Honest copy / money OFF unchanged. */
+.p3d-mkt-page{padding:86px 14px 14px;box-sizing:border-box}
+.p3d-mkt-page .p3d-over__card{width:min(1180px,100%);
+    min-width:0;max-width:100%;text-align:left;
+    padding:22px 24px 24px}
+.px.p3d-mkt .p3d-mkt__title{color:#F4F6EE;opacity:1;
+    flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.px.p3d-mkt .p3d-mkt__note{color:#B9C2B0;text-align:left}
+.px.p3d-mkt .p3d-mkt__subtitle{color:#F4F6EE}
+.px.p3d-mkt .p3d-mkt__card .p3d-mkt__subtitle:first-child{
+    margin-top:0}
+.px.p3d-mkt .p3d-mkt__big{overflow-wrap:anywhere;min-width:0}
+.px.p3d-mkt--passport .p3d-mkt__big{
+    font-size:clamp(28px,4.5vw,42px)}
+.px.p3d-mkt .p3d-mkt__row>span{min-width:0;
+    overflow-wrap:anywhere}
+.px.p3d-mkt .p3d-mkt__row>span:last-child{text-align:right}
+.px.p3d-mkt .p3d-mkt__field{margin:0 0 14px}
+.px.p3d-mkt .p3d-mkt__input{margin-top:8px;min-height:48px}
+.px.p3d-mkt .p3d-mkt__agree{gap:12px;margin:6px 0 16px}
+.px.p3d-mkt .p3d-mkt__actions{margin-top:16px}
+.px.p3d-mkt .p3d-mkt__actions .p3d-btn{flex:1 1 150px;
+    white-space:normal;overflow-wrap:anywhere}
+.px.p3d-mkt .p3d-mkt__stamp{min-width:0}
+.px.p3d-mkt .p3d-mkt__stamp-label,
+.px.p3d-mkt .p3d-mkt__stamp-detail,
+.px.p3d-mkt .p3d-mkt__stamp-state{overflow-wrap:anywhere}
+@media (min-width:1000px){
+ .p3d-mkt-page{padding:92px 24px 18px}
+ .p3d-mkt-page .p3d-over__card{padding:30px 36px 34px;
+    border-radius:18px}
+ /* title size stays the --type-title-size token */
+ .px.p3d-mkt .p3d-mkt__note{font-size:16px;line-height:1.5;
+    margin:10px 0 20px;max-width:78ch}
+ .p3d-mkt__cols{gap:28px;
+    grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
+ .px.p3d-mkt--passport .p3d-mkt__cols{
+    grid-template-columns:minmax(0,0.9fr) minmax(0,1.6fr)}
+ .px.p3d-mkt .p3d-mkt__card{padding:22px;margin-bottom:18px}
+ .px.p3d-mkt .p3d-mkt__big{font-size:54px}
+ .px.p3d-mkt--passport .p3d-mkt__big{font-size:42px}
+ .px.p3d-mkt .p3d-mkt__subtitle{font-size:17px;margin:18px 0 10px}
+ .px.p3d-mkt .p3d-mkt__card .p3d-mkt__subtitle:first-child{
+    margin-top:0}
+ .px.p3d-mkt .p3d-mkt__row{font-size:15.5px;padding:11px 2px}
+ .px.p3d-mkt .p3d-mkt__field{margin:0 0 16px;font-size:12px}
+ .px.p3d-mkt .p3d-mkt__input{min-height:52px;font-size:16px;
+    padding:0 14px}
+ .px.p3d-mkt .p3d-mkt__agree{font-size:15px;margin:8px 0 18px}
+ .px.p3d-mkt .p3d-btn{min-height:52px;font-size:20px;
+    padding-left:18px;padding-right:18px;white-space:nowrap}
+ .px.p3d-mkt .p3d-mkt__actions{gap:12px;margin-top:18px}
+ .px.p3d-mkt .p3d-mkt__actions .p3d-btn{flex:1 1 190px}
+ .px.p3d-mkt .p3d-mkt__stamps{gap:12px;
+    grid-template-columns:repeat(4,minmax(0,1fr))}
+ .px.p3d-mkt .p3d-mkt__stamp{padding:16px;min-height:124px}
+ .px.p3d-mkt .p3d-mkt__stamp-label{font-size:19px}
+ .px.p3d-mkt .p3d-mkt__stamp-detail{font-size:13.5px}
+ .px.p3d-mkt .p3d-mkt__uid{font-size:15.5px}
+}
+@media (orientation:landscape) and (max-height:560px){
+ .p3d-mkt-page{padding:64px 14px 10px}
+ .p3d-mkt-page .p3d-over__card{width:min(1180px,100%);
+    padding:16px 20px 18px}
+ .px.p3d-mkt--passport .p3d-mkt__cols{
+    grid-template-columns:minmax(0,0.9fr) minmax(0,1.6fr)}
+ .px.p3d-mkt .p3d-mkt__stamps{
+    grid-template-columns:repeat(4,minmax(0,1fr))}
+ .px.p3d-mkt .p3d-mkt__stamp{padding:10px}
+}
+@media (max-width:760px){
+ .px.p3d-mkt .p3d-mkt__stamps{
+    grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:480px){
+ .p3d-mkt-page{padding:82px 10px 10px}
+ .p3d-mkt-page .p3d-over__card{padding:18px 16px 20px}
+ .px.p3d-mkt .p3d-mkt__card{padding:16px}
+ .px.p3d-mkt .p3d-mkt__stamp{padding:12px 10px}
+ .px.p3d-mkt .p3d-mkt__stamp-label{font-size:16px}
 }
 `;
 
@@ -533,10 +634,10 @@ export class FoundingTableView extends MarketingBase {
         this.element.replaceChildren();
         this.element.appendChild(this._head("Own your table"));
         this.element.appendChild(this._el("p", "p3d-mkt__note",
-            "Founding tables are planned for the first " +
-            `${FOUNDING_CAP_PER_COUNTRY} players in each ` +
-            "country when tables open there. Register your " +
-            "interest now - it costs nothing."));
+            `${FOUNDING_CAP_PER_COUNTRY} founding tables ` +
+            "are planned in each country when tables open " +
+            "there. Registering interest now costs nothing " +
+            "and does not hold a place in line."));
 
         if (this.message) {
             this.element.appendChild(
@@ -854,8 +955,12 @@ export class PlayerPassportView extends MarketingBase {
         this.element.appendChild(cols);
 
         const identity = this._el("div", "p3d-mkt__card on");
-        identity.appendChild(this._el("div", "p3d-mkt__big",
-            p.username || "Player"));
+        const nameEl = this._el("div", "p3d-mkt__big",
+            p.username || "Player");
+        // Step457F: long names wrap in full (CSS) and keep
+        // the exact name reachable as a tooltip.
+        nameEl.setAttribute?.("title", p.username || "Player");
+        identity.appendChild(nameEl);
         // Step455D: own UID in place on the passport (the
         // identity page), tap to copy - add-by-UID starts
         // from sharing this exact 8-digit capital hex.
@@ -871,9 +976,16 @@ export class PlayerPassportView extends MarketingBase {
             const uidCopy = this._el("span", null, "Copy");
             uidBtn.append(uidLabel, uidCopy);
             uidBtn.addEventListener("click", async () => {
+                // Step457D: optional-chaining a missing
+                // clipboard resolved and still said Copied.
+                const clip = this.navigatorRef?.clipboard;
+                if (!clip || typeof clip.writeText !==
+                        "function") {
+                    uidCopy.textContent = ownUid;
+                    return;
+                }
                 try {
-                    await this.navigatorRef?.clipboard
-                        ?.writeText(ownUid);
+                    await clip.writeText(ownUid);
                     uidCopy.textContent = "Copied";
                 } catch {
                     uidCopy.textContent = ownUid;

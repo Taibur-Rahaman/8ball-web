@@ -27,7 +27,8 @@ const main = read("src/game3d/main3d.js");
 check("1 cap is 100 per country, stated as planned",
     FOUNDING_CAP_PER_COUNTRY === 100 &&
     /100 founding/.test(mkt) === false &&
-    /FOUNDING_CAP_PER_COUNTRY\} players in each/.test(mkt));
+    /FOUNDING_CAP_PER_COUNTRY\} founding tables/.test(mkt) &&
+    /does not hold a place in line/.test(mkt)); // Step457D
 check("2 no earnings/income/investment promise in copy",
     /not an investment/.test(mkt) &&
     /no ownership, no income/.test(mkt) &&

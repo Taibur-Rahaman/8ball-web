@@ -34,7 +34,8 @@
 // outgoing page is a non-interactive ghost for ~320ms;
 // isVisible() still answers for the CURRENT view only, and
 // every inline style the transition touches is restored.
-import { MOTION, canAnimate, pageKeyframes, runMotion }
+import { MOTION, canAnimate, currentVisual, pageKeyframes,
+    runMotion }
     from "./motion.js";
 
 export const VIEW = Object.freeze({
@@ -378,6 +379,20 @@ export default class ViewState {
         const outgoing = from && from !== name
             ? this.views.get(from) : null;
 
+        // Step457C: capture the in-flight visual frames BEFORE
+        // finalizing, so reversing mid-push (Back at 90ms)
+        // continues from where the pages actually are instead
+        // of teleporting both to the pop keyframe endpoints.
+        const carry = new Map();
+        if (this._transition) {
+            for (const el of [this._transition.incoming,
+                    this._transition.outgoing]) {
+                if (el === incoming || el === outgoing) {
+                    const visual = currentVisual(el);
+                    if (visual) carry.set(el, visual);
+                }
+            }
+        }
         // A rapid second navigation finalizes the move in
         // flight first: no stacked ghosts, no stuck styles.
         this._finishTransition();
@@ -443,9 +458,9 @@ export default class ViewState {
             ? Math.min(this.transitionMs, MOTION.tabMs)
             : this.transitionMs;
         const animIn = runMotion(incoming, frames.incoming,
-            { duration });
+            { duration, fromVisual: carry.get(incoming) });
         const animOut = runMotion(outgoing, frames.outgoing,
-            { duration });
+            { duration, fromVisual: carry.get(outgoing) });
 
         const transition = {
             from, to: name, direction, incoming, outgoing,

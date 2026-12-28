@@ -3053,11 +3053,17 @@ export const protoPopupScreens = {
                             minHeight: "44px"
                         },
                         on: { click: () => {
+                            // Step457D: copyText owns the
+                            // copied/failed word (clipboard
+                            // may be absent); an unconditional
+                            // toast claimed a copy that may
+                            // never have happened.
                             if (this.ctx.copyText) {
                                 this.ctx.copyText(uid,
                                     "UID copied");
+                            } else {
+                                this.toast(`UID ${uid}`);
                             }
-                            this.toast("UID copied");
                         } }
                     }) : null,
                     this.el("span", "r", [

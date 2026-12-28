@@ -1549,14 +1549,20 @@ export default class ChallengesBoard {
         }
 
         const nextChallenges = open.challenges || [];
-        const nextMine = mine && mine.ok
-            ? (mine.challenges || []) : [];
-        // Plan P4: the record rides the same payload. A
-        // failed/absent stats read clears it rather than
-        // leaving a stale record over fresh rows.
-        const nextStats = mine && mine.ok &&
-            mine.stats && typeof mine.stats === "object"
-            ? mine.stats : null;
+        // Step457D: a failed mine() read on a poll used to
+        // wipe MY challenges + record while the open board
+        // refreshed fine. Keep the last good mine side
+        // (first load still starts empty); a successful
+        // read with no stats still clears the record.
+        const mineOk = Boolean(mine && mine.ok);
+        const hadPayload = this._payloadSignature != null;
+        const nextMine = mineOk
+            ? (mine.challenges || [])
+            : hadPayload ? this.mine : [];
+        const nextStats = mineOk
+            ? (mine.stats && typeof mine.stats === "object"
+                ? mine.stats : null)
+            : hadPayload ? this.mineStats : null;
         // Step446A: the 5s flow poll re-rendered the whole
         // board even when the server payload was identical -
         // every card re-mounted and its entrance animation

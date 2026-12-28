@@ -179,6 +179,33 @@ const CSS = `
 @media (prefers-reduced-motion:reduce){
  .px.p3d-chud .p3d-chud__deposit,.px.p3d-chud .ib{
   transition:none!important}}
+/* Step457F cycle25 batch F (Sir wide screenshots 28 Dec
+   19:56): the unread badge rendered as a giant green
+   circle over the wallet pill and its + button. Root
+   cause: the old badge rule had media queries nested
+   inside its declaration block, so its size/colour
+   declarations after them were dropped and the proto
+   .bdg em sizing (scaled by the wide proto fit) won,
+   positioned .9em/.8em in from the bell corner. The
+   badge is now fixed px, pinned to the bell's own
+   top-right corner, inside the 10px gap to the gear -
+   it cannot reach the wallet or the +. The deposit +
+   circle likewise gets a fixed px size (em scaling
+   blew it past the 46px pill on wide), and the wide
+   identity chip the compact rule meant to hide really
+   hides (proto .prof out-specified the old rule). */
+.px.p3d-chud .ib{position:relative;overflow:visible}
+.px.p3d-chud .p3d-chud__badge{position:absolute;z-index:3;
+ top:-7px;right:-7px;min-width:20px;height:20px;
+ padding:0 5px;border-radius:999px;background:#C6FF5A;
+ color:#0B0F05;font:800 11.5px/20px "Barlow",sans-serif;
+ text-align:center;box-shadow:0 0 0 2px #070A07;
+ pointer-events:none}
+.px.p3d-chud .p3d-chud__deposit{width:34px;height:34px;
+ min-width:34px;min-height:34px;border-radius:50%}
+@media (min-width:1000px){
+ .px.p3d-chud .p3d-chud__identity{display:none!important}
+}
 `;
 
 function ensureStyle(doc) {

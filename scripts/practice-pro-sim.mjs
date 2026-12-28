@@ -1,5 +1,7 @@
 // Human Model (strongest Practice computer, internal PRO)
-// measurement, Step456A.
+// measurement, Step457A (search: collision-aware
+// cue finish/modelled break-out, softer pace, problem-ball
+// bank/combo/kick, per-ball chain value, wider branching).
 // Real physics + the game's own rules (ServerPoolSimulation),
 // PRO vs each visible Practice tier (MODEL_EASY/MEDIUM/HARD),
 // alternating who breaks. Practice only: free, disclosed
@@ -37,8 +39,10 @@ const games = Math.max(1, Number(process.argv[2] || 20));
 const baseSeed = Number(process.argv[3] || 455);
 const jsonAt = process.argv.indexOf("--json");
 const jsonPath = jsonAt >= 0 ? process.argv[jsonAt + 1] : null;
-const TIERS = [PRACTICE_LEVEL.MODEL_EASY, PRACTICE_LEVEL.MODEL_MEDIUM,
-    PRACTICE_LEVEL.MODEL_HARD];
+const tierAt = process.argv.indexOf("--tier");
+const TIERS = tierAt >= 0 ? [process.argv[tierAt + 1]]
+    : [PRACTICE_LEVEL.MODEL_EASY, PRACTICE_LEVEL.MODEL_MEDIUM,
+        PRACTICE_LEVEL.MODEL_HARD];
 
 const sim = await ServerPoolSimulation.create();
 const g = sim.gameplay;
@@ -68,6 +72,8 @@ function playGame(opponentLevel, proSeat, random) {
     let breakAndRun = false;
     let opponentShotAfterProFirstVisit = false;
     let proFirstVisitOver = false;
+    let firstVisitPots = 0;
+    let firstVisitShots = 0;
 
     while (!g.rules.gameOver && shots < 220) {
         const seat = g.rules.currentPlayerId;
@@ -123,8 +129,13 @@ function playGame(opponentLevel, proSeat, random) {
         }
         if (seat === proSeat && result.result &&
                 Array.isArray(result.result.pocketedBalls)) {
-            proPots += result.result.pocketedBalls
+            const potted = result.result.pocketedBalls
                 .filter((n) => n !== 0).length;
+            proPots += potted;
+            if (proVisits === 1 && !proFirstVisitOver) {
+                firstVisitPots += potted;
+                firstVisitShots += 1;
+            }
         }
     }
     const winner = g.rules.gameOver ? g.rules.winner : null;
@@ -136,7 +147,8 @@ function playGame(opponentLevel, proSeat, random) {
     }
     return { winner, shots, refused: false, proShots, proPots,
         proPlanMs, proPlanMaxMs, safetyShots, bankShots, kickShots, comboShots,
-        firstVisitWon, breakAndRun, proVisits };
+        firstVisitWon, firstVisitPots, firstVisitShots,
+        breakAndRun, proVisits };
 }
 
 const report = { gamesPerTier: games, seed: baseSeed, tiers: {} };
@@ -145,12 +157,14 @@ for (const tier of TIERS) {
         firstVisitRunOuts: 0, breakGames: 0, breakAndRuns: 0,
         shots: 0, proShots: 0, proPots: 0, safetyShots: 0,
         bankShots: 0, kickShots: 0, comboShots: 0,
-        planMs: 0, planMaxMs: 0, proVisits: 0 };
+        planMs: 0, planMaxMs: 0, proVisits: 0,
+        firstVisitPots: 0, firstVisitShots: 0 };
     for (let i = 0; i < games; i += 1) {
         const proSeat = i % 2 === 0 ? 1 : 2; // alternate break
         const r = playGame(tier, proSeat,
             seeded(baseSeed * 100003 + i * 7919 +
-                TIERS.indexOf(tier) * 104729));
+                [PRACTICE_LEVEL.MODEL_EASY, PRACTICE_LEVEL.MODEL_MEDIUM,
+                PRACTICE_LEVEL.MODEL_HARD].indexOf(tier) * 104729));
         if (r.winner === proSeat) agg.wins += 1;
         else if (r.winner === null) agg.unfinished += 1;
         else agg.losses += 1;
@@ -169,6 +183,8 @@ for (const tier of TIERS) {
         agg.planMs += r.proPlanMs;
         agg.planMaxMs = Math.max(agg.planMaxMs, r.proPlanMaxMs);
         agg.proVisits += r.proVisits;
+        agg.firstVisitPots += r.firstVisitPots || 0;
+        agg.firstVisitShots += r.firstVisitShots || 0;
     }
     agg.winRate = agg.wins / games;
     agg.firstVisitRunOutRate = agg.firstVisitRunOuts / games;
@@ -186,6 +202,7 @@ for (const tier of TIERS) {
         `(${(100 * agg.breakAndRunRate).toFixed(1)}%) | ` +
         `avg shots ${(agg.shots / games).toFixed(1)} ` +
         `Human Model visits/game ${(agg.proVisits / games).toFixed(2)} ` +
+        `first-visit pots/game ${(agg.firstVisitPots / games).toFixed(2)} ` +
         `safeties ${agg.safetyShots} banks ${agg.bankShots} ` +
         `kicks ${agg.kickShots} combos ${agg.comboShots} | ` +
         `plan avg ${agg.avgPlanMs.toFixed(1)}ms ` +

@@ -110,8 +110,8 @@ export const AI_HOST_INTENTS = Object.freeze([
         id: "practice",
         pattern: /\bpractice\b|\bcomputer\b|\bbot match\b|\bplay alone\b/i,
         reply: "Practice is free: tap Practice, pick Easy, " +
-            "Medium or Hard, and play the computer. No " +
-            "entry fee, and it never touches your wallet."
+            "Medium, Hard or Human Model, and play the " +
+            "computer. No entry fee, no wallet needed."
     },
     {
         id: "knockout",
@@ -122,7 +122,7 @@ export const AI_HOST_INTENTS = Object.freeze([
     },
     {
         id: "challenge",
-        pattern: /\bchallenge\b/i,
+        pattern: /\bchallenges?\b/i,
         reply: "Challenges live on the CHALLENGES board: " +
             "throw one for a friend or anyone, or accept " +
             "an open one there. Cards posted here are real."
@@ -143,14 +143,14 @@ export const AI_HOST_INTENTS = Object.freeze([
     },
     {
         id: "friends-uid",
-        pattern: /\bfriend\b|\buid\b|\badd (a |someone|player)/i,
+        pattern: /\bfriends?\b|\buid\b|\badd (a |someone|player)/i,
         reply: "Add friends by their 8-digit UID from the " +
             "Friends page, or tap a name here to open their " +
             "card. Your own UID is on your profile."
     },
     {
         id: "clubs",
-        pattern: /\bclub\b/i,
+        pattern: /\bclubs?\b/i,
         reply: "Clubs are player groups with their own chat. " +
             "Open Clubs from Home to browse, join one, or " +
             "start your own with friends."
@@ -186,8 +186,23 @@ export const AI_HOST_INTENTS = Object.freeze([
     }
 ]);
 
-const ADDRESSED = /@\s*host\b|\bai host\b|\b8ball host\b|^\s*host\b|\bhost\s*[,?:]|\b(hi|hello|hey)\s+host\b|\bhost\s*[.!]?\s*$/i;
-const QUESTION = /\?|\b(help|how|where|what|why|when|can i|do i|is there)\b/i;
+// Step457B daily check: the old gate answered ordinary
+// chatter ("what a great practice game", "how good was
+// that shot", "can i join your club", "my host, Karim...")
+// because any what/how/where counted as a help question
+// and "host," anywhere counted as addressing. Now:
+//   * addressed = @host / ai host / 8ball host / a greeting
+//     to host / host at the very start (but not the verb:
+//     "host the tournament") / host at the very end.
+//   * unaddressed = only a recognisable help-question
+//     shape (how do/to/can, where is/are, what is/are,
+//     can i <feature>, help + question). Exclamations,
+//     rhetorical what/how and questions to other players
+//     get silence; the gate line teaches "@host help".
+//   * money-safety is the one exception: a free-money /
+//     send-money pitch earns the warning even unaddressed.
+const ADDRESSED = /@\s*host\b|\bai host\b|\b8ball host\b|^\s*host\b(?!\s+(the|a|an|your|my|this|that)\b)|\b(hi|hello|hey|thanks|thank you)\s+host\b|\bhost\s*[.!]?\s*$/i;
+const HELP_QUESTION = /\bhow (do|to|can)\b|\bwhere (is|are|do i|can i)\b|\bwhat (is|are)\b|\bcan i (deposit|withdraw|practice|play|chat|report|block|challenge)\b|\bcan i (join|add)\b[^?]*\?|\bhelp\b[^.!]*\b(how|where|what|can)\b/i;
 
 /** Which intent a message asks about, or null. Pure.
  *  A reply needs the host addressed OR a recognisable help
@@ -198,9 +213,12 @@ export function matchAiHostIntent(text) {
         return null;
     }
     const addressed = ADDRESSED.test(text);
-    const question = QUESTION.test(text);
+    // "where is my cue lol" is chatter, not help.
+    const question = HELP_QUESTION.test(text) &&
+        !/^\s*where is my\b/i.test(text);
     if (!addressed && !question) {
-        return null;
+        const safety = AI_HOST_INTENTS[0];
+        return safety.pattern.test(text) ? safety : null;
     }
     for (const intent of AI_HOST_INTENTS) {
         if (intent.addressedOnly && !addressed) {
@@ -273,16 +291,23 @@ export class AiHostService {
         }
     }
 
-    /** Latest host message time in visible history, or null.
-     *  Restart guard for the welcome/tip cooldowns. */
-    async _lastHostInHistory() {
+    /** Latest WELCOME time in history, or null. Restart
+     *  guard for the welcome cooldown. Step457B: keyed to
+     *  the welcome body itself - any host tip/reply used
+     *  to suppress a due welcome for 6h after a restart -
+     *  and read 500 deep, so a busy room pushing the
+     *  welcome out of the 50-row page cannot re-welcome
+     *  inside the cooldown either. */
+    async _lastWelcomeInHistory() {
         try {
             const { messages } =
-                await this.chatService.listRecent({});
+                await this.chatService.listRecent(
+                    { limit: 500 });
             let latest = null;
             for (const m of messages || []) {
                 if (m && m.kind === "system" &&
-                        m.username === AI_HOST_NAME) {
+                        m.username === AI_HOST_NAME &&
+                        m.body === AI_HOST_WELCOME) {
                     const t = new Date(m.createdAt).getTime();
                     if (Number.isFinite(t) &&
                             (latest === null || t > latest)) {
@@ -305,7 +330,7 @@ export class AiHostService {
             return null;
         }
         if (this._lastWelcomeAt === null) {
-            const inHistory = await this._lastHostInHistory();
+            const inHistory = await this._lastWelcomeInHistory();
             if (inHistory !== null &&
                     nowMs - inHistory <
                         AI_HOST_WELCOME_COOLDOWN_MS) {
@@ -330,7 +355,11 @@ export class AiHostService {
         }
         let messages;
         try {
-            ({ messages } = await this.chatService.listRecent({}));
+            // 500 deep (Step457B): a busy room must not push
+            // the last host post out of view and earn a tip
+            // inside its cooldown after a restart.
+            ({ messages } = await this.chatService
+                .listRecent({ limit: 500 }));
         } catch {
             return null;
         }
