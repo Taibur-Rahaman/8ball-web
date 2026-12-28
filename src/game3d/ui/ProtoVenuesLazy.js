@@ -580,17 +580,30 @@ export class ProtoVenues {
      * text/class transitions. Full render only when no
      * cards exist yet or the note must appear/vanish. */
     _paintAllOrRender() {
-        const noteWanted = this.balanceUnits !== null;
-        if (!this._cardRefs || !this._cardRefs.length ||
-                noteWanted !== Boolean(this._noteEl)) {
+        // Step454A: the balance note is always mounted
+        // (hidden while unknown), so balance arriving /
+        // clearing paints in place - it used to rebuild
+        // the whole grid, losing card node + focus
+        // (probe P+L cardSame/focusSame false).
+        if (!this._cardRefs || !this._cardRefs.length) {
             if (this.doc) this._render();
             return false;
         }
         if (this._noteEl) {
-            this._noteEl.textContent = this._moneyLive()
-                ? `Your balance is ${formatUsdt(this.balanceUnits, { group: true })}.`
-                : `Your demo balance is ${formatUsdt(this.balanceUnits, { group: true })} ` +
-                  "- no cash value, deposits are off.";
+            if (this.balanceUnits === null) {
+                this._noteEl.textContent = "";
+                if (this._noteEl.style) {
+                    this._noteEl.style.display = "none";
+                }
+            } else {
+                if (this._noteEl.style) {
+                    this._noteEl.style.display = "";
+                }
+                this._noteEl.textContent = this._moneyLive()
+                    ? `Your balance is ${formatUsdt(this.balanceUnits, { group: true })}.`
+                    : `Your demo balance is ${formatUsdt(this.balanceUnits, { group: true })} ` +
+                      "- no cash value, deposits are off.";
+            }
         }
         for (const ref of this._cardRefs) {
             this._paintCard(ref, false);
@@ -806,21 +819,23 @@ export class ProtoVenues {
         body.appendChild(controls);
         // Step427A: note paragraphs swept; only the balance /
         // demo-money honesty line stays, one line, when known.
-        this._noteEl = null;
-        if (this.balanceUnits !== null) {
-            this._noteEl = el("p", "t sm m p3d-venues-note",
-                this._moneyLive()
+        // Step454A: always mounted, hidden while the
+        // balance is unknown (see _paintAllOrRender).
+        this._noteEl = el("p", "t sm m p3d-venues-note",
+            this.balanceUnits === null ? ""
+                : this._moneyLive()
                     ? `Your balance is ${formatUsdt(this.balanceUnits, { group: true })}.`
                     : `Your demo balance is ${formatUsdt(this.balanceUnits, { group: true })} ` +
                       "- no cash value, deposits are off.");
-            body.appendChild(this._noteEl);
+        if (this.balanceUnits === null && this._noteEl.style) {
+            this._noteEl.style.display = "none";
         }
+        body.appendChild(this._noteEl);
 
         const grid = el("div", "gd2 p3d-venues-grid");
         this._gridEl = grid;
 
         STAKE_TIERS.forEach((tier, i) => {
-            const need = this._need(tier);
             const wrap = el("div", "vcardw");
             const card = el("button",
                 `vcard cut p3d-vcard${tier.id === this.selectedId ? " on" : ""}`);
@@ -927,10 +942,16 @@ export class ProtoVenues {
                     this.onSelect(tier, this.modeSize, i);
                     return;
                 }
-                if (need > 0 &&
+                // Step454A: need at CLICK time, not render
+                // time - balance paints in place, so the
+                // captured need went stale: chip said
+                // DEPOSIT SOON yet the tap played (probe
+                // P+L plays=1, shorts=[]).
+                const needNow = this._need(tier);
+                if (needNow > 0 &&
                     typeof this.onShortfall === "function") {
                     this.onShortfall({
-                        shortfallUnits: need,
+                        shortfallUnits: needNow,
                         tier, modeSize: this.modeSize
                     });
                     return;

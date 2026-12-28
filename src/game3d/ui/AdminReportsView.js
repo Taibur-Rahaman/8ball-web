@@ -258,6 +258,23 @@ export default class AdminReportsView {
         if (this.doc) {
             ensureStyle(this.doc);
             this.element = this._el("div", "p3d-admin-reports");
+            // Step454E: Refresh/filter re-rendered silently
+            // - a screen-reader admin heard nothing change.
+            // One persistent live region (re-appended each
+            // render, never replaced) announces the result.
+            this.statusEl = this._el("div",
+                "p3d-admin-reports__status");
+            this.statusEl.setAttribute?.("role", "status");
+            this.statusEl.setAttribute?.("aria-live",
+                "polite");
+            if (this.statusEl.style) {
+                this.statusEl.style.position = "absolute";
+                this.statusEl.style.width = "1px";
+                this.statusEl.style.height = "1px";
+                this.statusEl.style.overflow = "hidden";
+                this.statusEl.style.clipPath =
+                    "inset(50%)";
+            }
             this._wireEscape();
             this._render();
         }
@@ -737,6 +754,21 @@ export default class AdminReportsView {
             () => this.setClubId(""));
         clubFilter.appendChild(this.clubClearButton);
         this.element.appendChild(clubFilter);
+        if (this.statusEl) {
+            const n = this.reports.length;
+            this.statusEl.textContent =
+                this.state === "ready"
+                    ? `${n} reported message` +
+                        `${n === 1 ? "" : "s"} shown.`
+                    : this.state === "error"
+                        ? "Reported messages could not " +
+                            "be loaded."
+                        : this.state === "refused"
+                            ? "This page needs a platform " +
+                                "admin account."
+                            : "Loading reported messages\u2026";
+            this.element.appendChild(this.statusEl);
+        }
 
         if (this.state === "loading" || this.state === "idle") {
             this.element.appendChild(el("div",

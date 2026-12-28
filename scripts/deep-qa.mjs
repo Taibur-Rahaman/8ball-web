@@ -42,7 +42,9 @@ export const EXPECTED_VIEWS = Object.freeze([
     "REPORT_PROBLEM", "HELP", "ADD_TO_HOME", "LOSS_CARE",
     "STREAK_GOALS", "PRIVATE_LOUNGE", "BUY_AVATAR", "DAILY_SPIN",
     "FIRST_GAME", "INCOMING_CHALLENGE", "CHALLENGE_SENT",
-    "PRACTICE", "ACCOUNT", "SUPPORT", "BLOCKED", "TERMS_PRIVACY"
+    "PRACTICE", "ACCOUNT", "SUPPORT", "BLOCKED", "TERMS_PRIVACY",
+    // Step454G marketing (money OFF, drawer/Profile/cross-link).
+    "FOUNDING_TABLE", "PLAYER_PASSPORT"
 ]);
 // Live ProtoPopups registry doors. practice/collect remain
 // registered fallbacks behind their full pages (Step422 map).
@@ -97,7 +99,7 @@ export const VIEWPORT_MATRIX = Object.freeze([
         1439, 1440, 1441, 1599, 1600, 1601, 1799, 1800, 1801]
         .map((w) => vp(`B-w${w}`, w, 800, "boundary")),
     // boundary sweeps: height breakpoints (landscape split)
-    ...[499, 500, 501, 519, 520, 521, 559, 560, 561, 599, 600,
+    ...[339, 340, 341, 499, 500, 501, 519, 520, 521, 559, 560, 561, 599, 600,
         601, 699, 700, 701, 799, 800, 801].map((h) => vp(`B-h${h}`, 900, h, "boundary")), // Step446C practice max-height:800
     // dynamic variants the harness never emulated
     vp("P-420-safearea", 420, 912, "portrait",

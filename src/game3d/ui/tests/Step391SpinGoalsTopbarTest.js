@@ -46,7 +46,7 @@ console.log("\nSTEP391 SPIN/GOALS TOPBAR\n");
         document: makeDocument(),
         walletClient: {
             getMyWallet: async () => ({
-                ok: true, availableBalance: 12_400_000 })
+                ok: true, wallet: { availableBalance: 12_400_000 } }) // Step454D real WalletClient shape
         },
         onWallet: () => { wallet += 1; },
         onNotifications: () => { bell += 1; },

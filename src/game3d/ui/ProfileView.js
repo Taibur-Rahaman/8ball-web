@@ -2277,7 +2277,17 @@ export default class ProfileView {
                 ["path", {d:"M9 12l2 2 4-4.5"}]],
             limits: [["circle", {cx:12, cy:13, r:7.5}],
                 ["path", {d:"M12 9.5V13l2.5 1.5" +
-                    "M9.5 2.8h5"}]]
+                    "M9.5 2.8h5"}]],
+            // Step454G: passport book + founding table.
+            "player-passport": [["rect", {x:5, y:3, width:14,
+                    height:18, rx:2}],
+                ["circle", {cx:12, cy:10, r:3}],
+                ["path", {d:"M8.5 17.5c.8-1.6 2-2.4 3.5-2.4" +
+                    "s2.7.8 3.5 2.4"}]],
+            "founding-table": [["ellipse", {cx:12, cy:9,
+                    rx:8, ry:3.5}],
+                ["path", {d:"M4 9v6c0 2 3.6 3.5 8 3.5" +
+                    "s8-1.5 8-3.5V9M8 18.5 6.5 21M16 18.5l1.5 2.5"}]]
         };
         const tileFallbackIcon = (id) => {
             const ns = "http://www.w3.org/2000/svg";
@@ -2303,6 +2313,9 @@ export default class ProfileView {
         };
         for (const [id, label, sub] of [
             ["affiliate", "INVITE", "Share link"],
+            ["player-passport", "PASSPORT", "Your stamps"],
+            ["founding-table", "OWN YOUR TABLE",
+                "Founding interest"],
             ["shop", "CUES", "Collection"],
             ["wallet", "WALLET", null],
             ["fair-play", "FAIR PLAY", "The rules"],

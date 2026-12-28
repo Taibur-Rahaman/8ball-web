@@ -1028,6 +1028,27 @@ export default class NotificationsView {
         const focusDetailOpen = Boolean(active0 &&
             this.detailEl &&
             this.detailEl.contains?.(active0));
+        // Step454C: rebuilding the list (mark-read on
+        // open, a live prepend, a tab re-render) clamped
+        // scroll to the top - the one social list without
+        // the scroll restore its siblings carry. Capture
+        // every scroller in the card; restore after.
+        const scrollState = [];
+        if (this.card?.querySelectorAll) {
+            for (const node of [this.card,
+                    ...this.card.querySelectorAll("*")]) {
+                if (node.scrollTop > 0) {
+                    scrollState.push([node, node.scrollTop]);
+                }
+            }
+        }
+        const restoreScroll = () => {
+            for (const [node, top] of scrollState) {
+                if (node.scrollTop !== top) {
+                    node.scrollTop = top;
+                }
+            }
+        };
         this.notifications = Array.isArray(notifications)
             ? notifications.slice(0, 50)
             : [];
@@ -1092,6 +1113,7 @@ export default class NotificationsView {
                           "here."));
             this.listEl.appendChild(emp);
             this._renderDetail(null);
+            restoreScroll();
             restoreFocus();
             return;
         }
@@ -1109,7 +1131,9 @@ export default class NotificationsView {
         }
         this._renderDetail(visible.find(
             (n) => n.id === this.selectedId) || visible[0]);
+        restoreScroll();
         restoreFocus();
+        restoreScroll();
     }
 
     _renderDetail(notification) {

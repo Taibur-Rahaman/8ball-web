@@ -340,6 +340,20 @@ const CSS = `
 /* Terms landscape: same float, DONE sticky over the
    note/facts foot. Static DONE in the side column,
    compact facts so tabs+facts+note+DONE fit 420px. */
+/* Step454E: landscape legal text scrolled the whole
+   page while portrait scrolled the card, so rotating
+   mid-read threw the reader back to the top (probe:
+   card 350 -> page 0). Same card scroller both ways:
+   the element keeps its scrollTop across rotation,
+   and tabs/facts/DONE stay in view. */
+@media (min-width:700px){
+ .px.ly.pg.p3d345-terms>.pbd{overflow:hidden}
+ .px.p3d345-terms .p3d421-cols{flex:1;min-height:0;
+  grid-template-rows:minmax(0,1fr);align-items:stretch}
+ .px.p3d345-terms .p3d421-main{min-height:0}
+ .px.p3d345-terms .p3d421-main>*{flex:1;min-height:0;
+  overflow-y:auto}
+}
 @media (min-width:700px) and (max-height:560px){
  .px.p3d345-terms .p3d421-side{gap:8px}
  .px.p3d345-terms .p3d421-facts{padding:10px 14px;gap:2px}
@@ -761,7 +775,7 @@ export function maskEmailLine(email) {
  */
 export const SUPPORT_CATEGORIES = Object.freeze([
     Object.freeze({ id: "payment",
-        label: "A deposit or a withdrawal" }),
+        label: "Deposits or withdrawals \u00b7 SOON" }),
     Object.freeze({ id: "account",
         label: "My account or signing in" }),
     Object.freeze({ id: "other",

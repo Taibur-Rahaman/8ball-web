@@ -167,7 +167,15 @@ export const VIEW = Object.freeze({
     ACCOUNT: "ACCOUNT",
     SUPPORT: "SUPPORT",
     BLOCKED: "BLOCKED",
-    TERMS_PRIVACY: "TERMS_PRIVACY"
+    TERMS_PRIVACY: "TERMS_PRIVACY",
+
+    // Step454G batch G marketing (money OFF): founding-table
+    // interest (100 planned per country, no payment, no
+    // income/ownership claim) and the Player Passport
+    // (stamps from the real profile record only). Reachable
+    // from the drawer, Profile tiles and each other.
+    FOUNDING_TABLE: "FOUNDING_TABLE",
+    PLAYER_PASSPORT: "PLAYER_PASSPORT"
 });
 
 /** True for a name that is one of the known views. */

@@ -185,9 +185,11 @@ function ensureStyle(doc) {
 const KIND_LABELS = [
     ["signup", "Joined"],
     ["first_match", "Played first match"],
-    ["deposit", "Deposits"],
-    ["wager", "Wagered"],
-    ["rake_generated", "Rake generated"]
+    // Step454E: money is OFF - name the demo/off state
+    // on the stat rows themselves, not only in prose.
+    ["deposit", "Deposits (off)"],
+    ["wager", "Demo wagered"],
+    ["rake_generated", "Demo rake"]
 ];
 
 export default class AffiliateView {
@@ -479,7 +481,7 @@ export default class AffiliateView {
             [(stats.totalsByKind &&
                 stats.totalsByKind.wager &&
                 stats.totalsByKind.wager.count) || 0,
-                "Matches wagered"]
+                "Demo matches played"]
         ]) {
 
             const card = this._el("div", "p3d-affiliate__card");

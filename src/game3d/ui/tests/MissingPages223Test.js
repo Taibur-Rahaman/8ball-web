@@ -61,7 +61,7 @@ console.log("A. daily spin is honest SOON, hourly/win-box inside");
         document: doc,
         walletClient: {
             getMyWallet: async () => ({
-                ok: true, availableBalance: 12_400_000 })
+                ok: true, wallet: { availableBalance: 12_400_000 } }) // Step454D real WalletClient shape
         },
         onFairPlay: () => {}
     });
@@ -341,7 +341,7 @@ console.log("F. Step 230 a11y: focus restore, live status, splash");
     const spin = new DailySpinView({
         document: doc2,
         walletClient: { getMyWallet: async () => ({
-            ok: true, availableBalance: 1_000_000 }) },
+            ok: true, wallet: { availableBalance: 1_000_000 } }) }, // Step454D
         onFairPlay: () => {}
     });
     focusable(doc2, spin, "Fair play").focus();

@@ -268,20 +268,22 @@ export function fairPlaySections() {
         },
         {
             id: "money",
-            title: "Entries are locked, and the server pays",
-            text: "When a match is made, both entries are held. When it ends, " +
-                "the server pays the winner from what it held. Nothing on " +
-                "your screen decides who won or how much is paid."
+            // Step454E: beta money is OFF - entries/prizes
+            // are demo balance, never real payment.
+            title: "Demo entries are locked, server settles",
+            text: "When a match is made, both demo entries are held. When " +
+                "it ends, the server settles the demo prize from what it " +
+                "held. Nothing on your screen decides who won."
         },
         {
             id: "fee",
             title: `The fee is ${fee} of the pot`,
             text: "The only charge for a match, the same at " +
-                "every venue.",
+                "every venue. Demo example:",
             sum: [
-                { label: "Two entries at Downtown London", value: money(potUnits(tier)) },
+                { label: "Two demo entries, Downtown London", value: money(potUnits(tier)) },
                 { label: `Fee, ${fee}`, value: money(platformFeeUnits(tier)) },
-                { label: "Winner gets", value: money(winnerPrizeUnits(tier)), win: true }
+                { label: "Winner gets (demo)", value: money(winnerPrizeUnits(tier)), win: true }
             ]
         },
         {
@@ -293,9 +295,9 @@ export function fairPlaySections() {
         {
             id: "people",
             title: "Real players only",
-            text: "A paid table never seats a computer. The computer plays " +
-                "in practice, where no money is involved, and it's labelled " +
-                "as the computer."
+            text: "A match table never seats a computer. The computer " +
+                "plays only in practice, where it is labelled as the " +
+                "computer. There are no paid matches in this beta."
         },
         {
             id: "cues",
@@ -314,11 +316,10 @@ export function fairPlaySections() {
         },
         {
             id: "wallet",
-            title: "No bonus money",
-            text: "Your balance is USDT you deposited or won. There's no " +
-                "bonus balance and nothing to play through before a " +
-                "withdrawal. A withdrawal can be checked by a person before " +
-                "it's sent."
+            title: "Demo balance in this beta",
+            text: "Deposits and payouts are off. Your balance is demo " +
+                "balance only - including any bonus balance - with no " +
+                "cash value. It cannot be withdrawn or exchanged."
         },
         {
             id: "report",
@@ -440,7 +441,7 @@ export default class FairPlayView {
         const titles = doc.createElement("div");
         const kicker = doc.createElement("div");
         kicker.className = "p3d-fair__kicker p3d-fair__sr";
-        kicker.textContent = "HOW MATCHES ARE JUDGED AND PAID";
+        kicker.textContent = "HOW MATCHES ARE JUDGED IN THIS BETA";
         const title = doc.createElement("h1");
         title.className = "p3d-fair__title";
         title.textContent = "FAIR PLAY";

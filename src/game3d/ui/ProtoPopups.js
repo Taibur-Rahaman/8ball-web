@@ -548,6 +548,153 @@ export default class ProtoPopups {
         return entry.layer;
     }
 
+
+    /**
+     * Step454C cycle22: a popup layer is rebuilt when its
+     * data lands (_load), on refresh() and on chunk install
+     * (_rerender). The rebuild used to drop the player's
+     * place: typed search text survived only where a screen
+     * kept it in entry.local, focus fell to BODY (or Close)
+     * and the body scroll reset - a slow client typing a
+     * UID into New challenge lost focus mid-type (probe
+     * P+L). Capture the old layer's inputs, focus identity
+     * and scroll positions; restore them onto the fresh
+     * layer's equivalents. No node is moved, nothing is
+     * re-fetched: the transition stays in place.
+     */
+    _layerStateKey(node) {
+        if (!node || typeof node !== "object") return null;
+        const label = typeof node.getAttribute === "function"
+            ? node.getAttribute("aria-label") : null;
+        const ph = typeof node.getAttribute === "function"
+            ? node.getAttribute("placeholder") : null;
+        const text = (node.textContent || "")
+            .replace(/\s+/g, " ").trim().slice(0, 60);
+        const key = label || ph || text;
+        return key ? `${node.tagName || ""}|${key}` : null;
+    }
+
+    _captureLayerState(layer) {
+        if (!layer || typeof layer.querySelectorAll !== "function") {
+            return null;
+        }
+        const inputs = [];
+        for (const node of layer.querySelectorAll(
+                "input, textarea, select")) {
+            const key = this._layerStateKey(node);
+            if (key && typeof node.value === "string" &&
+                    node.value) {
+                inputs.push({ key, value: node.value,
+                    start: node.selectionStart ?? null,
+                    end: node.selectionEnd ?? null });
+            }
+        }
+        const scrolls = [];
+        const seen = new Map();
+        for (const node of [layer,
+                ...layer.querySelectorAll("*")]) {
+            const cls = typeof node.className === "string"
+                ? node.className : "";
+            const idx = seen.get(cls) || 0;
+            seen.set(cls, idx + 1);
+            if (node.scrollTop > 0 || node.scrollLeft > 0) {
+                scrolls.push({ cls, idx,
+                    top: node.scrollTop, left: node.scrollLeft });
+            }
+        }
+        const active = this.doc?.activeElement;
+        const focusKey = active && layer.contains?.(active)
+            ? this._layerStateKey(active) : null;
+        return { inputs, scrolls, focusKey,
+            hadFocus: Boolean(focusKey) };
+    }
+
+    _restoreLayerState(entry, state) {
+        const layer = entry?.layer;
+        if (!layer || !state ||
+                typeof layer.querySelectorAll !== "function") {
+            return false;
+        }
+        for (const saved of state.inputs) {
+            const node = [...layer.querySelectorAll(
+                "input, textarea, select")]
+                .find((n) => this._layerStateKey(n) ===
+                    saved.key);
+            if (node && node.value !== saved.value) {
+                node.value = saved.value;
+                if (typeof Event === "function") {
+                    node.dispatchEvent?.(new Event("input",
+                        { bubbles: true }));
+                }
+            }
+        }
+        if (state.scrolls.length) {
+            const seen = new Map();
+            const byKey = new Map();
+            for (const node of [layer,
+                    ...layer.querySelectorAll("*")]) {
+                const cls = typeof node.className === "string"
+                    ? node.className : "";
+                const idx = seen.get(cls) || 0;
+                seen.set(cls, idx + 1);
+                byKey.set(`${cls}|${idx}`, node);
+            }
+            for (const saved of state.scrolls) {
+                const node = byKey.get(
+                    `${saved.cls}|${saved.idx}`);
+                if (node) {
+                    node.scrollTop = saved.top;
+                    node.scrollLeft = saved.left;
+                }
+            }
+        }
+        if (state.focusKey) {
+            const target = this._focusables(layer)
+                .find((n) => this._layerStateKey(n) ===
+                    state.focusKey);
+            if (target) {
+                try {
+                    target.focus({ preventScroll: true });
+                } catch { target.focus?.(); }
+                const saved = state.inputs.find(
+                    (i) => i.key === state.focusKey);
+                if (saved && saved.start !== null &&
+                        typeof target.setSelectionRange ===
+                            "function") {
+                    try {
+                        target.setSelectionRange(
+                            saved.start, saved.end);
+                    } catch { /* search inputs may refuse */ }
+                }
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Swap an entry's layer, keeping the player's place. */
+    _swapLayer(entry) {
+        const old = entry.layer;
+        const state = this._captureLayerState(old);
+        entry.layer = this._layer(entry);
+        entry.layer.style.pointerEvents = "auto";
+        if (old && old.parentNode &&
+                typeof old.parentNode.replaceChild ===
+                    "function") {
+            old.parentNode.replaceChild(entry.layer, old);
+        } else if (this.element) {
+            old?.remove?.();
+            this.element.appendChild(entry.layer);
+        }
+        const restored = this._restoreLayerState(entry, state);
+        if (!restored && state?.hadFocus &&
+                entry.closeButton &&
+                typeof entry.closeButton.focus === "function") {
+            try { entry.closeButton.focus(); } catch { /* noop */ }
+        }
+        return state;
+    }
+
     /** Focusable controls inside a layer, DOM order. */
 
     _focusables(layer) {
@@ -657,33 +804,15 @@ export default class ProtoPopups {
     refresh() {
         const entry = this.top();
         if (!entry) return;
-        const old = entry.layer;
-        // Step 230 M1 (same class): re-rendering the layer
-        // discards the focused node; note it so focus can
-        // land on the new Close instead of <body>.
-        const hadFocus = Boolean(old && this.doc &&
-            this.doc.activeElement &&
-            this._focusables(old).includes(
-                this.doc.activeElement));
-        entry.layer = this._layer(entry);
-        entry.layer.style.pointerEvents = "auto";
-        if (old && old.parentNode &&
-            typeof old.parentNode.replaceChild === "function") {
-            old.parentNode.replaceChild(entry.layer, old);
-        } else if (this.element) {
-            old?.remove?.();
-            this.element.appendChild(entry.layer);
-        }
+        // Step454C: keep typed input / focus / scroll
+        // across the rebuild (was: focus to Close only).
+        this._swapLayer(entry);
         if (this._screensLoaded) {
             entry._dataLoadStarted = true;
             this._load(entry);
         } else {
             entry._refreshOnLoad = true;
             this._ensureScreens();
-        }
-        if (hadFocus && entry.closeButton &&
-            typeof entry.closeButton.focus === "function") {
-            try { entry.closeButton.focus(); } catch { /* noop */ }
         }
     }
 
@@ -981,24 +1110,10 @@ export default class ProtoPopups {
 
     /** Swap an entry's layer for a fresh render in place. */
     _rerender(entry) {
-        const old = entry.layer;
-        const hadFocus = Boolean(old && this.doc &&
-            this.top() === entry && this.doc.activeElement &&
-            this._focusables(old).includes(
-                this.doc.activeElement));
-        entry.layer = this._layer(entry);
-        entry.layer.style.pointerEvents = "auto";
-        if (old && old.parentNode &&
-            typeof old.parentNode.replaceChild ===
-                "function") {
-            old.parentNode.replaceChild(entry.layer, old);
-        } else if (this.element) {
-            old?.remove?.();
-            this.element.appendChild(entry.layer);
-        }
-        if (hadFocus && entry.closeButton &&
-            typeof entry.closeButton.focus === "function") {
-            try { entry.closeButton.focus(); } catch { /* noop */ }
-        }
+        // Step454C: same place-keeping swap as refresh();
+        // focus is only restored when it was in this layer
+        // (capture checks containment), so a buried entry
+        // never steals focus from the top one.
+        this._swapLayer(entry);
     }
 }

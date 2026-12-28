@@ -1145,12 +1145,19 @@ export default class TournamentDetailView {
         }
 
         const id = this.tournamentId;
+        // Step454A: sequence guard - socket refreshes race;
+        // a slow older answer for the SAME tournament
+        // overwrote the newer bracket (probe P+L
+        // name="Old Hall").
+        const seq = (this._refreshSeq =
+            (this._refreshSeq || 0) + 1);
 
         const result = await this.tournamentClient.get(id);
 
         // A slower response for a tournament we have since left
         // must not repaint the screen.
-        if (this.tournamentId !== id) {
+        if (this.tournamentId !== id ||
+                seq !== this._refreshSeq) {
             return result;
         }
 
@@ -1176,7 +1183,8 @@ export default class TournamentDetailView {
         // canPlayMatch. Never inferred from the bracket picture.
         const mine = await this.tournamentClient.myMatch(id);
 
-        if (this.tournamentId !== id) {
+        if (this.tournamentId !== id ||
+                seq !== this._refreshSeq) {
             return result;
         }
 

@@ -185,16 +185,24 @@ export const protoPopupScreens = {
             entry.data = { error: true };
         }
         if (this.top() === entry) {
-            const old = entry.layer;
-            entry.layer = this._layer(entry);
-            entry.layer.style.pointerEvents = "auto";
-            if (old && old.parentNode &&
-                typeof old.parentNode.replaceChild ===
-                    "function") {
-                old.parentNode.replaceChild(entry.layer, old);
-            } else if (this.element) {
-                old?.remove?.();
-                this.element.appendChild(entry.layer);
+            // Step454C: data landing must not refresh the
+            // player away - typed UID/search text, focus
+            // and scroll carry onto the fresh layer.
+            if (typeof this._swapLayer === "function") {
+                this._swapLayer(entry);
+            } else {
+                const old = entry.layer;
+                entry.layer = this._layer(entry);
+                entry.layer.style.pointerEvents = "auto";
+                if (old && old.parentNode &&
+                    typeof old.parentNode.replaceChild ===
+                        "function") {
+                    old.parentNode.replaceChild(
+                        entry.layer, old);
+                } else if (this.element) {
+                    old?.remove?.();
+                    this.element.appendChild(entry.layer);
+                }
             }
         }
     },
@@ -1972,15 +1980,14 @@ export const protoPopupScreens = {
 
     // ---------- A14 special ----------
     async _fetchSpecial() {
-        const [tournaments, challenges] = await Promise.all([
-            this._call(() => this.clients.tournament.list()),
-            this._call(() => this.clients.challenge.list())
-        ]);
+        // Step454F (Sir): challenge options live entirely on
+        // the Challenges side (CHALLENGE tile / CHALLENGES
+        // board); this hub is knockouts only, so it no
+        // longer fetches or shows any challenge option.
+        const tournaments = await this._call(
+            () => this.clients.tournament.list());
         return {
-            tournament: tournaments?.tournaments?.[0] || null,
-            challengeCount: Array.isArray(
-                challenges?.challenges)
-                ? challenges.challenges.length : null
+            tournament: tournaments?.tournaments?.[0] || null
         };
     },
     _scr_special(entry) {
@@ -1998,41 +2005,25 @@ export const protoPopupScreens = {
                 style: { "--g": ".8em" },
                 on: { click: onClick }
             });
+        // Step454F: no Challenges card here - challenge
+        // options are entirely on the Challenges side.
         const body = this.el("div", "c", [
-            this.el("div", "two", [
-                card("trophy", "Knockouts",
-                    "Knockout brackets. Win every round " +
-                    "to take the pool.",
-                    [this.el("span", "r sb", [
-                        this.el("span", "c", [
-                            this.el("span", "lb", "Next"),
-                            this.el("span", "nm",
-                                data.tournament?.name || "—")
-                        ], { style: { "--g": ".3em" } }),
-                        this.el("span", "h lm",
-                            data.tournament?.startsAt
-                                ? countdownLabel(
-                                    data.tournament.startsAt)
-                                : "—")
-                    ])],
-                    () => this.navigate("tournament")),
-                card("target", "Challenges",
-                    "Duel, Bracket or King of the Table. " +
-                    "Set the stake, call them out.",
-                    [this.el("span", "r sb", [
-                        this.el("span", "c", [
-                            this.el("span", "lb", "Open now"),
-                            this.el("span", "nm",
-                                data.challengeCount === null ||
-                                data.challengeCount === undefined
-                                    ? "— challenges"
-                                    : `${data.challengeCount} ` +
-                                        "challenges")
-                        ], { style: { "--g": ".3em" } }),
-                        protoTag(doc, "Live", "v")
-                    ])],
-                    () => this.navigate("challenges"))
-            ]),
+            card("trophy", "Knockouts",
+                "Knockout brackets. Win every round " +
+                "to take the pool.",
+                [this.el("span", "r sb", [
+                    this.el("span", "c", [
+                        this.el("span", "lb", "Next"),
+                        this.el("span", "nm",
+                            data.tournament?.name || "—")
+                    ], { style: { "--g": ".3em" } }),
+                    this.el("span", "h lm",
+                        data.tournament?.startsAt
+                            ? countdownLabel(
+                                data.tournament.startsAt)
+                            : "—")
+                ])],
+                () => this.navigate("tournament")),
             this.el("button", "li", [
                 this.ic("crown", 3.6),
                 this.el("span", "f1 c", [
@@ -2717,7 +2708,7 @@ export const protoPopupScreens = {
                                                                         .clients
                                                                         .friends
                                                                         .request(
-                                                                            player.username));
+                                                                            displayUid(player.publicUid, player.id) || player.username));
                                                     this.toast(
                                                         r?.ok
                                                             ? "Friend request sent"
@@ -3004,6 +2995,13 @@ export const protoPopupScreens = {
             (name !== "—" && name === me.username);
         const online = player.online === true ? 1
             : player.online === false ? 0 : null;
+        // Step454C: the card a Ranks/Clubs tap opens never
+        // showed the UID, and Add friend asked by the
+        // (possibly masked, e.g. Pla###) name - the request
+        // could only fail. UID in place under the club
+        // line, ALL CAPITAL, tap to copy; Add asks by UID.
+        const uid = displayUid(prof.publicUid,
+            player.publicUid, player.id, player.userId);
         const body = this.el("div", "c", [
             this.el("div", "r", [
                 protoAvatar(doc, {
@@ -3016,6 +3014,26 @@ export const protoPopupScreens = {
                         { style: { "--z": "2.6em" } }),
                     this.el("span", "t sm m",
                         prof.club || player.club || "No club"),
+                    uid ? this.el("button", "r t sm m uidb", [
+                        this.el("span", null, `UID ${uid}`),
+                        protoGlyph(doc, "copy", 13),
+                        this.el("span", "lm", "Copy")
+                    ], {
+                        type: "button",
+                        ariaLabel: `Copy UID ${uid}`,
+                        style: {
+                            "--g": ".4em",
+                            alignSelf: "flex-start",
+                            minHeight: "44px"
+                        },
+                        on: { click: () => {
+                            if (this.ctx.copyText) {
+                                this.ctx.copyText(uid,
+                                    "UID copied");
+                            }
+                            this.toast("UID copied");
+                        } }
+                    }) : null,
                     this.el("span", "r", [
                         protoTag(doc,
                             online === 1 ? "Online"
@@ -3075,27 +3093,47 @@ export const protoPopupScreens = {
                                         username: name },
                                     { replace: true }),
                                 "l w"),
-                            this.el("button", "b w", [
-                                protoGlyph(doc, "add", 16),
-                                this.el("span", null,
-                                    "Add friend")
-                            ], {
-                                type: "button",
-                                on: {
-                                    click: async (event) => {
-                                        const result =
-                                            await this._call(
-                                                () => this
-                                                    .clients
-                                                    .friends
-                                                    .request(name));
-                                        this.toast(result?.ok
-                                            ? "Friend request sent"
-                                            : "Could not send " +
-                                                "request");
-                                    }
-                                }
-                            }),
+                            (() => {
+                                const addBtn = this.el(
+                                    "button", "b w", [
+                                        protoGlyph(doc, "add", 16),
+                                        this.el("span", null,
+                                            "Add friend")
+                                    ], {
+                                        type: "button",
+                                        on: {
+                                            click: async () => {
+                                                if (addBtn.disabled) {
+                                                    return;
+                                                }
+                                                addBtn.disabled = true;
+                                                const result =
+                                                    await this._call(
+                                                        () => this
+                                                            .clients
+                                                            .friends
+                                                            .request(uid || name));
+                                                this.toast(result?.ok
+                                                    ? "Friend request sent"
+                                                    : "Could not send " +
+                                                        "request");
+                                                // Step454C: same
+                                                // node becomes
+                                                // Sent; a double
+                                                // tap cannot
+                                                // re-send.
+                                                if (result?.ok) {
+                                                    addBtn.textContent =
+                                                        "Sent";
+                                                } else {
+                                                    addBtn.disabled =
+                                                        false;
+                                                }
+                                            }
+                                        }
+                                    });
+                                return addBtn;
+                            })(),
                             // Step 223b: Watch is the real
                             // spectate route (server decides);
                             // disabled only when this player
@@ -3378,6 +3416,20 @@ export const protoPopupScreens = {
                 });
             return row;
         };
+        const runSearch = async () => {
+            const q = String(local.query || "").trim();
+            if (!q || local.searching) return;
+            local.searching = true;
+            this.refresh();
+            const result = await this._call(() =>
+                this.clients.friends.search(q));
+            local.searching = false;
+            local.searchError = !(result && result.ok);
+            local.searchResults = result && result.ok
+                ? (result.players || result.results || [])
+                : [];
+            this.refresh();
+        };
         const whoSection = this.el("div", "c p3d-nc-who", [
             protoSeg(doc,
                 [["friend", "A friend"], ["anyone", "Anyone"]],
@@ -3418,38 +3470,52 @@ export const protoPopupScreens = {
                         () => this.refresh(), "s")]
                     : []),
                 this.el("span", "t sm m p3d-nc-searchlabel",
-                    "Or search any player:"),
+                    "Or search any player by name or UID:"),
                 this.el("div", "r", [
                     this.el("input", "in p3d-nc-search", null, {
                         attrs: {
                             type: "search",
-                            placeholder: "Search players",
-                            "aria-label": "Search players",
+                            placeholder: "Name or 8-digit UID",
+                            "aria-label":
+                                "Search players by name or UID",
+                            autocomplete: "off",
+                            autocapitalize: "characters",
+                            autocorrect: "off",
+                            spellcheck: "false",
+                            maxlength: "36",
                             value: local.query || ""
                         },
                         on: {
+                            // Step454C: hex UID uppercases
+                            // ALL CAPITAL as typed (caret
+                            // kept); Enter searches, like
+                            // every other search box.
                             input: (ev) => {
-                                local.query =
-                                    ev.target?.value || "";
+                                const node = ev.target;
+                                const next = uppercaseUidTyping(
+                                    node?.value || "");
+                                if (node && next !== node.value) {
+                                    const at =
+                                        node.selectionStart;
+                                    node.value = next;
+                                    try {
+                                        node.setSelectionRange(
+                                            at, at);
+                                    } catch { /* search type */ }
+                                }
+                                local.query = next;
+                            },
+                            keydown: (ev) => {
+                                if (ev && ev.key === "Enter") {
+                                    ev.preventDefault?.();
+                                    runSearch();
+                                }
                             }
                         }
                     }),
                     this.btn(local.searching
-                        ? "Searching…" : "Search", async () => {
-                        const q = String(local.query || "").trim();
-                        if (!q || local.searching) return;
-                        local.searching = true;
-                        this.refresh();
-                        const result = await this._call(() =>
-                            this.clients.friends.search(q));
-                        local.searching = false;
-                        local.searchError =
-                            !(result && result.ok);
-                        local.searchResults = result && result.ok
-                            ? (result.players || result.results || [])
-                            : [];
-                        this.refresh();
-                    }, "s")
+                        ? "Searching…" : "Search",
+                        () => runSearch(), "s")
                 ], { style: { "--g": ".5em" } }),
             ], { style: { "--g": ".5em" } }) : null
         ], { style: { "--g": ".5em" } });

@@ -515,7 +515,9 @@ export const PAGE_EXIT_INVENTORY = Object.freeze({
     ACCOUNT:         { back: true, dock: false, logo: true, chip: false },
     SUPPORT:         { back: true, dock: false, logo: true, chip: false },
     BLOCKED:         { back: true, dock: false, logo: true, chip: false },
-    TERMS_PRIVACY:   { back: true, dock: false, logo: true, chip: false }
+    TERMS_PRIVACY:   { back: true, dock: false, logo: true, chip: false },
+    FOUNDING_TABLE:  { back: true, dock: true, logo: "HUD only", chip: false },
+    PLAYER_PASSPORT: { back: true, dock: true, logo: "HUD only", chip: false }
 });
 
 /** True when the central Home chip should show on a view. */

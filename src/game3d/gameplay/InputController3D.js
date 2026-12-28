@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { localPointFor } from "../camera/presentationOrientation.js";
+import { localPointFor, localDeltaFor } from "../camera/presentationOrientation.js";
 
 // ============================================================
 // INPUT CONTROLLER
@@ -307,13 +307,18 @@ export default class InputController3D {
 
         if (this.isOrbiting) {
 
-            const dx = event.clientX - this.orbitOrigin.x;
+            // Step454B: orbit reads the drag in app-local axes;
+            // physical dx is the wrong axis when the whole app
+            // is rotated (screen-horizontal = physical vertical).
+            const local = localDeltaFor(this.element,
+                event.clientX - this.orbitOrigin.x,
+                event.clientY - this.orbitOrigin.y);
 
             this.orbitOrigin.x = event.clientX;
             this.orbitOrigin.y = event.clientY;
 
             if (this.onOrbit) {
-                this.onOrbit(dx * ORBIT_SENSITIVITY);
+                this.onOrbit(local.x * ORBIT_SENSITIVITY);
             }
 
             return;

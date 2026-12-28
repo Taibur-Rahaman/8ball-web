@@ -66,7 +66,8 @@ export const TYPOGRAPHY_CSS = `
 #app .p3d-limits__title,#app .p3d-replays__title,
 #app .p3d-chat__title,#app .p3d-drawer__title,
 #app .p3d-chal__title,#app .p3d-tour__title,
-#app .p3d-affiliate__title,#app .p3d-admin-reports__title{
+#app .p3d-affiliate__title,#app .p3d-admin-reports__title,
+#app .p3d-mkt__title{
  font-size:var(--type-title-size)!important;line-height:1!important}
 /* Step447E: legal section heads + fair-play card heads are
    subheadings, not display - straight Barlow (the #app h2

@@ -1631,8 +1631,12 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
         "Play a friend", open("challenge-create"),
         "challenge-create", "", "",
         "icon-challenge-crossed-cues");
+    // Step454F (Sir): KNOCKOUTS goes DIRECTLY to the
+    // Knockout Choose-a-table page (4/8/16, no 2) - never
+    // the PLAY SPECIAL intermediate, which duplicated the
+    // Challenges options already on the CHALLENGE tile.
     refs.knockoutsTile = tile("trophy", "KNOCKOUTS",
-        "4, 8 or 16 players", open("special"), "special",
+        "4, 8 or 16 players", nav("knockouts"), "knockouts",
         "", "",
         "icon-knockouts-trophy");
     refs.practiceTile = tile("coach", "PRACTICE",

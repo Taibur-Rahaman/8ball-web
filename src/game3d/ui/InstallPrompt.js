@@ -315,6 +315,12 @@ export default class InstallPrompt {
 
         const show = this.visible;
 
+        // Step454E: dismissing (Not now / Escape / spent
+        // offer) hid the card under the focused button
+        // and focus fell to BODY - the next Tab restarted
+        // from the top of the lobby. Hand focus to the
+        // next control after the card instead.
+        if (!show) this._releaseFocus();
         this.element.style.display = show ? "" : "none";
 
         if (!show) {
@@ -415,6 +421,47 @@ export default class InstallPrompt {
             return Promise.resolve(null);
         }
         return this._go();
+    }
+
+    _releaseFocus() {
+        try {
+            const active = this.doc &&
+                this.doc.activeElement;
+            if (!active || !this.element ||
+                    typeof this.element.contains !==
+                        "function" ||
+                    !this.element.contains(active)) {
+                return;
+            }
+            const root = this.doc.body || this.doc;
+            const all = typeof root.querySelectorAll ===
+                    "function"
+                ? [...root.querySelectorAll(
+                    "button,a[href],input,select,textarea," +
+                    "[tabindex]")]
+                : [];
+            const usable = all.filter((e) =>
+                e !== active && !e.disabled &&
+                !(typeof this.element.contains ===
+                        "function" &&
+                    this.element.contains(e)) &&
+                e.tabIndex !== -1 &&
+                (typeof e.getClientRects !== "function" ||
+                    e.getClientRects().length > 0));
+            const after = usable.find((e) =>
+                typeof this.element.compareDocumentPosition ===
+                        "function" &&
+                (this.element.compareDocumentPosition(e) &
+                    4) !== 0);
+            const target = after || usable[0];
+            if (target &&
+                    typeof target.focus === "function") {
+                target.focus();
+            } else if (typeof active.blur ===
+                    "function") {
+                active.blur();
+            }
+        } catch { /* focus hand-off is best-effort */ }
     }
 
     /** "Not now": hidden on this device for INSTALL_SNOOZE_DAYS. */

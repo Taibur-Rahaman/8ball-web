@@ -119,6 +119,8 @@ import ChatService, {
     reportedMessageShape
 } from "./ChatService.js";
 import CoinsService from "./CoinsService.js";
+import { displayUid }
+    from "../../shared/identity/publicUid.js";
 
 /** Most members one club may hold. */
 export const CLUB_MAX_MEMBERS = 50;
@@ -418,6 +420,9 @@ function publicClubRow(row, memberRows) {
             ? row.weekly_points : 0,
         members: memberRows.map((m) => ({
             userId: m.user_id,
+            // Step454C: 8-digit capital UID for the member
+            // rows (add-by-UID); stored value wins.
+            publicUid: displayUid(m.public_uid, m.user_id),
             username: m.username || null,
             role: m.role,
             roleLabel: CLUB_ROLE_LABELS[m.role] || "Member",
@@ -463,6 +468,7 @@ function publicClub(club) {
         weeklyPoints: 0,
         members: [...club.members.entries()].map(([userId, m]) => ({
             userId,
+            publicUid: displayUid(m.publicUid, userId),
             username: m.username || null,
             role: m.role,
             roleLabel: CLUB_ROLE_LABELS[m.role] || "Member",
@@ -598,6 +604,7 @@ export default class ClubService {
 
         const members = await db.query(
             `SELECT m.user_id, m.role, m.joined_at, u.username,
+                    u.public_uid,
                     (SELECT count(*)::int FROM matches mt
                       WHERE mt.winner_id = m.user_id
                         AND mt.status = 'FINISHED'

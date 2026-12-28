@@ -1,4 +1,5 @@
 import { ensureOverlayStyles } from "./overlayPrimitive.js";
+import { displayUid } from "../../../shared/identity/publicUid.js";
 import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
 import { protoIcon, protoTopBar } from "./protoPage.js";
 import { paintAvatar } from "./avatars.js";
@@ -2281,10 +2282,19 @@ export default class ClubsView {
                 "Member";
             col.append(
                 el("span", "nm",
-                    member.username || "Player"),
+                    member.username ||
+                    (displayUid(member.publicUid,
+                        member.userId)
+                        ? `UID ${displayUid(member.publicUid, member.userId)}`
+                        : "Player")),
                 el("span", "t sm m",
                     roleWord + (member.presence
-                        ? ` · ${member.presence}` : "")));
+                        ? ` · ${member.presence}` : "") +
+                    (member.username &&
+                        displayUid(member.publicUid,
+                            member.userId)
+                        ? ` · UID ${displayUid(member.publicUid, member.userId)}`
+                        : "")));
             const dot = el("span",
                 "p3d-clubs__dot" +
                 (member.playing
@@ -2481,8 +2491,10 @@ export default class ClubsView {
                 this.myUserId != null &&
                 String(member.userId) ===
                     String(this.myUserId);
+            const memberUid = displayUid(
+                member.publicUid, member.userId);
             const name = member.username ||
-                String(member.userId || "Player").slice(0, 8);
+                (memberUid ? `UID ${memberUid}` : "Player");
             const card = el("div",
                 "p3d-clubs__item p3d-clubs__member-card" +
                 (isSelf ? " p3d-clubs__item--mine" : ""));
@@ -2507,7 +2519,9 @@ export default class ClubsView {
                 el("span", "t sm m",
                     (member.roleLabel ||
                         roleNames[member.role] || "Member") +
-                    (presence ? ` \u00b7 ${presence}` : "")));
+                    (presence ? ` \u00b7 ${presence}` : "") +
+                    (memberUid && member.username
+                        ? ` \u00b7 UID ${memberUid}` : "")));
             const dot = el("span",
                 "p3d-clubs__dot" +
                 (member.playing ||

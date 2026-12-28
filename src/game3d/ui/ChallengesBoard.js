@@ -1489,6 +1489,12 @@ export default class ChallengesBoard {
         // Step450A: refresh over idle data is quiet too
         // (entry re-tap / post-action): no Loading flash,
         // same payload keeps every node (below).
+        // Step454A: sequence guard - a slow older refresh
+        // (5s poll) landing after a newer one overwrote
+        // the board with stale challenges (probe P+L
+        // race ids=["old"]). Only the latest may land.
+        const seq = (this._refreshSeq =
+            (this._refreshSeq || 0) + 1);
         const quiet = options.quiet === true ||
             (this.state === "idle" &&
                 this._payloadSignature != null);
@@ -1515,6 +1521,9 @@ export default class ChallengesBoard {
             mine = { ok: false, challenges: [] };
         }
 
+        if (seq !== this._refreshSeq) {
+            return { ok: true, superseded: true };
+        }
         this._refreshing = false;
 
         if (!open || !open.ok) {
@@ -1606,7 +1615,11 @@ export default class ChallengesBoard {
             this.friendNote.style.display = name ? "" : "none";
         }
 
-        this._render();
+        // Step454A: paint in place - _render() rebuilt
+        // every card/filter under the player (probe P+L
+        // cardSame false, focus lost) for a note + a
+        // category value that are already painted above.
+        this._syncCategory();
 
     }
 

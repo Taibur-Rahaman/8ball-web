@@ -116,9 +116,15 @@ export class DailySpinView extends BasePage {
         if (client && typeof client.getMyWallet === "function") {
             try {
                 const r = await client.getMyWallet();
-                this.balanceUnits = r && r.ok &&
-                    Number.isSafeInteger(r.availableBalance)
-                    ? r.availableBalance : null;
+                // Step454D cycle22: real WalletClient shape
+                // is { ok, wallet: { availableBalance } };
+                // the flat read always nulled the spin pill
+                // live (tests fed flat). Cash only - bonus
+                // is playing-only, labelled in Wallet.
+                const cash = r && r.ok && r.wallet
+                    ? r.wallet.availableBalance : null;
+                this.balanceUnits =
+                    Number.isSafeInteger(cash) ? cash : null;
             } catch {
                 this.balanceUnits = null;
             }

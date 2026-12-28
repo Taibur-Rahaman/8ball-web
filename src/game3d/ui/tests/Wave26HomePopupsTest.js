@@ -343,8 +343,12 @@ check("B3 deposit still soon, demo labelled",
         pop.isOpen("play-setup"));
     pop.closeAll();
     home.refs.knockoutsTile.click();
-    check("C2 KNOCKOUTS opens special/formats",
-        pop.isOpen("special"));
+    // Step454F (Sir): KNOCKOUTS direct to Choose, no
+    // PLAY SPECIAL intermediate.
+    check("C2 KNOCKOUTS opens choose directly, no special",
+        pop.isOpen("play-setup") && !pop.isOpen("special"));
+    pop.closeAll();
+    lobby.openPlayOptions(); // restore 1v1 for later sections
     pop.closeAll();
     home.refs.chatFallback.click();
     check("C3 chat bar calls existing chat navigation",
@@ -562,9 +566,11 @@ lobby.drawer.close();
     pop.closeAll();
     pop.open("special");
     await tick(); await tick();
-    check("G14 special tournament/challenges cards",
+    // Step454F: challenge options entirely on Challenges
+    // side; special hub is knockouts only.
+    check("G14 special knockouts card, no challenges card",
         allText(pop.element).includes("Knockouts") &&
-        allText(pop.element).includes("Challenges"));
+        !allText(pop.element).includes("Challenges"));
     pop.closeAll();
 }
 

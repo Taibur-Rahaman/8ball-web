@@ -688,9 +688,16 @@ export default class VerifyEmailView extends AccountScreen {
 
         if (!EMAIL_RULE.test(email)) {
             this._status(this.statusEl, "bad", codeProblem("INVALID_EMAIL"));
+            // Step454A: park focus on the field to fix.
+            this._focus(this.changeInput);
             return null;
         }
 
+        // Step454A: disabling the focused SEND CODE dropped
+        // focus to <body>; failure handed the button back
+        // but not the focus (probe P+L focusTag BODY).
+        const hadFocus = this.doc &&
+            this.doc.activeElement === this.changeButtonEl;
         this.busy = true;
         this.changeButtonEl.disabled = true;
         this.changeButtonEl.textContent = "SENDING…";
@@ -736,6 +743,14 @@ export default class VerifyEmailView extends AccountScreen {
         this.changeButtonEl.disabled = false;
         this.changeButtonEl.textContent = "SEND CODE";
         this._status(this.statusEl, "bad", codeProblem(r && r.reason));
+        if (hadFocus &&
+                typeof this.changeButtonEl.focus ===
+                    "function") {
+            try {
+                this.changeButtonEl.focus(
+                    { preventScroll: true });
+            } catch { this.changeButtonEl.focus(); }
+        }
         return r;
 
     }

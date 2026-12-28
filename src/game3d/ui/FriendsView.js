@@ -1131,8 +1131,13 @@ export default class FriendsView {
 
     add(player) {
 
+        // Step454C: ask by the exact UID when the row
+        // carries one - a username that is itself 8 hex
+        // digits would resolve to that UID's owner instead.
         return this._write(
-            () => this.client.request(player.username),
+            () => this.client.request(
+                displayUid(player.publicUid, player.id) ||
+                player.username),
             (r) => r.status === "FRIENDS"
                 ? `You and ${player.username} are friends now.`
                 : `Request sent to ${player.username}.`

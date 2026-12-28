@@ -120,6 +120,7 @@ import {
     rotateWholeScreen,
     releaseOrientationLock,
     presentationSwitchDeferred,
+    editableFocused,
     readDeviceFacts
 } from "./camera/presentationOrientation.js";
 import {
@@ -1099,6 +1100,14 @@ function applyEffectivePreferences(options = {}) {
 if (typeof window !== "undefined" &&
     typeof window.addEventListener === "function") {
     window.addEventListener("resize", () => {
+        // Step454B: chat keyboard up - the shrink is not a
+        // rotation. Re-resolving Auto here flipped short
+        // portrait phones to landscape mid-typing, and
+        // re-applying classes shrank the rotated fallback
+        // to keyboard height. Focusout re-applies below.
+        if (editableFocused(document)) {
+            return;
+        }
         if (effectivePreferences &&
             effectivePreferences.orientation === "auto") {
             requestOrientation(resolvedOrientation("auto",
@@ -1111,6 +1120,28 @@ if (typeof window !== "undefined" &&
                 window.innerWidth || 1, window.innerHeight || 1,
                 document);
         }
+    });
+    // Step454B: keyboard dismissed - settle the presentation
+    // on the restored viewport (the resize that shrank it
+    // was held above; the restore resize may race focus).
+    document.addEventListener("focusout", () => {
+        setTimeout(() => {
+            if (editableFocused(document)) return;
+            if (effectivePreferences &&
+                effectivePreferences.orientation === "auto") {
+                requestOrientation(resolvedOrientation("auto",
+                    window.innerWidth, window.innerHeight));
+            } else if (appliedOrientation) {
+                applyPresentationClasses(
+                    document.getElementById("app"),
+                    appliedOrientation,
+                    window.innerWidth || 1,
+                    window.innerHeight || 1, document);
+                if (pool && typeof pool._onResize === "function") {
+                    pool._onResize();
+                }
+            }
+        }, 60);
     });
 }
 
@@ -2978,9 +3009,11 @@ async function startEngine(container) {
             // Rotating the device can move the forced case
             // between native, letterbox and pillarbox; the
             // page classes follow the same measurement.
-            if (appliedOrientation) {
+            if (appliedOrientation &&
+                !editableFocused(document)) {
                 // Step450B: physical viewport, not the rotated
-                // container's swapped client size.
+                // container's swapped client size. Step454B:
+                // held while the chat keyboard is up.
                 applyPresentationClasses(
                     container, appliedOrientation,
                     window.innerWidth || w,
@@ -4484,9 +4517,12 @@ async function boot() {
                         challenge, inviteeName, {
                             balanceUnits: wallet &&
                                 wallet.ok &&
+                                wallet.wallet &&
                                 Number.isSafeInteger(
-                                    wallet.availableBalance)
-                                ? wallet.availableBalance
+                                    wallet.wallet
+                                        .availableBalance)
+                                ? wallet.wallet
+                                    .availableBalance
                                 : null
                         });
                 }).catch(() => {});
@@ -4779,9 +4815,12 @@ async function boot() {
                                 ? (profile.profile || profile) : null;
                             incomingChallengeView.show(challenge, {
                                 balanceUnits: wallet && wallet.ok &&
+                                    wallet.wallet &&
                                     Number.isSafeInteger(
-                                        wallet.availableBalance)
-                                    ? wallet.availableBalance : null,
+                                        wallet.wallet
+                                            .availableBalance)
+                                    ? wallet.wallet
+                                        .availableBalance : null,
                                 myRating: prof &&
                                     Number.isInteger(prof.rating)
                                     ? prof.rating : null,
@@ -5065,12 +5104,50 @@ async function boot() {
             }
         });
 
+        // Step454G batch G marketing (money OFF): founding-
+        // table interest + Player Passport. Section
+        // components wrapped in overlay + card like Invite;
+        // ProfileClient feeds the real record / name only.
+        const foundingTableView = createLazyView({
+            load: async () => {
+                const [{ FoundingTableView },
+                    { default: ProfileClient }] =
+                    await Promise.all([
+                        import("./ui/MarketingViews.js"),
+                        import("../network/ProfileClient.js")
+                    ]);
+                return new FoundingTableView({
+                    profileClient: ProfileClient,
+                    onBack: () => viewState.show(VIEW.LOBBY),
+                    onNavigate: (id) =>
+                        lobbyView.onNavigate(id)
+                });
+            }
+        });
+        const playerPassportView = createLazyView({
+            load: async () => {
+                const [{ PlayerPassportView },
+                    { default: ProfileClient }] =
+                    await Promise.all([
+                        import("./ui/MarketingViews.js"),
+                        import("../network/ProfileClient.js")
+                    ]);
+                return new PlayerPassportView({
+                    profileClient: ProfileClient,
+                    onBack: () => viewState.show(VIEW.LOBBY),
+                    onNavigate: (id) =>
+                        lobbyView.onNavigate(id)
+                });
+            }
+        });
+
         // Step 255: leaderboard (bottom tab) + friends are
         // primary nav destinations, so they idle-prefetch
         // from the lobby like the WS5 pages; sign-in never
         // pays for them and first tap stays instant.
         lazyViewsToPrefetch.push(seasonsView, clubsView,
             replaysView, coachDrillsView, affiliateView,
+            foundingTableView, playerPassportView,
             notificationsView,
             leaderboardView, friendsView);
 
@@ -5101,6 +5178,28 @@ async function boot() {
             affiliateCard.appendChild(affiliateView.element);
         }
         affiliatePage.appendChild(affiliateCard);
+
+        // Step454G: same page shape as Invite (overlay +
+        // card; card-in transition from arenaTheme).
+        const foundingTablePage = document.createElement("div");
+        foundingTablePage.className =
+            "p3d-over p3d-over--show p3d-mkt-page";
+        const foundingTableCard = document.createElement("div");
+        foundingTableCard.className = "p3d-over__card";
+        if (foundingTableView.element) {
+            foundingTableCard.appendChild(foundingTableView.element);
+        }
+        foundingTablePage.appendChild(foundingTableCard);
+        const playerPassportPage = document.createElement("div");
+        playerPassportPage.className =
+            "p3d-over p3d-over--show p3d-mkt-page";
+        const playerPassportCard = document.createElement("div");
+        playerPassportCard.className = "p3d-over__card";
+        if (playerPassportView.element) {
+            playerPassportCard.appendChild(
+                playerPassportView.element);
+        }
+        playerPassportPage.appendChild(playerPassportCard);
 
         // Settings (2026-12-15, section 2 + 9). Same page
         // shape as Invite: a section in the standard overlay
@@ -6154,6 +6253,8 @@ async function boot() {
         tournamentDetailView.mount(container);
         matchResultView.mount(container);
         container.appendChild(affiliatePage);
+        container.appendChild(foundingTablePage);
+        container.appendChild(playerPassportPage);
         container.appendChild(settingsPage);
 
         // How long OPPONENT FOUND may sit before CANCEL comes back
@@ -6326,6 +6427,10 @@ async function boot() {
         viewState.register(
             VIEW.ADMIN_REPORTS, adminReportsView.element);
         viewState.register(VIEW.AFFILIATE, affiliatePage);
+        viewState.register(
+            VIEW.FOUNDING_TABLE, foundingTablePage);
+        viewState.register(
+            VIEW.PLAYER_PASSPORT, playerPassportPage);
         viewState.register(VIEW.SETTINGS, settingsPage);
         viewState.register(
             VIEW.TOURNAMENT, tournamentLobbyView.element);
@@ -6528,6 +6633,20 @@ async function boot() {
                 return;
             }
 
+            // Step454G marketing pages (drawer / Profile
+            // tiles / cross-links all land here).
+            if (id === "founding-table") {
+                viewState.show(VIEW.FOUNDING_TABLE);
+                foundingTableView.load();
+                return;
+            }
+
+            if (id === "player-passport") {
+                viewState.show(VIEW.PLAYER_PASSPORT);
+                playerPassportView.load();
+                return;
+            }
+
             if (id === "fair-play" || id === "limits" ||
                 id === "muted") {
                 openTrustPage(id);
@@ -6610,14 +6729,26 @@ async function boot() {
             WalletClient.getMyWallet()
                 .then((r) => {
                     if (r && r.ok) {
-                        currencyHud.setUsdtUnits(
-                            r.availableBalance);
+                        // Step454D cycle22: WalletClient
+                        // returns { ok, wallet: {...} };
+                        // the flat read fed undefined to
+                        // every pill (HUD/shop/spin/venues
+                        // dash on live path; fixtures feed
+                        // setBalances directly). Cash only:
+                        // bonus stays labelled in Wallet,
+                        // never folded into the pill.
+                        const cashUnits = r.wallet &&
+                            Number.isSafeInteger(
+                                r.wallet.availableBalance)
+                            ? r.wallet.availableBalance
+                            : undefined;
+                        currencyHud.setUsdtUnits(cashUnits);
                         shopView.setBalances({
                             usdtText: formatUsdt(
-                                r.availableBalance,
+                                cashUnits,
                                 { group: true }) });
                         const usdtText = formatUsdt(
-                            r.availableBalance,
+                            cashUnits,
                             { group: true })
                             .replace(/\s*USDT$/i, "");
                         profileView.setBalances(
@@ -6628,8 +6759,7 @@ async function boot() {
                             { usdt: usdtText });
                         venuesView.setBalances(
                             { usdt: usdtText });
-                        venuesView.setBalance(
-                            r.availableBalance);
+                        venuesView.setBalance(cashUnits);
                         // Step355B: social-page topbar pills
                         // (lazy shells queue setBalances).
                         friendsView.setBalances(
@@ -6851,6 +6981,8 @@ async function boot() {
             [VIEW.NOTIFICATIONS]: null, // Step341 chrome.json task/no-chrome page, no tab bar
             [VIEW.ADMIN_REPORTS]: "none",
             [VIEW.AFFILIATE]: "none",
+            [VIEW.FOUNDING_TABLE]: "none",
+            [VIEW.PLAYER_PASSPORT]: "none",
             [VIEW.SETTINGS]: "none",
             [VIEW.YOUR_GAME]: null, // Step341 chrome.json task/no-chrome page, no tab bar
             [VIEW.MATCH_HISTORY]: null, // Step341 chrome.json task/no-chrome page, no tab bar

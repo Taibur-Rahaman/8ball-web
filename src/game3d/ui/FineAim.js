@@ -110,7 +110,7 @@ const CSS = `
 /* ---- Step446D items 13-15: FINE AIM at the foot of the portrait
    rail; landscape it lies flat in the horizontal panel (three
    buttons in a row, label above inside the panel strip). */
-@media (orientation:portrait){
+@media (orientation:portrait) and (max-width:700px){
  #app .p3d-fineaim.p3d-fineaim{display:flex;flex-direction:column;top:auto;bottom:94px;left:auto;right:calc((var(--s446-rail,clamp(54px,15dvw,64px)) - 38px)/2);width:44px;height:92px}
  #app .p3d-fineaim.p3d-fineaim::before{top:-16px}
 }
@@ -122,7 +122,7 @@ const CSS = `
 
 
 /* Step448: fine aim foot of slim rail / left column (design). */
-@media (orientation:portrait){
+@media (orientation:portrait) and (max-width:700px){
  #app .p3d-fineaim.p3d-fineaim{display:flex;flex-direction:column;top:auto;bottom:64px;left:auto;right:10px;width:44px;height:92px}
  #app .p3d-fineaim.p3d-fineaim::before{top:-16px;bottom:auto}
 }
@@ -136,7 +136,7 @@ const CSS = `
 }
 
 /* Step449B fine aim foot of rail/column, clear of strip/chat. */
-@media (orientation:portrait){
+@media (orientation:portrait) and (max-width:700px){
  #app .p3d-fineaim.p3d-fineaim{bottom:58px;right:6px;width:44px;height:88px}
 }
 @media (orientation:portrait) and (max-height:700px){
@@ -153,7 +153,7 @@ const CSS = `
 }
 
 /* Step450B cycle18 fine aim foot of 52px rail/column. */
-@media (orientation:portrait){
+@media (orientation:portrait) and (max-width:700px){
  #app .p3d-fineaim.p3d-fineaim{top:calc(128px + (100dvh - 176px - var(--s449-bh,600px))/2 + var(--s449-bh,600px) - 92px)!important;bottom:auto!important;right:4px!important;width:44px!important;height:86px!important}
 }
 @media (orientation:portrait) and (max-height:700px){
@@ -167,6 +167,27 @@ const CSS = `
 /* Step452B FINE AIM label inside 44px rail */
 .p3d-fineaim::before{width:44px!important;left:50%!important;transform:translateX(-50%)!important;font-size:8.5px!important;letter-spacing:0!important;text-align:center!important;overflow:hidden!important}
 @media (orientation:portrait){#app .p3d-fineaim.p3d-fineaim{right:6px!important}}
+/* Step454B: three buttons in an 86/80px column shrank to
+   ~26px tall tap targets (Sir phone rail). Stack is now
+   118/112px, buttons flex to ~38/36px, top shifted up by
+   the same amount; power track shortened to end above it
+   (AimPowerUI Step454B). Short landscape keeps 96px so the
+   stack clears SPIN. */
+#app .p3d-fineaim.p3d-fineaim{gap:2px}
+#app .p3d-fineaim.p3d-fineaim .p3d-fineaim__btn{flex:1 1 0;min-height:0}
+@media (orientation:portrait) and (max-width:700px){
+ #app .p3d-fineaim.p3d-fineaim{top:calc(128px + (100dvh - 176px - var(--s449-bh,600px))/2 + var(--s449-bh,600px) - 124px)!important;height:118px!important}
+}
+@media (orientation:portrait) and (max-height:700px){
+ #app .p3d-fineaim.p3d-fineaim{top:calc(116px + (100dvh - 164px - var(--s449-bh,400px))/2 + var(--s449-bh,400px) - 118px)!important;height:112px!important}
+}
+@media (orientation:landscape) and (max-height:700px){
+ #app .p3d-fineaim.p3d-fineaim{bottom:44px!important;height:112px!important}
+}
+@media (orientation:landscape) and (max-height:340px){
+ #app .p3d-fineaim.p3d-fineaim{bottom:40px!important;height:92px!important}
+}
+
 
 `;
 

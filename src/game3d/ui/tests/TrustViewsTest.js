@@ -1073,10 +1073,10 @@ section("J. Step 214 exact-copy fixtures");
             "Something looked wrong in a match|" +
             "I want to play less" &&
         HELP_QUESTIONS[1].a.includes("winner gets 1.80") &&
-        HELP_QUESTIONS[3].a ===
-            "A person may check a withdrawal before it’s " +
-            "sent. Its status shows in Wallet, under " +
-            "Activity." &&
+        // Step454E: withdrawals are OFF in beta - the
+        // answer must say so, not describe a live rail.
+        HELP_QUESTIONS[3].a.startsWith(
+            "Withdrawals are off in this beta") &&
         allText(help.element).includes("Fair play") &&
         allText(help.element).includes(
             "Every match, with the pot, the fee and " +

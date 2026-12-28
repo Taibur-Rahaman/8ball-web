@@ -1711,7 +1711,7 @@ export const HELP_LINKS = Object.freeze([
     Object.freeze({
         id: "support",
         label: "Message support",
-        hint: "A deposit, your account, a shop purchase " +
+        hint: "Your account, a shop purchase " +
             "or something else."
     }),
     Object.freeze({
@@ -1742,10 +1742,11 @@ export const HELP_QUESTIONS = Object.freeze([
             "where the balls stopped." }),
     Object.freeze({ id: "cost",
         q: "What does a match cost?",
-        a: "Only your entry. The fee is 10% of the pot " +
-            "and comes out of the winner’s side: two " +
+        a: "In this beta, only demo balance: deposits " +
+            "and payouts are off. The fee is 10% of the " +
+            "demo pot, from the winner’s side: two demo " +
             "entries of 1 USDT make a pot of 2, and the " +
-            "winner gets 1.80." }),
+            "winner gets 1.80 demo." }),
     Object.freeze({ id: "connection",
         q: "What if my connection drops?",
         a: "You have 120 seconds to come back, and the " +
@@ -1757,9 +1758,10 @@ export const HELP_QUESTIONS = Object.freeze([
             "cancelled and both entries are returned." }),
     Object.freeze({ id: "withdrawal",
         q: "When does a withdrawal arrive?",
-        a: "A person may check a withdrawal before it’s " +
-            "sent. Its status shows in Wallet, under " +
-            "Activity." }),
+        a: "Withdrawals are off in this beta, so there " +
+            "is nothing to withdraw and demo balance has " +
+            "no cash value. Do not send money to anyone " +
+            "claiming they can unlock a withdrawal." }),
     Object.freeze({ id: "wrong",
         q: "Something looked wrong in a match",
         a: "Open Match history, pick the match and tap " +
@@ -1767,9 +1769,9 @@ export const HELP_QUESTIONS = Object.freeze([
             "record of every shot." }),
     Object.freeze({ id: "play-less",
         q: "I want to play less",
-        a: "Limits and time check lets you cap " +
-            "deposits and see a time reminder. To " +
-            "pause paid play, send a self-exclusion " +
+        a: "Limits and time check lets you set limits " +
+            "and see a time reminder. To pause play, " +
+            "send a self-exclusion " +
             "request in Message support; staff action " +
             "it and confirm - it is not instant." })
 ]);
@@ -1921,11 +1923,12 @@ export class HelpView extends TrustPage {
         if (bps === 1000) return item.a;
         const winner = 2_000_000 -
             Math.floor(2_000_000 * bps / 10000);
-        return `Only your entry. The fee is ` +
-            `${feePercentText()}% of the pot and comes ` +
-            "out of the winner’s side: two entries of " +
+        return `In this beta, only demo balance: ` +
+            `deposits and payouts are off. The fee is ` +
+            `${feePercentText()}% of the demo pot, from ` +
+            "the winner’s side: two demo entries of " +
             "1 USDT make a pot of 2, and the winner gets " +
-            `${formatDesignUnits(winner)}.`;
+            `${formatDesignUnits(winner)} demo.`;
     }
 
 }

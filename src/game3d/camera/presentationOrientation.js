@@ -71,7 +71,8 @@ export const APP_ROTATED_CLASSES = Object.freeze([
     "p3d-app-rotated",
     "p3d-app-rotated-to-landscape",
     "p3d-app-rotated-to-portrait",
-    "p3d-app-short"
+    "p3d-app-short",
+    "p3d-app-tiny"
 ]);
 
 const CSS = `
@@ -147,12 +148,13 @@ const CSS = `
 #app.p3d-app-rotated-to-landscape .px.px.p3d-english .p3d-english__presets{top:128px!important;left:calc(var(--s448-colx) + 54px)!important;right:auto!important}
 #app.p3d-app-rotated-to-landscape .px.px.p3d-power{top:110px!important;bottom:auto!important;left:auto!important;right:calc(var(--s448-colx) + 10px)!important;width:28px!important;min-width:28px!important;height:calc(var(--p3d-app-h) - 160px)!important;min-height:80px!important;max-height:none!important}
 #app.p3d-app-rotated-to-landscape .px.px.p3d-power__label{top:94px!important;bottom:auto!important;left:auto!important;right:var(--s448-colx)!important;width:48px!important}
-#app.p3d-app-rotated-to-landscape .p3d-fineaim.p3d-fineaim{display:flex!important;flex-direction:column!important;top:auto!important;bottom:44px!important;left:calc(var(--s448-colx) + 2px)!important;right:auto!important;width:44px!important;height:80px!important}
+#app.p3d-app-rotated-to-landscape .p3d-fineaim.p3d-fineaim{display:flex!important;flex-direction:column!important;top:auto!important;bottom:44px!important;left:calc(var(--s448-colx) + 2px)!important;right:auto!important;width:44px!important;height:112px!important}
 #app.p3d-app-rotated-to-landscape .px.px.p3d-shoot{top:auto!important;bottom:4px!important;left:auto!important;right:var(--s448-colx)!important;width:48px!important;min-width:48px!important;height:40px!important;min-height:40px!important;transform:none!important}
 #app.p3d-app-rotated-to-landscape .p3d-emote.p3d-emote{top:auto!important;bottom:4px!important;left:calc(var(--s448-colx) + 2px)!important;right:auto!important;width:44px!important;height:36px!important}
 #app.p3d-app-rotated-to-landscape .p3d-emote__bubble.p3d-emote__bubble{top:9px!important;left:50%!important;right:auto!important;transform:translateX(-50%)!important;width:150px!important;max-width:150px!important;height:30px!important}
 #app.p3d-app-rotated-to-landscape .p3d-emote.p3d-emote .p3d-emote__list{top:auto!important;bottom:0!important;left:52px!important;right:auto!important;width:min(340px,calc(var(--p3d-app-w) - 130px))!important;max-height:calc(var(--p3d-app-h) - 16px)!important;overflow-y:auto!important}
 #app.p3d-app-rotated-to-landscape .p3d-emote__typerow{position:sticky;bottom:0;background:#141b11;padding-top:6px}
+#app.p3d-app-rotated-to-landscape.p3d-app-tiny .p3d-fineaim.p3d-fineaim{bottom:40px!important;height:92px!important}
 #app.p3d-app-rotated-to-landscape .px.px.p3d-hud .p3d-strip{display:none!important}
 #app.p3d-app-rotated-to-landscape .px.px.p3d-hud .p3d-strip--show{display:flex!important;top:48px!important;bottom:auto!important;left:50%!important;right:auto!important;transform:translateX(-50%)!important;width:min(420px,60%)!important;height:32px!important}
 /* rotated TO PORTRAIT (physical landscape, app portrait) */
@@ -169,9 +171,9 @@ const CSS = `
 #app.p3d-app-rotated-to-portrait .px.px.p3d-hud::after{content:"";position:absolute;top:128px!important;bottom:0;right:0;left:auto;width:52px!important;background:linear-gradient(180deg,rgba(22,31,22,.72),rgba(13,18,13,.72));border-left:1px solid #283528;pointer-events:none;z-index:0}
 #app.p3d-app-rotated-to-portrait .px.px.p3d-english{top:178px!important;bottom:auto!important;left:auto!important;right:4px!important;width:44px!important;height:44px!important}
 #app.p3d-app-rotated-to-portrait .px.px.p3d-english .p3d-english__presets{top:178px!important;left:auto!important;right:56px!important}
-#app.p3d-app-rotated-to-portrait .px.px.p3d-power{top:254px!important;bottom:auto!important;left:auto!important;right:12px!important;width:28px!important;min-width:28px!important;height:calc(var(--p3d-app-h) - 452px)!important;max-height:none!important}
-#app.p3d-app-rotated-to-portrait .px.px.p3d-power__label{top:238px!important;bottom:auto!important;left:auto!important;right:2px!important;width:48px!important}
-#app.p3d-app-rotated-to-portrait .p3d-fineaim.p3d-fineaim{display:flex!important;flex-direction:column!important;top:calc(128px + (var(--p3d-app-h) - 176px - var(--s449-bh))/2 + var(--s449-bh) - 92px)!important;bottom:auto!important;left:auto!important;right:4px!important;width:44px!important;height:86px!important}
+#app.p3d-app-rotated-to-portrait .px.px.p3d-power{top:272px!important;bottom:auto!important;left:auto!important;right:12px!important;width:28px!important;min-width:28px!important;height:calc((var(--p3d-app-h) - 176px - var(--s449-bh))/2 + var(--s449-bh) - 288px)!important;min-height:120px;max-height:none!important}
+#app.p3d-app-rotated-to-portrait .px.px.p3d-power__label{top:254px!important;bottom:auto!important;left:auto!important;right:2px!important;width:48px!important}
+#app.p3d-app-rotated-to-portrait .p3d-fineaim.p3d-fineaim{display:flex!important;flex-direction:column!important;top:calc(128px + (var(--p3d-app-h) - 176px - var(--s449-bh))/2 + var(--s449-bh) - 124px)!important;bottom:auto!important;left:auto!important;right:4px!important;width:44px!important;height:118px!important}
 #app.p3d-app-rotated-to-portrait .px.px.p3d-hud .p3d-strip{display:flex!important;left:4px!important;right:58px!important;height:42px!important;top:calc(128px + (var(--p3d-app-h) - 176px - var(--s449-bh))/2 + var(--s449-bh) + 6px)!important;bottom:auto!important;transform:none!important;width:auto!important}
 #app.p3d-app-rotated-to-portrait .px.px.p3d-shoot{top:calc(128px + (var(--p3d-app-h) - 176px - var(--s449-bh))/2 + var(--s449-bh) + 6px)!important;bottom:auto!important;left:auto!important;right:6px!important;width:46px!important;min-width:46px!important;height:42px!important;min-height:42px!important;transform:none!important}
 #app.p3d-app-rotated-to-portrait .p3d-emote.p3d-emote{top:94px!important;bottom:auto!important;left:auto!important;right:4px!important;width:44px!important;height:36px!important}
@@ -186,9 +188,9 @@ const CSS = `
 #app.p3d-app-rotated-to-portrait.p3d-app-short .px.px.p3d-hud .p3d-hud__prize{top:116px!important;height:40px!important}
 #app.p3d-app-rotated-to-portrait.p3d-app-short .px.px.p3d-hud::after{top:116px!important}
 #app.p3d-app-rotated-to-portrait.p3d-app-short .px.px.p3d-english{top:162px!important;right:6px!important;width:40px!important;height:40px!important}
-#app.p3d-app-rotated-to-portrait.p3d-app-short .px.px.p3d-power{top:234px!important;height:calc(var(--p3d-app-h) - 410px)!important}
-#app.p3d-app-rotated-to-portrait.p3d-app-short .px.px.p3d-power__label{top:218px!important}
-#app.p3d-app-rotated-to-portrait.p3d-app-short .p3d-fineaim.p3d-fineaim{top:calc(116px + (var(--p3d-app-h) - 164px - var(--s449-bh))/2 + var(--s449-bh) - 86px)!important;height:80px!important}
+#app.p3d-app-rotated-to-portrait.p3d-app-short .px.px.p3d-power{top:246px!important;height:calc((var(--p3d-app-h) - 164px - var(--s449-bh))/2 + var(--s449-bh) - 268px)!important;min-height:110px}
+#app.p3d-app-rotated-to-portrait.p3d-app-short .px.px.p3d-power__label{top:228px!important}
+#app.p3d-app-rotated-to-portrait.p3d-app-short .p3d-fineaim.p3d-fineaim{top:calc(116px + (var(--p3d-app-h) - 164px - var(--s449-bh))/2 + var(--s449-bh) - 118px)!important;height:112px!important}
 #app.p3d-app-rotated-to-portrait.p3d-app-short .px.px.p3d-hud .p3d-strip{top:calc(116px + (var(--p3d-app-h) - 164px - var(--s449-bh))/2 + var(--s449-bh) + 6px)!important;height:38px!important}
 #app.p3d-app-rotated-to-portrait.p3d-app-short .px.px.p3d-shoot{top:calc(116px + (var(--p3d-app-h) - 164px - var(--s449-bh))/2 + var(--s449-bh) + 6px)!important;height:38px!important;min-height:38px!important}
 #app.p3d-app-rotated-to-portrait.p3d-app-short .p3d-emote.p3d-emote{top:84px!important;width:32px!important;height:32px!important}
@@ -283,6 +285,9 @@ export function applyWholeAppRotation(app, layout, width, height) {
     if (appH <= 700) {
         app.classList.add("p3d-app-short");
     }
+    if (appH <= 340) {
+        app.classList.add("p3d-app-tiny");
+    }
     if (app.dataset) {
         app.dataset.p3dRotatedTo = layout.orientation;
     }
@@ -303,6 +308,27 @@ export function applyWholeAppRotation(app, layout, width, height) {
             "--s449-bh", `${Math.max(0, bh)}px`);
     }
     return true;
+
+}
+
+/** Step454B: true while a text field holds focus (chat
+ * keyboard up). A keyboard shrink must not re-resolve the
+ * presentation: on a short portrait phone the shrunk height
+ * drops below the width and Auto flipped the whole screen
+ * to landscape mid-typing; in forced-rotated mode the
+ * fallback dims were recomputed from the keyboard height
+ * and the rotated app shrank with it. */
+export function editableFocused(doc) {
+
+    try {
+        const el = doc && doc.activeElement;
+        if (!el) return false;
+        const tag = String(el.tagName || "").toUpperCase();
+        return tag === "INPUT" || tag === "TEXTAREA" ||
+            tag === "SELECT" || el.isContentEditable === true;
+    } catch {
+        return false;
+    }
 
 }
 

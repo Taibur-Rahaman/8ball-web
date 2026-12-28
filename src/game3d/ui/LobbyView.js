@@ -279,6 +279,9 @@ export const NAV_ICONS = Object.freeze({
     // 2026-12-15: INVITE (AffiliateView, /api/affiliate), same
     // static line drawing as the rest - a share/link glyph.
     affiliate: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="2.6"/><circle cx="17.5" cy="5.5" r="2.6"/><circle cx="17.5" cy="18.5" r="2.6"/><path d="M8.3 10.8 15.2 6.7M8.3 13.2l6.9 4.1"/></svg>',
+    // Step454G marketing: passport book + founding table.
+    "player-passport": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M8.5 17.5c.8-1.6 2-2.4 3.5-2.4s2.7.8 3.5 2.4"/></svg>',
+    "founding-table": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="9" rx="8" ry="3.5"/><path d="M4 9v6c0 2 3.6 3.5 8 3.5s8-1.5 8-3.5V9M8 18.5 6.5 21M16 18.5l1.5 2.5"/></svg>',
     // 2026-12-15: SETTINGS (SettingsView, §2 + §9), same
     // static line drawing as the rest - a gear.
     // Step427B I3: shared outline gear, same as Home.

@@ -88,13 +88,14 @@ console.log("\nWAVE 24-B HOME\n");
     await lobby.protoPopups.preload(); // Step 275: lazy bodies
     lobby.specialButton.click();
     // Wave 26 stale pin updated: PLAY SPECIAL now opens the
-    // prototype special popup (Tournament/Challenges cards),
-    // not the legacy merged panel.
-    check("B5 special panel opens with merged entries",
+    // prototype special popup, not the legacy merged panel.
+    // Step454F: that hub is knockouts only - challenge
+    // options live entirely on the Challenges side.
+    check("B5 special panel opens, knockouts only",
         lobby.protoPopups.isOpen("special") &&
         allText(lobby.protoPopups.element)
             .includes("Knockouts") &&
-        allText(lobby.protoPopups.element)
+        !allText(lobby.protoPopups.element)
             .includes("Challenges"));
     lobby.protoPopups.closeAll();
     lobby.navEls.clubs.click();

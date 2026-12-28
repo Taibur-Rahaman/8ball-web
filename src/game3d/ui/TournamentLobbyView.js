@@ -1033,8 +1033,15 @@ export default class TournamentLobbyView {
             this.error = null;
             this._render();
         }
+        // Step454A: sequence guard (see ChallengesBoard)
+        // - slow older list must not overwrite newer.
+        const seq = (this._refreshSeq =
+            (this._refreshSeq || 0) + 1);
 
         const result = await this.tournamentClient.list();
+        if (seq !== this._refreshSeq) {
+            return { ok: true, superseded: true };
+        }
 
         if (!result || !result.ok) {
 

@@ -96,8 +96,12 @@ check("C1 PLAY NOW opens choose-table, no queue",
     JSON.stringify(played));
 lobby.protoPopups.closeAll();
 refs.knockoutsTile.click();
-check("C2 KNOCKOUTS tile opens special/formats",
-    lobby.protoPopups.isOpen("special") &&
+// Step454F (Sir): direct to Knockout Choose, no
+// PLAY SPECIAL intermediate.
+check("C2 KNOCKOUTS tile opens choose directly",
+    lobby.protoPopups.isOpen("play-setup") &&
+    !lobby.protoPopups.isOpen("special") &&
+    lobby.currentMode().size === 4 &&
     played.length === 0);
 lobby.protoPopups.closeAll();
 

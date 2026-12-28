@@ -51,7 +51,7 @@
 
 import { MIN_SHOT_POWER } from "../gameplay/InputController3D.js";
 import { ensureProtoTheme } from "./protoTheme.js";
-import { localDeltaFor } from "../camera/presentationOrientation.js";
+import { localDeltaFor, appRotationDegrees } from "../camera/presentationOrientation.js";
 // Headless DOM stubs may lack dataset; the theme is decoration.
 const ensureProto = (doc) => {
     try {
@@ -365,6 +365,11 @@ const CSS = `
    Step452B it was appended inside the pct template string, so
    the POWER label read "55% /* Step452B..." and the grip/label
    fix never applied. */
+/* Step454B: power track ends above the taller fine-aim
+   stack (118px) so its foot/grip is never behind the
+   FINE AIM buttons on tall portrait phones. */
+@media (orientation:portrait) and (max-width:700px){#app .px.px.p3d-power{height:calc((100dvh - 176px - var(--s449-bh,600px))/2 + var(--s449-bh,600px) - 288px)!important;min-height:120px}}
+@media (orientation:portrait) and (max-height:700px){#app .px.px.p3d-power{height:calc((100dvh - 164px - var(--s449-bh,400px))/2 + var(--s449-bh,400px) - 268px)!important;min-height:110px}}
 @media (orientation:portrait){#app .px.px.p3d-power{right:14px!important}#app .px.px.p3d-power__label{right:4px!important;width:44px!important}#app .px.px.p3d-power .p3d-power__grip{width:32px!important;margin-left:-16px!important}}
 
 `;
@@ -563,12 +568,29 @@ export default class AimPowerUI {
         // thumb landed and the bottom of the screen: a thumb that
         // lands low on the meter still reaches full power before it
         // runs out of glass. Never shorter than a usable stroke.
-        const screen = typeof window !== "undefined" && window.innerHeight > 0
-            ? window.innerHeight : 0;
-
-        if (screen > 0 && Number.isFinite(this._startY)) {
-            const room = screen - PULL_BOTTOM_MARGIN - this._startY;
-            travel = Math.max(PULL_TRAVEL_FLOOR, Math.min(travel, room));
+        // Step454B: room is measured along the pull direction
+        // in app-local axes. Rotated to landscape the local
+        // pull-down is physical left; rotated to portrait it
+        // is physical right. Measuring to the physical bottom
+        // shrank full-power travel to the 90px floor (twitchy
+        // meter) whenever the thumb landed low on the glass.
+        const deg = appRotationDegrees(this.root);
+        const win = typeof window !== "undefined" ? window : null;
+        let room = null;
+        if (win && deg === 90 && Number.isFinite(this._startX)) {
+            room = this._startX - PULL_BOTTOM_MARGIN;
+        } else if (win && deg === -90 &&
+            Number.isFinite(this._startX)) {
+            room = (win.innerWidth || 0) - PULL_BOTTOM_MARGIN -
+                this._startX;
+        } else if (win && win.innerHeight > 0 &&
+            Number.isFinite(this._startY)) {
+            room = win.innerHeight - PULL_BOTTOM_MARGIN -
+                this._startY;
+        }
+        if (room !== null) {
+            travel = Math.max(PULL_TRAVEL_FLOOR,
+                Math.min(travel, room));
         }
 
         return travel;

@@ -1,4 +1,5 @@
 import { paintBadge } from "./badges.js";
+import { displayUid } from "../../../shared/identity/publicUid.js";
 import {
     partnerBadgeLabel
 } from "../../../shared/identity/partnerBadge.js";
@@ -813,6 +814,10 @@ export function leagueEntry(e) {
         id: e.id,
         position: Number.isInteger(e.position) ? e.position : null,
         username: typeof e.username === "string" ? e.username : null,
+        // Step454C: keep the UID the server sent - the
+        // player card a row tap opens adds by UID (the
+        // league name may be masked).
+        publicUid: displayUid(e.publicUid, e.id),
         avatar: typeof e.avatar === "string" ? e.avatar : null,
         level: e.level,
         rating: e.rating,

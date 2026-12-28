@@ -44,6 +44,8 @@ export const DRAWER_ITEMS = Object.freeze([
     Object.freeze({ id: "replays", label: "MY MATCHES / REPLAYS", group: "You" }),
     Object.freeze({ id: "notifications", label: "MAIL / NOTIFICATIONS", group: "You" }),
     Object.freeze({ id: "affiliate", label: "INVITE FRIENDS", group: "You" }),
+    Object.freeze({ id: "player-passport", label: "PLAYER PASSPORT", group: "You" }),
+    Object.freeze({ id: "founding-table", label: "OWN YOUR TABLE", group: "You" }),
     Object.freeze({ id: "wallet", label: "WALLET", group: "Money" }),
     Object.freeze({ id: "shop", label: "SHOP", group: "Money" }),
     Object.freeze({ id: "cues", label: "CUES", group: "Money" }),

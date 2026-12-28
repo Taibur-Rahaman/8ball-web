@@ -561,9 +561,11 @@ section("I. Step 245 design order (backlog A5, 2026-12-21)");
     check("I4 tiles come before last matches",
         at("SETTINGS") < at("LAST MATCHES"));
 
-    check("I5 exactly the 6 design tiles, in design order",
+    // Step454G: + PASSPORT / OWN YOUR TABLE marketing tiles.
+    check("I5 exactly the 8 tiles, in design order",
         Object.keys(view.actionButtons).join(",") ===
-            "affiliate,shop,wallet,fair-play,limits,settings",
+            "affiliate,player-passport,founding-table,shop," +
+            "wallet,fair-play,limits,settings",
         Object.keys(view.actionButtons).join(","));
 
     check("I6 featured badges + avatar picker are preserved, " +

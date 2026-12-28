@@ -1150,7 +1150,7 @@ export default class SettingsView {
                 ["first-game", "First game guide",
                     "Free practice, how a shot works"],
                 ["support", "Message support",
-                    "Deposits, account, shop or other"]
+                    "Account, shop or other"]
             ], "p3d-settings__sec-more"));
         }
 

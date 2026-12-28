@@ -106,7 +106,7 @@ check("validateSupport plain sentences",
     });
     const text = allText(view.element);
     check("support design rows + match door + password warning",
-        text.includes("A deposit or a withdrawal") &&
+        text.includes("Deposits or withdrawals \u00b7 SOON") &&
         text.includes("About a match?") &&
         text.includes("Never send a password"));
     check("send disabled until category + message",
