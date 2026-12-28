@@ -1264,7 +1264,28 @@ export default class SoundEngine {
     /** The start time for a new sound, or null when it should not play. */
     _start() {
 
-        if (this.muted || !this.ctx || this.ctx.state !== "running") {
+        if (this.muted) {
+            return null;
+        }
+
+        // Step459A (Sir: ball sound none): never stay silent
+        // forever because no gesture reached the engine after
+        // it was created (lobby taps happen before the engine
+        // loads) or the context was suspended again. A sound
+        // attempt creates/resumes the context; with sticky
+        // user activation the resume takes, and the next
+        // impact is heard instead of every impact being lost.
+        if (!this.ctx) {
+            this.unlock();
+        }
+        if (!this.ctx || this.ctx.state !== "running") {
+            if (this.ctx && this.ctx.state !== "closed" &&
+                typeof this.ctx.resume === "function") {
+                const resumed = this.ctx.resume();
+                if (resumed && typeof resumed.catch === "function") {
+                    resumed.catch(() => {});
+                }
+            }
             return null;
         }
 

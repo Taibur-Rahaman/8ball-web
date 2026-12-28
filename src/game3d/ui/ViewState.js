@@ -232,10 +232,15 @@ const FADE_VIEWS = new Set(["LOGIN", "SEARCHING", "MATCH", "RESULT"]);
 /**
  * Which way a move travels: "forward" push, "back" pop
  * (exact reverse), "tab-left"/"tab-right" lateral by dock
- * order, or "fade" for login/table/result. History wins:
- * returning to an ancestor is always Back, even between
- * equal-depth pages (Settings -> Help -> Back). Pure, so
- * the direction table is unit-testable without a DOM.
+ * order, or "fade" for login/table/result. Dock tab to
+ * dock tab is ALWAYS lateral (Step459C: history used to
+ * win, so Profile -> Ranks -> Profile and Profile ->
+ * PLAY/home popped like a Back instead of sliding by
+ * dock order - the pill slid one way, the page another).
+ * Otherwise history wins: returning to an ancestor is
+ * always Back, even between equal-depth pages
+ * (Settings -> Help -> Back). Pure, so the direction
+ * table is unit-testable without a DOM.
  */
 export function transitionDirection(from, to, history = []) {
     if (!from || from === to) return "fade";
@@ -244,13 +249,13 @@ export function transitionDirection(from, to, history = []) {
         // the board cross-fades out, it never slides away.
         return "fade";
     }
-    if (Array.isArray(history) && history.includes(to)) {
-        return "back";
-    }
     const fromTab = VIEW_TAB_ORDER[from];
     const toTab = VIEW_TAB_ORDER[to];
     if (fromTab !== undefined && toTab !== undefined) {
         return toTab > fromTab ? "tab-right" : "tab-left";
+    }
+    if (Array.isArray(history) && history.includes(to)) {
+        return "back";
     }
     const fromDepth = VIEW_DEPTH[from] ?? 1;
     const toDepth = VIEW_DEPTH[to] ?? 1;
@@ -439,7 +444,8 @@ export default class ViewState {
             outgoingZ: outgoing.style.zIndex || "",
             outgoingPE: outgoing.style.pointerEvents || "",
             incomingWC: incoming.style.willChange || "",
-            outgoingWC: outgoing.style.willChange || ""
+            outgoingWC: outgoing.style.willChange || "",
+            outgoingInert: outgoing.inert === true
         };
         // Stacking: push/tab/fade incoming rides over the
         // outgoing page; pop outgoing slides away over the
@@ -452,6 +458,12 @@ export default class ViewState {
         outgoing.style.willChange = "transform, opacity";
         if (typeof outgoing.setAttribute === "function") {
             outgoing.setAttribute("aria-hidden", "true");
+        }
+        // Step459C: aria-hidden alone left the ghost's
+        // buttons in the tab order for the whole slide.
+        // inert takes it out of focus/AT until it lands.
+        if ("inert" in outgoing) {
+            outgoing.inert = true;
         }
 
         const duration = direction.startsWith("tab")
@@ -504,9 +516,18 @@ export default class ViewState {
         }
     }
 
-    /** Ancestor stack: push on forward/tab, pop to target on back. */
+    /** Ancestor stack: push on forward, pop to target on
+     *  back. A dock tab is a root (Step459C): tab hops do
+     *  not stack ancestors, so Back from a tab's sub-page
+     *  returns to that tab, then home - never through
+     *  every tab visited before it. */
     _trackHistory(from, to, direction) {
         if (!from || from === to) return;
+        if (direction === "tab-left" ||
+                direction === "tab-right") {
+            this.history = to === "LOBBY" ? [] : ["LOBBY"];
+            return;
+        }
         if (direction === "back") {
             const at = this.history.lastIndexOf(to);
             this.history = at >= 0
@@ -547,6 +568,9 @@ export default class ViewState {
         t.outgoing.style.pointerEvents = t.saved.outgoingPE;
         if (typeof t.outgoing.removeAttribute === "function") {
             t.outgoing.removeAttribute("aria-hidden");
+        }
+        if ("inert" in t.outgoing) {
+            t.outgoing.inert = t.saved.outgoingInert;
         }
         // The ghost hides only if it is still not current
         // (rapid nav may have brought it back).

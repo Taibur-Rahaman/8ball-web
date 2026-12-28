@@ -5,12 +5,12 @@ let pass = 0, fail = 0;
 const ok = (name, cond) => { cond ? pass++ : fail++; console.log(cond ? "PASS" : "FAIL", name); };
 ok("phone portrait class", boardLayoutClass(390, 844) === "p3d-board--phone-portrait");
 ok("phone landscape class", boardLayoutClass(844, 390) === "p3d-board--phone-landscape");
-ok("pc portrait class", boardLayoutClass(900, 1200) === "p3d-board--pc-portrait");
+ok("pc tall window landscape class (459A)", boardLayoutClass(900, 1200) === "p3d-board--pc-landscape");
 ok("pc landscape class", boardLayoutClass(1366, 768) === "p3d-board--pc-landscape");
 ok("rotated phone keeps phone-landscape", boardLayoutClass(844, 390) === boardLayoutClass(390, 844).replace("portrait", "landscape"));
 const pp = hudSafeArea(390, 844); ok("phoneP board top preserved 181", pp.top === 181 && pp.right === 54);
 const pl = hudSafeArea(844, 390); ok("phoneL tray gap top 58", pl.top === 58 && LANDSCAPE_TOP === 58);
-const pcp = hudSafeArea(900, 1200); ok("pcP side columns", pcp.left === 104 && pcp.right === 104 && pcp.top === 148 && pcp.alignX === 0.5);
+const pcp = hudSafeArea(900, 1200); ok("pc tall landscape reserves (459A)", pcp.left === 112 && pcp.right === 112 && pcp.top === 92 && pcp.bottom === 76 && pcp.alignX === 0.5);
 const pcl = hudSafeArea(1366, 768); ok("pcL header+strip reserves", pcl.top === 92 && pcl.bottom === 76 && pcl.left === 112);
 const arena = fs.readFileSync(new URL("../arenaTheme.js", import.meta.url), "utf8");
 for (const c of ["phone-portrait", "phone-landscape", "pc-portrait", "pc-landscape"])

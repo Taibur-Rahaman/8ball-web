@@ -336,10 +336,14 @@ export function applyWholeAppRotation(app, layout, width, height) {
         app.classList.remove(name);
     }
 
+    // Step459A: whole-screen rotation is phone-only. On
+    // PC/laptop it made angled sideways text, a black half
+    // screen and a clipped vertical dock (Sir verdict).
     const rotated = layout &&
         (layout.mode === "letterbox" ||
          layout.mode === "pillarbox") &&
-        width > 0 && height > 0;
+        width > 0 && height > 0 &&
+        Math.min(width, height) <= 520;
 
     if (!rotated) {
         if (app.dataset) {
@@ -488,6 +492,13 @@ export async function rotateWholeScreen(orientation, options = {}) {
         (typeof document !== "undefined" ? document : null);
     const nav = options.nav ||
         (typeof navigator !== "undefined" ? navigator : null);
+
+    // Step459A: no fullscreen/orientation-lock rotation on
+    // PC/laptop - desktop stays upright landscape full width.
+    if (win && Math.min(win.innerWidth || 0,
+        win.innerHeight || 0) > 520) {
+        return { fullscreen: false, locked: false, fallback: false };
+    }
 
     let fullscreen = false;
     try {

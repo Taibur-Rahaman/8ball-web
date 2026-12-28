@@ -813,6 +813,18 @@ const CSS = `
  .px.p3d-profile .p3d-profile__action .t{
   font-size:10px;white-space:normal;line-height:1.1}
 }
+/* Step459B small portrait (360px): OWN YOUR TA... ellipsised
+   and WALLET sub broke mid-phrase. Slimmer icon/padding +
+   smaller title/sub so every tile label reads whole. */
+@media (orientation:portrait) and (max-width:400px){
+ .px.p3d-profile .p3d-profile__action{
+  grid-template-columns:16px minmax(0,1fr);
+  column-gap:4px;padding:7px 5px}
+ .px.p3d-profile .p3d-profile__action .h{font-size:12px}
+ .px.p3d-profile .p3d-profile__action[data-nav="founding-table"] .h{
+  font-size:10.5px;letter-spacing:0}
+ .px.p3d-profile .p3d-profile__action .t{font-size:9.5px}
+}
 `;
 
 function ensureStyle(doc) {

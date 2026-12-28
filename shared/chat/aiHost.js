@@ -55,11 +55,12 @@ export function isReservedAiHostUsername(username) {
         .replace(/0/g, "o").replace(/4/g, "a")
         .replace(/5/g, "s").replace(/7/g, "t")
         .replace(/1/g, one);
+    // Step459C: "xAIHostx" padded the exact host words and
+    // passed while "x8BallHostx" was reserved - the same
+    // includes() test now covers both spellings.
     return [base, fold("l"), fold("i")].some((norm) =>
         norm.includes("8ballhost") ||
-        norm === "aihost" ||
-        norm.startsWith("aihost") ||
-        norm.endsWith("aihost"));
+        norm.includes("aihost"));
 }
 
 export function isAiHostMessage(message) {

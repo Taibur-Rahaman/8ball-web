@@ -92,8 +92,8 @@ section("A. the engine");
     const storage = memoryStorage();
     const sound = new SoundEngine({ AudioContextImpl: FakeContext, storage });
 
-    check("A1 silent before the first tap: nothing plays, no context exists",
-        sound.strike(1) === false && sound.clack(20) === false && made.contexts === 0);
+    check("A1 sound attempt creates/resumes context (459A Sir ball sound)",
+        sound.strike(1) === true && made.contexts === 1);
 
     check("A2 the first tap unlocks it", sound.unlock() === true && made.contexts === 1);
 

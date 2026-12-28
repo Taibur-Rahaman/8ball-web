@@ -53,6 +53,13 @@ export function normalizePublicUid(value) {
 
     const compact = v.replace(/[\s-]/g, "");
     if (HEX8.test(compact)) return compact.toUpperCase();
+    // Step459D: a legacy UID read out in groups
+    // ("a3f9 0c1b 1234 ...") is the same identity as the
+    // 32-hex form - grouping was tolerated for 8 digits
+    // but rejected for the full legacy form.
+    if (HEX32.test(compact)) {
+        return compact.slice(0, 8).toUpperCase();
+    }
 
     return null;
 
@@ -116,6 +123,16 @@ export function classifyUidQuery(query) {
     const compact = q.replace(/[\s-]/g, "");
     if (HEX8.test(compact)) {
         return { kind: "public", uid: compact.toUpperCase() };
+    }
+    // Step459D: grouped legacy form, as in normalize.
+    if (HEX32.test(compact)) {
+        const h = compact.toLowerCase();
+        return {
+            kind: "legacy",
+            uuid: `${h.slice(0, 8)}-${h.slice(8, 12)}-` +
+                `${h.slice(12, 16)}-${h.slice(16, 20)}-` +
+                h.slice(20)
+        };
     }
 
     return null;

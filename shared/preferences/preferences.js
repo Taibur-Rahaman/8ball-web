@@ -78,6 +78,13 @@ export function isOrientation(value) {
  * design default), portrait/landscape force their branch.
  */
 export function resolvedOrientation(orientation, width, height) {
+    // Step459A (Sir, laptop verdict): PC/laptop (short edge
+    // >520) is ALWAYS landscape upright - no whole-screen
+    // rotation, no sideways text, whatever the saved choice
+    // or window shape. Phones keep portrait/landscape choice.
+    if (Math.min(Number(width) || 0, Number(height) || 0) > 520) {
+        return "landscape";
+    }
     if (orientation === "portrait" ||
         orientation === "landscape") {
         return orientation;
@@ -303,11 +310,14 @@ export function presentationLayout(orientation, width, height) {
     const w = Number(width) || 0;
     const h = Number(height) || 0;
     const viewport = w >= h ? "landscape" : "portrait";
-    const forced = orientation === "portrait" ||
+    // Step459A: PC never letterbox/pillarbox-rotates (above).
+    const forced = Math.min(w, h) > 520
+        ? "landscape"
+        : (orientation === "portrait" ||
             orientation === "landscape"
-        ? orientation : viewport;
+            ? orientation : viewport);
 
-    const mode = forced === viewport
+    const mode = Math.min(w, h) > 520 || forced === viewport
         ? "native"
         : (forced === "portrait" ? "pillarbox" : "letterbox");
 

@@ -25,7 +25,7 @@ const main = read("../../main3d.js");
 // Dock hidden where design lacks it (task pages).
 check("dock hidden on Wallet/Shop/BuyAvatar",
     main.includes("[VIEW.WALLET]: null") &&
-    main.includes("[VIEW.SHOP]: null") &&
+    main.includes('[VIEW.SHOP]: "shop"') /* Step459B dock stays on Shop */ &&
     main.includes("[VIEW.BUY_AVATAR]: null"));
 
 // WithdrawConfirm sheet (Withdraw page itself untouched

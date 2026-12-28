@@ -198,6 +198,17 @@ export function botSeatUserId(botId, matchId) {
  * decision 9). Never the hidden point, never the point band,
  * never the assignment source.
  */
+/**
+ * Step459C: Human Model (PRO) is disclosed-Practice-only.
+ * A free bot fill presents a named opponent, so the level
+ * that crosses the wire - and the level the audit records
+ * as played - is capped at HARD, however strong the
+ * hidden-point assignment or win-ratio nudge was.
+ */
+export function botFillLevel(level) {
+    return level === "PRO" ? "HARD" : level;
+}
+
 export function publicBotOpponent(assignment, identity, { aiLevel } = {}) {
     return {
         botId: identity.botId,
@@ -211,7 +222,7 @@ export function publicBotOpponent(assignment, identity, { aiLevel } = {}) {
         losses: identity.losses,
         matches: identity.matches,
         persona: identity.persona,
-        aiLevel: aiLevel || assignment.level
+        aiLevel: botFillLevel(aiLevel || assignment.level)
     };
 }
 
@@ -428,6 +439,8 @@ export async function fillWaitingMatchWithBot(pool, {
         aiLevel = assignment.level;
         nudge = 0;
     }
+
+    aiLevel = botFillLevel(aiLevel);
 
     const seed = seedFromString(matchId);
     const persona = BOT_PERSONAS[seed % BOT_PERSONAS.length];

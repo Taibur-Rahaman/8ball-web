@@ -67,6 +67,7 @@ import {
 import { createAdaptiveBot } from "./adaptiveBot.js";
 import { pickBotChat } from "./botPersonas.js";
 import { maskUsername } from "../../../shared/identity/maskUsername.js";
+import { PRACTICE_LEVEL } from "../practice/practiceLevels.js";
 
 export const PLAYER_SEAT = 1;
 export const BOT_SEAT = 2;
@@ -101,6 +102,21 @@ function defaultCancel(handle) {
  */
 export function botMatchTag(_level) {
     return "Practice mode";
+}
+
+/**
+ * Step459C: the Human Model level (internal PRO) plays
+ * ONLY in disclosed Practice vs the computer - never
+ * under a bot's human-style name, never paid. A bot fill
+ * is free (entry_fee 0, server-enforced) but presents a
+ * named opponent, so its level is capped at HARD here
+ * whatever the server assigned (old registry rows and
+ * reconnect replays included); the adaptive step-up is
+ * capped the same way in start().
+ */
+export function botMatchLevel(level) {
+    return level === PRACTICE_LEVEL.PRO
+        ? PRACTICE_LEVEL.HARD : level;
 }
 
 export default class BotMatch {
@@ -203,7 +219,7 @@ export default class BotMatch {
             return false;
         }
 
-        const aiLevel = level || this.level;
+        const aiLevel = botMatchLevel(level || this.level);
 
         if (!aiLevel) {
             return false;
@@ -228,6 +244,7 @@ export default class BotMatch {
         this.bot = createAdaptiveBot({
             persona: this.persona,
             level: aiLevel,
+            maxLevel: PRACTICE_LEVEL.HARD,
             playerId: this.humanUserId,
             random: this.random
         });

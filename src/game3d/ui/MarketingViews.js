@@ -123,10 +123,21 @@ export function validateFoundingInterest(input = {}) {
         .replace(/\s+/g, " ");
     const displayName = String(input.displayName || "").trim()
         .replace(/\s+/g, " ");
+    // Step459D: allow the curly apostrophe autocorrect
+    // produces (Côte d’Ivoire was rejected); the table
+    // name is rendered on the saved card / passport, so
+    // control and bidi-override characters that can spoof
+    // the surrounding honest copy are refused outright.
     if (country.length < 2 || country.length > 56 ||
-            !/^[\p{L}][\p{L} .'-]*$/u.test(country)) {
+            !/^[\p{L}][\p{L} .'’-]*$/u.test(country)) {
         return { ok: false, field: "country",
             message: "Enter your country (letters only)." };
+    }
+    if (/[\u0000-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069]/
+            .test(displayName)) {
+        return { ok: false, field: "displayName",
+            message: "Table name has characters we cannot " +
+                "show. Use plain letters." };
     }
     if (displayName.length > 30) {
         return { ok: false, field: "displayName",
@@ -180,9 +191,29 @@ export function loadFoundingInterest(storage) {
 export function saveFoundingInterest(record, storage) {
     const store = storage || defaultStorage();
     if (!store) return false;
+    // Step459D: same exported-boundary rule as the stamp
+    // (Step458D) - saving used to accept any record, so a
+    // garbage country "saved" true yet loaded back null.
+    // Only the validated, normalised record is stored
+    // (the agree tick itself is enforced by the form
+    // before it ever calls save).
+    const check = validateFoundingInterest({
+        country: record && typeof record.country === "string"
+            ? record.country : "",
+        displayName: record &&
+                typeof record.displayName === "string"
+            ? record.displayName : "",
+        agree: true
+    });
+    if (!check.ok) return false;
     try {
-        store.setItem(FOUNDING_STORAGE_KEY,
-            JSON.stringify(record));
+        store.setItem(FOUNDING_STORAGE_KEY, JSON.stringify({
+            country: check.country,
+            displayName: check.displayName,
+            savedAt: record &&
+                    typeof record.savedAt === "string"
+                ? record.savedAt : ""
+        }));
         return true;
     } catch { return false; }
 }

@@ -94,24 +94,29 @@ export const AI_HOST_INTENTS = Object.freeze([
     },
     {
         id: "wallet",
-        pattern: /\b(deposit|withdraw|wallet|cash ?out|add money|balance)\b/i,
+        pattern: /\b(deposit|withdraw|wallet|cash ?out|add money|balance)\b|\b(play for|real) money\b|\bentry fee\b/i,
         reply: "Deposits and withdrawals are not open yet, " +
             "so there is nothing to add or take out right " +
             "now. Practice and free play need no balance."
     },
     {
         id: "who",
-        pattern: /\b(who|what) are you\b|\bare you (a )?(real|human|bot|ai|player)\b/i,
+        pattern: /\b(who|what) are you\b|\bare you (a )?(real|human|bot|ai|player)\b|\bwho is the (ai )?host\b/i,
         reply: "I'm the AI Host - an automated helper for " +
             "World chat, not a player and not a person. " +
             "I post tips and answer basic help questions."
     },
     {
         id: "practice",
-        pattern: /\bpractice\b|\bcomputer\b|\bbot match\b|\bplay alone\b/i,
+        // Step459C: "what is human model" / "how do I play
+        // human model" earned silence / the help menu - the
+        // level name itself is a practice question, and the
+        // answer must disclose computer, never human/paid.
+        pattern: /\bpractice\b|\bcomputer\b|\bbot match\b|\bplay alone\b|\bhuman model\b/i,
         reply: "Practice is free: tap Practice, pick Easy, " +
             "Medium, Hard or Human Model, and play the " +
-            "computer. No entry fee, no wallet needed."
+            "computer. Human Model is the computer at its " +
+            "strongest, never a human opponent, never paid."
     },
     {
         id: "knockout",
@@ -202,7 +207,7 @@ export const AI_HOST_INTENTS = Object.freeze([
 //   * money-safety is the one exception: a free-money /
 //     send-money pitch earns the warning even unaddressed.
 const ADDRESSED = /@\s*host\b|\bai host\b|\b8ball host\b|^\s*host\b(?!\s+(the|a|an|your|my|this|that)\b)|\b(hi|hello|hey|thanks|thank you)\s+host\b|\bhost\s*[.!]?\s*$/i;
-const HELP_QUESTION = /\bhow (do|to|can)\b|\bwhere (is|are|do i|can i)\b|\bwhat (is|are)\b|\bcan i (deposit|withdraw|practice|play|chat|report|block|challenge)\b|\bcan i (join|add)\b[^?]*\?|\bhelp\b[^.!]*\b(how|where|what|can)\b|\b(who|what) are you\b|\bare you (a )?(real|human|bot|ai|player)\b/i;
+const HELP_QUESTION = /\bhow (do|to|can)\b|\bwhere (is|are|do i|can i)\b|\bwhat (is|are)\b|\bcan i (deposit|withdraw|practice|play|chat|report|block|challenge)\b|\bcan i (join|add)\b[^?]*\?|\bhelp\b[^.!]*\b(how|where|what|can)\b|\b(who|what) are you\b|\bare you (a )?(real|human|bot|ai|player)\b|\bwho is the (ai )?host\b|\bis practice (paid|free)\b|\bhow much is practice\b/i;
 // Step458D: the address itself must not pick the intent.
 // "8ball host" alone matched the rules intent (\b8 ?ball\b)
 // and earned a rules lecture instead of the help menu, and

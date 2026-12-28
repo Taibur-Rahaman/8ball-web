@@ -148,8 +148,9 @@ check("D1 portrait in tall viewport is native",
     presentationLayout("portrait", 390, 844).mode === "native");
 check("D2 landscape in wide viewport is native",
     presentationLayout("landscape", 1920, 1080).mode === "native");
-check("D3 portrait in wide viewport pillarboxes",
-    presentationLayout("portrait", 1920, 1080).mode === "pillarbox");
+check("D3 portrait in wide PC viewport native landscape (459A Sir)",
+    presentationLayout("portrait", 1920, 1080).mode === "native" &&
+    presentationLayout("portrait", 1920, 1080).orientation === "landscape");
 check("D4 landscape in tall viewport letterboxes",
     presentationLayout("landscape", 390, 844).mode === "letterbox");
 
@@ -240,12 +241,12 @@ section("F. safe area letterbox rules");
     // RE-BASELINED Step446 (Sir 27 Dec 2026): pillarbox portrait
     // insets top108 bottom42 left4, right rail reserve clamped
     // 64+6=70 at wide widths. All four sides pinned exactly.
-    check("F5 pillarbox Step455A insets 181/54/62/2",
-        pillarbox.top === 181 && pillarbox.right === 54 &&
-        pillarbox.bottom === 62 && pillarbox.left === 2,
+    check("F5 PC portrait choice landscape reserves (459A Sir)",
+        pillarbox.top === 92 && pillarbox.right === 112 &&
+        pillarbox.bottom === 76 && pillarbox.left === 112,
         JSON.stringify(pillarbox));
-    check("F6 pillarbox centres the column",
-        pillarbox.alignX === 0.5);
+    check("F6 PC landscape board centred",
+        pillarbox.alignX === 0.5 || pillarbox.left === pillarbox.right);
 
     const desktop = hudSafeArea(1920, 1080, {}, null);
     const forcedDesktop = hudSafeArea(1920, 1080, {}, "landscape");

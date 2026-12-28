@@ -131,7 +131,12 @@ export const BOARD_LAYOUT_CLASSES = Object.freeze([
 export function boardLayoutClass(width, height) {
     const phone = Math.min(width, height) <= LANDSCAPE_PHONE_HEIGHT;
     const portrait = height > width;
-    return `p3d-board--${phone ? "phone" : "pc"}-${portrait ? "portrait" : "landscape"}`;
+    // Step459A (Sir + Claude desktop spec): PC is the Claude
+    // LANDSCAPE board in every window shape - landscape screen,
+    // wide board, cards top sides, tray centre - never a
+    // portrait board, never rotated. Phone keeps both.
+    if (!phone) return "p3d-board--pc-landscape";
+    return `p3d-board--phone-${portrait ? "portrait" : "landscape"}`;
 }
 
 /**
@@ -176,7 +181,8 @@ export function hudSafeArea(width, height, device = {},
     // would crush a narrow screen table to a sliver. The
     // power bar is shortened into the bottom bar by the
     // presentation CSS (camera/presentationOrientation.js).
-    if (forcedOrientation === "landscape" && height > width) {
+    if (forcedOrientation === "landscape" && height > width &&
+        Math.min(width, height) <= LANDSCAPE_PHONE_HEIGHT) {
         return {
             top: LANDSCAPE_TOP + extraTop,
             right: LANDSCAPE_COLUMN + extraRight,
@@ -194,7 +200,8 @@ export function hudSafeArea(width, height, device = {},
     // the right of the table), but the spare room is split
     // either side - alignX 0.5, not the phone alignX 0 - so
     // the column sits in the middle of the wide screen.
-    if (forcedOrientation === "portrait" && width >= height) {
+    if (forcedOrientation === "portrait" && width >= height &&
+        Math.min(width, height) <= LANDSCAPE_PHONE_HEIGHT) {
         return {
             top: PORTRAIT_INSETS.top + extraTop,
             right: portraitRailReserve(width) + extraRight,
@@ -205,15 +212,13 @@ export function hudSafeArea(width, height, device = {},
         };
     }
 
-    // Step458A PC portrait (tall window/tablet): centred board
-    // column with real side columns for EXIT/chat (left) and
-    // prize/spin/power/fine/SHOOT (right), header above, called
-    // bar below - the earlier desktop feel, not the phone rail
-    // stretched across a wide screen.
+    // Step459A PC tall window: Claude landscape layout centred
+    // in the stage (landscape board, cards/tray above, side
+    // columns, strip/called below), upright full width.
     if (height > width && Math.min(width, height) > LANDSCAPE_PHONE_HEIGHT) {
         return {
-            top: 148 + extraTop, right: 104 + extraRight,
-            bottom: 80 + extraBottom, left: 104 + extraLeft,
+            top: 92 + extraTop, right: 112 + extraRight,
+            bottom: 76 + extraBottom, left: 112 + extraLeft,
             alignX: 0.5, alignY: 0.5
         };
     }

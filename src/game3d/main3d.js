@@ -6989,7 +6989,7 @@ async function boot() {
             [VIEW.PROFILE]: "profile",
             [VIEW.LEADERBOARD]: "leaderboard",
             [VIEW.WALLET]: null, // Step340 chrome.json task page, no tab bar
-            [VIEW.SHOP]: null, // Step340 Cues/Avatars task pages, no tab bar
+            [VIEW.SHOP]: "shop", // Step459B: Shop is a dock tab; dock stays (Badges/Avatars tabs too), fixed size
             [VIEW.TOURNAMENT]: null, // Step340 Knockouts task page
             [VIEW.TOURNAMENT_DETAIL]: null, // Step340 Bracket task page
             [VIEW.CHALLENGES]: "none",

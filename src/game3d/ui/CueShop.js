@@ -194,7 +194,7 @@ const CSS = `
 }
 @media (min-width:700px) and (max-height:560px) {
     .px .p3d-cues { display:grid; column-gap:14px; row-gap:7px;
-        grid-template-columns:1fr 1.25fr; align-items:start; }
+        grid-template-columns:minmax(0,1fr) minmax(0,1.25fr); align-items:start; }
     .px .p3d-cues > .sec:first-child,
     .px .p3d-cues__note { grid-column:1; }
     .px .p3d-cues > .cut.on { grid-column:1; grid-row:3 / span 6;
@@ -218,6 +218,19 @@ const CSS = `
     transform:scale(.96); }
 .px .p3d-cues .p3d-cue__action.p3d-btn {
     transition:transform .14s ease-out; }
+/* Step459B narrow landscape (740px): right cue column
+   clipped (Cl.../Midn.../USE cut) - 1fr tracks had auto
+   minimums and the 118px picture + 72px action starved
+   the name. Compact picture/action in this band. */
+@media (orientation:landscape) and (max-width:860px) {
+    .px .p3d-cues .p3d-cue {
+        grid-template-columns:84px minmax(0,1fr) auto;
+        column-gap:8px; padding:6px 8px; }
+    .px .p3d-cues .p3d-cue__action.p3d-btn,
+    .px .p3d-cues .p3d-cue__inuse { min-width:58px;
+        padding:0 8px; }
+    .px .p3d-cues .p3d-cue__price { font-size:12px; }
+}
 @media (prefers-reduced-motion: reduce) {
     .px .p3d-cues { animation:none; }
     .px .p3d-cues .p3d-cue__action.p3d-btn {
@@ -464,6 +477,22 @@ const CSS = `
 @media (max-width:560px){
 .px .p3d-cues .p3d-cue__preview-btn{
  grid-template-columns:118px minmax(0,1fr);column-gap:9px}}
+/* Step459B narrow landscape (740px, final override): left
+   col fixed 401px + 150px cue picture starved the right
+   column (names Cl.../Midn..., action cut). Narrower
+   left col + compact picture/action in this band only. */
+@media (orientation:landscape) and (max-width:860px){
+.px .p3d-cues .b353-cue-cols{
+ grid-template-columns:minmax(0,318px) minmax(0,1fr);
+ column-gap:12px}
+.px .p3d-cues .p3d-cue{
+ grid-template-columns:84px minmax(0,1fr) auto;
+ column-gap:8px;padding:6px 8px}
+.px .p3d-cues .p3d-cue__preview-btn{
+ grid-template-columns:84px minmax(0,1fr);column-gap:8px}
+.px .p3d-cues .b353-cue-edition-art{width:96px}
+.px .p3d-cues .p3d-cue__action--soon.p3d-btn{min-width:88px}
+}
 `;
 
 function ensureStyle(doc) {

@@ -108,12 +108,21 @@ export function createPlayerMemoryStore() {
 export function createAdaptiveBot({
     persona = BOT_PERSONA.STEADY,
     level = PRACTICE_LEVEL.MEDIUM,
+    // Step459C: hard ceiling. BotMatch passes HARD so the
+    // Human Model level (PRO) can never be reached by a
+    // mid-match step-up in a match that does not disclose
+    // it as Practice vs the computer.
+    maxLevel = null,
     playerId = null,
     memoryStore = null,
     random = Math.random
 } = {}) {
     const style = personaStyle(persona);
-    const startIndex = Math.max(0, LEVEL_ORDER.indexOf(level));
+    const maxIndex = maxLevel && LEVEL_ORDER.includes(maxLevel)
+        ? LEVEL_ORDER.indexOf(maxLevel)
+        : LEVEL_ORDER.length - 1;
+    const startIndex = Math.min(maxIndex,
+        Math.max(0, LEVEL_ORDER.indexOf(level)));
     let levelIndex = startIndex;
     const log = [];
     const playerShots = []; // booleans: did the player pot this shot?
@@ -128,7 +137,7 @@ export function createAdaptiveBot({
         const from = currentLevel();
         let to = null;
         let reason = null;
-        if (potRate >= ADAPT_STRONG_POT_RATE && levelIndex < Math.min(startIndex + 1, LEVEL_ORDER.length - 1)) {
+        if (potRate >= ADAPT_STRONG_POT_RATE && levelIndex < Math.min(startIndex + 1, maxIndex)) {
             to = LEVEL_ORDER[levelIndex + 1];
             reason = `player pot rate ${potRate.toFixed(2)} over last ${window.length} shots — strengthening`;
         } else if (potRate <= ADAPT_WEAK_POT_RATE && levelIndex > Math.max(startIndex - 1, 0)) {

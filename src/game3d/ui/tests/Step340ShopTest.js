@@ -73,10 +73,10 @@ check("reduced motion on every touched screen",
     [wallet, deposit, withdraw, limits, shop, cues]
         .every((s) => s.includes("prefers-reduced-motion")));
 // Chrome (parent landed in main3d): design task pages
-// have NO tab bar - WALLET/SHOP/BUY_AVATAR map to null.
-check("no tab bar on wallet/shop/avatar-buy task pages",
+// have NO tab bar - WALLET/BUY_AVATAR map to null; SHOP dock (Step459B).
+check("no tab bar wallet/avatar-buy; Shop keeps dock (Step459B)",
     main.includes("[VIEW.WALLET]: null") &&
-    main.includes("[VIEW.SHOP]: null") &&
+    main.includes('[VIEW.SHOP]: "shop"') /* Step459B dock stays on Shop */ &&
     main.includes("[VIEW.BUY_AVATAR]: null"));
 console.log(`Step340Shop: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -2643,6 +2643,52 @@ html,body{background:radial-gradient(90% 34% at 50% -4%,rgba(255,214,140,.11),rg
 #app.p3d-board--pc-landscape .px.px.p3d-call__called--show{display:flex!important}
 #app.p3d-board--pc-landscape .px.px.p3d-hud::before,#app.p3d-board--pc-landscape .px.px.p3d-hud::after{content:none!important}
 
+/* ============================================================
+   Step459A cycle27 batch A (Sir corrections 23:39-23:48):
+   PC/laptop = Claude landscape layout ALWAYS: landscape
+   screen, wide landscape board, player cards same top sides,
+   pocketed-ball tray visible centre between cards, upright
+   readable text, NO whole-screen rotation on PC (that made
+   angled text, black right half, vertical clipped dock,
+   sideways HUD/modal). Phone landscape keeps whole-screen
+   rotation + landscape board; phone portrait untouched.
+   Root causes fixed here: Step458B tray shared the header-
+   centre slot with the heading (phoneL 9660px2, pcL 9120px2
+   overlap, tray over pc-portrait rail/behind EXIT), pc
+   controls pinned to window edges instead of the board
+   (Claude: positioned from the table rect, stage centred),
+   tiny/short windows overlapping spin/fine and power/shoot.
+   ============================================================ */
+#app.p3d-board--phone-landscape .px.px.p3d-hud .p3d-hud__match-line,#app.p3d-board--pc-landscape .px.px.p3d-hud .p3d-hud__match-line{display:none!important}
+#app.p3d-board--phone-landscape .px.px.p3d-hud .p3d-tray{top:4px!important;left:252px!important;right:306px!important;width:auto!important;height:38px!important;transform:none!important}
+#app.p3d-board--phone-landscape .px.px.p3d-hud.p3d-hud--strip-show .p3d-tray{display:none!important}
+#app.p3d-board--phone-landscape .px.px.p3d-call__called{width:min(102px,calc((var(--bw) - min(var(--bw) - 180px,(var(--bh) - 61px)*1.8))*0.459 - 8px))!important;right:max(4px,calc((var(--bw) - min(var(--bw) - 180px,(var(--bh) - 61px)*1.8))*0.2295 - 51px))!important}
+@media (max-height:340px){
+ #app.p3d-board--phone-landscape .p3d-fineaim.p3d-fineaim{bottom:50px!important;height:72px!important}
+}
+/* PC stage: board height estimate from the safe rect
+   (top92/bottom76/sides112, board aspect 1.8); every control
+   hangs off the board rect, so a tall window centres the
+   whole Claude landscape stage instead of stretching it. */
+#app.p3d-board--pc-landscape{--pcbh:min(calc((var(--bw) - 224px)/1.8),calc(var(--bh) - 168px));--pcbt:calc(50% - var(--pcbh)/2)}
+#app.p3d-board--pc-landscape .px.px.p3d-hud .p3d-hud__players{display:flex!important;justify-content:space-between!important;top:calc(var(--pcbt) - 82px)!important;left:16px!important;right:16px!important;width:auto!important;gap:16px!important}
+#app.p3d-board--pc-landscape .px.px.p3d-hud .p3d-player{max-width:min(340px,calc((var(--bw) - 182px)/2))!important}
+#app.p3d-board--pc-landscape .px.px.p3d-hud .p3d-tray{top:calc(var(--pcbt) - 78px)!important;left:50%!important;right:auto!important;transform:translateX(-50%)!important;width:min(380px,max(150px,calc(var(--bw) - 728px)))!important;height:44px!important;display:flex!important}
+#app.p3d-board--pc-landscape .px.px.p3d-hud button.p3d-btn.p3d-hud__exit{top:calc(var(--pcbt) + 8px)!important}
+#app.p3d-board--pc-landscape .px.px.p3d-hud .p3d-hud__rotate{top:calc(var(--pcbt) + 60px)!important}
+#app.p3d-board--pc-landscape .px.px.p3d-hud .p3d-hud__phrases{top:calc(var(--pcbt) + 112px)!important}
+#app.p3d-board--pc-landscape .p3d-emote.p3d-emote{top:calc(var(--pcbt) + 112px)!important}
+#app.p3d-board--pc-landscape .p3d-fineaim.p3d-fineaim{top:max(calc(var(--pcbt) + var(--pcbh) - 138px),calc(var(--pcbt) + 164px))!important;bottom:auto!important}
+#app.p3d-board--pc-landscape .px.px.p3d-hud .p3d-hud__prize{top:calc(var(--pcbt) + 8px)!important}
+#app.p3d-board--pc-landscape .px.px.p3d-hud .p3d-sound{top:calc(var(--pcbt) + 68px)!important}
+#app.p3d-board--pc-landscape .px.px.p3d-english{top:calc(var(--pcbt) + 160px)!important}
+#app.p3d-board--pc-landscape .px.px.p3d-english .p3d-english__presets{top:calc(var(--pcbt) + 160px)!important}
+#app.p3d-board--pc-landscape .px.px.p3d-power__label{top:calc(var(--pcbt) + 232px)!important}
+#app.p3d-board--pc-landscape .px.px.p3d-power{top:calc(var(--pcbt) + 252px)!important;height:min(180px,max(76px,calc(var(--pcbh) - 336px)))!important;min-height:76px!important}
+#app.p3d-board--pc-landscape .px.px.p3d-shoot{top:max(calc(var(--pcbt) + var(--pcbh) - 72px),calc(var(--pcbt) + 340px))!important;bottom:auto!important}
+#app.p3d-board--pc-landscape .px.px.p3d-hud .p3d-strip{top:max(calc(var(--pcbt) + var(--pcbh) + 16px),calc(var(--pcbt) + 300px))!important;bottom:auto!important;left:min(320px,45%)!important;right:min(180px,25%)!important;width:auto!important}
+#app.p3d-board--pc-landscape .px.px.p3d-call__called{top:max(calc(var(--pcbt) + var(--pcbh) + 14px),calc(var(--pcbt) + 298px))!important;bottom:auto!important;width:min(280px,calc(45% - 40px))!important}
+
 ${TYPOGRAPHY_CSS}
 `;
 

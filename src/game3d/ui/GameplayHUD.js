@@ -1991,9 +1991,15 @@ const CSS = `
    rotate/chat buttons. Landscape: centre between the cards.
    A relevant strip message (BALL IN HAND / BREAK / OPEN
    TABLE / genuine network wait) takes the slot instead. */
-#app .px.px.p3d-hud .p3d-tray{position:absolute;z-index:4;display:flex;align-items:center;justify-content:center;gap:3px;padding:4px 8px;box-sizing:border-box;border-radius:14px;background:linear-gradient(180deg,#161f16,#0d120d);border:1px solid rgba(237,239,232,.14);box-shadow:0 8px 18px rgba(0,0,0,.45);pointer-events:none}
-#app .px.px.p3d-hud .p3d-tray .p3d-chip{flex:1 1 0;min-width:0;max-width:19px;width:auto;height:auto;aspect-ratio:1;font-size:9px}
-#app .px.px.p3d-hud .p3d-tray__empty{flex:1 1 0;min-width:0;max-width:19px;aspect-ratio:1;border-radius:50%;border:1.5px solid rgba(237,239,232,.38);box-sizing:border-box;background:rgba(237,239,232,.08)}
+#app .px.px.p3d-hud .p3d-tray{position:absolute;z-index:4;display:flex;align-items:center;justify-content:center;gap:2px;padding:4px 6px;box-sizing:border-box;border-radius:14px;background:linear-gradient(180deg,#161f16,#0d120d);border:1px solid rgba(237,239,232,.14);box-shadow:0 8px 18px rgba(0,0,0,.45);pointer-events:none}
+/* Step459B tray readability: pocketed chips grow (flex
+   1.7), remaining sockets shrink to count dots (flex .65),
+   and a visible N LEFT count ends the tray - before, all
+   15 slots shared equally so portrait chips were ~9px
+   with unreadable numbers and remaining was aria-only. */
+#app .px.px.p3d-hud .p3d-tray .p3d-chip{flex:1.7 1 0;min-width:0;max-width:19px;width:auto;height:auto;aspect-ratio:1;font-size:9px}
+#app .px.px.p3d-hud .p3d-tray__count{flex:none;font:800 10px/1 "Barlow Condensed","Barlow",system-ui,sans-serif;letter-spacing:.06em;color:#c6ff5a;white-space:nowrap;padding-left:2px}
+#app .px.px.p3d-hud .p3d-tray__empty{flex:.65 1 0;min-width:0;max-width:12px;aspect-ratio:1;border-radius:50%;border:1.5px solid rgba(237,239,232,.38);box-sizing:border-box;background:rgba(237,239,232,.08)}
 @media (orientation:portrait){
  #app .px.px.p3d-hud.p3d-hud--strip-show .p3d-tray{display:none}
  #app .px.px.p3d-hud .p3d-tray{top:133px;left:88px;right:106px;height:34px}
@@ -2004,7 +2010,7 @@ const CSS = `
 @media (orientation:landscape) and (max-height:700px){
  #app .px.px.p3d-hud.p3d-hud--strip-show .p3d-tray{display:none}
  #app .px.px.p3d-hud .p3d-tray{top:7px;left:252px;right:306px;height:44px}
- #app .px.px.p3d-hud .p3d-tray .p3d-chip{max-width:17px}
+ #app .px.px.p3d-hud .p3d-tray .p3d-chip{max-width:19px}
  #app .px.px.p3d-hud .p3d-tray__empty{max-width:17px}
 }
 @media (orientation:landscape) and (max-height:700px) and (max-width:800px){
@@ -2770,6 +2776,10 @@ export default class GameplayHUD {
                     String(number)));
             }
         }
+
+        this.trayEl.appendChild(el("span",
+            "p3d-tray__count",
+            `${15 - potted.length} LEFT`));
 
         this.trayEl.setAttribute?.("aria-label", potted.length
             ? `Pocketed: ${potted.join(", ")}. ` +

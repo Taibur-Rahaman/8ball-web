@@ -643,7 +643,7 @@ export const PAGE_EXIT_INVENTORY = Object.freeze({
     NOTIFICATIONS:   { back: true, dock: false, logo: true, chip: false },
     AFFILIATE:       { back: false, dock: true, logo: "HUD only", chip: true },
     SETTINGS:        { back: true, dock: true, logo: true, chip: false },
-    SHOP:            { back: true, dock: false, logo: true, chip: false },
+    SHOP:            { back: true, dock: true, logo: true, chip: false }, // Step459B dock stays on Shop
     VENUES:          { back: true, dock: false, logo: true, chip: false },
     ADMIN_REPORTS:   { back: true, dock: true, logo: true, chip: false },
     YOUR_GAME:       { back: true, dock: false, logo: true, chip: false },
