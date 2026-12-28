@@ -468,6 +468,39 @@ const CSS = `
   text-align:left}
 }
 
+
+/* Step460G FINAL ratio rule: PC/desktop-site Settings is
+   landscape ratio full-width two-column (Step382 centred
+   560 column superseded, ~70% void at 1600/1920).
+   Phone follows device orientation (portrait pages in
+   portrait, landscape pages when auto-rotated, desktop
+   site landscape); PC is always landscape, so the
+   Portrait segment is hidden there. Stored preference/
+   board lane untouched. */
+@media (min-width:900px){
+ .px.p3d-settings{font-size:13px!important}
+ .px.p3d-settings .p3d-settings__head{width:100%;
+  margin:0;padding-left:clamp(18px,3vw,48px);
+  padding-right:clamp(18px,3vw,48px)}
+ .px.p3d-settings .pbd{display:grid!important;width:100%;
+  margin:0;grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  column-gap:18px;row-gap:14px;align-items:start;
+  padding:14px clamp(18px,3vw,48px) 118px}
+ .px.p3d-settings .pbd>*{min-width:0;width:100%}
+ .p3d-settings__sec-table{grid-column:1;grid-row:1/span 3}
+ .p3d-settings__sec-sound{grid-column:2;grid-row:1}
+ .p3d-settings__sec-alerts{grid-column:2;grid-row:2}
+ .p3d-settings__sec-play{grid-column:2;grid-row:3}
+ .p3d-settings__sec-account{grid-column:2;grid-row:4}
+ .p3d-settings__sec-more{grid-column:1;grid-row:4}
+ .p3d-settings__sec-device{grid-column:1;grid-row:5}
+ .p3d-settings__sec-privacy{grid-column:2;grid-row:5}
+ .px.p3d-settings .p3d-settings__note,
+ .px.p3d-settings .p3d-settings__status{grid-column:1/-1}
+ .px.p3d-settings .p3d-settings__orientation-portrait{
+  display:none!important}
+}
+
 `;
 
 function ensureStyle(doc) {

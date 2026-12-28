@@ -148,11 +148,13 @@ check("D1 portrait in tall viewport is native",
     presentationLayout("portrait", 390, 844).mode === "native");
 check("D2 landscape in wide viewport is native",
     presentationLayout("landscape", 1920, 1080).mode === "native");
-check("D3 portrait in wide PC viewport native landscape (459A Sir)",
+// Step460A FINAL ratio: PC landscape, phone held shape.
+check("D3 stored portrait in wide PC still landscape (460A final)",
     presentationLayout("portrait", 1920, 1080).mode === "native" &&
     presentationLayout("portrait", 1920, 1080).orientation === "landscape");
-check("D4 landscape in tall viewport letterboxes",
-    presentationLayout("landscape", 390, 844).mode === "letterbox");
+check("D4 phone portrait upright, landscape sideways (460A final)",
+    presentationLayout("landscape", 390, 844).orientation === "portrait" &&
+    presentationLayout("portrait", 844, 390).orientation === "landscape");
 
 // ============================================================
 section("E. camera branch is forced, fit letterboxes");
@@ -241,7 +243,8 @@ section("F. safe area letterbox rules");
     // RE-BASELINED Step446 (Sir 27 Dec 2026): pillarbox portrait
     // insets top108 bottom42 left4, right rail reserve clamped
     // 64+6=70 at wide widths. All four sides pinned exactly.
-    check("F5 PC portrait choice landscape reserves (459A Sir)",
+    // Step460A FINAL ratio: PC stored portrait, landscape reserves.
+    check("F5 PC stored portrait landscape reserves (460A final)",
         pillarbox.top === 92 && pillarbox.right === 112 &&
         pillarbox.bottom === 76 && pillarbox.left === 112,
         JSON.stringify(pillarbox));
@@ -290,12 +293,13 @@ section("H. page classes and the opportunistic lock");
         }
     };
 
+    // Step460A FINAL ratio: phone upright = portrait.
     const layout = applyPresentationClasses(
         app, "landscape", 390, 844, null);
-    check("H1 letterbox classes land on the app",
-        layout.mode === "letterbox" &&
-        classes.has("p3d-present-landscape") &&
-        classes.has("p3d-present-letterbox"));
+    check("H1 phone portrait classes land on the app",
+        layout.mode === "native" &&
+        classes.has("p3d-present-portrait") &&
+        classes.has("p3d-present-native"));
 
     applyPresentationClasses(app, "portrait", 390, 844, null);
     check("H2 switching replaces, never stacks",
@@ -351,13 +355,12 @@ section("H. page classes and the opportunistic lock");
         path.join(root, "src/game3d/main3d.js"), "utf8");
     const rotateBlock = main.slice(
         main.indexOf('addEventListener("p3d:rotate"'));
-    check("H7 main3d rotate flips applied presentation via preference",
+    // Step460A FINAL ratio: no manual toggle target.
+    check("H7 main3d rotate re-applies device ratio only",
         /addEventListener\("p3d:rotate"/.test(main) &&
         rotateBlock.slice(0, 1800).includes(
-            "pendingOrientation || appliedOrientation") &&
-        rotateBlock.slice(0, 1800).includes(
-            "rotateWholeScreen(target)") &&
-        rotateBlock.slice(0, 1800).includes(
+            "resolvedOrientation(") &&
+        !rotateBlock.slice(0, 1800).includes(
             "changePreference({ orientation: target })"));
 }
 

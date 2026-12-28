@@ -453,9 +453,9 @@ check("A2 no daily reward, mystery box or coin use mentions USDT",
 // NOTE (2026-12-13, Worker D): SEASON added for the season-end
 // tier-reward grant source; the amount paid is whatever
 // SeasonService.rewardForTier() specifies, not a value pinned here.
-check("A3 coins earned only by allowlisted sources (+club gift/league, Wave 24-B)",
+check("A3 coins earned only by allowlisted sources (+club gift/league, Wave 24-B; +INVITE Step460O)",
     JSON.stringify([...COIN_EARN_SOURCES].sort()) ===
-    JSON.stringify(["CLUB_GIFT", "CLUB_LEAGUE", "DAILY_LOGIN", "MISSION", "MYSTERY_BOX", "PLAY", "SEASON", "WIN_STREAK"]));
+    JSON.stringify(["CLUB_GIFT", "CLUB_LEAGUE", "DAILY_LOGIN", "INVITE", "MISSION", "MYSTERY_BOX", "PLAY", "SEASON", "WIN_STREAK"]));
 
 check("A4 coin uses are the plan's four + club gift, nothing else",
     JSON.stringify(Object.keys(COIN_USES).sort()) ===

@@ -810,7 +810,12 @@ export default class FriendsView {
         this.input.setAttribute?.("aria-label",
             "Find a player by username or UID");
         this.input.setAttribute?.("autocomplete", "off");
-        this.input.setAttribute?.("maxlength", "36");
+        // Step460D: 48, not 36 - a grouped legacy UID is
+        // 39 chars ("a3f9 0c1b 1234 ...", Step459D) and
+        // "UID: " + grouped is 44; 36 truncated the paste
+        // before classifyUidQuery ever saw it. Same cap
+        // on the two ProtoPopupScreens search boxes.
+        this.input.setAttribute?.("maxlength", "48");
         // Step453C: UID is ALL CAPITAL - phone keyboard
         // starts capitalised, no autocorrect mangling a
         // pasted/typed UID, hex uppercases as typed
@@ -1603,7 +1608,10 @@ export default class FriendsView {
                       f.id));
             colFriends.appendChild(this._row(f, {
                 online: f.online === true,
-                sub: (f.online
+                // Step460O: INVITE first - trailing it
+                // truncated to "INV..." in the row.
+                sub: (f.fromInvite ? "INVITE \u00b7 " : "") +
+                    (f.online
                     ? `In the app now \u00b7 ${rating}`
                     : `LV ${f.level ?? 1} \u00b7 ${tier.name} ` +
                       `\u00b7 ${rating}`) +

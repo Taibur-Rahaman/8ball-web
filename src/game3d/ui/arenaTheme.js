@@ -2647,7 +2647,7 @@ html,body{background:radial-gradient(90% 34% at 50% -4%,rgba(255,214,140,.11),rg
    Step459A cycle27 batch A (Sir corrections 23:39-23:48):
    PC/laptop = Claude landscape layout ALWAYS: landscape
    screen, wide landscape board, player cards same top sides,
-   pocketed-ball tray visible centre between cards, upright
+   upright
    readable text, NO whole-screen rotation on PC (that made
    angled text, black right half, vertical clipped dock,
    sideways HUD/modal). Phone landscape keeps whole-screen
@@ -2659,9 +2659,27 @@ html,body{background:radial-gradient(90% 34% at 50% -4%,rgba(255,214,140,.11),rg
    (Claude: positioned from the table rect, stage centred),
    tiny/short windows overlapping spin/fine and power/shoot.
    ============================================================ */
-#app.p3d-board--phone-landscape .px.px.p3d-hud .p3d-hud__match-line,#app.p3d-board--pc-landscape .px.px.p3d-hud .p3d-hud__match-line{display:none!important}
-#app.p3d-board--phone-landscape .px.px.p3d-hud .p3d-tray{top:4px!important;left:252px!important;right:306px!important;width:auto!important;height:38px!important;transform:none!important}
-#app.p3d-board--phone-landscape .px.px.p3d-hud.p3d-hud--strip-show .p3d-tray{display:none!important}
+/* Step460A FINAL ratio (Sir, 29 Dec): PC landscape, phone
+   follows auto-rotate, desktop-site landscape - no manual
+   rotate option on the board, button hidden every layout. */
+#app .px.px.p3d-hud .p3d-hud__rotate{display:none!important}
+/* Step460A chat fix (Sir: board message not going properly):
+   PC list was bottom-anchored to the moved emote anchor, so
+   the panel ran off the top (y=-193 at 1366x768) and preset
+   taps hit nothing. List now opens downward from the chat
+   button, inside the viewport, scrolls if short. Bubble
+   rides the strip/heading slot ABOVE it (was hidden behind
+   the strip) and the slot text hides while it shows, so
+   exactly one message is visible, no overlap/clipping. */
+#app.p3d-board--pc-landscape .p3d-emote .p3d-emote__list{top:0!important;bottom:auto!important;left:56px!important;right:auto!important;max-height:min(540px,calc(var(--bh) - 224px))!important;overflow-y:auto!important}
+#app .p3d-emote__bubble--on{z-index:80!important}
+#app:has(.p3d-emote__bubble--on) .px.px.p3d-hud .p3d-strip--show{visibility:hidden!important}
+#app:has(.p3d-emote__bubble--on) .px.px.p3d-hud .p3d-hud__match-line{visibility:hidden!important}
+/* Step460A: centre tray removed (pocketed balls live on
+   each player's own card now); centre keeps only heading /
+   strip turn text. Phone landscape heading sits between
+   the cards; a strip message takes that slot instead. */
+#app.p3d-board--phone-landscape .px.px.p3d-hud.p3d-hud--strip-show .p3d-hud__match-line{display:none!important}
 #app.p3d-board--phone-landscape .px.px.p3d-call__called{width:min(102px,calc((var(--bw) - min(var(--bw) - 180px,(var(--bh) - 61px)*1.8))*0.459 - 8px))!important;right:max(4px,calc((var(--bw) - min(var(--bw) - 180px,(var(--bh) - 61px)*1.8))*0.2295 - 51px))!important}
 @media (max-height:340px){
  #app.p3d-board--phone-landscape .p3d-fineaim.p3d-fineaim{bottom:50px!important;height:72px!important}
@@ -2673,7 +2691,9 @@ html,body{background:radial-gradient(90% 34% at 50% -4%,rgba(255,214,140,.11),rg
 #app.p3d-board--pc-landscape{--pcbh:min(calc((var(--bw) - 224px)/1.8),calc(var(--bh) - 168px));--pcbt:calc(50% - var(--pcbh)/2)}
 #app.p3d-board--pc-landscape .px.px.p3d-hud .p3d-hud__players{display:flex!important;justify-content:space-between!important;top:calc(var(--pcbt) - 82px)!important;left:16px!important;right:16px!important;width:auto!important;gap:16px!important}
 #app.p3d-board--pc-landscape .px.px.p3d-hud .p3d-player{max-width:min(340px,calc((var(--bw) - 182px)/2))!important}
-#app.p3d-board--pc-landscape .px.px.p3d-hud .p3d-tray{top:calc(var(--pcbt) - 78px)!important;left:50%!important;right:auto!important;transform:translateX(-50%)!important;width:min(380px,max(150px,calc(var(--bw) - 728px)))!important;height:44px!important;display:flex!important}
+/* Step460A PC centre: heading only, in the old tray slot
+   between the cards, aligned with the card row. */
+#app.p3d-board--pc-landscape .px.px.p3d-hud .p3d-hud__match-line{top:calc(var(--pcbt) - 78px)!important;left:50%!important;right:auto!important;transform:translateX(-50%)!important;width:min(380px,max(150px,calc(var(--bw) - 728px)))!important;height:44px!important;display:flex!important;align-items:center!important;justify-content:center!important;text-align:center!important;overflow:hidden!important;white-space:nowrap!important}
 #app.p3d-board--pc-landscape .px.px.p3d-hud button.p3d-btn.p3d-hud__exit{top:calc(var(--pcbt) + 8px)!important}
 #app.p3d-board--pc-landscape .px.px.p3d-hud .p3d-hud__rotate{top:calc(var(--pcbt) + 60px)!important}
 #app.p3d-board--pc-landscape .px.px.p3d-hud .p3d-hud__phrases{top:calc(var(--pcbt) + 112px)!important}
@@ -2688,6 +2708,27 @@ html,body{background:radial-gradient(90% 34% at 50% -4%,rgba(255,214,140,.11),rg
 #app.p3d-board--pc-landscape .px.px.p3d-shoot{top:max(calc(var(--pcbt) + var(--pcbh) - 72px),calc(var(--pcbt) + 340px))!important;bottom:auto!important}
 #app.p3d-board--pc-landscape .px.px.p3d-hud .p3d-strip{top:max(calc(var(--pcbt) + var(--pcbh) + 16px),calc(var(--pcbt) + 300px))!important;bottom:auto!important;left:min(320px,45%)!important;right:min(180px,25%)!important;width:auto!important}
 #app.p3d-board--pc-landscape .px.px.p3d-call__called{top:max(calc(var(--pcbt) + var(--pcbh) + 14px),calc(var(--pcbt) + 298px))!important;bottom:auto!important;width:min(280px,calc(45% - 40px))!important}
+
+/* ============================================================
+   Step460A cycle28 batch A (Sir 29 Dec 00:34): pocketed
+   balls on EACH player's own card, remaining clear per
+   player, no centre tray. Portrait preserved: chips stay
+   17px, the IN/LEFT count sits in the group row's empty
+   end. Phone landscape: chip row spans under name/status
+   (group word hidden there - solid/stripe chips + count
+   carry it; portrait/PC keep the word). PC upright
+   landscape unchanged, count in the chip row.
+   ============================================================ */
+#app.p3d-board--phone-portrait .px.px.p3d-hud .p3d-player__group{letter-spacing:.02em!important}
+#app.p3d-board--phone-portrait .px.px.p3d-hud .p3d-player__count{position:absolute;top:41px;right:9px;font-size:9.5px;padding:2px 5px;margin:0}
+#app.p3d-board--phone-portrait .px.px.p3d-hud .p3d-player:last-child .p3d-player__count{right:auto;left:9px}
+@media (orientation:portrait) and (max-height:700px){
+ #app.p3d-board--phone-portrait .px.px.p3d-hud .p3d-player__count{top:35px}
+}
+#app.p3d-board--phone-landscape .px.px.p3d-hud .p3d-player__row{display:none!important}
+#app.p3d-board--phone-landscape .px.px.p3d-hud .p3d-player__chips{grid-column:2/4!important;gap:2px!important}
+#app.p3d-board--phone-landscape .px.px.p3d-hud .p3d-chip{width:14px!important;height:14px!important;flex-basis:14px!important}
+#app.p3d-board--pc-landscape .px.px.p3d-hud .p3d-player__chips{flex:0 1 auto!important}
 
 ${TYPOGRAPHY_CSS}
 `;

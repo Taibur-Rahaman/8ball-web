@@ -232,15 +232,16 @@ section("B. rows render every column (podium + list)");
     check("B3 the position renders", first.includes("1"));
     check("B4 the player renders", first.includes("PlayerOne"));
     check("B5 the rating renders", first.includes("2,184"));
-    check("B6 the level renders", first.includes("LV 10"));
-    check("B9 the rank tier renders", first.includes("GOLD"));
+    check("B6 the level renders in plain words (Step460M)", first.includes("Level 10"));
+    check("B9 the rank tier renders in plain words (Step460M)", first.includes("Gold rank"));
 
     // The list row (fourth entry) carries the full set.
     const listRow = allText(rows[3]);
 
     check("B7 the wins and losses render", listRow.includes("40–10"),
         listRow);
-    check("B8 the win rate renders", listRow.includes("80%"), listRow);
+    check("B8 no bare win-rate % (Step460M: Won-Lost column says it)",
+        !listRow.includes("80%"), listRow);
     check("B8b the list row has its own position from the payload",
         listRow.includes("4") && listRow.includes("1,912"), listRow);
 

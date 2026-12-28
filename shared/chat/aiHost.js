@@ -58,9 +58,18 @@ export function isReservedAiHostUsername(username) {
     // Step459C: "xAIHostx" padded the exact host words and
     // passed while "x8BallHostx" was reserved - the same
     // includes() test now covers both spellings.
+    // Step460C: the reversed spellings passed too -
+    // "Host8Ball" / "HostAI" / "H0st8Ball" read as the host
+    // with the words swapped. "host8ball" is safe anywhere;
+    // "hostai" is anchored (start+end/digit/official/real/
+    // x, or the tail) so a name like "GhostAisha", which
+    // merely contains the letters, stays registrable.
     return [base, fold("l"), fold("i")].some((norm) =>
         norm.includes("8ballhost") ||
-        norm.includes("aihost"));
+        norm.includes("aihost") ||
+        norm.includes("host8ball") ||
+        /^hostai($|\d|official|real|x$)/.test(norm) ||
+        norm.endsWith("hostai"));
 }
 
 export function isAiHostMessage(message) {

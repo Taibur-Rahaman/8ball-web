@@ -7,6 +7,9 @@ import {
     XP_PER_MATCH, XP_WIN_BONUS
 } from "../../ranking/XpSystem.js";
 import { paintFrame, frameRank } from "./frames.js";
+import {
+    SEASON_ICONS, SEASON_COLLECTION, SEASON_TOKEN_SRC
+} from "./seasonAssets.js";
 
 // ============================================================
 // SEASONS VIEW (2026-12-13, WS5 UI)
@@ -289,6 +292,281 @@ const CSS = `
  .px.p3d-seasons .rw{padding:2px 8px}
  .px.p3d-seasons .tier .no{padding:1px 4px}
 }
+
+/* ======================================================
+   Step460F cycle28 batch F: Season Pass native redesign.
+   Sir: demo looked bad. Claude-139 tokens (ground
+   #070A07, card #161F16->#0D120D, line #283528, lime
+   #C6FF5A, gold #F7D250, r18, italic Barlow Condensed
+   display / straight body+numbers, press .96 spring).
+   Native app feel: gold pass hero, smooth tier track
+   with nodes, state reward cards, inset grouped lists,
+   fixed px type (no proto em shrink), centred capped
+   column on PC wide upright, dock clearance kept.
+   Honest copy only: pass SOON, rewards free, money off.
+   Overrides only - markup hooks above stay for pins.
+   ====================================================== */
+.px.p3d-seasons .p3d-seasons__card{max-width:1060px;
+ margin:0 auto;width:100%;padding:16px}
+.px.p3d-seasons .p3d-seasons__body{gap:14px;
+ padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+/* hero pass card */
+.px.p3d-seasons .sp-hero{display:flex;flex-direction:column;
+ gap:14px;padding:18px;border-radius:20px;
+ border:1px solid #5A4C16;
+ background:radial-gradient(120% 140% at 0% 0%,
+  rgba(247,210,80,.16),rgba(247,210,80,0) 55%),
+  linear-gradient(180deg,#1A1608,#0D120D);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.07),
+  0 14px 28px rgba(0,0,0,.45)}
+.px.p3d-seasons .sp-hero-top{display:flex;gap:14px;
+ align-items:center;min-width:0}
+.px.p3d-seasons .sp-medallion{flex:none;width:64px;height:64px;
+ border-radius:50%;display:grid;place-items:center;
+ border:1px solid #5A4C16;
+ background:radial-gradient(circle at 35% 30%,#2A2210,#141007);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.12),
+  0 6px 14px rgba(0,0,0,.4)}
+.px.p3d-seasons .sp-medallion .i{width:40px;height:40px}
+.px.p3d-seasons .sp-hero-mid{display:flex;flex-direction:column;
+ gap:4px;min-width:0;flex:1}
+.px.p3d-seasons .sp-eyebrow{font:800 11px/1.2 var(--fb,Barlow,sans-serif);
+ letter-spacing:.18em;color:#F7D250}
+.px.p3d-seasons .sp-title-row{display:flex;align-items:center;
+ gap:10px;flex-wrap:wrap}
+.px.p3d-seasons .sp-title{font-size:32px;line-height:1.05;
+ color:#EEF1E8}
+.px.p3d-seasons .sp-hero-note{font:400 13.5px/1.45
+ var(--fb,Barlow,sans-serif);color:#A9B2A2;max-width:52ch}
+/* smooth tier track + nodes (was striped segments) */
+.px.p3d-seasons .sp-track-row{display:flex;flex-direction:column;
+ gap:8px}
+.px.p3d-seasons .sp-bar{height:10px;border-radius:999px;
+ background:#283528;overflow:hidden;display:block}
+.px.p3d-seasons .sp-bar i{display:block;height:100%;
+ width:var(--v,0%);border-radius:999px;
+ background:linear-gradient(90deg,#A6E23A,#C6FF5A 70%,#F7D250);
+ transition:width .5s cubic-bezier(.2,.8,.2,1)}
+.px.p3d-seasons .sp-nodes{display:flex;justify-content:space-between;
+ padding:0 2px}
+.px.p3d-seasons .sp-node{width:26px;height:26px;border-radius:50%;
+ display:grid;place-items:center;
+ font:800 12px/1 var(--fb,Barlow,sans-serif);
+ color:#A9B2A2;background:#141C14;border:1px solid #283528}
+.px.p3d-seasons .sp-node.is-done{color:#0A1205;background:#C6FF5A;
+ border-color:#C6FF5A}
+.px.p3d-seasons .sp-node.is-current{color:#1A1404;background:#F7D250;
+ border-color:#FBE69F;width:30px;height:30px;font-size:13px;
+ box-shadow:0 0 0 4px rgba(247,210,80,.18)}
+.px.p3d-seasons .sp-chip-row{display:flex;gap:8px;flex-wrap:wrap}
+.px.p3d-seasons .sp-chip{display:inline-flex;align-items:center;
+ min-height:34px;padding:6px 12px;border-radius:999px;
+ font:700 13.5px/1.2 var(--fb,Barlow,sans-serif);
+ color:#EEF1E8;background:rgba(237,239,232,.06);
+ border:1px solid #283528}
+.px.p3d-seasons .sp-chip--ends{color:#F7D250;
+ border-color:#5A4C16;background:#1A1608;font-size:14px}
+/* honest pass banner */
+.px.p3d-seasons .sp-pass-banner{display:flex;align-items:center;
+ gap:10px;flex-wrap:wrap;padding:12px 14px;border-radius:16px;
+ border:1px dashed #5A4C16;background:rgba(26,22,8,.55)}
+.px.p3d-seasons .sp-pass-pill{flex:none;padding:5px 10px;
+ border-radius:999px;background:#F7D250;color:#1A1404;
+ font:800 11px/1 var(--fb,Barlow,sans-serif);letter-spacing:.14em}
+.px.p3d-seasons .sp-pass-text{flex:1;min-width:200px;
+ font:600 13.5px/1.45 var(--fb,Barlow,sans-serif);
+ letter-spacing:0;text-transform:none;color:#D9DED2}
+/* tier reward cards: state first, art bigger */
+.px.p3d-seasons .trk2{gap:12px}
+.px.p3d-seasons .tier .no.sp-state{padding:7px 4px;
+ font:800 11px/1 var(--fb,Barlow,sans-serif);
+ letter-spacing:.16em;text-align:center;
+ background:#141C14;color:#A9B2A2;
+ border:1px solid #283528;border-bottom:none;
+ border-radius:14px 14px 0 0}
+.px.p3d-seasons .tier.done .no.sp-state{background:#3d6310;
+ color:#EEF1E8;border-color:#3d6310}
+.px.p3d-seasons .tier.cur .no.sp-state{background:#C6FF5A;
+ color:#0A1205;border-color:#C6FF5A}
+.px.p3d-seasons .tier .rw{min-height:0;padding:14px 12px;
+ gap:6px;border-radius:0 0 18px 18px;
+ background:linear-gradient(180deg,#161F16,#0D120D);
+ border:1px solid #283528;text-align:center}
+.px.p3d-seasons .tier.cur .rw{border-color:#C6FF5A;
+ box-shadow:0 0 0 1px #C6FF5A,0 12px 24px rgba(198,255,90,.12)}
+.px.p3d-seasons .tier:not(.cur):not(.done) .rw{opacity:.82}
+.px.p3d-seasons .p3d-seasons__tier-frame{
+ width:56px!important;height:56px!important}
+.px.p3d-seasons .sp-tier-name{font-size:20px;line-height:1.1}
+.px.p3d-seasons .rw .p3d-seasons__line{font-size:13px!important;
+ line-height:1.4!important;color:#A9B2A2}
+/* native grouped lists (earn / frames) */
+.px.p3d-seasons .two{gap:16px}
+.px.p3d-seasons .lst{border:1px solid #283528;border-radius:18px;
+ overflow:hidden;background:linear-gradient(180deg,#161F16,#0D120D)}
+.px.p3d-seasons .lst .li{min-height:56px;padding:10px 14px;
+ display:flex;align-items:center;gap:12px;
+ border:none;border-bottom:1px solid #1E2A1E;border-radius:0;
+ background:transparent;margin:0}
+.px.p3d-seasons .lst .li:last-child{border-bottom:none}
+.px.p3d-seasons .lst .li .nm{font:600 15px/1.3
+ var(--fb,Barlow,sans-serif);color:#EEF1E8}
+.px.p3d-seasons .p3d-seasons__frame-wrap{
+ width:44px!important;height:44px!important}
+.px.p3d-seasons .p3d-seasons__frame-btn{min-height:44px;
+ padding:0 18px;border-radius:999px;
+ font:italic 800 15px/1 var(--fc,'Barlow Condensed',sans-serif);
+ transition:transform .16s cubic-bezier(.3,1.6,.5,1)}
+.px.p3d-seasons .p3d-seasons__frame-btn:active{
+ transform:scale(.96)}
+.px.p3d-seasons .p3d-seasons__frame-equip{
+ background:linear-gradient(180deg,#D9FF8C,#C6FF5A 45%,#A6E23A);
+ color:#0A1205;border:1px solid #C6FF5A;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 3px 0 #5E8A1C}
+.px.p3d-seasons .p3d-seasons__frame-remove{
+ background:transparent;color:#EEF1E8;border:1px solid #3A4A3A}
+.px.p3d-seasons .p3d-seasons__retry{min-height:48px;
+ border-radius:999px;padding:0 28px}
+/* phone portrait: one column, thumb-first */
+@media (orientation:portrait){
+ .px.p3d-seasons .p3d-seasons__card{padding:14px 16px}
+ .px.p3d-seasons .sp-hero{padding:16px}
+ .px.p3d-seasons .sp-medallion{width:56px;height:56px}
+ .px.p3d-seasons .sp-title{font-size:29px}
+ .px.p3d-seasons .two{display:flex;flex-direction:column}
+}
+/* phone landscape: compact hero, track whole above dock */
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-seasons .p3d-seasons__card{padding:10px 16px}
+ .px.p3d-seasons .p3d-seasons__body{gap:10px;
+  padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+ .px.p3d-seasons .sp-hero{gap:10px;padding:12px 16px}
+ .px.p3d-seasons .sp-medallion{width:48px;height:48px}
+ .px.p3d-seasons .sp-medallion .i{width:32px;height:32px}
+ .px.p3d-seasons .sp-title{font-size:25px}
+ .px.p3d-seasons .sp-hero-note{font-size:12.5px}
+ .px.p3d-seasons .sp-node{width:22px;height:22px;font-size:11px}
+ .px.p3d-seasons .sp-node.is-current{width:26px;height:26px}
+ .px.p3d-seasons .tier .rw{padding:10px 8px}
+ .px.p3d-seasons .p3d-seasons__tier-frame{
+  width:40px!important;height:40px!important}
+ .px.p3d-seasons .sp-tier-name{font-size:17px}
+}
+/* PC wide upright: capped centred, two columns */
+@media (min-width:1000px){
+ .px.p3d-seasons .p3d-seasons__card{padding:20px 24px}
+ .px.p3d-seasons .sp-title{font-size:36px}
+ .px.p3d-seasons .two{display:grid;
+  grid-template-columns:1fr 1fr;align-items:start}
+}
+@media (prefers-reduced-motion:reduce){
+ .px.p3d-seasons .sp-bar i{transition:none}
+}
+
+/* Step460F fix pass (eyeballed after shots): bar was
+   flex-collapsed + masked/skewed by proto .br; banner
+   text kept proto .lb shout; portrait fold too tall. */
+.px.p3d-seasons .p3d-seasons__card{border:none;
+ background:transparent;box-shadow:none}
+.px.p3d-seasons .sp-hero-top{align-items:flex-start}
+.px.p3d-seasons .sp-medallion{margin-top:2px}
+.px.p3d-seasons .sp-bar{flex:none;width:100%;height:10px;
+ transform:none;background:#283528}
+.px.p3d-seasons .sp-bar i{-webkit-mask:none;mask:none}
+.px.p3d-seasons .sp-nodes{display:grid;
+ grid-template-columns:repeat(4,1fr);justify-items:center;
+ padding:0}
+.px.p3d-seasons .sp-pass-banner .sp-pass-text{
+ font-family:Barlow,system-ui,sans-serif!important;
+ font-size:13.5px!important;font-weight:600!important;
+ line-height:1.45!important;letter-spacing:0!important;
+ text-transform:none!important;color:#D9DED2!important}
+@media (orientation:portrait){
+ .px.p3d-seasons .sp-hero{gap:10px;padding:14px}
+ .px.p3d-seasons .sp-hero-note{font-size:12.5px}
+ .px.p3d-seasons .sp-chip-row{flex-wrap:nowrap}
+ .px.p3d-seasons .sp-chip{min-height:32px;padding:5px 10px;
+  font-size:12.5px;white-space:nowrap}
+ .px.p3d-seasons .sp-chip--ends{font-size:12.5px}
+ .px.p3d-seasons .sp-pass-banner{padding:10px 12px;gap:8px}
+ .px.p3d-seasons .p3d-seasons__body{gap:12px}
+}
+@media (max-width:380px){
+ .px.p3d-seasons .sp-chip-row{flex-wrap:wrap}
+}
+
+/* Sir ratio rule (29 Dec): PC pages landscape ratio,
+   phone pages portrait ratio - no landscape option on
+   phone. Season Pass: PC wide (>=1000px, above) keeps
+   the landscape layout (1060 cap, 4-col track, two
+   columns, upright). A phone turned sideways does NOT
+   get a landscape layout: the page stays a centred
+   portrait-ratio column (460px cap, 2-col track,
+   stacked sections) and scrolls, dock untouched. */
+.px.p3d-seasons .lst .li .nm{flex:1 1 auto;min-width:0;
+ white-space:normal;overflow:visible;text-overflow:clip}
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-seasons .pt{max-width:460px;margin:0 auto;
+  width:100%}
+ .px.p3d-seasons .p3d-seasons__card{max-width:460px;
+  padding:12px 16px}
+ .px.p3d-seasons .trk2{
+  grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ .px.p3d-seasons .two{display:flex;flex-direction:column}
+ .px.p3d-seasons .sp-hero{gap:10px;padding:14px}
+ .px.p3d-seasons .sp-medallion{width:56px;height:56px}
+ .px.p3d-seasons .sp-medallion .i{width:36px;height:36px}
+ .px.p3d-seasons .sp-title{font-size:29px}
+ .px.p3d-seasons .p3d-seasons__tier-frame{
+  width:48px!important;height:48px!important}
+ .px.p3d-seasons .tier .rw{padding:12px 10px}
+}
+/* Step460K: ChatGPT season art - hero token, earn icons,
+   SOON collection preview (display only, not rewards). */
+.px.p3d-seasons .sp-medallion img{width:68px;height:68px;
+ object-fit:contain;display:block}
+.px.p3d-seasons .sp-earn-icon{width:40px;height:40px;
+ object-fit:contain;flex:none;display:block}
+.px.p3d-seasons .sp-collection{border:1px solid #283528;
+ border-radius:18px;padding:14px;
+ background:linear-gradient(180deg,#161F16,#0D120D)}
+.px.p3d-seasons .sp-collection-note{font:600 13.5px/1.45
+ Barlow,system-ui,sans-serif;color:#D9DED2;margin:0 0 12px}
+.px.p3d-seasons .sp-themes{display:grid;gap:12px;
+ grid-template-columns:repeat(3,minmax(0,1fr))}
+.px.p3d-seasons .sp-theme{display:flex;flex-direction:column;
+ align-items:center;gap:6px;text-align:center;min-width:0}
+.px.p3d-seasons .sp-theme-art{position:relative;
+ width:76px;height:76px;flex:none}
+.px.p3d-seasons .sp-theme-avatar{width:76px;height:76px;
+ object-fit:contain;display:block}
+.px.p3d-seasons .sp-theme-badge{position:absolute;
+ right:-10px;bottom:-8px;width:44px;height:44px;
+ object-fit:contain;display:block;
+ filter:drop-shadow(0 3px 6px rgba(0,0,0,.55))}
+.px.p3d-seasons .sp-theme-name{font:700 12px/1.25
+ Barlow,system-ui,sans-serif;color:#EEF1E8}
+.px.p3d-seasons .sp-icon-strip{display:flex;flex-wrap:wrap;
+ gap:10px;justify-content:center;margin-top:14px;
+ padding-top:14px;border-top:1px solid #1E2A1E}
+.px.p3d-seasons .sp-icon-cell{display:flex;
+ flex-direction:column;align-items:center;gap:4px;
+ width:64px;text-align:center}
+.px.p3d-seasons .sp-icon-cell img{width:52px;height:52px;
+ object-fit:contain;display:block}
+.px.p3d-seasons .sp-icon-name{font:600 10.5px/1.2
+ Barlow,system-ui,sans-serif;color:#A9B2A2}
+@media (min-width:1000px){
+ .px.p3d-seasons .sp-themes{
+  grid-template-columns:repeat(6,minmax(0,1fr))}
+ .px.p3d-seasons .sp-medallion img{width:72px;height:72px}
+}
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-seasons .sp-themes{
+  grid-template-columns:repeat(3,minmax(0,1fr))!important}
+ .px.p3d-seasons .sp-medallion img{width:60px;height:60px}
+}
+
 `;
 
 function ensureStyle(doc) {
@@ -494,7 +772,7 @@ export default class SeasonsView {
         const el = (t, c, x) => this._el(t, c, x);
         // Wave 26 B10 page chrome.
         this._page = protoPage(this.doc, {
-            title: "Seasons",
+            title: "Season Pass",
             onBack: () => {
                 if (typeof this.onBack === "function") {
                     this.onBack();
@@ -758,6 +1036,16 @@ export default class SeasonsView {
         }
         const focusLabel = this._captureFrameFocus();
         const el = (t, c, x) => this._el(t, c, x);
+        // Step460K: season art <img> (own mapping only,
+        // never a server-sent URL). Lazy below the fold.
+        const art = (src, className, label, lazy = true) => {
+            const img = el("img", className);
+            img.src = src;
+            img.alt = label;
+            img.decoding = "async";
+            if (lazy) img.loading = "lazy";
+            return img;
+        };
         // Step453C: rebuild clamped scroll 180->0 P+L.
         const scrollTop = this.bodyEl.scrollTop || 0;
         const cardScroll = this.card?.scrollTop || 0;
@@ -815,62 +1103,83 @@ export default class SeasonsView {
         const myTier = me && typeof me.tier === "string"
             ? me.tier : null;
 
-        // ---- seasonHead ----
-        const head = el("div", "cut gd pad r sb wr");
-        const headMid = el("div", "c f1");
-        setVar(headMid, "--g", ".5em");
-        headMid.style.minWidth = "16em";
-        const titleRow = el("span", "r");
-        setVar(titleRow, "--g", ".6em");
-        const title = el("span", "p3d-seasons__line--big p3d-seasons__straight",
+        // ---- seasonHead: Step460F native pass hero ----
+        // Gold pass card (Claude tokens): medallion, season
+        // id, smooth tier track with nodes, rating + ends
+        // as native chips. Data/copy unchanged and honest:
+        // no pass exists to buy, money stays off.
+        const tierIndex = myTier
+            ? TIER_ORDER.indexOf(myTier) : -1;
+        const head = el("div", "cut gd pad sp-hero");
+        const heroTop = el("div", "sp-hero-top");
+        const medallion = el("span", "sp-medallion");
+        // Step460K: ChatGPT season-token art in the pass
+        // medallion (was the generic crest glyph).
+        medallion.appendChild(art(SEASON_TOKEN_SRC,
+            "sp-medallion-art", "", false));
+        const headMid = el("div", "sp-hero-mid");
+        headMid.appendChild(el("span", "sp-eyebrow",
+            "SEASON PASS · FREE TRACK"));
+        const titleRow = el("span", "sp-title-row");
+        const title = el("span",
+            "p3d-seasons__line--big p3d-seasons__straight sp-title",
             `Season ${this.season.seasonId || ""}`);
         setVar(title, "--z", "2.2em");
         titleRow.append(title, protoTag(this.doc,
             myTier ? `${tierName(myTier)} tier` : "This season", "g"));
         headMid.appendChild(titleRow);
-        const progressRow = el("span", "r");
-        setVar(progressRow, "--g", ".7em");
-        const tierIndex = myTier
-            ? TIER_ORDER.indexOf(myTier) : -1;
-        const bar = el("span", "br f1");
+        headMid.appendChild(el("span", "sp-hero-note",
+            "At season end your visible rating resets to 1000. " +
+            "Rewards are paid for the tier you finish in."));
+        heroTop.append(medallion, headMid);
+        head.appendChild(heroTop);
+        const trackRow = el("div", "sp-track-row");
+        const bar = el("span", "br sp-bar");
         setVar(bar, "--v", tierIndex >= 0
             ? `${Math.round(((tierIndex + 1) / TIER_ORDER.length) * 100)}%`
             : "0%");
         bar.appendChild(el("i"));
-        progressRow.append(bar, el("span", "t sm m",
+        trackRow.appendChild(bar);
+        const nodes = el("span", "sp-nodes");
+        TIER_ORDER.forEach((tier, i) => {
+            const node = el("span",
+                "sp-node" + (i < tierIndex ? " is-done"
+                    : i === tierIndex ? " is-current" : ""),
+                tier.charAt(0));
+            node.setAttribute?.("aria-label", tierName(tier));
+            nodes.appendChild(node);
+        });
+        trackRow.appendChild(nodes);
+        head.appendChild(trackRow);
+        const chipRow = el("div", "sp-chip-row");
+        chipRow.appendChild(el("span", "sp-chip sp-chip--rating",
             me && me.rating !== undefined && me.rating !== null
                 ? `${tierName(myTier)} · ${me.rating} rating`
                 : "Rating resets to 1000 at season end"));
-        headMid.appendChild(progressRow);
-        headMid.appendChild(el("span",
-            "t sm m p3d-seasons__line p3d-seasons__dim",
-            "At season end your visible rating resets to 1000. " +
-            "Rewards are paid for the tier you finish in."));
-
         const ends = formatSeasonEnd(this.season.endsAt);
-        const endsBox = el("div", "c");
-        setVar(endsBox, "--g", ".4em");
-        endsBox.style.alignItems = "flex-end";
-        const endsValue = el("span", "p3d-seasons__straight",
+        const endsValue = el("span",
+            "p3d-seasons__straight sp-chip sp-chip--ends",
             ends || "—");
         setVar(endsValue, "--z", "1.6em");
-        endsBox.append(endsValue); // value already reads "Ends …"
-
-        head.append(protoIcon(this.doc, "crest", 5.4),
-            headMid, endsBox);
+        chipRow.appendChild(endsValue);
+        head.appendChild(chipRow);
         this.bodyEl.appendChild(head);
 
-        // ---- pass row: no pass exists, say what does ----
-        const passRow = el("div", "r sb wr");
-        setVar(passRow, "--g", ".6em");
-        passRow.appendChild(el("span", "lb p3d-seasons__pass",
+        // ---- pass banner: no pass exists, say what does --
+        const passRow = el("div", "sp-pass-banner");
+        passRow.appendChild(el("span", "sp-pass-pill", "SOON"));
+        passRow.appendChild(el("span",
+            "lb p3d-seasons__pass sp-pass-text",
             "Season Pass · SOON — no pass to buy. " +
-            "Tier rewards are free; finish in a tier to earn it."));
+            "Tier rewards are free; finish in a tier to earn it. " +
+            "Money is off — no payment is taken here."));
         if (me && !this.meError) {
             passRow.appendChild(protoTag(this.doc,
                 `Your tier: ${tierName(myTier)}`, "g"));
         }
         this.bodyEl.appendChild(passRow);
+        this.bodyEl.appendChild(
+            protoSec(this.doc, "Tier rewards"));
 
         // ---- tier track (real tiers + rewards) ----
         const rewards = (this.season.rewards &&
@@ -885,7 +1194,11 @@ export default class SeasonsView {
             const done = tierIndex > i;
             const cell = el("div",
                 `tier${mine ? " cur" : done ? " done" : ""}`);
-            cell.appendChild(el("span", "no", tier));
+            const stateBar = el("span", "no", tier);
+            stateBar.className = "no sp-state";
+            stateBar.textContent = `${tier} · ` + (mine
+                ? "YOUR TIER" : done ? "✓ REACHED" : "AHEAD");
+            cell.appendChild(stateBar);
             const rw = el("div",
                 `rw cut c ce p3d-seasons__reward` +
                 (mine ? " cl p3d-seasons__reward--mine" : ""));
@@ -920,8 +1233,8 @@ export default class SeasonsView {
                 `frame-${String(tier).toLowerCase()}`);
             frameWrap.append(frameDisc, frameArt);
             rw.appendChild(frameWrap);
-            const tierTitle = el("span", "h",
-                tierName(tier) + (mine ? " · your tier" : ""));
+            const tierTitle = el("span", "h sp-tier-name",
+                tierName(tier));
             setVar(tierTitle, "--z", "1.3em");
             rw.appendChild(tierTitle);
             rw.appendChild(el("span",
@@ -944,13 +1257,18 @@ export default class SeasonsView {
         left.appendChild(protoSec(this.doc, "Earn XP"));
         const xpList = el("div", "lst");
         for (const [icon, label, xp] of [
-            ["cueball", "Play any match", XP_PER_MATCH],
-            ["ball8", "Win a match (bonus)", XP_WIN_BONUS]
+            // Step460K: season icon art for the real XP rows
+            // (decorative; the XP amounts stay the server's).
+            ["season-icon-xp-boost", "Play any match",
+                XP_PER_MATCH],
+            ["season-icon-premium-crown",
+                "Win a match (bonus)", XP_WIN_BONUS]
         ]) {
             const row = el("div", "li");
             const value = el("span", "lm p3d-seasons__straight", `+${xp} XP`);
             setVar(value, "--z", "1.6em");
-            row.append(protoIcon(this.doc, icon, 3.2),
+            row.append(art(`/assets/design/${icon}.webp`,
+                "sp-earn-icon", ""),
                 el("span", "f1 nm", label), value);
             xpList.appendChild(row);
         }
@@ -1112,6 +1430,44 @@ export default class SeasonsView {
         }
         two.appendChild(right);
         this.bodyEl.appendChild(two);
+
+        // ---- Step460K season collection preview ----
+        // ChatGPT badge/avatar/icon art, display only. It is
+        // NOT a reward, product or currency yet: no earn, no
+        // buy, no claim, money off. The avatar/badge shop
+        // surface is batch H; seasonAssets.js is the staged
+        // mapping it can consume after merge.
+        this.bodyEl.appendChild(
+            protoSec(this.doc, "Season collection"));
+        const collection = el("div", "sp-collection");
+        collection.appendChild(el("p", "sp-collection-note",
+            "Collection preview · SOON — this art is not a " +
+            "reward yet. It cannot be earned or bought, and " +
+            "no payment is taken here."));
+        const themes = el("div", "sp-themes");
+        for (const theme of SEASON_COLLECTION) {
+            const cell = el("div", "sp-theme");
+            const artWrap = el("span", "sp-theme-art");
+            artWrap.append(
+                art(theme.avatar, "sp-theme-avatar",
+                    `${theme.label} avatar`),
+                art(theme.badge, "sp-theme-badge",
+                    `${theme.label} badge`));
+            cell.append(artWrap,
+                el("span", "sp-theme-name", theme.label));
+            themes.appendChild(cell);
+        }
+        collection.appendChild(themes);
+        const strip = el("div", "sp-icon-strip");
+        for (const icon of SEASON_ICONS) {
+            const cell = el("div", "sp-icon-cell");
+            cell.append(
+                art(icon.src, "sp-icon-art", icon.label),
+                el("span", "sp-icon-name", icon.label));
+            strip.appendChild(cell);
+        }
+        collection.appendChild(strip);
+        this.bodyEl.appendChild(collection);
         this._restoreFrameFocus(focusLabel);
             this._restoreScroll453?.();
     }

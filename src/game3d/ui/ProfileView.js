@@ -825,6 +825,80 @@ const CSS = `
   font-size:10.5px;letter-spacing:0}
  .px.p3d-profile .p3d-profile__action .t{font-size:9.5px}
 }
+
+/* Step460G FINAL ratio rule: PC/desktop-site Profile is
+   landscape ratio full-width - identity+season left rail,
+   stats/tiles/matches right column filling the viewport
+   (Step382 centred 560 phone column superseded; it left
+   ~70% black void at 1600/1920). Phone portrait stack
+   and rotated-phone portrait column are untouched. */
+@media (min-width:900px){
+ .px.p3d-profile{font-size:13px!important;align-items:stretch}
+ .px.p3d-profile .pt{width:100%;margin:0}
+ .px.p3d-profile .ptop,.px.p3d-profile .ptitle{
+  padding-left:clamp(18px,3vw,48px);
+  padding-right:clamp(18px,3vw,48px)}
+ .px.p3d-profile .pbd{display:grid!important;width:100%;
+  margin:0;align-items:start;column-gap:18px;row-gap:12px;
+  grid-template-columns:minmax(360px,440px) minmax(0,1fr);
+  padding:16px clamp(18px,3vw,48px) 96px;overflow-y:auto}
+ .px.p3d-profile .pbd>.two,.px.p3d-profile .pbd>.two>.c{
+  display:contents!important}
+ .px.p3d-profile [data-profile-section="identity"]{
+  grid-column:1;grid-row:1}
+ .px.p3d-profile [data-profile-section="season-pass"]{
+  grid-column:1;grid-row:2}
+ .px.p3d-profile [data-profile-section="stats"]{
+  grid-column:2;grid-row:1}
+ .px.p3d-profile [data-profile-section="tiles"]{
+  grid-column:2;grid-row:2}
+ .px.p3d-profile [data-profile-section="last-matches"]{
+  grid-column:2;grid-row:3}
+ .px.p3d-profile .pbd>:not(.two){grid-column:2}
+ .px.p3d-profile [data-profile-section]{
+  min-width:0;max-width:100%}
+ .px.p3d-profile .p3d-profile__name{font-size:30px!important;
+  white-space:normal;overflow-wrap:anywhere}
+ .px.p3d-profile .p3d-badges__grid,
+ .px.p3d-profile .p3d-avatars__grid{max-width:100%}
+ .px.p3d-profile .p3d-profile__foot{grid-column:1/-1;
+  width:100%;padding:14px 0 8px}
+}
+
+/* Step460N (Sir live: Profile still narrow 560 + dock
+   overflow): G widened only the top grid at >=900 and
+   was never merged/deployed, so live kept Step382's
+   centred 560 column. Even with G, every section below
+   LAST MATCHES (more-stats/badges/avatars/cues/rewards/
+   logout) was pinned to the right column by
+   .pbd>:not(.two){grid-column:2} - which also outranked
+   the foot's 1/-1 - leaving the left ~440px a black
+   void for the whole lower page, and badge/avatar grids
+   stayed capped at 560/460 inside it. N: explicit
+   no-cap full width on root/header/body, lower sections
+   span both columns, grids uncapped, embedded cues use
+   the wide two-column layout again. Phone portrait and
+   rotated-phone landscape (<900) untouched. */
+@media (min-width:900px){
+ .px.p3d-profile{width:100%;max-width:none}
+ .px.p3d-profile .pt,.px.p3d-profile .pbd{
+  width:100%;max-width:none;box-sizing:border-box}
+ .px.p3d-profile .pbd>:not(.two):not([data-profile-section]),
+ .px.p3d-profile .pbd>[data-profile-section="extra-stats"]{
+  grid-column:1/-1;min-width:0;max-width:100%}
+ .px.p3d-profile .pbd>.p3d-profile__foot{
+  grid-column:1/-1;width:100%;max-width:none}
+ .px.p3d-profile .p3d-badges__grid,
+ .px.p3d-profile .p3d-avatars__grid{
+  width:100%;max-width:none}
+ .px.p3d-profile .p3d-cues .b353-cue-cols{
+  display:grid;grid-template-columns:minmax(320px,420px)
+   minmax(0,1fr);gap:14px;align-items:start}
+ .px.p3d-profile .p3d-cues .p3d-cues__grid{
+  display:grid;gap:8px;
+  grid-template-columns:repeat(auto-fill,minmax(330px,1fr))}
+}
+
 `;
 
 function ensureStyle(doc) {

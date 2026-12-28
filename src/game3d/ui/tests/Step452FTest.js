@@ -49,8 +49,10 @@ check("ball textures 1280x640 aniso16 (Step458B)",
  ballTex.includes("texture.anisotropy = 16;"));
 
 // Chat: practice/bot local keyboard+emoji; online preset only.
+// Step460E: entry + post-engine re-apply per local table
+// (first-entry race left chat dead); online/watching clear.
 check("practice+bot local chat, online clears local",
- (main.match(/emoteBar\.setLocalMode\(true\)/g)||[]).length===2&&
+ (main.match(/emoteBar\.setLocalMode\(true\)/g)||[]).length===4&&
  (main.match(/emoteBar\.setLocalMode\(false\)/g)||[]).length===2);
 check("keyboard row 44px 16px click-through, local only",
  emote.includes("p3d-emote__typerow")&&

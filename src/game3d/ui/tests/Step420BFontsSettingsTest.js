@@ -63,10 +63,12 @@ check("11b patch validates new keys, rejects bad values",
         shotCelebrations: "small", clockTick: false }).ok &&
     !validatePreferencePatch(
         { shotCelebrations: "huge" }).ok);
-check("11c Auto follows viewport both ways",
+// Step460A FINAL ratio: PC landscape, phone held shape.
+check("11c final ratio both holds (460A)",
     resolvedOrientation("auto", 420, 912) === "portrait" &&
     resolvedOrientation("auto", 912, 420) === "landscape" &&
-    resolvedOrientation("portrait", 912, 420) === "portrait");
+    resolvedOrientation("portrait", 912, 420) === "landscape" &&
+    resolvedOrientation("portrait", 1366, 768) === "landscape");
 
 // 11: Settings render + patches, no SOON anywhere.
 const patches = [];

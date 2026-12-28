@@ -13,6 +13,12 @@ import {
     holdClubRoom,
     releaseClubRoom
 } from "./clubRoomMembership.js";
+// Step460L: the one disclosed AI host identity (shared
+// with Global Chat) + shipped design art slots.
+import {
+    AI_HOST_NAME, AI_HOST_BADGE, isAiHostMessage
+} from "../../../shared/chat/aiHost.js";
+import { slotUrl, guardBrandImage } from "./branding.js";
 
 // ============================================================
 // CLUBS VIEW (2026-12-13, WS5 UI)
@@ -583,6 +589,378 @@ const CSS = `
  transform:scale(.96);transition-duration:.06s}
 @media (prefers-reduced-motion:reduce){
  .px.p3d-clubs button{transition:none!important}}
+/* =====================================================
+   Step460L cycle28 batch L: Chat/Clubs page game-like
+   redesign BELOW the top options (Sir: Club Chat /
+   Members / Leaderboard / Find Club tabs are OK, keep
+   them; below element/font/heading sizes were wrong).
+   Top bar, title row and tab strip are NOT touched by
+   this layer - every rule is scoped to the body (or a
+   popup body), so the kept top keeps its exact boxes.
+
+   Root cause of "boring / wrong sizes": the proto em
+   scale is 7.2px in phone landscape, 11.3px portrait,
+   19.1px on PC, while older rules mixed em type with
+   px floors. The hierarchy inverted per ratio (PC
+   bubble 32px vs sub-line 14px; landscape section
+   8.3px; portrait REPORT/BLOCK giant underlined .b
+   buttons squeezing the bubble to one word per line;
+   landscape chat showed zero messages). Fix: ONE
+   fixed-px hierarchy below the top, same order at
+   every ratio (final ratio rule: PC landscape full
+   width, phone portrait, rotate = landscape with a
+   compact density of the SAME hierarchy):
+     card title 24 > section 19 > name 15 >
+     body/bubble 14 > sub 12.5 > label/chip 11
+   Display = italic Barlow Condensed 800, body/names/
+   numbers = straight Barlow, no weight 900. Claude
+   tokens: ground #070A07, card #161F16 -> #0D120D,
+   line #283528, lime #C6FF5A, gold #F7D250, r18.
+   Old CSS above stays (source pins); this layer wins
+   on specificity/order inside the body only.
+   ===================================================== */
+.px.p3d-clubs .p3d-clubs__body{
+ --cl-title:24px;--cl-sec:19px;--cl-name:15px;
+ --cl-body:14px;--cl-sub:12.5px;--cl-label:11px;
+ --cl-btn:15px;--cl-pad:16px;
+ gap:14px;padding:14px 16px 30px}
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-clubs .p3d-clubs__body{
+  --cl-title:20px;--cl-sec:16px;--cl-name:14px;
+  --cl-body:14px;--cl-sub:12px;--cl-btn:13.5px;
+  --cl-pad:12px;gap:10px;padding:10px 14px 22px}}
+@media (min-width:1000px){
+ .px.p3d-clubs .p3d-clubs__body{
+  padding:18px clamp(24px,3vw,48px) 44px}}
+/* ---- type hierarchy (below top only) ---- */
+.px.p3d-clubs .p3d-clubs__body .h{
+ font:italic 800 var(--cl-title)/1.05 var(--fc);
+ font-size:var(--cl-title)!important;
+ letter-spacing:.03em}
+.px.p3d-clubs .p3d-clubs__body .sec,
+.px.p3d-clubs .p3d-clubs__body .p3d-clubs__section{
+ display:flex;align-items:center;gap:10px;
+ font:italic 800 var(--cl-sec)/1.1 var(--fc);
+ letter-spacing:.05em;text-transform:uppercase;
+ color:var(--tx);margin:4px 0 0}
+.px.p3d-clubs .p3d-clubs__body .sec .h{
+ font-size:var(--cl-sec)!important}
+.px.p3d-clubs .p3d-clubs__body .sec::before,
+.px.p3d-clubs .p3d-clubs__body .p3d-clubs__section::before{
+ content:"";flex:none;width:4px;height:18px;
+ border-radius:2px;background:var(--li);
+ box-shadow:0 0 10px rgba(198,255,90,.55)}
+.px.p3d-clubs .p3d-clubs__body .lb{
+ font:800 var(--cl-label)/1.25 var(--fb);
+ letter-spacing:.14em;text-transform:uppercase;
+ color:var(--mu)}
+.px.p3d-clubs .p3d-clubs__body .nm{
+ font:700 var(--cl-name)/1.2 var(--fb);color:var(--tx)}
+.px.p3d-clubs .p3d-clubs__body .t,
+.px.p3d-clubs .p3d-clubs__body .p3d-clubs__line{
+ font:600 var(--cl-body)/1.45 var(--fb)}
+.px.p3d-clubs .p3d-clubs__body .t.sm,
+#app .px.p3d-clubs .p3d-clubs__body .t.sm{
+ font-size:var(--cl-sub)!important;
+ font-weight:600!important;line-height:1.4!important}
+.px.p3d-clubs .p3d-clubs__body .tg{
+ height:24px;padding:0 9px;
+ font:700 11px/1 var(--fb);letter-spacing:.05em}
+.px.p3d-clubs .p3d-clubs__status{
+ font:600 13px/1.4 var(--fb);padding:0 16px 8px}
+/* ---- cards / rows ---- */
+.px.p3d-clubs .p3d-clubs__body .p3d-clubs__clubbar,
+.px.p3d-clubs .p3d-clubs__body .p3d-clubs__home-card,
+.px.p3d-clubs .p3d-clubs__body .p3d-clubs__clash,
+.px.p3d-clubs .p3d-clubs__body .p3d-clubs__members-card,
+.px.p3d-clubs .p3d-clubs__body .p3d-clubs__members-head,
+.px.p3d-clubs .p3d-clubs__body .p3d-clubs__league-card,
+.px.p3d-clubs .p3d-clubs__body .p3d-clubs__find-note{
+ position:relative;overflow:hidden;border-radius:18px;
+ border:1px solid var(--ln);
+ background:linear-gradient(180deg,#161F16,#0D120D);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.07),
+  0 12px 26px rgba(0,0,0,.45);
+ padding:var(--cl-pad);gap:10px}
+.px.p3d-clubs .p3d-clubs__body .p3d-clubs__hero-art{
+ position:absolute;inset:0;width:100%;height:100%;
+ object-fit:cover;object-position:78% 42%;
+ opacity:.34;pointer-events:none;
+ -webkit-mask-image:linear-gradient(90deg,
+  transparent 30%,#000 88%);
+ mask-image:linear-gradient(90deg,transparent 30%,#000 88%)}
+.px.p3d-clubs .p3d-clubs__body .p3d-clubs__clubbar>*:not(.p3d-clubs__hero-art),
+.px.p3d-clubs .p3d-clubs__body .p3d-clubs__home-card>*:not(.p3d-clubs__hero-art){
+ position:relative;z-index:1}
+.px.p3d-clubs .p3d-clubs__body .p3d-clubs__medallion{
+ width:46px;height:46px;flex:none;border-radius:14px;
+ object-fit:cover;border:1px solid var(--ll);
+ box-shadow:0 8px 18px rgba(0,0,0,.5)}
+.px.p3d-clubs .p3d-clubs__body .p3d-clubs__crest{
+ width:52px;height:52px;flex:none}
+.px.p3d-clubs .p3d-clubs__body .p3d-clubs__item{
+ min-height:64px;padding:12px 14px;gap:12px;
+ border-radius:16px;border:1px solid var(--ln);
+ background:linear-gradient(180deg,#161F16,#0D120D);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.06),
+  0 10px 22px rgba(0,0,0,.42)}
+.px.p3d-clubs .p3d-clubs__body .p3d-clubs__item--mine{
+ border-color:rgba(198,255,90,.5);
+ background:linear-gradient(90deg,
+  rgba(198,255,90,.16),rgba(198,255,90,.03) 55%),
+  linear-gradient(180deg,#161F16,#0D120D);
+ box-shadow:inset 3px 0 0 var(--li),
+  0 10px 22px rgba(0,0,0,.42)}
+.px.p3d-clubs .p3d-clubs__body .rk{
+ width:40px;height:40px;flex:none;border-radius:50%;
+ display:grid;place-items:center;
+ background:rgba(237,239,232,.06);
+ border:1px solid var(--ln);
+ font:800 17px/1 var(--fb);color:var(--mu)}
+.px.p3d-clubs .p3d-clubs__body .rk.t1{
+ color:var(--go);border-color:var(--gl);
+ background:rgba(247,210,80,.12);
+ box-shadow:0 0 14px rgba(247,210,80,.25)}
+.px.p3d-clubs .p3d-clubs__body .p3d-clubs__points{
+ font:800 19px/1 var(--fb);font-style:normal;
+ color:var(--li);white-space:nowrap}
+.px.p3d-clubs .p3d-clubs__body .p3d-clubs__glyph{
+ font-size:20px;color:var(--go);flex:none}
+.px.p3d-clubs .p3d-clubs__body .lst{gap:8px}
+.px.p3d-clubs .p3d-clubs__body .two{gap:14px}
+.px.p3d-clubs .p3d-clubs__body .kv{
+ padding:10px 2px;gap:12px}
+.px.p3d-clubs .p3d-clubs__body .emp{
+ gap:8px;padding:26px 18px;border-radius:18px;
+ border:1px dashed rgba(198,255,90,.3);
+ background:linear-gradient(180deg,#121A11,#0B0F0A)}
+.px.p3d-clubs .p3d-clubs__body .emp .h{font-size:22px}
+.px.p3d-clubs .p3d-clubs__body .p3d-clubs__empty-art{
+ width:64px;height:64px;border-radius:18px;
+ object-fit:cover;border:1px solid var(--ll)}
+/* ---- buttons / inputs below top ---- */
+.px.p3d-clubs .p3d-clubs__body .p3d-btn{
+ font:italic 800 var(--cl-btn)/1 var(--fc);
+ letter-spacing:.05em;min-height:46px;
+ padding:0 18px;border-radius:14px;clip-path:none}
+.px.p3d-clubs .p3d-clubs__body .b.s.p3d-btn{
+ min-height:40px;font-size:13.5px;padding:0 14px}
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-clubs .p3d-clubs__body .p3d-btn{min-height:40px}
+ .px.p3d-clubs .p3d-clubs__body .b.s.p3d-btn{
+  min-height:36px;font-size:12.5px}}
+.px.p3d-clubs .p3d-clubs__body .p3d-clubs__input,
+.px.p3d-clubs .p3d-clubs__body .p3d-clubs__select{
+ height:50px;min-height:50px;border-radius:14px;
+ border:1px solid var(--ln);background:#0A0E09;
+ font:600 16px var(--fb);padding:0 14px;color:var(--tx)}
+.px.p3d-clubs .p3d-clubs__body .p3d-clubs__select{
+ font-size:15px}
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-clubs .p3d-clubs__body .p3d-clubs__input,
+ .px.p3d-clubs .p3d-clubs__body .p3d-clubs__select{
+  height:44px;min-height:44px}}
+.px.p3d-clubs .p3d-clubs__body .p3d-clubs__input:focus,
+.px.p3d-clubs .p3d-clubs__body .p3d-clubs__select:focus{
+ border-color:var(--li);outline:none;
+ box-shadow:0 0 0 2px rgba(198,255,90,.25)}
+/* ---- chat: panel, bubbles, host, compose ---- */
+.px.p3d-clubs .p3d-clubs__body .p3d-clubs__chat-head{
+ display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.px.p3d-clubs .p3d-clubs__body .p3d-clubs__rules{
+ flex:1 1 100%;font:600 var(--cl-sub)/1.45 var(--fb);
+ color:var(--mu)}
+.px.p3d-clubs .p3d-clubs__body .p3d-clubs__host{
+ display:flex;align-items:center;gap:12px;
+ padding:12px 14px;border-radius:16px;
+ border:1px solid rgba(198,255,90,.38);
+ border-left:3px solid var(--li);
+ background:linear-gradient(90deg,
+  rgba(198,255,90,.1),rgba(198,255,90,.02) 60%),
+  #0D120D}
+.px.p3d-clubs .p3d-clubs__body .p3d-clubs__host-disc{
+ width:40px;height:40px;min-width:40px;flex:none;
+ border-radius:50%;display:grid;place-items:center;
+ background:rgba(198,255,90,.16);
+ border:1px solid rgba(198,255,90,.55);color:var(--li);
+ font:800 12px/1 var(--fb);letter-spacing:.05em}
+.px.p3d-clubs .p3d-clubs__body .p3d-clubs__host-name{
+ display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+ font:800 var(--cl-name)/1.2 var(--fb);color:var(--li)}
+.px.p3d-clubs .p3d-clubs__body .p3d-clubs__host-badge{
+ display:inline-flex;align-items:center;height:19px;
+ padding:0 8px;border-radius:999px;background:var(--li);
+ color:#101408;font:800 10px/1 var(--fb);
+ letter-spacing:.07em;white-space:nowrap}
+.px.p3d-clubs .p3d-clubs__body .p3d-clubs__host-sub{
+ font:600 var(--cl-sub)/1.4 var(--fb);color:var(--mu)}
+.px.p3d-clubs .p3d-clubs__body .p3d-clubs__chat-panel{
+ display:flex;flex-direction:column;gap:12px;
+ padding:var(--cl-pad);border-radius:18px;
+ border:1px solid var(--ln);
+ background:radial-gradient(90% 60% at 50% -10%,
+  rgba(198,255,90,.07),rgba(0,0,0,0) 60%),
+  linear-gradient(180deg,#10160F,#090C08);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.06),
+  0 12px 26px rgba(0,0,0,.45)}
+@media (min-width:1000px){
+ .px.p3d-clubs .p3d-clubs__body .p3d-clubs__chat-panel,
+ .px.p3d-clubs .p3d-clubs__body .p3d-clubs__host,
+ .px.p3d-clubs .p3d-clubs__body .p3d-clubs__chat-head{
+  width:min(980px,100%);margin-inline:auto}}
+.px.p3d-clubs .p3d-clubs__body .msgs{
+ flex:none;min-height:0;overflow-y:auto;
+ max-height:min(184px,24dvh);
+ display:flex;flex-direction:column;gap:14px;padding:2px}
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-clubs .p3d-clubs__body .msgs{max-height:64px}}
+@media (min-width:1000px){
+ .px.p3d-clubs .p3d-clubs__body .msgs{max-height:360px}}
+.px.p3d-clubs .p3d-clubs__body .msg{
+ display:flex;gap:10px;align-items:flex-start}
+.px.p3d-clubs .p3d-clubs__body .msg .avw{
+ width:38px;height:38px;flex:none;border-radius:50%;
+ clip-path:none;display:grid;place-items:center;
+ font:800 15px/1 var(--fb);color:var(--tx);
+ box-shadow:0 0 0 2px rgba(198,255,90,.4),
+  0 6px 14px rgba(0,0,0,.5)}
+.px.p3d-clubs .p3d-clubs__body .msg .c{
+ flex:1;min-width:0;gap:4px}
+.px.p3d-clubs .p3d-clubs__body .msg.me .c{
+ align-items:flex-end}
+.px.p3d-clubs .p3d-clubs__body .p3d-clubs__msg-head{
+ display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.px.p3d-clubs .p3d-clubs__body .msg .who{
+ font:800 13px/1.25 var(--fb);color:var(--li);
+ margin:0;overflow-wrap:anywhere}
+.px.p3d-clubs .p3d-clubs__body .msg.me .who{color:var(--go)}
+.px.p3d-clubs .p3d-clubs__body .p3d-clubs__uid{
+ font:600 11.5px/1.25 var(--fb);color:var(--mu)}
+.px.p3d-clubs .p3d-clubs__body .msg .bub{
+ font:600 var(--cl-body)/1.45 var(--fb);color:var(--tx);
+ padding:10px 13px;clip-path:none;overflow-wrap:anywhere;
+ border-radius:4px 16px 16px 16px;
+ border:1px solid var(--ln);
+ background:linear-gradient(180deg,#1B2518,#10160E);
+ max-width:min(640px,100%);align-self:flex-start}
+.px.p3d-clubs .p3d-clubs__body .msg.me .bub{
+ align-self:flex-end;border-radius:16px 4px 16px 16px;
+ border-color:rgba(198,255,90,.45);
+ background:linear-gradient(180deg,
+  rgba(198,255,90,.3),rgba(198,255,90,.13))}
+.px.p3d-clubs .p3d-clubs__body .sys{
+ align-self:center;font:600 12px/1.35 var(--fb);
+ color:var(--mu);padding:5px 12px;
+ border:1px solid var(--ln);border-radius:999px;
+ background:rgba(237,239,232,.04);text-align:center}
+.px.p3d-clubs .p3d-clubs__body .p3d-clubs__actions{
+ display:inline-flex;gap:6px;margin:0}
+.px.p3d-clubs .p3d-clubs__body .p3d-clubs__mini{
+ min-height:28px;padding:0 11px;border-radius:999px;
+ border:1px solid var(--ln);
+ background:rgba(237,239,232,.05);color:var(--mu);
+ font:700 11px/1 var(--fb);letter-spacing:.06em;
+ text-transform:uppercase;text-decoration:none;
+ clip-path:none}
+.px.p3d-clubs .p3d-clubs__body .p3d-clubs__compose{
+ position:static;display:flex;gap:8px;
+ align-items:center;padding:8px;border-radius:16px;
+ border:1px solid var(--ln);
+ background:rgba(9,12,8,.96);
+ box-shadow:0 -8px 22px rgba(0,0,0,.4)}
+.px.p3d-clubs .p3d-clubs__body .p3d-clubs__compose .p3d-btn{
+ flex:none;min-width:88px;min-height:50px}
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-clubs .p3d-clubs__body .p3d-clubs__clubbar{
+  flex-wrap:nowrap;padding:8px 12px;gap:10px;
+  align-items:center}
+ .px.p3d-clubs .p3d-clubs__body .p3d-clubs__clubbar .p3d-clubs__medallion,
+ .px.p3d-clubs .p3d-clubs__body .p3d-clubs__chat-head .p3d-clubs__medallion{
+  width:34px;height:34px;border-radius:10px}
+ .px.p3d-clubs .p3d-clubs__body--chat .p3d-clubs__clubbar{
+  display:none}
+ .px.p3d-clubs .p3d-clubs__body .p3d-clubs__chat-head{
+  flex-wrap:nowrap;gap:10px}
+ .px.p3d-clubs .p3d-clubs__body .p3d-clubs__rules{
+  flex:1 1 auto;min-width:0;font-size:11.5px;
+  white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis}
+ .px.p3d-clubs .p3d-clubs__body .p3d-clubs__compose .p3d-btn{
+  min-height:44px;min-width:78px}
+ .px.p3d-clubs .p3d-clubs__body .msgs{gap:10px}
+ .px.p3d-clubs .p3d-clubs__body .msg .avw{
+  width:34px;height:34px}
+ .px.p3d-clubs .p3d-clubs__body .p3d-clubs__host{
+  padding:9px 12px}
+ .px.p3d-clubs .p3d-clubs__body .p3d-clubs__host-disc{
+  width:34px;height:34px;min-width:34px}}
+/* ---- home clash race / members ---- */
+.px.p3d-clubs .p3d-clubs__body .p3d-clubs__race-row{
+ display:flex;align-items:center;gap:10px;
+ font:700 var(--cl-name)/1.25 var(--fb)}
+.px.p3d-clubs .p3d-clubs__body .p3d-clubs__race-pts{
+ margin-left:auto;font:800 15px/1 var(--fb);
+ color:var(--tx);white-space:nowrap}
+.px.p3d-clubs .p3d-clubs__body .p3d-clubs__race-bar{
+ height:8px;border-radius:999px;overflow:hidden;
+ background:#283528}
+.px.p3d-clubs .p3d-clubs__body .p3d-clubs__race-fill{
+ height:100%;border-radius:999px;
+ background:linear-gradient(90deg,#78B81C,#C6FF5A)}
+.px.p3d-clubs .p3d-clubs__body .p3d-clubs__race-fill--other{
+ background:#5A6B52}
+.px.p3d-clubs .p3d-clubs__body .p3d-clubs__member-row{
+ min-height:56px;padding:6px 2px;gap:10px;
+ flex-wrap:wrap}
+.px.p3d-clubs .p3d-clubs__body .p3d-clubs__member-row .c{
+ flex:1 1 118px;min-width:104px}
+.px.p3d-clubs .p3d-clubs__body .p3d-clubs__member-row .avw{
+ width:42px;height:42px;flex:none;border-radius:50%;
+ clip-path:none}
+.px.p3d-clubs .p3d-clubs__body .p3d-clubs__member-pts{
+ font:800 14px/1 var(--fb);color:var(--li);
+ padding:6px 9px;border-radius:999px;
+ border:1px solid rgba(198,255,90,.35);
+ background:rgba(198,255,90,.08);white-space:nowrap}
+.px.p3d-clubs .p3d-clubs__body .p3d-clubs__msg-btn{
+ width:40px;height:40px;border-radius:12px;font-size:16px}
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-clubs .p3d-clubs__body .p3d-clubs__member-row{
+  min-height:46px;padding:4px 2px}
+ .px.p3d-clubs .p3d-clubs__body .p3d-clubs__member-row .avw{
+  width:36px;height:36px}
+ .px.p3d-clubs .p3d-clubs__body .p3d-clubs__item{
+  min-height:56px;padding:9px 12px}
+ .px.p3d-clubs .p3d-clubs__body .p3d-clubs__msg-btn{
+  width:34px;height:34px}}
+/* ---- challenges / find ---- */
+.px.p3d-clubs .p3d-clubs__body .p3d-clubs__challenge-form{
+ display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.px.p3d-clubs .p3d-clubs__body .p3d-clubs__challenge-form .p3d-clubs__select{
+ flex:1 1 150px;min-width:0}
+.px.p3d-clubs .p3d-clubs__body .cin{
+ flex:1 1 auto;min-width:0}
+.px.p3d-clubs .p3d-clubs__body .p3d-clubs__full{
+ font:800 12px/1 var(--fb);letter-spacing:.08em;
+ color:var(--mu);padding:8px 10px}
+/* ---- popups (below-top surfaces too) ---- */
+.px.p3d-clubs .p3d-clubs__pop .dh .h{
+ font:italic 800 22px/1.05 var(--fc)}
+.px.p3d-clubs .p3d-clubs__pop .db{gap:12px}
+.px.p3d-clubs .p3d-clubs__pop .note,
+.px.p3d-clubs .p3d-clubs__pop .t{
+ font:600 14px/1.45 var(--fb)}
+.px.p3d-clubs .p3d-clubs__pop .lb{
+ font:800 11px/1.25 var(--fb);letter-spacing:.14em}
+.px.p3d-clubs .p3d-clubs__pop .p3d-clubs__input{
+ height:50px;min-height:50px;border-radius:14px;
+ font:600 16px var(--fb);padding:0 14px}
+.px.p3d-clubs .p3d-clubs__pop .p3d-btn{
+ font:italic 800 15px/1 var(--fc);min-height:46px;
+ padding:0 18px;border-radius:14px;clip-path:none}
+@media (prefers-reduced-motion:reduce){
+ .px.p3d-clubs .p3d-clubs__body *{
+  animation:none!important;transition:none!important}}
 `;
 
 function ensureStyle(doc) {
@@ -802,6 +1180,53 @@ export default class ClubsView {
             node.textContent = text;
         }
         return node;
+    }
+
+    /** Step460L: shipped design art (existing slots only,
+     *  decorative). Null when the slot has no art, so the
+     *  caller keeps its glyph/text fallback. */
+    _art(slot, className) {
+        const url = slotUrl(slot);
+        if (!url) return null;
+        const img = this._el("img", className);
+        img.setAttribute?.("src", url);
+        img.setAttribute?.("alt", "");
+        img.setAttribute?.("aria-hidden", "true");
+        img.setAttribute?.("loading", "lazy");
+        img.setAttribute?.("decoding", "async");
+        img.setAttribute?.("data-brand-slot", slot);
+        guardBrandImage(img, slot, this.doc);
+        return img;
+    }
+
+    /** Step460L: exactly ONE disclosed AI host strip on
+     *  the chat tab. The host is the single automated
+     *  "8Ball Host" from World/Global chat (shared
+     *  identity, AI HOST badge) - not a player, never a
+     *  match opponent, and no other AI persona is drawn
+     *  anywhere on this page. Club chat itself is the
+     *  members' own lines; the strip says so plainly. */
+    _hostStrip(el) {
+        const strip = el("div", "p3d-clubs__host");
+        strip.setAttribute?.("role", "note");
+        strip.setAttribute?.("aria-label",
+            `${AI_HOST_NAME}, ${AI_HOST_BADGE}: automated ` +
+            "host in World chat, not a player");
+        const disc = el("span", "p3d-clubs__host-disc", "AI");
+        disc.setAttribute?.("aria-hidden", "true");
+        const words = el("span", "c f1");
+        words.style.gap = "2px";
+        const nameRow = el("span", "p3d-clubs__host-name");
+        nameRow.append(
+            el("span", null, AI_HOST_NAME),
+            el("span", "p3d-clubs__host-badge",
+                AI_HOST_BADGE));
+        words.append(nameRow, el("span",
+            "p3d-clubs__host-sub",
+            "Automated World-chat host - not a player, " +
+            "never plays matches."));
+        strip.append(disc, words);
+        return strip;
     }
 
     _tabs() {
@@ -1952,7 +2377,11 @@ export default class ClubsView {
 
     _clubBar(el) {
         if (!this.myClub) return null;
-        const bar = el("div", "cut gd pad r wr");
+        const bar = el("div",
+            "cut gd pad r wr p3d-clubs__clubbar");
+        const hero = this._art("background-lounge-hall",
+            "p3d-clubs__hero-art");
+        if (hero) bar.appendChild(hero);
         const words = el("div", "c f1");
         const rankAt = this.leaderboard.findIndex(
             (c) => (c.clubId || c.id) === this.myClub.id);
@@ -1971,7 +2400,11 @@ export default class ClubsView {
             (Number.isFinite(this.myClub.weeklyPoints)
                 ? ` \u00b7 ${this.myClub.weeklyPoints} pts this week`
                 : ` \u00b7 ${this.myClub.wins ?? 0} wins`)));
-        bar.append(el("span", "h go", "\u265f"), words);
+        const medallion = this._art("icon-world-chat",
+            "p3d-clubs__medallion");
+        bar.append(medallion ||
+            el("span", "h go p3d-clubs__glyph", "\u265f"),
+            words);
         const role = this._myRole();
         if (role) {
             const me = (this.myClub.members || []).find(
@@ -2003,6 +2436,10 @@ export default class ClubsView {
             }
         };
         this._paintTabs();
+        // Step460L: tab class for below-top density
+        // (landscape chat hides the club bar row).
+        this.bodyEl.className =
+            `pbd p3d-clubs__body p3d-clubs__body--${this.tab}`;
         this.bodyEl.replaceChildren();
 
         if (this.state === "loading") {
@@ -2067,6 +2504,31 @@ export default class ClubsView {
      */
     _chatRow(message) {
         const el = (t, c, x) => this._el(t, c, x);
+        // Step460L: a server host line (kind system + the
+        // one shared host name, isAiHostMessage) renders
+        // as the disclosed AI HOST card, Global parity -
+        // never as a player row, no Report/Block, no UID.
+        if (isAiHostMessage(message)) {
+            const row = el("div",
+                "msg p3d-clubs__msg p3d-clubs__msg--ai-host");
+            row.setAttribute?.("aria-label",
+                `${AI_HOST_NAME}, AI host message`);
+            const disc = el("span",
+                "p3d-clubs__host-disc", "AI");
+            disc.setAttribute?.("aria-hidden", "true");
+            const col = el("div", "c");
+            const head = el("span", "p3d-clubs__msg-head");
+            head.append(
+                el("span", "who p3d-clubs__name",
+                    AI_HOST_NAME),
+                el("span", "p3d-clubs__host-badge",
+                    AI_HOST_BADGE));
+            const node = el("span", "bub");
+            node.textContent = message.body;
+            col.append(head, node);
+            row.append(disc, col);
+            return row;
+        }
         if (message.kind === "system") {
             return el("div",
                 "sys p3d-clubs__msg " +
@@ -2093,14 +2555,20 @@ export default class ClubsView {
             node.textContent = message.body;
             // Step455D: UID beside the name in club chat
             // (no player card here; member list parity).
+            // Step460L: name and UID are separate spans
+            // (name 13/800 lime, UID 11.5 muted) so the
+            // head never wraps into a squeezed column.
             const chatUid = displayUid(message.publicUid,
                 message.userId);
-            col.append(
-                el("span", "who p3d-clubs__name",
-                    `${message.username || "Player"}` +
-                    (chatUid ? ` · UID ${chatUid}` : "") +
-                    ": "),
-                node);
+            const head = el("span", "p3d-clubs__msg-head");
+            head.appendChild(el("span",
+                "who p3d-clubs__name",
+                message.username || "Player"));
+            if (chatUid) {
+                head.appendChild(el("span",
+                    "p3d-clubs__uid", `UID ${chatUid}`));
+            }
+            col.append(head, node);
             row.append(av, col);
             // Report / Block another member (Steps
             // 186-187, Global parity): player speech
@@ -2144,7 +2612,10 @@ export default class ClubsView {
                     this._blockAuthor(message.username);
                 });
                 actions.appendChild(block);
-                row.appendChild(actions);
+                // Step460L: chips sit in the name head,
+                // not as giant side buttons squeezing
+                // the bubble (portrait word-per-line).
+                head.appendChild(actions);
             }
             return row;
         }
@@ -2159,6 +2630,9 @@ export default class ClubsView {
     _renderHomeTab(el) {
         if (!this.myClub) {
             const emp = el("div", "emp");
+            const empArt = this._art("icon-world-chat",
+                "p3d-clubs__empty-art");
+            if (empArt) emp.appendChild(empArt);
             emp.append(el("div", "h", "No club yet"),
                 el("div", "t m p3d-clubs__line",
                     "Find a club to join, or start your own."));
@@ -2182,6 +2656,9 @@ export default class ClubsView {
         };
         const card = el("div",
             "cut on pad c p3d-clubs__home-card");
+        const hero = this._art("background-lounge-hall",
+            "p3d-clubs__hero-art");
+        if (hero) card.appendChild(hero);
         const head = el("div", "r");
         head.style.gap = "1em";
         // Step 249 (223a #2): the drawn crest icon, not the
@@ -2253,26 +2730,22 @@ export default class ClubsView {
         }
         for (const row of rows) {
             const mine = row.clubId === club.id;
-            const line = el("div", "r sb");
+            const line = el("div",
+                "r sb p3d-clubs__race-row");
             line.append(
-                el("span", mine ? "t lm" : "t",
+                el("span", mine ? "lm" : null,
                     `${row.name || "Club"}` +
                     (mine ? " · your club" : "")),
-                el("span", "t",
+                el("span", "p3d-clubs__race-pts",
                     `${(row.weeklyPoints ?? 0)
                         .toLocaleString("en-US")} pts`));
-            const bar = el("div", null);
-            bar.style.height = "6px";
-            bar.style.background = "#283528";
-            bar.style.borderRadius = "999px";
-            bar.style.overflow = "hidden";
-            const fill = el("div", null);
-            fill.style.height = "100%";
+            const bar = el("div", "p3d-clubs__race-bar");
+            const fill = el("div",
+                "p3d-clubs__race-fill" +
+                (mine ? "" : " p3d-clubs__race-fill--other"));
             fill.style.width =
                 `${Math.round(((row.weeklyPoints || 0) /
                     maxWins) * 100)}%`;
-            fill.style.background = mine
-                ? "#C6FF5A" : "#5A6B52";
             bar.appendChild(fill);
             clash.append(line, bar);
         }
@@ -2403,22 +2876,46 @@ export default class ClubsView {
 
     _renderChatTab(el) {
         if (!this.myClub) {
-            this.bodyEl.appendChild(el("div",
-                "p3d-clubs__line p3d-clubs__dim",
-                "Join a club first - club chat lives here. " +
-                "See FIND CLUBS."));
+            const emp = el("div", "emp");
+            const empArt = this._art("icon-world-chat",
+                "p3d-clubs__empty-art");
+            if (empArt) emp.appendChild(empArt);
+            emp.append(el("div", "h", "Club chat"),
+                el("div", "t m p3d-clubs__line",
+                    "Join a club first - club chat lives " +
+                    "here. See FIND CLUBS."));
+            this.bodyEl.appendChild(emp);
             return;
         }
-        this.bodyEl.appendChild(
-            el("div", "sec p3d-clubs__section", "CLUB CHAT"));
+        // Step460L: game-like chat head (shipped
+        // world-chat medallion + section title + the
+        // real member count when the payload has it),
+        // rules as one slim line, then exactly one
+        // disclosed AI host strip.
+        const chatHead = el("div", "p3d-clubs__chat-head");
+        const medallion = this._art("icon-world-chat",
+            "p3d-clubs__medallion");
+        if (medallion) chatHead.appendChild(medallion);
+        chatHead.appendChild(el("div",
+            "sec p3d-clubs__section", "CLUB CHAT"));
+        const memberCount = Number.isInteger(
+            this.myClub.memberCount)
+            ? this.myClub.memberCount
+            : (Array.isArray(this.myClub.members)
+                ? this.myClub.members.length : null);
+        if (memberCount !== null) {
+            chatHead.appendChild(el("span", "tg l",
+                `${memberCount} members`));
+        }
+        chatHead.appendChild(el("div", "p3d-clubs__rules",
+            "Same rules as Global Chat: text only, max 200 " +
+            "characters, no links, no wallet addresses."));
+        this.bodyEl.appendChild(chatHead);
         // Standing rule: no coins UI. The coin gift
         // request/donate cards are not rendered (backend
         // ledger dormant, methods kept for a future
         // Sir decision).
-        this.bodyEl.appendChild(
-            el("div", "p3d-clubs__line p3d-clubs__dim",
-                "Same rules as Global Chat: text only, max 200 " +
-                "characters, no links, no wallet addresses."));
+        const panel = el("div", "p3d-clubs__chat-panel");
         const msgs = el("div", "msgs");
         // Live-hide removal targets (Step 191): rebuilt on
         // every chat render, id -> row.
@@ -2426,6 +2923,9 @@ export default class ClubsView {
         this._chatNodes = new Map();
         if (this.chatMessages.length === 0) {
             const emp = el("div", "emp");
+            const empArt = this._art("icon-world-chat",
+                "p3d-clubs__empty-art");
+            if (empArt) emp.appendChild(empArt);
             emp.append(el("div", "h", "No messages yet"),
                 el("div", "t m p3d-clubs__line p3d-clubs__dim",
                     "No messages yet \u2014 say hello to your club."));
@@ -2440,7 +2940,7 @@ export default class ClubsView {
                 msgs.appendChild(row);
             }
         }
-        this.bodyEl.appendChild(msgs);
+        panel.appendChild(msgs);
         const compose = el("div",
             "cin p3d-clubs__row p3d-clubs__compose");
         this.chatInput = el("input", "in p3d-clubs__input");
@@ -2464,7 +2964,21 @@ export default class ClubsView {
         send.type = "button";
         send.addEventListener("click", () => this._sendChat());
         compose.append(this.chatInput, send);
-        this.bodyEl.appendChild(compose);
+        panel.appendChild(compose);
+        this.bodyEl.appendChild(panel);
+        // Step460L: the one disclosed host strip sits
+        // under the chat panel so messages + compose are
+        // first on every ratio (landscape especially).
+        this.bodyEl.appendChild(this._hostStrip(el));
+        // Latest message in view inside the panel list.
+        const toBottom = () => {
+            if (msgs) msgs.scrollTop = msgs.scrollHeight;
+        };
+        if (typeof requestAnimationFrame === "function") {
+            requestAnimationFrame(toBottom);
+        } else {
+            toBottom();
+        }
         this._renderChallenges(el);
     }
 
@@ -2707,7 +3221,8 @@ export default class ClubsView {
         const left = el("div", "c");
         const bar = this._clubBar(el);
         if (bar) left.appendChild(bar);
-        const leagueCard = el("div", "cut gd pad c");
+        const leagueCard = el("div",
+            "cut gd pad c p3d-clubs__league-card");
         leagueCard.appendChild(el("span", "h",
             "WEEKLY CLUB LEAGUE"));
         const league = this.league;
@@ -2746,7 +3261,8 @@ export default class ClubsView {
             row.append(el("span",
                 "rk" + (entry.place === 1 ? " t1" : ""),
                 String(entry.place)), words,
-                el("span", "h lm", String(entry.points)));
+                el("span", "p3d-clubs__points",
+                    String(entry.points)));
             left.appendChild(row);
         }
 
@@ -2757,6 +3273,9 @@ export default class ClubsView {
         right.appendChild(sec);
         if (this.leaderboard.length === 0) {
             const emp = el("div", "emp");
+            const empArt = this._art("icon-world-chat",
+                "p3d-clubs__empty-art");
+            if (empArt) emp.appendChild(empArt);
             emp.append(el("div", "h", "No clubs yet"),
                 el("div", "t m",
                     "No clubs yet \u2014 create the first " +
@@ -2776,8 +3295,9 @@ export default class ClubsView {
                     `${entry.matches ?? 0} matches`));
             row.append(el("span", "rk" + (i === 0 ? " t1" : ""),
                 String(i + 1)),
-                el("span", "h go", "\u265f"), words,
-                el("span", "h lm", String(entry.wins ?? 0)));
+                el("span", "p3d-clubs__glyph", "\u265f"), words,
+                el("span", "p3d-clubs__points",
+                    String(entry.wins ?? 0)));
             right.appendChild(row);
         });
         two.append(left, right);
@@ -2850,6 +3370,9 @@ export default class ClubsView {
         main.appendChild(countRow);
         if (!list.length) {
             const emp = el("div", "emp");
+            const empArt = this._art("icon-world-chat",
+                "p3d-clubs__empty-art");
+            if (empArt) emp.appendChild(empArt);
             emp.append(el("div", "h", "No clubs found"),
                 el("div", "t m",
                     "No other clubs yet \u2014 create " +
@@ -2871,7 +3394,11 @@ export default class ClubsView {
                     (Number.isFinite(entry.weeklyPoints)
                         ? ` \u00b7 ${entry.weeklyPoints} pts this week`
                         : ` \u00b7 ${entry.wins ?? 0} wins`)));
-            row.append(el("span", "h go", "\u265f"), words);
+            const findArt = this._art("icon-world-chat",
+                "p3d-clubs__medallion");
+            row.append(findArt ||
+                el("span", "p3d-clubs__glyph", "\u265f"),
+                words);
             const capacity = Number.isInteger(entry.capacity)
                 ? entry.capacity
                 : (Number.isInteger(entry.maxMembers)
@@ -2923,7 +3450,8 @@ export default class ClubsView {
             el("div", "p3d-clubs__line p3d-clubs__dim",
                 "Friendly club matches — no entry fee. Wins earn " +
                 "weekly league points. Accept is one tap on the card."));
-        const form = el("div", "p3d-clubs__row");
+        const form = el("div",
+            "p3d-clubs__row p3d-clubs__challenge-form");
         this.targetSelect = el("select", "in p3d-clubs__select");
         const others = this.leaderboard.filter(
             (c) => (c.clubId || c.id) !== this.myClub.id);

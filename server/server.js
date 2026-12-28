@@ -86,7 +86,9 @@ import { createSupportRouter } from "./routes/support.routes.js";
 import { createLeagueRouter } from "./routes/league.routes.js";
 import { findEmote, emoteAllowed } from "../shared/constants/Emotes.js";
 import {
-    matchChatHasFreeText, MATCH_CHAT_REJECTION
+    matchChatHasFreeText, MATCH_CHAT_REJECTION,
+    MATCH_CHAT_COOLDOWN_REJECTION,
+    MATCH_CHAT_UNKNOWN_REJECTION
 } from "./services/MatchChatPolicy.js";
 import FriendshipService from "./services/FriendshipService.js";
 import { getInfluencerConfig } from "./services/InfluencerService.js";
@@ -6900,11 +6902,14 @@ io.on("connection", (socket) => {
     // Batch G (Sir, 22 Dec): preset + emoji ONLY during a game,
     // whoever the opponent is. A payload carrying typed words
     // is refused to the sender only with pool:chatRejected
-    // (PRESET_ONLY); an id that is not a preset is dropped
-    // silently, as before. Either way nothing is relayed and
-    // the cooldown is not consumed. A sender who is neither
-    // seated nor watching this match still gets silence, so
-    // match ids cannot be probed.
+    // (PRESET_ONLY). Step460E: an unknown preset id and a
+    // cooldown tap are refused the same honest way
+    // (UNKNOWN_PRESET / COOLDOWN) instead of a silent drop
+    // that looked like a dead chat button. Either way
+    // nothing is relayed and the cooldown is not consumed.
+    // A sender who is neither seated nor watching this
+    // match still gets silence, so match ids cannot be
+    // probed.
     //
     // It touches no game state. The board, the turn, the clock and
     // the money never hear about it.
@@ -6934,12 +6939,20 @@ io.on("connection", (socket) => {
         const emote = findEmote((data || {}).id);
 
         if (!emote) {
+            socket.emit("pool:chatRejected", {
+                matchId: game.matchId,
+                ...MATCH_CHAT_UNKNOWN_REJECTION
+            });
             return;
         }
 
         const now = Date.now();
 
         if (!emoteAllowed(socket.data.lastEmoteAt, now)) {
+            socket.emit("pool:chatRejected", {
+                matchId: game.matchId,
+                ...MATCH_CHAT_COOLDOWN_REJECTION
+            });
             return;
         }
 

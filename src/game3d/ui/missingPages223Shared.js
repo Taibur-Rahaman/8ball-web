@@ -1052,6 +1052,30 @@ button.mp-bal{font:700 15px/1 "Barlow",sans-serif}
  .mp-waiting-count{font-size:36px;margin-top:2px}
  .mp-waiting-ava{width:44px;height:44px;font-size:19px}
 }
+
+/* Step460G FINAL ratio rule: PC/desktop-site mp pages
+   (Practice/Daily Spin/etc) are landscape ratio
+   full-width - wrap spans the viewport with a scaled
+   inset (was max-width 880/1120 centred, side void at
+   1600/1920, desktop-site 980). Phone portrait /
+   phone landscape follow device orientation. */
+@media (min-width:900px){
+ .mp-wrap{max-width:none;width:100%;
+  padding-left:clamp(18px,3vw,48px);
+  padding-right:clamp(18px,3vw,48px)}
+ .mp-wrap:has(.mp-grid--practice),
+ .mp-wrap:has(.mp-grid--spin){max-width:none}
+}
+
+
+@media (min-width:900px){
+ .mp-grid--practice,.mp-grid--spin{display:grid;gap:14px;
+  align-items:start;grid-template-columns:minmax(0,1fr)
+  minmax(0,1.1fr)}
+ .mp-grid--practice{grid-template-areas:"hero levels"
+  "hero start" "fixed online" "coach coach"}
+}
+
 `;
 
 export function ensureStyle(doc) {

@@ -29,15 +29,15 @@ check("B2 CueShop narrow landscape no clipped column",
     cue.includes("minmax(0,1fr) minmax(0,1.25fr)") &&
     cue.includes("max-width:860px") &&
     cue.includes("grid-template-columns:84px minmax(0,1fr) auto"));
-check("C1 tray visible remaining count",
-    hud.includes("p3d-tray__count") &&
-    hud.includes("`${15 - potted.length} LEFT`"));
-check("C2 tray pocketed chips grow, sockets shrink",
-    hud.includes(".p3d-tray .p3d-chip{flex:1.7 1 0") &&
-    hud.includes(".p3d-tray__empty{flex:.65 1 0"));
-check("C3 tray between cards L / strip slot P unchanged",
-    hud.includes(".p3d-tray{top:7px;left:252px;right:306px") &&
-    hud.includes(".p3d-tray{top:133px;left:88px;right:106px"));
+// Step460A deliberate: centre tray superseded by per-side
+// card trays with visible IN/LEFT count on each card.
+check("C1 per-card visible IN/LEFT count, no centre tray",
+    !hud.includes("p3d-tray") &&
+    hud.includes("p3d-player__count") &&
+    hud.includes("IN · "));
+check("C2 pocketed glossy ring, remaining dim numbered",
+    hud.includes("p3d-chip--in") &&
+    hud.includes("p3d-chip--left"));
 check("D1 ball quality rung0 DPR3 aniso16 clearcoat1",
     /anisotropy: 16,\s*\n\s*pixelRatioCap: 3,/.test(ladder) &&
     ladder.includes("clearcoat: 1,"));

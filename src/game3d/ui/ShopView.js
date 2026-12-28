@@ -372,6 +372,92 @@ const CSS = `
  transform:scale(.96);transition-duration:.06s}
 @media (prefers-reduced-motion:reduce){
  .px.b328-shop .pn button.cut{transition:none!important}}
+/* Step460H (Sir 29 Dec): real game feel + honest state.
+   Every tile says its state in words AND colour: lime
+   ring + check = in use / featured, plain = owned and
+   usable, dim + dashed = not owned (demo preview /
+   SOON, money OFF, nothing charged). Transform/opacity
+   press only; dock untouched. */
+.px.b328-shop .pn>.gd2>.cut{position:relative;
+ background:linear-gradient(180deg,#18220f,#10160c)}
+.px.b328-shop .pn>.gd2>.cut.p3d-shop__tile--inuse,
+.px.b328-shop .pn>.gd2>.cut.p3d-shop__tile--featured{
+ border-color:#c6ff5a;background:linear-gradient(180deg,#1e2c12,#121c0a);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.1),
+  0 0 0 1.5px rgba(198,255,90,.8),
+  0 8px 22px rgba(120,200,40,.18)}
+.px.b328-shop .pn>.gd2>.cut.p3d-shop__tile--inuse::after,
+.px.b328-shop .pn>.gd2>.cut.p3d-shop__tile--featured::after{
+ content:"\\2713";position:absolute;top:6px;right:6px;
+ width:20px;height:20px;border-radius:50%;display:grid;
+ place-items:center;font-size:12px;font-weight:900;
+ color:#0b0f05;background:#c6ff5a;z-index:2;
+ box-shadow:0 2px 8px rgba(0,0,0,.5)}
+.px.b328-shop .pn>.gd2>.cut.p3d-shop__tile--locked{
+ border-style:dashed;border-color:rgba(237,239,232,.22);
+ background:linear-gradient(180deg,#141812,#0d100c)}
+.px.b328-shop .pn>.gd2>.cut.p3d-shop__tile--locked .avw,
+.px.b328-shop .pn>.gd2>.cut.p3d-shop__tile--locked>span:first-child{
+ filter:grayscale(.75);opacity:.55}
+.px.b328-shop .p3d-shop__state{display:inline-grid;
+ place-items:center;min-height:22px;padding:0 9px;
+ border-radius:999px;font-size:10.5px;font-weight:900;
+ letter-spacing:.07em;white-space:nowrap}
+.px.b328-shop .p3d-shop__state--inuse{color:#0b0f05;
+ background:#c6ff5a}
+.px.b328-shop .p3d-shop__state--owned{color:#c6ff5a;
+ border:1px solid rgba(198,255,90,.65);
+ background:rgba(198,255,90,.1)}
+.px.b328-shop .p3d-shop__state--locked{color:#f7d250;
+ border:1px solid rgba(247,210,80,.5);
+ background:rgba(247,210,80,.08)}
+.px.b328-shop .p3d-shop__note{margin:0;font-size:12px;
+ opacity:.78;line-height:1.35;display:block;max-width:100%;
+ box-sizing:border-box;overflow-wrap:anywhere}
+@media (orientation:landscape) and (max-height:560px){
+ .px.b328-shop .p3d-shop__cloth--big{height:44px}
+ .px.b328-shop .p3d-shop__skin-preview{gap:4px;padding:9px 12px}
+ .px.b328-shop .p3d-shop__preview-action{min-height:42px}
+ .px.b328-shop .p3d-shop__skins-intro{display:none}}
+/* Skins: cloth reads as a real table - cushion edge,
+   six pockets, centre sheen (paint only, no layout). */
+.px.b328-shop .p3d-shop__cloth{position:relative;
+ box-shadow:inset 0 0 0 3px rgba(0,0,0,.45),
+  inset 0 0 18px rgba(0,0,0,.55)}
+.px.b328-shop .p3d-shop__cloth::after{content:"";
+ position:absolute;inset:0;pointer-events:none;
+ background:
+  radial-gradient(circle at 4% 8%,#050505 0 5px,transparent 6px),
+  radial-gradient(circle at 50% 4%,#050505 0 5px,transparent 6px),
+  radial-gradient(circle at 96% 8%,#050505 0 5px,transparent 6px),
+  radial-gradient(circle at 4% 92%,#050505 0 5px,transparent 6px),
+  radial-gradient(circle at 50% 96%,#050505 0 5px,transparent 6px),
+  radial-gradient(circle at 96% 92%,#050505 0 5px,transparent 6px),
+  radial-gradient(70% 90% at 50% 0%,rgba(255,255,255,.14),
+   transparent 60%)}
+.px.b328-shop .p3d-shop__skin-preview{
+ background:linear-gradient(180deg,#18220f,#0e140a);
+ border-color:rgba(198,255,90,.55)}
+.px.b328-shop .p3d-shop__preview-action{min-height:48px;
+ border-radius:12px;font-size:15px;font-weight:900;
+ letter-spacing:.05em;display:grid;place-items:center;
+ text-align:center;padding:0 14px;cursor:pointer;
+ color:#0b0f05;background:linear-gradient(180deg,#dcff8f,#c6ff5a);
+ border:1px solid #c6ff5a;
+ transition:transform .14s ease-out}
+.px.b328-shop .p3d-shop__preview-action:active{
+ transform:scale(.97)}
+.px.b328-shop .p3d-shop__preview-action[disabled]{
+ cursor:default;transform:none}
+.px.b328-shop .p3d-shop__preview-action--inuse{
+ color:#c6ff5a;background:rgba(198,255,90,.12)}
+.px.b328-shop .p3d-shop__preview-action--soon{
+ color:#141005;opacity:.68;filter:saturate(.55);
+ background:linear-gradient(180deg,#ffe27a,#f7d250);
+ border-color:#f7d250}
+@media (prefers-reduced-motion:reduce){
+ .px.b328-shop .p3d-shop__preview-action{
+  transition:none!important}}
 `;
 
 function ensureStyle(doc) {
@@ -685,9 +771,12 @@ export default class ShopView {
         const focusLabel = this._capturePaneFocus(pane);
         clearNode(pane);
         const el = (t, c, x) => this._el(t, c, x);
-        pane.appendChild(el("p", "t m",
+        pane.appendChild(el("p", "t m p3d-shop__skins-intro",
             "Table skins change the cloth and rails on your " +
-            "side of the match."));
+            "side of the match. Tap a skin to preview it - " +
+            "owned skins can be used now; buying is not " +
+            "open yet, so unowned skins are a demo preview " +
+            "only and nothing is charged."));
         if (!this.rewardsClient) {
             this._fallback(pane, "ball8", "Skins live in rewards",
                 "Board designs and temporary skins are in free " +
@@ -717,7 +806,11 @@ export default class ShopView {
                 : key.includes("gold") ? "linear-gradient(135deg,#c9a44a,#7a5c14)"
                 : "linear-gradient(135deg,#1e7a3c,#0d4d24)";
             cloth.appendChild(protoIcon(this.doc, "ball8", 4));
-            prev.appendChild(el("span", "lb", "PREVIEW"));
+            const previewInUse = previewBoard.equipped === true ||
+                (me && me.equippedBoard === previewBoard.id);
+            prev.appendChild(el("span", "lb",
+                previewBoard.owned ? "PREVIEW"
+                    : "DEMO PREVIEW \u00b7 NOT OWNED"));
             prev.appendChild(cloth);
             prev.appendChild(el("span", "h", previewBoard.name ||
                 previewBoard.id));
@@ -729,13 +822,55 @@ export default class ShopView {
                             this.moneyRails.depositsEnabled ===
                                 true ? "" : " \u00b7 SOON")
                     : "Price not set yet"));
+            // Step460H: the preview carries the same
+            // buy/use feel as the tile, honestly: owned =
+            // real USE, in use = state, unowned = disabled
+            // BUY \u00b7 SOON demo (money OFF, no charge).
+            const previewAction = el("button",
+                "p3d-shop__preview-action" +
+                (previewInUse
+                    ? " p3d-shop__preview-action--inuse"
+                    : previewBoard.owned ? ""
+                    : " p3d-shop__preview-action--soon"),
+                previewInUse ? "\u2713 IN USE ON YOUR TABLE"
+                    : previewBoard.owned ? "USE THIS SKIN"
+                    : "BUY \u00b7 SOON \u2014 DEMO ONLY");
+            previewAction.type = "button";
+            previewAction.disabled = this.busy || previewInUse ||
+                !previewBoard.owned;
+            if (!previewBoard.owned) {
+                previewAction.setAttribute("aria-disabled", "true");
+            }
+            previewAction.setAttribute("aria-label",
+                previewInUse
+                    ? `${previewBoard.name || previewBoard.id} is in use`
+                    : previewBoard.owned
+                        ? `Use ${previewBoard.name || previewBoard.id} board skin`
+                        : "Buying is not open yet - demo preview, nothing charged");
+            if (previewBoard.owned && !previewInUse) {
+                previewAction.addEventListener("click",
+                    () => this._equipBoard(previewBoard));
+            }
+            prev.appendChild(previewAction);
+            if (!previewBoard.owned) {
+                prev.appendChild(el("span",
+                    "p3d-shop__note",
+                    "Demo preview only. Buying is not open " +
+                    "yet and nothing can be charged."));
+            }
             pane.appendChild(prev);
         }
         const grid = el("div", "gd2");
         setVar(grid, "--m", "15em");
         for (const design of boards) {
+            const skinInUse = design.owned &&
+                (design.equipped === true ||
+                    (me && me.equippedBoard === design.id));
             const card = el("div",
                 `cut pad c ce${design.featured ? " on" : ""}` +
+                (skinInUse ? " p3d-shop__tile--inuse"
+                    : design.owned ? " p3d-shop__tile--owned"
+                    : " p3d-shop__tile--locked") +
                 (this._skinPreviewId === design.id
                     ? " p3d-shop__tile--previewing" : ""));
             // Step443D: role=group, not button - the tile
@@ -793,6 +928,13 @@ export default class ShopView {
                 card.appendChild(protoTag(this.doc,
                     "Contest winner", "l"));
             }
+            card.appendChild(el("span",
+                "p3d-shop__state p3d-shop__state--" +
+                (skinInUse ? "inuse"
+                    : design.owned ? "owned" : "locked"),
+                skinInUse ? "\u2713 IN USE"
+                    : design.owned ? "OWNED"
+                    : "NOT OWNED"));
             if (design.owned) {
                 // Step427 deep-QA: owned board skins get a real
                 // USE / IN USE tap wired to the equip API -
@@ -942,9 +1084,14 @@ export default class ShopView {
         const focusLabel = this._capturePaneFocus(pane);
         clearNode(pane);
         const el = (t, c, x) => this._el(t, c, x);
+        const featuredNow = this.cosmetics &&
+            Array.isArray(this.cosmetics.featuredBadges)
+            ? this.cosmetics.featuredBadges : [];
         pane.appendChild(el("p", "t m",
-            "Badges are earned, not bought. Pick three to " +
-            "feature on your profile."));
+            `Badges are earned, not bought. Featured ` +
+            `${Math.min(featuredNow.length, 3)}/3 - tap an ` +
+            "owned badge to feature it on your profile. " +
+            "Locked badges show how to earn them."));
         if (!this.profileClient) {
             this._fallback(pane, "crest", "Badges live in your profile",
                 "Your badge shelf is on the profile until the " +
@@ -962,11 +1109,13 @@ export default class ShopView {
             const isOwned = owned.has(id);
             const isFeatured = featured.includes(id);
             const card = el("button",
-                `cut pad c ce${isFeatured ? " on" : ""}`);
+                `cut pad c ce${isFeatured ? " on" : ""}` +
+                (isFeatured ? " p3d-shop__tile--featured"
+                    : isOwned ? " p3d-shop__tile--owned"
+                    : " p3d-shop__tile--locked"));
             card.type = "button";
             setVar(card, "--g", ".5em");
             card.style.width = "100%";
-            if (!isOwned) card.style.opacity = ".5";
             const art = el("span");
             art.style.width = "4.6em";
             art.style.height = "4.6em";
@@ -975,7 +1124,8 @@ export default class ShopView {
             setVar(name, "--z", "1.35em");
             card.append(art, name, protoTag(this.doc,
                 !isOwned ? "Locked"
-                    : isFeatured ? "Featured" : badge.rarity,
+                    : isFeatured ? "\u2605 Featured"
+                    : badge.rarity,
                 !isOwned ? "m"
                     : badge.rarity === "legendary" ? "g"
                     : badge.rarity === "common" ? "m" : "k"));
@@ -1194,6 +1344,12 @@ export default class ShopView {
         const sec = el("div", "sec");
         sec.appendChild(el("span", "h", label));
         col.appendChild(sec);
+        col.appendChild(el("p", "p3d-shop__note",
+            label === "YOURS"
+                ? "Owned and usable - tap one to use it. " +
+                    "The checked avatar is in use now."
+                : "Not owned yet - earn these to unlock " +
+                    "them. They are never sold."));
         const grid = el("div", "gd2");
         setVar(grid, "--m", "11em");
         for (const id of ids) {
@@ -1203,20 +1359,28 @@ export default class ShopView {
             };
             const inUse = current === id;
             const card = el("button",
-                `cut pad c ce${inUse ? " on" : ""}`);
+                `cut pad c ce${inUse ? " on" : ""}` +
+                (inUse ? " p3d-shop__tile--inuse"
+                    : state.owned ? " p3d-shop__tile--owned"
+                    : " p3d-shop__tile--locked"));
             card.type = "button";
             setVar(card, "--g", ".6em");
             card.style.width = "100%";
-            if (!state.owned) card.style.opacity = ".5";
             card.appendChild(protoAvatar(this.doc, id,
                 AVATARS[id].name, 7));
             card.appendChild(el("span", "t sm m", AVATARS[id].name));
-            card.appendChild(protoTag(this.doc,
-                inUse ? "In use" : state.owned ? "Owned" : "Locked",
-                inUse ? "l" : "m"));
+            card.appendChild(el("span",
+                "p3d-shop__state p3d-shop__state--" +
+                (inUse ? "inuse"
+                    : state.owned ? "owned" : "locked"),
+                inUse ? "\u2713 IN USE"
+                    : state.owned ? "TAP TO USE"
+                    : "LOCKED"));
             card.disabled = this.busy || inUse;
-            card.setAttribute("aria-label", state.owned
-                ? AVATARS[id].name
+            card.setAttribute("aria-label", inUse
+                ? `${AVATARS[id].name} - in use`
+                : state.owned
+                ? `${AVATARS[id].name} - owned, tap to use`
                 : `${AVATARS[id].name} — locked. ` +
                     `${state.howToEarn || ""}`);
             card.addEventListener("click", () => {

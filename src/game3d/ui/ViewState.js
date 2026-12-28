@@ -257,6 +257,22 @@ export function transitionDirection(from, to, history = []) {
     if (Array.isArray(history) && history.includes(to)) {
         return "back";
     }
+    // Step460C: the dock also rides on non-tab pages
+    // (Friends/Challenges/Seasons/Coach/Settings/... map
+    // to "none" in main3d PAGE_OF_VIEW). A dock tap from
+    // there pushed like a forward page (Friends->Profile)
+    // or popped like Back (Settings->Ranks) while the
+    // pill slid lateral, and stacked the non-tab page as
+    // an ancestor. Landing on a tab root that is not an
+    // ancestor is a tab switch: slide lateral by the
+    // target's side of PLAY/home, history resets to the
+    // tab root in _trackHistory. Returning to an ancestor
+    // tab (YourGame->Profile) still pops above; home
+    // (LOBBY) keeps its Back/pop reading below.
+    if (toTab !== undefined && to !== "LOBBY") {
+        return toTab > VIEW_TAB_ORDER.LOBBY
+            ? "tab-right" : "tab-left";
+    }
     const fromDepth = VIEW_DEPTH[from] ?? 1;
     const toDepth = VIEW_DEPTH[to] ?? 1;
     if (toDepth > fromDepth) return "forward";
@@ -402,8 +418,15 @@ export default class ViewState {
         // flight first: no stacked ghosts, no stuck styles.
         this._finishTransition();
 
-        const direction = options.direction ||
-            transitionDirection(from, name, this.history);
+        // Step460C: only the five known directions may be
+        // forced - anything else (typo, non-string) falls
+        // back to the inferred move instead of crashing
+        // on direction.startsWith or sliding as a fade
+        // with push history.
+        const direction = ["forward", "back", "tab-left",
+            "tab-right", "fade"].includes(options.direction)
+            ? options.direction
+            : transitionDirection(from, name, this.history);
         this._trackHistory(from, name, direction);
         this.lastDirection = direction;
 
@@ -445,7 +468,11 @@ export default class ViewState {
             outgoingPE: outgoing.style.pointerEvents || "",
             incomingWC: incoming.style.willChange || "",
             outgoingWC: outgoing.style.willChange || "",
-            outgoingInert: outgoing.inert === true
+            outgoingInert: outgoing.inert === true,
+            outgoingAria: typeof outgoing.getAttribute ===
+                    "function"
+                ? outgoing.getAttribute("aria-hidden")
+                : null
         };
         // Stacking: push/tab/fade incoming rides over the
         // outgoing page; pop outgoing slides away over the
@@ -566,8 +593,19 @@ export default class ViewState {
         t.outgoing.style.zIndex = t.saved.outgoingZ;
         t.outgoing.style.willChange = t.saved.outgoingWC;
         t.outgoing.style.pointerEvents = t.saved.outgoingPE;
-        if (typeof t.outgoing.removeAttribute === "function") {
-            t.outgoing.removeAttribute("aria-hidden");
+        // Step460C: restore the ghost's prior aria-hidden
+        // exactly (a page that carried one before the
+        // slide keeps it; the common case removes ours).
+        if (t.saved.outgoingAria === null ||
+                t.saved.outgoingAria === undefined) {
+            if (typeof t.outgoing.removeAttribute ===
+                    "function") {
+                t.outgoing.removeAttribute("aria-hidden");
+            }
+        } else if (typeof t.outgoing.setAttribute ===
+                "function") {
+            t.outgoing.setAttribute("aria-hidden",
+                t.saved.outgoingAria);
         }
         if ("inert" in t.outgoing) {
             t.outgoing.inert = t.saved.outgoingInert;

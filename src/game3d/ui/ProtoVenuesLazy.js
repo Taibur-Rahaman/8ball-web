@@ -94,6 +94,13 @@ const VENUE_CSS = `
   position:relative; z-index:1; min-width:0; }
 .p3d-vcard .r { flex-wrap:wrap; row-gap:.4em; }
 .p3d-vcard .r > span { min-width:0; overflow-wrap:anywhere; }
+/* Step460D PC wide: large-amount money rows ran together
+   ("256 USDTWinner gets1,843.20") - the flex spans shrank
+   and ate the gap. Keep each amount whole, gap explicit,
+   chip wraps to its own line instead of squeezing text. */
+.p3d-vcard__money { column-gap:.5em; flex-wrap:wrap;
+  width:100%; max-width:100%; box-sizing:border-box; }
+.p3d-vcard__money > span { flex:0 0 auto; }
 .p3d-vcard .b.s { min-height:2em; border-radius:.8em;
   padding:0 .8em; box-shadow:none; }
 .p3d-mm .pt { flex-wrap:wrap; }
@@ -261,10 +268,11 @@ const VENUE_CSS = `
 @media (min-width:1000px){
  /* Step385B: DEPOSIT SOON chip wrapped under money line on
     high-entry cards, misaligning rows. */
- .px .p3d-vcard__money{flex-wrap:nowrap;font-size:10px}
+ .px .p3d-vcard__money{flex-wrap:nowrap;font-size:10px;
+  column-gap:4px}
  .px .p3d-vcard__money>span{white-space:nowrap;overflow-wrap:normal}
  .px .p3d-vcard .b.s.p3d-vcard__play{flex:none;
-  white-space:nowrap}
+  white-space:nowrap;padding:0 5px}
  .px .pbd:has(.p3d-vcard){padding:16px clamp(18px,3vw,48px) 84px}
  .px .pbd:has(.p3d-vcard) .p3d-venues-grid{
   grid-template-columns:repeat(auto-fill,minmax(320px,1fr))}
@@ -870,14 +878,18 @@ export class ProtoVenues {
                 img.setAttribute("aria-hidden", "true");
                 // Step440A: landscape shows 8 cards (2 rows) in frame;
                 // lazy row 2 painted black. Eager the first 8.
-                img.setAttribute("loading", i < 8 ? "eager" : "lazy");
+                // Step460D PC wide shows ~15 cards in frame:
+                // cards 9-16 painted black. Eager all on wide.
+                const eager = i < 8 || !!doc.defaultView
+                    ?.matchMedia?.("(min-width:1000px)")?.matches;
+                img.setAttribute("loading", eager ? "eager" : "lazy");
                 // Step441A cycle12: eager alone still painted
                 // landscape row 2 black at first paint (async
                 // decode, low priority). First 8 high priority.
                 img.setAttribute("fetchpriority",
-                    i < 8 ? "high" : "low");
+                    eager ? "high" : "low");
                 img.setAttribute("decoding",
-                    i < 8 ? "auto" : "async");
+                    eager ? "auto" : "async");
                 if (img.dataset) {
                     img.dataset.brandSlot = effectiveSlot;
                 }

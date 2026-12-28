@@ -206,7 +206,21 @@ export function botSeatUserId(botId, matchId) {
  * hidden-point assignment or win-ratio nudge was.
  */
 export function botFillLevel(level) {
-    return level === "PRO" ? "HARD" : level;
+    // Step460C: canonicalise before capping - a forged or
+    // legacy "pro" / " PRO " / "MODEL_PRO" crossed the wire
+    // and landed in the audit verbatim (downstream it played
+    // weak, never Human Model, but the record lied). Known
+    // levels normalise; unknown values pass through for the
+    // caller to refuse, never silently upgraded.
+    if (typeof level !== "string") return level;
+    const norm = level.trim().toUpperCase()
+        .replace(/^MODEL_/, "");
+    if (norm === "PRO") return "HARD";
+    if (norm === "EASY" || norm === "MEDIUM" ||
+            norm === "HARD") {
+        return norm;
+    }
+    return level;
 }
 
 export function publicBotOpponent(assignment, identity, { aiLevel } = {}) {

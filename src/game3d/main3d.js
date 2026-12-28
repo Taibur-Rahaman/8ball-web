@@ -198,6 +198,7 @@ import RealityCheck from "./ui/RealityCheck.js";
 // instead of riding in the entry chunk. Not idle-prefetched.
 import StreakChip from "./ui/StreakChip.js";
 import EmoteBar from "./ui/EmoteBar.js";
+import { presetHelloId } from "../../shared/constants/Emotes.js";
 import {
     winnerPrizeUnits, platformFeePercentText, setDisplayFeeBps,
     modePrizeUnits, STAKE_TIERS
@@ -298,7 +299,10 @@ import { matchInfoFor } from "./ui/matchInfo.js";
 
 // The single client-side connection for this page.
 const network = new NetworkManager();
-let pendingPresetHello = null; // Step422 SAY HELLO queue
+// Step422 SAY HELLO queue. Step460E: it holds a preset ID,
+// never the chip's words - the words went out as typed
+// pool:chatText and the server refused every hello.
+let pendingPresetHello = null;
 
 // Set once the scene exists. Until then a match start is held in
 // pendingMatchId rather than dropped - the server can start the
@@ -615,6 +619,16 @@ async function startPractice(level, lobbyView) {
     }
 
     lobbyView.setStatus("");
+
+    // Step460E: re-apply local chat NOW. The set at entry
+    // ran before ensureEngine(), when emoteBar may not exist
+    // yet (first practice tap beats the lobby warm-up) - the
+    // HUD chat button then stayed dead for the whole game.
+    if (emoteBar) {
+        emoteBar.setLocalMode(true);
+        emoteBar.setActive(true);
+    }
+
     viewState.show(VIEW.MATCH);
 
     return true;
@@ -737,6 +751,14 @@ async function startBotMatch({ matchId, bot, botUserId, players }) {
     if (!driver.start()) {
         botMatch = null;
         return false;
+    }
+
+    // Step460E: same first-entry race as practice - the
+    // entry setLocalMode ran before ensureEngine(), when
+    // emoteBar may not exist yet.
+    if (emoteBar) {
+        emoteBar.setLocalMode(true);
+        emoteBar.setActive(true);
     }
 
     // The searching screen is done: clear the search state the
@@ -1108,13 +1130,13 @@ if (typeof window !== "undefined" &&
         if (editableFocused(document)) {
             return;
         }
-        if (effectivePreferences &&
-            effectivePreferences.orientation === "auto") {
-            requestOrientation(resolvedOrientation("auto",
-                window.innerWidth, window.innerHeight));
-        } else if (appliedOrientation) {
-            // Step450B: player physically turned the phone to
-            // match (or away) - whole-app fallback follows.
+        // Step460A FINAL ratio: resize/auto-rotate re-resolves
+        // PC landscape vs phone held shape at once.
+        requestOrientation(resolvedOrientation(
+            effectivePreferences &&
+                effectivePreferences.orientation,
+            window.innerWidth, window.innerHeight));
+        if (appliedOrientation) {
             applyPresentationClasses(
                 document.getElementById("app"), appliedOrientation,
                 window.innerWidth || 1, window.innerHeight || 1,
@@ -1127,11 +1149,11 @@ if (typeof window !== "undefined" &&
     document.addEventListener("focusout", () => {
         setTimeout(() => {
             if (editableFocused(document)) return;
-            if (effectivePreferences &&
-                effectivePreferences.orientation === "auto") {
-                requestOrientation(resolvedOrientation("auto",
-                    window.innerWidth, window.innerHeight));
-            } else if (appliedOrientation) {
+            requestOrientation(resolvedOrientation(
+                effectivePreferences &&
+                    effectivePreferences.orientation,
+                window.innerWidth, window.innerHeight));
+            if (appliedOrientation) {
                 applyPresentationClasses(
                     document.getElementById("app"),
                     appliedOrientation,
@@ -1533,27 +1555,21 @@ if (typeof document !== "undefined") document.addEventListener("p3d:phrases", ()
 // An explicit valid detail.orientation is still honoured for
 // any other emitter.
 if (typeof document !== "undefined") {
-    document.addEventListener("p3d:rotate", (event) => {
-        const asked = event && event.detail &&
-            event.detail.orientation;
-        const current = pendingOrientation || appliedOrientation ||
-            ((typeof window !== "undefined" &&
-                window.innerHeight > window.innerWidth)
-                ? "portrait" : "landscape");
-        const target = (asked === "portrait" ||
-            asked === "landscape")
-            ? asked
-            : (current === "portrait" ? "landscape" : "portrait");
-        // Step450B (Sir add): rotate WHOLE SCREEN P<->L, not
-        // just the board - fullscreen + orientation lock first
-        // (inside this click gesture), whole-app container
-        // rotation fallback where the lock is unavailable.
-        // changePreference applies the fallback at once via
-        // applyOrientationNow; a successful lock + physical
-        // turn removes it on resize.
+    document.addEventListener("p3d:rotate", () => {
+        // Step460A FINAL ratio (Sir, 29 Dec): PC landscape,
+        // phone follows auto-rotate, desktop-site landscape
+        // - no manual toggle target. Rotate button hidden;
+        // any stray emitter re-applies the device ratio.
         if (emoteBar) emoteBar.close();
-        rotateWholeScreen(target).catch(() => {});
-        changePreference({ orientation: target });
+        requestOrientation(resolvedOrientation(
+            effectivePreferences &&
+                effectivePreferences.orientation,
+            window.innerWidth, window.innerHeight),
+            { force: true });
+        applyPresentationClasses(
+            document.getElementById("app"),
+            appliedOrientation, window.innerWidth || 1,
+            window.innerHeight || 1, document);
     });
 }
 
@@ -1824,10 +1840,11 @@ function beginWatching(payload) {
     }
 
     network.matchId = payload.matchId;
-    if (pendingPresetHello && network.socket) {
-        network.socket.emit("pool:chatText", { matchId: network.matchId, text: pendingPresetHello });
-        pendingPresetHello = null;
-    }
+    // Step460E: a queued SAY HELLO belongs to MY next match,
+    // never to a table I am only watching - and it is a
+    // preset id now, drained in startNetworkMatch. (It used
+    // to drain only here, as typed text the server refused,
+    // so the hello never reached my own opponent at all.)
     network.matchPlayers = payload.players;
 
     const adapter = gameplay.initializeNetwork(
@@ -2072,6 +2089,23 @@ function startNetworkMatch() {
                 matchId: network.matchId
             });
         }
+        // Step460E: the queued SAY HELLO goes now, as its
+        // preset id through the bar - same cooldown and
+        // relay-ack as a tapped phrase, bubble included.
+        if (pendingPresetHello) {
+            const helloId = pendingPresetHello;
+            pendingPresetHello = null;
+            emoteBar.send(helloId);
+        }
+    } else if (pendingPresetHello && network.socket &&
+            network.matchId) {
+        // No bar (sound/HUD setup failed): still send the
+        // preset id; the opponent's bubble is the delivery.
+        network.socket.emit("pool:emote", {
+            matchId: network.matchId,
+            id: pendingPresetHello
+        });
+        pendingPresetHello = null;
     }
 
     // If this table is a bracket match, the session moves to
@@ -2821,6 +2855,20 @@ function bindTerminalReturn() {
         emoteBar.setFreeTextAllowed(payload.freeText === true);
     });
 
+    // Step460E: the server's refusal, sender only. There was
+    // no listener, so a refused message vanished silently
+    // and the player was left thinking it had gone (or that
+    // chat was dead). Show the server's words; a cooldown
+    // refusal keeps the cooldown, the rest hand it back.
+    network.socket.on("pool:chatRejected", (payload) => {
+        if (!emoteBar || !payload || payload.matchId !== network.matchId) {
+            return;
+        }
+        emoteBar.showRejected(payload.message, {
+            keepCooldown: payload.reason === "COOLDOWN"
+        });
+    });
+
     return true;
 
 }
@@ -3130,24 +3178,25 @@ async function startEngine(container) {
                 // match starts.
                 emoteBar = new EmoteBar({
                     doc: document,
+                    // Step460E: report whether it actually
+                    // went on the wire. A missing/disconnected
+                    // socket used to no-op while the bar
+                    // consumed the cooldown and showed
+                    // nothing - a silently unsent message.
                     onSend: (id) => {
-                        if (network.socket && network.matchId) {
-                            network.socket.emit("pool:emote", {
-                                matchId: network.matchId,
-                                id
-                            });
+                        if (!network.socket || !network.matchId ||
+                                network.socket.connected === false) {
+                            return false;
                         }
+                        network.socket.emit("pool:emote", {
+                            matchId: network.matchId,
+                            id
+                        });
+                        return true;
                     },
-                    // Wave24-A: typed text only when the server
-                    // said friend/clubmate; server re-checks.
-                    onSendText: (text) => {
-                        if (network.socket && network.matchId) {
-                            network.socket.emit("pool:chatText", {
-                                matchId: network.matchId,
-                                text
-                            });
-                        }
-                    }
+                    // Typed text is never relayed in a match
+                    // (Batch F/G); the bar never calls this.
+                    onSendText: () => false
                 });
                 emoteBar.mount(gameplay.hud.root);
 
@@ -4366,6 +4415,13 @@ async function boot() {
                     await import("./ui/MissingScreensLazy.js");
                 return new PrivateLoungeView({
                     challengeClient: ChallengeClient,
+                    // Step460E: lounge SAY HELLO chips queue
+                    // the same preset id for match start;
+                    // they promised "ready to send" and
+                    // were wired to nothing.
+                    onPresetHello: (text) => {
+                        pendingPresetHello = presetHelloId(text);
+                    },
                     get myAvatar() { return myAvatar; },
             playerWeeklyClient: ProfileClient,
                     onBack: () => {
@@ -5500,9 +5556,12 @@ async function boot() {
                         }
                     },
                     onPresetHello: (text) => {
-                        if (network.socket && network.matchId) {
-                            network.socket.emit("pool:chatText", { matchId: network.matchId, text });
-                        } else { pendingPresetHello = text; }
+                        // Step460E: queue the preset id for
+                        // match start. Sending at tap time
+                        // named a match the server may not
+                        // have seated yet (silent drop), and
+                        // as typed text it was refused anyway.
+                        pendingPresetHello = presetHelloId(text);
                     },
                     onShortfall: () => {
                         if (typeof lobbyView.onNavigate ===

@@ -64,7 +64,10 @@ export const COIN_EARN_SOURCES = Object.freeze([
     // Wave 24-B: club gift received (a transfer, paired with
     // the CLUB_GIFT spend) and weekly club-league Coins prize.
     // Coins only - never USDT, never withdrawable.
-    "CLUB_GIFT", "CLUB_LEAGUE"
+    "CLUB_GIFT", "CLUB_LEAGUE",
+    // Step460O: invite-code signup reward (admin window).
+    // Coins only - never USDT, never withdrawable.
+    "INVITE"
 ]);
 
 /** Coins for playing. OPEN DEFAULTS. */

@@ -203,7 +203,10 @@ export default class FriendshipService {
                     ...card(row),
                     online: Boolean(isOnline(row.id)),
                     playing: Boolean(isPlaying(row.id)),
-                    fromFacebook: row.source === "FACEBOOK"
+                    fromFacebook: row.source === "FACEBOOK",
+                    // Step460O: auto-friend from an invite
+                    // code signup, labelled in the list.
+                    fromInvite: row.source === "INVITE"
                 });
 
             } else if (row.requester_id === userId) {

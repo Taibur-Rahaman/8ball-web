@@ -119,21 +119,34 @@ export function passportStamps(profile, foundingInterest) {
 
 /** Validate a founding-interest form. No payment fields. */
 export function validateFoundingInterest(input = {}) {
-    const country = String(input.country || "").trim()
-        .replace(/\s+/g, " ");
-    const displayName = String(input.displayName || "").trim()
-        .replace(/\s+/g, " ");
+    // Step460D: NFC first - a country pasted in decomposed
+    // form ("São Tomé" from macOS/iOS, e + combining accent)
+    // was rejected though the precomposed form passed.
+    const country = String(input.country || "").normalize("NFC")
+        .trim().replace(/\s+/g, " ");
+    const displayName = String(input.displayName || "")
+        .normalize("NFC").trim().replace(/\s+/g, " ");
     // Step459D: allow the curly apostrophe autocorrect
     // produces (Côte d’Ivoire was rejected); the table
     // name is rendered on the saved card / passport, so
     // control and bidi-override characters that can spoof
     // the surrounding honest copy are refused outright.
+    // Step460D: garbage punctuation countries ("A.",
+    // "Bangladesh-") earned the passport stamp; require
+    // 2+ letters, no trailing hyphen/apostrophe and no
+    // doubled punctuation ("U.S.A." still passes).
     if (country.length < 2 || country.length > 56 ||
-            !/^[\p{L}][\p{L} .'’-]*$/u.test(country)) {
+            !/^[\p{L}][\p{L} .'’-]*$/u.test(country) ||
+            (country.match(/\p{L}/gu) || []).length < 2 ||
+            /[-'’]$/.test(country) ||
+            /([.'’-])\1/.test(country)) {
         return { ok: false, field: "country",
             message: "Enter your country (letters only)." };
     }
-    if (/[\u0000-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069]/
+    // Step460D: invisible format chars (zero-width, word
+    // joiner, soft hyphen, BOM) are the same spoof class
+    // as the bidi overrides refused in Step459D.
+    if (/[\u0000-\u001F\u007F-\u009F\u00AD\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]/
             .test(displayName)) {
         return { ok: false, field: "displayName",
             message: "Table name has characters we cannot " +

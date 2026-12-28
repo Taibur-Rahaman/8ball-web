@@ -888,6 +888,9 @@ ${DOCK_CSS_VARS}
 .px .home.fh{padding:0;gap:0}
 .fh{position:absolute;inset:0;display:flex;flex-direction:column;
  overflow:hidden;color:#EEF1E8;
+ /* Step460I: dock is fixed like PageNav/Practice; keep
+    its exact room (70 + safe-area) out of the scroller. */
+ padding-bottom:calc(70px + env(safe-area-inset-bottom,0px));
  font-family:Barlow,system-ui,sans-serif;
  --u:min(2.564vw,1.185dvh);font-size:var(--u);
  background:radial-gradient(90% 34% at 50% -4%,rgba(255,214,140,.11),rgba(255,214,140,0) 70%),radial-gradient(140% 60% at 50% 112%,rgba(18,70,46,.38),rgba(18,70,46,0) 70%),#070A07}
@@ -1151,16 +1154,24 @@ ${DOCK_CSS_VARS}
 /* tab bar */
 /* Step458C: dock icon/text fixed tokens, never --u
    scaled (wide Home icon was 50.7px vs Ranks 26px). */
-.fh .fh-tabs{position:relative;flex:none;display:grid;
+/* Step460I (Sir 29 Dec placement STILL wrong): Home dock
+   was in-flow with NO safe-area, so on a gesture-bar
+   phone it sat a safe-area (34px measured) lower than
+   the fixed PageNav/Practice docks. Same fixed anchor,
+   same height/padding/safe-area as PageNav now. */
+.fh .fh-tabs{position:fixed;left:0;right:0;bottom:0;z-index:40;
+ display:grid;box-sizing:border-box;
  grid-template-columns:repeat(2,minmax(0,1fr)) minmax(0,1.2fr) repeat(2,minmax(0,1fr));
- align-items:end;gap:2px;height:70px;padding:0 6px 8px;
+ align-items:end;gap:2px;height:calc(70px + env(safe-area-inset-bottom,0px));
+ padding:0 6px calc(8px + env(safe-area-inset-bottom,0px));
+ -webkit-text-size-adjust:100%;text-size-adjust:100%
  border-top:1px solid rgba(198,255,90,.28);
  background:linear-gradient(180deg,#10180C,#070906);
  box-shadow:0 calc(var(--u)*-1) calc(var(--u)*2.6) rgba(0,0,0,.5)}
-.fh .fh-tab{position:relative;display:flex;
+.fh .fh-tab{position:relative;display:flex;min-height:56px;
  flex-direction:column;align-items:center;justify-content:center;gap:4px;
- color:#A9B2A2;font-family:'Barlow Condensed',sans-serif;font-weight:700;
- font-size:var(--dock-label);letter-spacing:.72px;text-transform:uppercase;
+ color:#A9B2A2;font-family:var(--dock-font);font-weight:700;
+ font-size:var(--dock-label);line-height:1;letter-spacing:var(--dock-label-spacing);text-transform:uppercase;
  transition:transform .16s cubic-bezier(.3,1.6,.5,1)}
 .fh .fh-tab .fh-tabimg{transition:transform .16s cubic-bezier(.3,1.6,.5,1)}
 .fh .fh-tab:active .fh-tabimg{transform:scale(.88)}
@@ -1176,8 +1187,15 @@ ${DOCK_CSS_VARS}
  background:linear-gradient(180deg,#E6FFA0,#C6FF5A 40%,#9BE22D);color:#0A1205;
  box-shadow:0 0 22px rgba(198,255,90,.5),inset 0 1px 0 rgba(255,255,255,.6),0 4px 0 #5E8A1C;
  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
- font-family:'Barlow Condensed',sans-serif;font-style:italic;
- font-weight:800;font-size:var(--dock-play-font);letter-spacing:.4px}
+ font-family:var(--dock-font);font-style:italic;
+ font-weight:800;font-size:var(--dock-play-font);line-height:1;letter-spacing:var(--dock-play-spacing)}
+/* Step460I: label text carries the dock tokens itself
+   (never inherited page type, never a __label class for
+   arenaTypography to restyle). */
+.fh .fh-tabtxt{font:700 var(--dock-label)/1 var(--dock-font);
+ letter-spacing:var(--dock-label-spacing);text-transform:uppercase}
+.fh .fh-tab-play .fh-tabtxt{font:italic 800 var(--dock-play-font)/1 var(--dock-font);
+ letter-spacing:var(--dock-play-spacing)}
 /* icon() inlines a --u size; the dock token wins. */
 .fh .fh-tab-play .fh-ic{width:var(--dock-play-icon)!important;height:var(--dock-play-icon)!important;margin-top:-10px}
 .fh .fh-hidden{display:none!important}
@@ -1292,23 +1310,27 @@ ${DOCK_CSS_VARS}
 .fh .fh-chat-slot{display:none}
 /* Step458C: landscape/wide dock = same floating pill
    and fixed tokens as PageNav (56px, row items). */
-.fh .fh-tabs{width:min(860px,calc(100% - 24px));
- margin:0 auto 8px;height:56px;padding:0 10px 4px;
+.fh{padding-bottom:calc(64px + env(safe-area-inset-bottom,0px))}
+.fh .fh-tabs{left:50%;right:auto;transform:translateX(-50%);
+ bottom:calc(8px + env(safe-area-inset-bottom,0px));
+ width:min(860px,calc(100% - 24px));
+ margin:0;height:56px;padding:0 10px 4px;
  border:1px solid rgba(198,255,90,.32);border-radius:18px;
  background:linear-gradient(180deg,#161F16,#0D120D);
  box-shadow:0 14px 34px rgba(0,0,0,.55)}
-.fh .fh-tab{flex-direction:row;gap:7px;min-height:48px;border-radius:12px}
+.fh .fh-tab{flex-direction:row;gap:7px;height:48px;min-height:48px;border-radius:12px}
 .fh .fh-tabdot{top:8px;left:calc(50% - 18px)}
-.fh .fh-tab-play{margin-top:0;height:48px;flex-direction:row;
- gap:8px;border-radius:14px}
+.fh .fh-tab-play{margin-top:-16px;height:64px;flex-direction:row;
+ gap:8px;border-radius:16px 16px 14px 14px}/* Step460B raised centre PLAY, same as PageNav */
 .fh .fh-tab-play .fh-ic{margin-top:0}
+.fh .fh-tab-play .fh-tabimg{margin-top:0}
 }
 /* Step 223E tap floors: the --u scale shrinks these under
    40px on phones (brand 21px, tabs 30px, pill 39px measured
    at 360px portrait / 844px landscape). max() keeps the
    design size wherever it is already >= 40px (PC). */
 .fh .fh-brand{min-height:44px}/* Step442A tap */
-.fh .fh-pill-bal,.fh .fh-rank,.fh .fh-tab{min-height:max(41px,calc(var(--u)*4.4))}
+.fh .fh-pill-bal,.fh .fh-rank{min-height:max(41px,calc(var(--u)*4.4))}/* Step460B: dock tab height fixed 56/48 like PageNav, never --u (PC wide tabs grew to 83px and clipped below the dock) */
 .fh .fh-pill-plus,.fh .fh-iconbtn{width:max(41px,calc(var(--u)*4.4));height:max(41px,calc(var(--u)*4.4))}
 .fh .fh-ftab,.fh .fh-all,.fh .fh-allfriends{min-height:max(44px,calc(var(--u)*3.4));min-width:44px}/* Step442A tap 41->44 */
 /* Step443A cycle14: L WORLD CHAT title 1.05u (11.3px) vs
@@ -1319,6 +1341,25 @@ ${DOCK_CSS_VARS}
 .fh .fh-tile-chat .fh-tile-art{width:calc(var(--u)*3.8)}
 }
 .fh .fh-pill-plus,.fh .fh-iconbtn{width:max(44px,calc(var(--u)*4.4));height:max(44px,calc(var(--u)*4.4))}/* Step443A tap */
+/* Step460B: PC portrait >=1000px gets the same floating
+   dock pill as PageNav/Practice (was full-width 70px bar
+   on Home only, 860x56 floating on every other page). */
+@media (min-width:1000px){
+.fh{padding-bottom:calc(64px + env(safe-area-inset-bottom,0px))}
+.fh .fh-tabs{left:50%;right:auto;transform:translateX(-50%);
+ bottom:calc(8px + env(safe-area-inset-bottom,0px));
+ width:min(860px,calc(100% - 24px));
+ margin:0;height:56px;padding:0 10px 4px;
+ border:1px solid rgba(198,255,90,.32);border-radius:18px;
+ background:linear-gradient(180deg,#161F16,#0D120D);
+ box-shadow:0 14px 34px rgba(0,0,0,.55)}
+.fh .fh-tab{flex-direction:row;gap:7px;height:48px;min-height:48px;border-radius:12px}
+.fh .fh-tabdot{top:8px;left:calc(50% - 18px)}
+.fh .fh-tab-play{margin-top:-16px;height:64px;flex-direction:row;
+ gap:8px;border-radius:16px 16px 14px 14px}/* Step460B raised centre PLAY, same as PageNav */
+.fh .fh-tab-play .fh-ic{margin-top:0}
+.fh .fh-tab-play .fh-tabimg{margin-top:0}
+}
 /* Step 353 batch 1 wide: --u was width-led, so at
    1366x768 the bottom row (week/promo/live) overflowed
    under the tab bar (PLAY overlapped CUES & AVATARS).
@@ -1956,7 +1997,7 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
     const tab = (slot, label, onClick, goId,
         extra = null) => el("button", "fh-tab", [
             img(slot, "fh-tabimg"),
-            el("span", null, label), extra
+            el("span", "fh-tabtxt", label), extra
         ], {
             type: "button",
             dataset: goId ? { go: goId } : undefined,
@@ -1974,7 +2015,7 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
         nav("clubs"), "clubs", refs.clubsDotEl);
     refs.profileAvaEl = img("avatar-player-you", "fh-tabimg");
     refs.profileTab = el("button", "fh-tab", [
-        refs.profileAvaEl, el("span", null, "Profile")
+        refs.profileAvaEl, el("span", "fh-tabtxt", "Profile")
     ], {
         type: "button",
         dataset: { go: "profile" },
@@ -1985,7 +2026,7 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
         // Step421A1: design dock PLAY is a play triangle
         // in a ring (NAV_ICONS.play), not the 8-ball art.
         icon("play", 2.6),
-        el("span", null, "PLAY")
+        el("span", "fh-tabtxt", "PLAY")
     ], {
         type: "button",
         dataset: { go: "play-setup" },

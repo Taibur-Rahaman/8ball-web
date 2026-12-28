@@ -33,6 +33,20 @@ const HEX32 = /^[0-9a-f]{32}$/i;
 const UUID =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+// Step460D: a UID copied from chat/profile/share text
+// arrives as "UID A3F90C1B" / "UID: A3F90C1B", sometimes
+// with invisible zero-width characters or fullwidth hex
+// from another keyboard - all rejected before, so the
+// exact text the app itself shows ("UID ....") could not
+// be pasted back into add-by-UID. Clean those paste
+// artefacts only; the hex identity checks stay strict.
+function cleanUidText(value) {
+    return value.normalize("NFKC")
+        .replace(/[\u00AD\u200B-\u200F\u2060\uFEFF]/g, "")
+        .trim()
+        .replace(/^uid[\s:#-]+(?=[0-9a-f])/i, "");
+}
+
 /**
  * Any UID-ish value -> the 8-digit capital hex display form,
  * or null when it carries no hex identity at all.
@@ -44,7 +58,7 @@ export function normalizePublicUid(value) {
 
     if (typeof value !== "string") return null;
 
-    const v = value.trim();
+    const v = cleanUidText(value);
     if (!v) return null;
 
     if (UUID.test(v) || HEX32.test(v)) {
@@ -75,7 +89,9 @@ export function normalizePublicUid(value) {
  */
 export function uppercaseUidTyping(value) {
     if (typeof value !== "string" || !value) return value;
-    return /^[0-9a-f\s-]+$/i.test(value)
+    // Step460D: pasted "UID a3f90c1b" uppercases too.
+    return /^[0-9a-f\s-]+$/i.test(value) ||
+            /^uid[\s:#-]+[0-9a-f\s-]*$/i.test(value)
         ? value.toUpperCase() : value;
 }
 
@@ -103,7 +119,7 @@ export function classifyUidQuery(query) {
 
     if (typeof query !== "string") return null;
 
-    const q = query.trim();
+    const q = cleanUidText(query);
     if (!q) return null;
 
     if (UUID.test(q)) {

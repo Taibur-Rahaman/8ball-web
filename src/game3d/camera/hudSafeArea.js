@@ -128,15 +128,15 @@ export const BOARD_LAYOUT_CLASSES = Object.freeze([
     "p3d-board--phone-portrait", "p3d-board--phone-landscape",
     "p3d-board--pc-portrait", "p3d-board--pc-landscape"
 ]);
-export function boardLayoutClass(width, height) {
+export function boardLayoutClass(width, height, orientation = null) {
     const phone = Math.min(width, height) <= LANDSCAPE_PHONE_HEIGHT;
-    const portrait = height > width;
-    // Step459A (Sir + Claude desktop spec): PC is the Claude
-    // LANDSCAPE board in every window shape - landscape screen,
-    // wide board, cards top sides, tray centre - never a
-    // portrait board, never rotated. Phone keeps both.
+    // Step460A FINAL ratio (Sir, 29 Dec): PC/desktop-site
+    // always the Claude landscape board; phone portrait
+    // held upright, phone landscape when auto-rotated
+    // sideways. No manual toggle branch.
+    void orientation;
     if (!phone) return "p3d-board--pc-landscape";
-    return `p3d-board--phone-${portrait ? "portrait" : "landscape"}`;
+    return `p3d-board--phone-${height > width ? "portrait" : "landscape"}`;
 }
 
 /**
@@ -212,8 +212,12 @@ export function hudSafeArea(width, height, device = {},
         };
     }
 
+    // Step460A ratio rule: PC never takes portrait reserves -
+    // a stale stored portrait choice still frames the
+    // landscape board with the landscape reserves below.
+
     // Step459A PC tall window: Claude landscape layout centred
-    // in the stage (landscape board, cards/tray above, side
+    // in the stage (landscape board, cards above, side
     // columns, strip/called below), upright full width.
     if (height > width && Math.min(width, height) > LANDSCAPE_PHONE_HEIGHT) {
         return {

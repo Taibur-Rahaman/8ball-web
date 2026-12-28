@@ -32,6 +32,21 @@ export const MATCH_CHAT_REJECTION = Object.freeze({
     message: MATCH_CHAT_REJECTED_MESSAGE
 });
 
+// Step460E: a seated/watching sender whose preset is not
+// relayed is told why, sender only. These used to be silent
+// drops, so the tap looked dead and nothing said the
+// message had not gone. A stranger naming a match still
+// gets silence (match ids cannot be probed) - that gate is
+// in server.js, before either of these can be reached.
+export const MATCH_CHAT_COOLDOWN_REJECTION = Object.freeze({
+    reason: "COOLDOWN",
+    message: "Wait a moment\u2026"
+});
+export const MATCH_CHAT_UNKNOWN_REJECTION = Object.freeze({
+    reason: "UNKNOWN_PRESET",
+    message: "Not a preset message."
+});
+
 // Fields a client might smuggle typed words in under. A preset
 // payload is { matchId, id } and nothing else; any of these
 // carrying a value makes the whole payload a typed message,

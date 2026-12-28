@@ -6,19 +6,25 @@ import {
     affiliateFirstMatchDedupeKey,
     createNotificationGuarded
 } from "./NotificationService.js";
+import InviteRewardService, {
+    publicInviteOffer
+} from "./InviteRewardService.js";
 
 // ============================================================
 // AFFILIATE TRACKING (client changes 14 Dec §7, 2026-12-15)
 // ============================================================
 //
-// Tracking-first, NO benefits, NO money movement. This service
-// records attribution (who invited whom, once, immutably at
-// account creation) and append-only activity events
-// (signup / first_match / deposit / wager / rake_generated)
-// so that if benefits ever launch they can be computed from
-// history instead of starting blind. Nothing here credits a
-// wallet, a coin balance or total_winnings, and no rate is
-// defined anywhere.
+// Attribution (who invited whom, once, immutably at account
+// creation) and append-only activity events (signup /
+// first_match / deposit / wager / rake_generated). Since
+// Step460O (Sir 2026-12-29) an attributed signup also
+// auto-friends inviter + invitee (friendships source
+// 'INVITE', visible in both friend lists), and the admin-
+// configured demo reward (InviteRewardService: bonus /
+// Coins / skin / avatar / frame in a season window, never
+// cash, never withdrawable) is granted by the signup paths
+// after wallet creation. Nothing here credits a cash
+// balance or total_winnings.
 //
 // ---- FAILURE ISOLATION IS THE CONTRACT ----
 // Every hook that runs inside someone else's transaction
@@ -329,7 +335,85 @@ export default class AffiliateService {
             deviceHash
         });
 
-        return { attributed: true, referrerUserId, flags };
+        // Step460O: invite-code signup auto-friends the
+        // pair (Sir) - ACCEPTED at once, source 'INVITE',
+        // so each sees the other in their friend list.
+        const friendAdded = await AffiliateService
+            ._autoFriend(db, referrerUserId, referredUserId);
+
+        return {
+            attributed: true, referrerUserId, flags, friendAdded
+        };
+
+    }
+
+    /**
+     * Make inviter + invitee accepted friends. A pending
+     * request either way is accepted; a dismissed pair is
+     * left alone (a deliberate unfriend outranks the
+     * invite); the inviter's friends cap (FriendshipService
+     * MAX_FRIENDS = 200, restated to avoid an import cycle
+     * through notifications) is honoured - attribution
+     * stands either way, only the friendship is skipped.
+     */
+    static async _autoFriend(db, referrerUserId, referredUserId) {
+
+        const dismissed = await db.query(
+            `SELECT 1 FROM friendship_dismissals
+              WHERE (user_id = $1 AND other_id = $2)
+                 OR (user_id = $2 AND other_id = $1)
+              LIMIT 1`,
+            [referrerUserId, referredUserId]);
+
+        if (dismissed.rows.length) {
+            return false;
+        }
+
+        const accepted = await db.query(
+            `UPDATE friendships
+                SET status = 'ACCEPTED', accepted_at = now(),
+                    source = 'INVITE'
+              WHERE status = 'PENDING'
+                AND ((requester_id = $1 AND addressee_id = $2)
+                  OR (requester_id = $2 AND addressee_id = $1))
+              RETURNING id`,
+            [referrerUserId, referredUserId]);
+
+        if (accepted.rows.length) {
+            return true;
+        }
+
+        const existing = await db.query(
+            `SELECT 1 FROM friendships
+              WHERE (requester_id = $1 AND addressee_id = $2)
+                 OR (requester_id = $2 AND addressee_id = $1)
+              LIMIT 1`,
+            [referrerUserId, referredUserId]);
+
+        if (existing.rows.length) {
+            return true; // already friends
+        }
+
+        const count = await db.query(
+            `SELECT COUNT(*)::int AS n FROM friendships
+              WHERE status = 'ACCEPTED'
+                AND (requester_id = $1 OR addressee_id = $1)`,
+            [referrerUserId]);
+
+        if (Number(count.rows[0].n) >= 200) {
+            return false;
+        }
+
+        const inserted = await db.query(
+            `INSERT INTO friendships
+                 (requester_id, addressee_id, status,
+                  accepted_at, source)
+             VALUES ($1, $2, 'ACCEPTED', now(), 'INVITE')
+             ON CONFLICT DO NOTHING
+             RETURNING id`,
+            [referrerUserId, referredUserId]);
+
+        return inserted.rows.length > 0;
 
     }
 
@@ -754,7 +838,16 @@ export default class AffiliateService {
         const code = await AffiliateService.ensureAffiliateCode(
             db, userId);
 
-        const [signups, active, totals, referred] =
+        // Step460O: reward tables may not exist pre-085;
+        // stats must still load (offer reads as disabled).
+        const grantsTable = await db.query(
+            "SELECT to_regclass(" +
+            "'public.invite_reward_grants') AS t");
+        const hasGrants = Boolean(
+            grantsTable.rows[0] && grantsTable.rows[0].t);
+
+        const [signups, active, totals, referred, invitedBy,
+            rewardConfig, myReward] =
             await Promise.all([
                 db.query(
                     `SELECT COUNT(*)::int AS n FROM referrals
@@ -779,13 +872,33 @@ export default class AffiliateService {
                                  WHERE e.referred_user_id =
                                        r.referred_user_id
                                    AND e.kind = 'first_match'
-                            ) AS has_played
+                            ) AS has_played,
+                            ${hasGrants ? `EXISTS (
+                                SELECT 1
+                                  FROM invite_reward_grants g
+                                 WHERE g.referred_user_id =
+                                       r.referred_user_id
+                            )` : "FALSE"} AS reward_granted
                        FROM referrals r
                        JOIN users u
                          ON u.id = r.referred_user_id
                       WHERE r.referrer_user_id = $1
                       ORDER BY r.attributed_at DESC
-                      LIMIT 50`, [userId])
+                      LIMIT 50`, [userId]),
+                // Step460O invitee side: who invited ME.
+                // Full name - the pair are auto-friends, so
+                // each already sees the other's name in
+                // their friend list.
+                db.query(
+                    `SELECT u.username, r.code,
+                            r.attributed_at
+                       FROM referrals r
+                       JOIN users u
+                         ON u.id = r.referrer_user_id
+                      WHERE r.referred_user_id = $1`,
+                    [userId]),
+                InviteRewardService.getConfig(db),
+                InviteRewardService.myReward(db, userId)
             ]);
 
         const byKind = {};
@@ -811,8 +924,19 @@ export default class AffiliateService {
             referred: referred.rows.map((row) => ({
                 name: starUsername(row.username),
                 joinedAt: row.attributed_at,
-                hasPlayed: row.has_played === true
-            }))
+                hasPlayed: row.has_played === true,
+                rewardGranted: row.reward_granted === true
+            })),
+            // Step460O: invitee-side attribution, the live
+            // admin reward offer (demo, non-withdrawable),
+            // and any reward this player received.
+            invitedBy: invitedBy.rows.length ? {
+                name: invitedBy.rows[0].username,
+                code: invitedBy.rows[0].code,
+                joinedAt: invitedBy.rows[0].attributed_at
+            } : null,
+            rewardOffer: publicInviteOffer(rewardConfig),
+            myReward
         };
 
     }

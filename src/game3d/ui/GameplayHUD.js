@@ -4,7 +4,8 @@ import {
 } from "../../../shared/identity/partnerBadge.js";
 import {
     buildHudModel,
-    buildShotMessage
+    buildShotMessage,
+    sideBallsFor
 } from "./HudModel.js";
 
 import { GROUP } from "../game/GameState.js";
@@ -1982,48 +1983,23 @@ const CSS = `
  #app .px.px.p3d-hud::before,#app .px.px.p3d-hud::after{top:46px!important;width:52px!important}
 }
 
-/* ---- Step458B BALL TRAY (Sir: pocketed/remaining clearly
-   visible in the space between the profile cards; the 3D
-   ledge peeked half-balls over the top rail). One clean DOM
-   tray: 15 slots, pocketed balls glossy in pot order, empty
-   sockets for the rest; remaining also stays in the cards.
-   Portrait: the old WAITING strip slot between EXIT and the
-   rotate/chat buttons. Landscape: centre between the cards.
-   A relevant strip message (BALL IN HAND / BREAK / OPEN
-   TABLE / genuine network wait) takes the slot instead. */
-#app .px.px.p3d-hud .p3d-tray{position:absolute;z-index:4;display:flex;align-items:center;justify-content:center;gap:2px;padding:4px 6px;box-sizing:border-box;border-radius:14px;background:linear-gradient(180deg,#161f16,#0d120d);border:1px solid rgba(237,239,232,.14);box-shadow:0 8px 18px rgba(0,0,0,.45);pointer-events:none}
-/* Step459B tray readability: pocketed chips grow (flex
-   1.7), remaining sockets shrink to count dots (flex .65),
-   and a visible N LEFT count ends the tray - before, all
-   15 slots shared equally so portrait chips were ~9px
-   with unreadable numbers and remaining was aria-only. */
-#app .px.px.p3d-hud .p3d-tray .p3d-chip{flex:1.7 1 0;min-width:0;max-width:19px;width:auto;height:auto;aspect-ratio:1;font-size:9px}
-#app .px.px.p3d-hud .p3d-tray__count{flex:none;font:800 10px/1 "Barlow Condensed","Barlow",system-ui,sans-serif;letter-spacing:.06em;color:#c6ff5a;white-space:nowrap;padding-left:2px}
-#app .px.px.p3d-hud .p3d-tray__empty{flex:.65 1 0;min-width:0;max-width:12px;aspect-ratio:1;border-radius:50%;border:1.5px solid rgba(237,239,232,.38);box-sizing:border-box;background:rgba(237,239,232,.08)}
-@media (orientation:portrait){
- #app .px.px.p3d-hud.p3d-hud--strip-show .p3d-tray{display:none}
- #app .px.px.p3d-hud .p3d-tray{top:133px;left:88px;right:106px;height:34px}
-}
-@media (orientation:portrait) and (max-height:700px){
- #app .px.px.p3d-hud .p3d-tray{top:103px;left:80px;right:94px;height:32px}
-}
+/* ---- Step460A PER-SIDE TRAYS (Sir 29 Dec 00:34: pocketed
+   balls on EACH player's own side/card, যার যার সাইডে, NOT
+   centre-only; remaining clear per player). The centre tray
+   is gone; the centre keeps only the heading/strip turn
+   text. Each card's chip row is that player's tray:
+   pocketed balls glossy with a bright ring first (pot
+   order), remaining balls dimmed but numbered, then an
+   "N IN · M LEFT" count. Same card style both sides. ---- */
+#app .px.px.p3d-hud .p3d-player__chips{align-items:center}
+#app .px.px.p3d-hud .p3d-chip--in{box-shadow:0 0 0 1.5px #C6FF5A,0 2px 5px rgba(0,0,0,.5)}
+#app .px.px.p3d-hud .p3d-chip--left{filter:saturate(.3) brightness(.58);opacity:.72;box-shadow:none}
+#app .px.px.p3d-hud .p3d-chip--eight-next{background:radial-gradient(circle at 32% 26%,rgba(255,255,255,.65) 0,rgba(255,255,255,0) 26%),radial-gradient(circle at 50% 50%,#FBF8EF 0 6.1px,rgba(0,0,0,0) 6.5px),#141414;color:#121212;box-shadow:0 0 0 1.5px #F2C230,0 2px 5px rgba(0,0,0,.5)}
+#app .px.px.p3d-hud .p3d-player__count{flex:none;font:800 10px/1 "Barlow Condensed","Barlow",system-ui,sans-serif;letter-spacing:.05em;color:#C6FF5A;white-space:nowrap;border:1px solid rgba(198,255,90,.45);border-radius:999px;padding:3px 6px;margin-left:2px}
+#app .px.px.p3d-hud .p3d-player__none{font:700 9px/1 "Barlow",system-ui,sans-serif;letter-spacing:.08em;color:#A9B2A2;white-space:nowrap}
 @media (orientation:landscape) and (max-height:700px){
- #app .px.px.p3d-hud.p3d-hud--strip-show .p3d-tray{display:none}
- #app .px.px.p3d-hud .p3d-tray{top:7px;left:252px;right:306px;height:44px}
- #app .px.px.p3d-hud .p3d-tray .p3d-chip{max-width:19px}
- #app .px.px.p3d-hud .p3d-tray__empty{max-width:17px}
-}
-@media (orientation:landscape) and (max-height:700px) and (max-width:800px){
- #app .px.px.p3d-hud .p3d-tray{left:246px;right:246px}
-}
-@media (orientation:landscape) and (max-height:700px) and (max-width:640px){
- #app .px.px.p3d-hud .p3d-tray{left:206px;right:206px;padding:4px 5px;gap:2px}
- #app .px.px.p3d-hud .p3d-tray .p3d-chip{font-size:7px}
-}
-@media (min-width:901px){
- #app .px.px.p3d-hud .p3d-tray{top:22px;left:50%;right:auto;transform:translateX(-50%);width:min(380px,38vw);height:44px}
- #app .px.px.p3d-hud .p3d-tray .p3d-chip{max-width:20px;font-size:10px}
- #app .px.px.p3d-hud .p3d-tray__empty{max-width:20px}
+ #app .px.px.p3d-hud .p3d-player__count{font-size:9px;padding:2px 5px}
+ #app .px.px.p3d-hud .p3d-player__none{font-size:8px}
 }
 `;
 
@@ -2146,6 +2122,12 @@ export default class GameplayHUD {
         // went in since (see _notePotted).
         this._pottedBefore = new Set();
         this._justPotted = null;
+        // Step460A per-side trays: who pocketed each ball while
+        // the table was open (noted at the drop, when the
+        // shooter is still the current player). Display
+        // attribution only; assigned groups override it.
+        this._potShooter = new Map();
+        this._trayBefore = null;
 
         if (!this.available) {
             return;
@@ -2163,7 +2145,6 @@ export default class GameplayHUD {
         this._buildBanner();
         this._buildGroupCall();
         this._buildStrip();
-        this._buildTray();
         this._buildMatchInfo();
         this._buildSpectator();
         this._buildTurnClock();
@@ -2459,6 +2440,56 @@ export default class GameplayHUD {
     }
 
     /**
+     * Step460A: note who pocketed each ball while the table
+     * is open, so it shows on that player's own card. A ball
+     * lands in trayBalls at the drop, while the shooter is
+     * still the current player. The first render is only a
+     * baseline (reconnect: shooter unknown, never guessed);
+     * a pure addition after that is a live pot. Balls that
+     * leave the tray (re-rack / re-spot / new game) forget
+     * their shooter. Assigned groups override this note.
+     */
+    _noteTrayShooter(model) {
+
+        const tray = [];
+        for (const n of model.trayBalls || model.pottedBalls || []) {
+            if (Number.isInteger(n) && n >= 1 && n <= 15 &&
+                !tray.includes(n)) {
+                tray.push(n);
+            }
+        }
+
+        if (this._trayBefore === null) {
+            this._trayBefore = tray;
+            return tray;
+        }
+
+        const before = new Set(this._trayBefore);
+        const pureAddition = this._trayBefore.every(
+            (n) => tray.includes(n));
+
+        if (pureAddition &&
+            (model.currentPlayer === 1 ||
+                model.currentPlayer === 2)) {
+            for (const n of tray) {
+                if (!before.has(n) && !this._potShooter.has(n)) {
+                    this._potShooter.set(n, model.currentPlayer);
+                }
+            }
+        }
+
+        for (const n of [...this._potShooter.keys()]) {
+            if (!tray.includes(n)) {
+                this._potShooter.delete(n);
+            }
+        }
+
+        this._trayBefore = tray;
+        return tray;
+
+    }
+
+    /**
      * The card's ball row and status line. Display only: the
      * numbers, groups and potted set are the model's, which the
      * rules (and in a match, the server) decide. Rebuilt only when
@@ -2466,11 +2497,9 @@ export default class GameplayHUD {
      */
     _renderCardChips(model) {
 
-        // Ghosts land as soon as the ball drops (trayBalls),
-        // not only at rules evaluation (Step458B).
-        const potted = new Set([
-            ...(model.pottedBalls || []),
-            ...(model.trayBalls || [])]);
+        // Per-side tray lands as soon as the ball drops
+        // (trayBalls), not only at rules evaluation.
+        const tray = this._noteTrayShooter(model);
 
         this.panels.forEach((panel, index) => {
 
@@ -2490,8 +2519,17 @@ export default class GameplayHUD {
             const seconds = active &&
                 typeof model.turnSecondsLeft === "number"
                 ? model.turnSecondsLeft : null;
+            // Step460A: this seat's own pocketed + remaining.
+            const side = sideBallsFor({
+                seat: id, group, trayBalls: tray,
+                shooterByBall: this._potShooter
+            });
+            const eightNext =
+                model[`player${id}EightAvailable`] === true;
             const key = [group, numbers.join(","),
-                [...potted].join(","), active, mine, seconds,
+                tray.join(","), side.pocketed.join(","),
+                side.remaining.join(","), eightNext,
+                active, mine, seconds,
                 model.ballInHand === true,
                 model.foul ? model.foulLabel : ""].join("|");
 
@@ -2501,7 +2539,6 @@ export default class GameplayHUD {
 
             panel.chipsKey = key;
 
-            const done = numbers.filter((n) => potted.has(n)).length;
             // Step421B1 (FinalBallInHand): the placing card
             // reads BALL IN HAND with the real shot seconds
             // appended below; the fouling card names the
@@ -2535,30 +2572,28 @@ export default class GameplayHUD {
                 ...(seconds !== null
                     ? [el("span", "p3d-player__of", ` · ${seconds} s`)]
                     : []));
-            void done;
-
             panel.status.classList.toggle("p3d-player__status--on", active);
             panel.status.classList.toggle(
                 "p3d-player__status--urgent",
                 seconds !== null &&
                     seconds <= SHOT_CLOCK_WARNING_SECONDS);
 
-            // Step360 (at-the-table spec): the ball row never
-            // reflows - a potted ball stays as a ghost ring in
-            // place. The model sends only remaining numbers, so
-            // an assigned group renders its full set (solids
-            // 1-7 / stripes 9-15) and potted ones ghost; open
-            // table keeps the remaining row as sent.
-            const fullSet = group === "SOLIDS"
-                ? [1, 2, 3, 4, 5, 6, 7]
-                : group === "STRIPES"
-                    ? [9, 10, 11, 12, 13, 14, 15]
-                    : numbers;
-            const remaining = numbers.filter(
-                (n) => !potted.has(n)).length;
+            // Step460A per-side tray: pocketed glossy first
+            // (pot order, bright ring), remaining dimmed but
+            // numbered, 8 next when unlocked, then the count.
+            // Open table: this seat's pocketed balls, or an
+            // honest empty note - never the centre tray.
             panel.chips.setAttribute("role", "img");
-            panel.chips.setAttribute(
-                "aria-label", `${remaining} left`);
+            panel.chips.setAttribute("aria-label", side.assigned
+                ? `Pocketed: ${side.pocketed.join(", ") || "none"}. ` +
+                  `${side.remaining.length} left: ` +
+                  `${side.remaining.join(", ") || "none"}` +
+                  (eightNext ? ". 8-ball next" : "")
+                : side.pocketed.length
+                    ? `Pocketed: ${side.pocketed.join(", ")}. ` +
+                      `Open table, ${15 - side.totalPocketed} ` +
+                      "balls remaining"
+                    : "Open table, no balls pocketed yet");
             // Avatar ring is the shot clock (spec): conic sweep
             // full at the turn window, empty at 0; red + beat
             // only in the last warning seconds.
@@ -2578,19 +2613,35 @@ export default class GameplayHUD {
             }
             panel.chips.replaceChildren();
 
-            for (const number of fullSet) {
-                const chip = el("span",
-                    `p3d-chip p3d-chip--${number}` +
-                    (number > 8 ? " p3d-chip--stripe" : "") +
-                    (potted.has(number) ||
-                        (fullSet !== numbers &&
-                            !numbers.includes(number))
-                        ? " p3d-chip--potted" : "") +
-                    (potted.has(number) && this._isJustPotted(number)
-                        ? " p3d-chip--just-potted" : ""),
-                    String(number));
-                panel.chips.appendChild(chip);
+            const chipFor = (number, kind) => el("span",
+                `p3d-chip p3d-chip--${number}` +
+                (number > 8 ? " p3d-chip--stripe" : "") +
+                ` p3d-chip--${kind}` +
+                (kind === "in" && this._isJustPotted(number)
+                    ? " p3d-chip--just-potted" : ""),
+                String(number));
+
+            for (const number of side.pocketed) {
+                panel.chips.appendChild(chipFor(number, "in"));
             }
+            for (const number of side.remaining) {
+                panel.chips.appendChild(chipFor(number, "left"));
+            }
+            if (eightNext) {
+                panel.chips.appendChild(el("span",
+                    "p3d-chip p3d-chip--8 p3d-chip--eight-next",
+                    "8"));
+            }
+            if (!side.assigned && side.pocketed.length === 0) {
+                panel.chips.appendChild(el("span",
+                    "p3d-player__none", "NO BALLS IN YET"));
+            }
+            panel.chips.appendChild(el("span",
+                "p3d-player__count",
+                side.assigned
+                    ? `${side.pocketed.length} IN · ` +
+                      `${side.remaining.length} LEFT`
+                    : `OPEN · ${side.pocketed.length} IN`));
 
         });
 
@@ -2730,61 +2781,6 @@ export default class GameplayHUD {
             this.stripText, this.stripHint, this.stripWaitbar);
 
         this.root.appendChild(this.stripEl);
-
-    }
-
-    /** Step458B ball tray: pocketed balls in pot order. */
-    _buildTray() {
-
-        this.trayEl = el("div", "p3d-tray");
-        this.trayEl.setAttribute?.("role", "img");
-        this.trayEl.setAttribute?.("aria-label",
-            "No balls pocketed yet");
-        this._trayKey = null;
-        this.root.appendChild(this.trayEl);
-
-    }
-
-    _renderTray(model) {
-
-        if (!this.trayEl) {
-            return;
-        }
-
-        const potted = (model.trayBalls || model.pottedBalls || [])
-            .filter((n) => Number.isInteger(n) && n >= 1 && n <= 15);
-        const key = potted.join(",");
-
-        if (key === this._trayKey) {
-            return;
-        }
-
-        this._trayKey = key;
-        this.trayEl.replaceChildren();
-
-        for (let slot = 0; slot < 15; slot += 1) {
-            const number = potted[slot];
-            if (number === undefined) {
-                this.trayEl.appendChild(
-                    el("span", "p3d-tray__empty"));
-            } else {
-                this.trayEl.appendChild(el("span",
-                    `p3d-chip p3d-chip--${number}` +
-                    (number > 8 ? " p3d-chip--stripe" : "") +
-                    (this._isJustPotted(number)
-                        ? " p3d-chip--just-potted" : ""),
-                    String(number)));
-            }
-        }
-
-        this.trayEl.appendChild(el("span",
-            "p3d-tray__count",
-            `${15 - potted.length} LEFT`));
-
-        this.trayEl.setAttribute?.("aria-label", potted.length
-            ? `Pocketed: ${potted.join(", ")}. ` +
-              `${15 - potted.length} remaining`
-            : "No balls pocketed yet");
 
     }
 
@@ -3747,7 +3743,6 @@ export default class GameplayHUD {
         this._renderPlayers(model);
         this._renderMobileBallPanel(model);
         this._renderCardChips(model);
-        this._renderTray(model);
         this._renderStrip(model);
         this._renderMatchLine(model);
         this._renderTurnClock(model);
@@ -4098,9 +4093,8 @@ export default class GameplayHUD {
             }
 
         }
-        // Step458B: no OPEN TABLE strip - both profile cards
-        // already say it, and the strip hid the ball tray in
-        // the centre slot for the whole open-table phase.
+        // No OPEN TABLE strip - both profile cards already
+        // say it, with each side's pocketed balls (Step460A).
 
         // The cue ball was placed after a foul and may still be
         // moved until the shot (2026-12-08): say so where nothing
@@ -4129,8 +4123,8 @@ export default class GameplayHUD {
                 text !== ""
             );
 
-            // Step458B: a relevant strip message takes the
-            // tray's slot; the tray returns when it clears.
+            // A relevant strip message takes the centre slot;
+            // the heading returns when it clears (Step460A).
             if (this.root && this.root.classList) {
                 this.root.classList.toggle(
                     "p3d-hud--strip-show", text !== "");

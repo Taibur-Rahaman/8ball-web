@@ -115,6 +115,74 @@ export function remainingFor(rules, player) {
 }
 
 /**
+ * One player's own side of the table (Sir, 29 Dec 00:34:
+ * pocketed balls on EACH player's own card, যার যার সাইডে,
+ * never a centre-only tray; remaining clear per player too).
+ *
+ * Assigned group: pocketed = that group's balls already down,
+ * in pot order; remaining = that group's balls still up, in
+ * number order. A foul pot of the opponent's ball therefore
+ * lands on the opponent's side, where it counts.
+ *
+ * Open table: nobody owns a group yet, so a pocketed ball is
+ * shown on the side of the seat that pocketed it
+ * (`shooterByBall`, noted by the HUD when the ball dropped).
+ * A ball whose shooter was never seen (reconnect baseline)
+ * is attributed to neither side rather than guessed; once
+ * groups are assigned it moves to its group owner's side.
+ *
+ * Pure display derivation: decides no rules.
+ *
+ * @param {{seat: number, group: string,
+ *   trayBalls?: number[],
+ *   shooterByBall?: Map<number, number>|Object|null}} input
+ * @returns {{assigned: boolean, pocketed: number[],
+ *   remaining: number[], eightPocketed: boolean,
+ *   totalPocketed: number}}
+ */
+export function sideBallsFor(input = {}) {
+
+    const { seat, group, trayBalls = [], shooterByBall = null } =
+        input || {};
+    const tray = [];
+    for (const n of Array.isArray(trayBalls) ? trayBalls : []) {
+        if (Number.isInteger(n) && n >= 1 && n <= 15 &&
+            !tray.includes(n)) {
+            tray.push(n);
+        }
+    }
+    const down = new Set(tray);
+    const full = ballsInGroup(group);
+    const assigned = full.length > 0;
+
+    if (assigned) {
+        return {
+            assigned: true,
+            pocketed: tray.filter((n) => full.includes(n)),
+            remaining: full.filter((n) => !down.has(n)),
+            eightPocketed: down.has(EIGHT_BALL),
+            totalPocketed: tray.length
+        };
+    }
+
+    const shooterOf = (n) => shooterByBall instanceof Map
+        ? shooterByBall.get(n)
+        : shooterByBall && typeof shooterByBall === "object"
+            ? shooterByBall[n]
+            : undefined;
+
+    return {
+        assigned: false,
+        pocketed: tray.filter(
+            (n) => n !== EIGHT_BALL && shooterOf(n) === seat),
+        remaining: [],
+        eightPocketed: down.has(EIGHT_BALL),
+        totalPocketed: tray.length
+    };
+
+}
+
+/**
  * Builds the complete HUD view model.
  *
  * @param {GameRules} rules
@@ -270,6 +338,27 @@ export function buildHudModel(rules, extra = {}) {
             ? trayBalls.filter((n) =>
                 Number.isInteger(n) && n >= 1 && n <= 15)
             : [...rules.pottedBalls],
+        // Step460A per-side trays (Sir 29 Dec): each seat's
+        // pocketed balls (pot order) and remaining numbers,
+        // group-based. Open-table shooter attribution is the
+        // HUD's note (sideBallsFor), never invented here.
+        ...(() => {
+            const tray = Array.isArray(trayBalls)
+                ? trayBalls : [...rules.pottedBalls];
+            const s1 = sideBallsFor(
+                { seat: 1, group: p1.group, trayBalls: tray });
+            const s2 = sideBallsFor({
+                seat: 2,
+                group: p2 ? p2.group : GROUP.NONE,
+                trayBalls: tray
+            });
+            return {
+                player1Pocketed: s1.pocketed,
+                player2Pocketed: s2.pocketed,
+                player1RemainingNumbers: s1.remaining,
+                player2RemainingNumbers: s2.remaining
+            };
+        })(),
 
         // Per player, so the HUD can never imply the 8 is
         // playable for the wrong side.

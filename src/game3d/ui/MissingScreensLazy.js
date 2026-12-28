@@ -822,6 +822,12 @@ export class PrivateLoungeView extends BaseView {
                         ? "true" : "false");
                 chip.addEventListener("click", () => {
                     this._presetHello = text;
+                    // Step460E: actually queue it (main3d
+                    // maps the chip to its preset id).
+                    if (typeof this.options.onPresetHello ===
+                            "function") {
+                        this.options.onPresetHello(text);
+                    }
                     this._render();
                 });
                 chips.appendChild(chip);

@@ -293,8 +293,14 @@ console.log("\n  -- F. the wiring --");
     check("F1 main3d hands each line to the existing bubble",
         /onBotChat: \(\{ text, name \}\) => \{/.test(main) &&
         /emoteBar\.showLocalLine\(text, \{ name \}\);/.test(main));
-    check("F2 the quick-chat bar itself still stays off at this table",
-        /Nobody to send a phrase to at a bot table/.test(main));
+    // Step460E re-baseline: Step452F turned the bar ON
+    // locally at a bot table (phrases/emoji/typing on
+    // device); the old "stays off" pin was already failing
+    // on step459. Nothing typed is relayed from here.
+    check("F2 quick-chat bar is local at this table (Step452F)",
+        /bot table chat is local like practice/.test(main) &&
+        (main.match(/emoteBar\.setLocalMode\(true\);/g) || [])
+            .length === 4);
     check("F3 BotMatch picks lines only through pickBotChat",
         /import \{ pickBotChat \} from "\.\/botPersonas\.js";/.test(botMatch) &&
         !/BOT_CHAT_LINES/.test(botMatch));

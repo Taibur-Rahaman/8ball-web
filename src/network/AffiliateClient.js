@@ -16,6 +16,34 @@ const REQUEST_TIMEOUT_MS = 15000;
 
 export default class AffiliateClient {
 
+    /**
+     * Step460O: the public invite-reward offer (demo,
+     * non-withdrawable) for the login form - no token
+     * needed, the payload is the offer and its window
+     * only. Never throws.
+     */
+    static async getInviteReward() {
+
+        try {
+
+            const response = await fetch(
+                `${API_BASE}/affiliate/invite-reward`);
+            const payload = await response.json()
+                .catch(() => null);
+
+            if (!response.ok || !payload ||
+                    !payload.success || !payload.offer) {
+                return { ok: false, reason: "REQUEST_FAILED" };
+            }
+
+            return { ok: true, offer: payload.offer };
+
+        } catch {
+            return { ok: false, reason: "NETWORK" };
+        }
+
+    }
+
     static async getStats() {
 
         const token = AuthClient.accessToken;

@@ -107,6 +107,84 @@ const EXTRA = `
 
 
 
+/* ---- Step460G FINAL ratio rule (Sir, cycle28,
+   supersedes earlier portrait-lock): PC all landscape;
+   phone portrait = all portrait; phone auto-rotate
+   landscape = all landscape; phone desktop-site =
+   landscape. Device orientation decides fully, every
+   page, no mixed ratios, no sideways text. .P is set
+   by fitProto from the same rule (isProtoPortrait). */
+/* PC landscape ratio: page body spans the viewport width
+   on every page (no centred phone column, no side void).
+   Per-page wide grids live in their own sheets. */
+@media (min-width:900px){
+ .px.ly.pg .pbd{max-width:none}
+ .px .p3d-seasons__card{max-width:none}
+ .px .p3d-notifications .pbd{max-width:none}
+}
+
+
+/* Desktop-site / PC tall window (portrait shape, >=900
+   wide): landscape layout, not the phone portrait stack.
+   Home grid + floating dock mirror the landscape rules
+   (HomeView/PageNav internals untouched, wrapper only). */
+@media (min-width:900px) and (orientation:portrait){
+ .fh{--u:min(1.185vw,1.76dvh)!important}
+ .fh .fh-main{display:grid!important;
+  grid-template-columns:calc(var(--u)*21) minmax(0,1fr)
+   calc(var(--u)*16.6);
+  grid-template-rows:calc(var(--u)*20.2) calc(var(--u)*6.2) calc(var(--u)*14);align-content:start;
+  gap:calc(var(--u)*.8)}
+ .fh .fh-friends{grid-column:1;grid-row:1/3}
+ .fh .fh-hero{grid-column:2;grid-row:1;height:auto!important;
+  min-height:0!important}
+ .fh .fh-rail{display:flex!important;flex-direction:column;
+  grid-column:3;grid-row:1;gap:calc(var(--u)*.8)}
+ .fh .fh-modes{grid-column:2/4;grid-row:2;
+  grid-template-columns:repeat(4,minmax(0,1fr))!important}
+ .fh .fh-tile{flex-direction:row!important;text-align:left!important}
+ .fh .fh-tile-chat{display:flex!important}
+ .fh .fh-bottom{display:grid!important;grid-column:1/4;
+  grid-row:3;grid-template-columns:minmax(0,1.15fr)
+   minmax(0,1fr) minmax(0,1fr);gap:calc(var(--u)*.8)}
+ .fh .fh-free{display:none!important}
+ .fh .fh-main>*,.fh .fh-modes>*,.fh .fh-bottom>*{min-width:0}
+ .fh .fh-ftabs{display:flex;gap:calc(var(--u)*1.2);align-items:center}
+ .fh .fh-friends .fh-online{margin-left:auto}
+ .fh .fh-tabs{width:min(860px,calc(100% - 24px))!important;
+  margin:0 auto 8px!important;height:56px!important;
+  border-radius:18px!important;padding:0 10px 4px!important;
+  border:1px solid rgba(198,255,90,.32)!important;
+  box-sizing:border-box!important;gap:2px!important}
+ .fh .fh-tab{flex-direction:row!important;gap:7px!important;
+  height:48px!important;min-height:48px!important}
+ .fh .fh-tab-play{margin-top:-16px!important;height:64px!important;
+  min-height:64px!important;flex-direction:row!important;
+  gap:8px!important}/* Step460N identical dock, desktop-site too */
+ .p3d-pagenav{left:50%!important;right:auto!important;
+  transform:translateX(-50%)!important;
+  width:min(860px,calc(100% - 24px))!important;height:56px!important;
+  bottom:8px!important;border-radius:18px!important;
+  padding:0 10px 4px!important;gap:2px!important;
+  border:1px solid rgba(198,255,90,.32)!important;
+  box-sizing:border-box!important}
+ .p3d-pagenav__item{flex-direction:row!important;gap:7px!important;
+  height:48px!important;min-height:48px!important}
+ .p3d-pagenav__item--play{margin-top:-16px!important;
+  height:64px!important;min-height:64px!important;gap:8px!important}/* Step460N raised centre PLAY, same as PageNav landscape */
+ .mp-practice-nav{left:50%!important;right:auto!important;
+  transform:translateX(-50%)!important;
+  width:min(860px,calc(100% - 24px))!important;height:56px!important;
+  bottom:8px!important;border-radius:18px!important;
+  padding:0 10px 4px!important;gap:2px!important;
+  border:1px solid rgba(198,255,90,.32)!important;
+  box-sizing:border-box!important}
+ .mp-practice-nav__item{flex-direction:row!important;gap:7px!important;
+  height:48px!important;min-height:48px!important}
+ .mp-practice-nav__item--play{margin-top:-16px!important;
+  height:64px!important;min-height:64px!important;gap:8px!important}/* Step460N raised centre PLAY */
+}
+
 `;
 
 export function ensureProtoTheme(){ if(done||typeof document==='undefined')return; const st=document.createElement('style'); if(st.dataset)st.dataset.protoTheme='1'; done=true; st.textContent=CSS+EXTRA; document.head.appendChild(st); }
@@ -115,7 +193,17 @@ export function ensureProtoTheme(){ if(done||typeof document==='undefined')retur
 // space actually available. Pure, so tests can pin it:
 // 1920x1008 -> 23.44px (80em = 1875px <= 1920), never a
 // size whose 80em design width exceeds the container.
-export function isProtoPortrait(w,h){ return w<h&&w<=600; }
+// Step460G FINAL ratio rule: orientation decides.
+// Portrait ONLY for a phone held portrait (w<h, w<=600).
+// Phone rotated landscape (844x390), PC any window
+// >=900 wide or landscape, and phone desktop-site
+// (layout viewport ~980 wide, short edge >520) are all
+// the landscape layout. No mixed ratios.
+export function isProtoPortrait(w,h){
+    if(!Number.isFinite(w)||!Number.isFinite(h)||w<=0||h<=0)
+        return false;
+    return w<h&&w<=600;
+}
 export function protoFontSize(w,h){
     if(!Number.isFinite(w)||!Number.isFinite(h)||w<=0||h<=0)return null;
     return isProtoPortrait(w,h)

@@ -9,6 +9,7 @@ import {
 } from "./PasswordHashGate.js";
 import WalletService from "./WalletService.js";
 import AffiliateService from "./AffiliateService.js";
+import InviteRewardService from "./InviteRewardService.js";
 import FriendshipService, { FACEBOOK_ID_PATTERN } from "./FriendshipService.js";
 
 // ============================================================
@@ -507,8 +508,9 @@ export default class FacebookAuthService {
                 // Affiliate attribution (plan §7), as Google:
                 // ref captured before the OAuth redirect,
                 // consumed at creation, guarded.
-                await AffiliateService.attributeReferralGuarded(
-                    db, {
+                const attribution =
+                    await AffiliateService
+                        .attributeReferralGuarded(db, {
                         referredUserId: made.rows[0].id,
                         code: referralCode,
                         source: "facebook",
@@ -516,7 +518,27 @@ export default class FacebookAuthService {
                         deviceId
                     });
 
-                return { ok: true, userId: made.rows[0].id, created: true };
+                // Step460O invite reward (demo window).
+                const inviteReward = attribution &&
+                    attribution.attributed
+                    ? await InviteRewardService
+                        .grantForSignupGuarded(db, {
+                            referrerUserId:
+                                attribution.referrerUserId,
+                            referredUserId: made.rows[0].id,
+                            flags: attribution.flags || []
+                        })
+                    : null;
+
+                return { ok: true, userId: made.rows[0].id,
+                    created: true,
+                    invite: attribution &&
+                        attribution.attributed ? {
+                            attributed: true,
+                            friendAdded:
+                                attribution.friendAdded === true,
+                            reward: inviteReward
+                        } : { attributed: false } };
 
             }
 

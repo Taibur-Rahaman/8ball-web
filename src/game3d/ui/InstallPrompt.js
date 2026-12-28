@@ -23,17 +23,91 @@ export const INSTALL_SNOOZE_DAYS = 14;
 
 /* Step328 BatchE: screen-scoped card sizing (the base
    .p3d-install rules live in the shared arena theme):
-   capped width, rounded green, lime INSTALL. */
+   capped width, rounded green, lime INSTALL.
+   Step460J (Sir, phone): the card is self-contained now.
+   On the proto home it sits in .px-banner (absolute,
+   left:50%, translateX(-50%), no width), so the slot is
+   shrink-to-fit with only the right half of the screen
+   as available width: on a phone the slot collapsed to
+   the row's min-content (254px at 390/360/320 wide),
+   the words squeezed to one word per line and the card
+   grew 203px tall over the hero, icon lost in the
+   middle. The phone rules below give the card a real
+   viewport width, which sizes the slot with it. The
+   .px button reset (background:none, font:inherit)
+   also outranked the single-class INSTALL/close rules,
+   so INSTALL rendered dark and the cross tiny; the
+   two-class selectors here win that back. */
 const INSTALL_STYLE_ID = "p3d-install-batch-e";
 const INSTALL_CSS = `
 .p3d-install { width:100%; max-width:560px; margin:0 auto;
   box-sizing:border-box; border-radius:16px;
   background:linear-gradient(180deg,#161f16,#0d120d);
-  border:1px solid #283528; padding:14px 16px; }
-.p3d-install__go { border-radius:12px; min-height:44px;
-  background:#c6ff5a; color:#0a1205; border:0;
-  font-weight:800; padding:0 18px; cursor:pointer; }
-.p3d-install__close { min-width:44px; min-height:44px; }
+  border:1px solid rgba(198,255,90,.35);
+  padding:10px 10px 10px 12px;
+  box-shadow:0 14px 34px rgba(0,0,0,.45); }
+.p3d-install__row { display:flex; align-items:center;
+  gap:10px; }
+.p3d-install__icon { width:40px; height:40px;
+  border-radius:10px; flex:0 0 auto; display:block;
+  object-fit:cover; }
+.p3d-install__text { flex:1 1 auto; min-width:0;
+  display:flex; flex-direction:column; gap:2px; }
+.p3d-install__title { color:#c6ff5a;
+  font:700 10px/1.1 Barlow,system-ui,sans-serif;
+  letter-spacing:.18em; }
+.p3d-install__sub { color:#eef1e8;
+  font:500 13px/1.3 Barlow,system-ui,sans-serif; }
+.p3d-install .p3d-install__go { flex:0 0 auto;
+  border-radius:12px; min-height:44px;
+  background:linear-gradient(180deg,#d8ff8a,#c6ff5a 45%,
+    #9be22d);
+  color:#0a1205; border:0; padding:0 16px; cursor:pointer;
+  font:800 13px/1 Barlow,system-ui,sans-serif;
+  letter-spacing:.06em; }
+.p3d-install .p3d-install__close { flex:0 0 auto;
+  width:44px; height:44px; min-width:44px; min-height:44px;
+  border:0; border-radius:12px; background:transparent;
+  color:rgba(237,239,232,.65); cursor:pointer;
+  font:400 22px/1 Barlow,system-ui,sans-serif; }
+.p3d-install .p3d-install__go:active,
+.p3d-install .p3d-install__close:active {
+  transform:scale(.96); }
+.p3d-install .p3d-install__go:focus-visible,
+.p3d-install .p3d-install__close:focus-visible {
+  outline:2px solid #eef1e8; outline-offset:2px; }
+.p3d-install__steps { margin:10px 0 2px;
+  padding:0 0 0 22px; color:rgba(237,239,232,.85);
+  font:500 13px/1.5 Barlow,system-ui,sans-serif; }
+@media (prefers-reduced-motion: reduce) {
+  .p3d-install .p3d-install__go:active,
+  .p3d-install .p3d-install__close:active {
+    transform:none; } }
+/* Phone portrait (and any narrow window): a real width
+   for the shrink-to-fit banner slot, native grid row,
+   app-icon sized image. PC landscape and phone
+   landscape keep the slim card above, unchanged. */
+@media (max-width:700px),
+    (orientation:portrait) and (max-width:900px) {
+  .p3d-install { width:min(560px,92vw); max-width:92vw;
+    padding:12px; border-radius:18px; }
+  .p3d-install .p3d-install__row { display:grid;
+    grid-template-columns:48px minmax(0,1fr) auto 44px;
+    gap:10px; }
+  .p3d-install .p3d-install__icon { width:48px; height:48px;
+    border-radius:12px; }
+  .p3d-install .p3d-install__sub { font-size:12.5px; line-height:1.35;
+    color:#d8dcd2; }
+  .p3d-install .p3d-install__go { padding:0 14px; }
+  .p3d-install__steps { margin-top:12px; }
+}
+@media (max-width:360px) {
+  .p3d-install .p3d-install__row { grid-template-columns:44px
+    minmax(0,1fr) auto 44px; gap:8px; }
+  .p3d-install .p3d-install__icon { width:44px; height:44px; }
+  .p3d-install .p3d-install__sub { font-size:12px; }
+  .p3d-install .p3d-install__go { padding:0 12px; }
+}
 `;
 function ensureInstallStyle(doc) {
     if (!doc || typeof doc.getElementById !== "function" ||
@@ -267,6 +341,12 @@ export default class InstallPrompt {
         const icon = this._el("img", "p3d-install__icon");
         icon.src = "/icons/icon-192.png";
         icon.alt = "";
+        // Step460J: intrinsic size up front, so the image
+        // box is reserved before the PNG lands and the
+        // row never reflows around a late icon.
+        icon.width = 192;
+        icon.height = 192;
+        icon.decoding = "async";
         icon.setAttribute?.("aria-hidden", "true");
 
         const text = this._el("div", "p3d-install__text");

@@ -65,6 +65,36 @@ export const MATCH_CHAT_REJECTED_MESSAGE =
  */
 export const MATCH_CHAT_MAX_BODY = 120;
 
+/**
+ * Step460E: the SAY HELLO chips on the matchmaking / lounge
+ * screens ("Hello", "Have fun", "Ready when you are") are
+ * preset templates too, but they were sent as typed text
+ * (pool:chatText {text}) and the server rightly refused
+ * them - the hello never arrived, silently. They now have
+ * ids like every other preset and travel pool:emote.
+ * They are NOT in EMOTES: the board quick-chat panel keeps
+ * Sir's Step446 eight phrases + four emoji exactly; these
+ * are sendable at the table and resolvable in the bubble,
+ * just not extra panel buttons.
+ */
+export const HELLO_PRESETS = Object.freeze([
+    Object.freeze({ id: "hello", text: "Hello" }),
+    Object.freeze({ id: "havefun", text: "Have fun" }),
+    Object.freeze({ id: "ready", text: "Ready when you are" })
+]);
+
+/**
+ * A SAY HELLO chip's words -> the preset id to queue, or
+ * null for anything that is not a chip. "Good luck" is the
+ * board preset gl. Typed words never become a payload.
+ */
+export function presetHelloId(text) {
+    if (typeof text !== "string") return null;
+    if (text === "Good luck") return "gl";
+    const hit = HELLO_PRESETS.find((p) => p.text === text);
+    return hit ? hit.id : null;
+}
+
 /** One phrase per player per this long. The server enforces it. */
 export const EMOTE_COOLDOWN_MS = 3000;
 
@@ -75,7 +105,8 @@ export function findEmote(id) {
         return null;
     }
 
-    return EMOTES.find((emote) => emote.id === id) || null;
+    return EMOTES.find((emote) => emote.id === id) ||
+        HELLO_PRESETS.find((emote) => emote.id === id) || null;
 
 }
 

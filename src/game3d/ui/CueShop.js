@@ -493,6 +493,116 @@ const CSS = `
 .px .p3d-cues .b353-cue-edition-art{width:96px}
 .px .p3d-cues .p3d-cue__action--soon.p3d-btn{min-width:88px}
 }
+/* Step460H (Sir 29 Dec): in the Shop only, a cue now and
+   then shifts a touch and throws a brief red electric /
+   fire spark, then rests. One 11s cycle, awake under a
+   second; cards are staggered so the list never pulses
+   together. Transform + opacity only (no layout shift,
+   no reflow, no JS timer), spark clipped inside the
+   cue picture, pointer-events none. Profile cues (no
+   .b328-shop ancestor) stay still; dock untouched. */
+.px.b328-shop .p3d-cues .p3d-cue__picture,
+.px.b328-shop .p3d-cues .b353-cue-art,
+.px.b328-shop .p3d-cues .b353-cue-edition-art{
+ position:relative}
+.px.b328-shop .p3d-cues .p3d-cue__picture{
+ --spark-delay:0s}
+.px.b328-shop .p3d-cues .p3d-cue:nth-child(4n+2)
+ .p3d-cue__picture{--spark-delay:-2.9s}
+.px.b328-shop .p3d-cues .p3d-cue:nth-child(4n+3)
+ .p3d-cue__picture{--spark-delay:-5.8s}
+.px.b328-shop .p3d-cues .p3d-cue:nth-child(4n)
+ .p3d-cue__picture{--spark-delay:-8.4s}
+.px.b328-shop .p3d-cues .b353-cue-art{
+ --spark-delay:-1.6s;overflow:hidden;border-radius:9px}
+.px.b328-shop .p3d-cues .b353-cue-edition-art{
+ --spark-delay:-6.7s;overflow:hidden;border-radius:8px}
+.px.b328-shop .p3d-cues .p3d-cue__picture canvas,
+.px.b328-shop .p3d-cues .p3d-cue__picture
+ .p3d-cue__swatch{
+ animation:p3d-cue-shift 11s ease-in-out infinite;
+ animation-delay:var(--spark-delay,0s)}
+.px.b328-shop .p3d-cues .b353-cue-art,
+.px.b328-shop .p3d-cues .b353-cue-edition-art{
+ animation:p3d-cue-shift 11s ease-in-out infinite;
+ animation-delay:var(--spark-delay,0s)}
+@keyframes p3d-cue-shift{
+ 0%,72%,82%,100%{transform:translate3d(0,0,0)
+  rotate(0deg)}
+ 74%{transform:translate3d(-2px,-1px,0) rotate(-.45deg)}
+ 76%{transform:translate3d(3px,0,0) rotate(.5deg)}
+ 78%{transform:translate3d(-1px,1px,0) rotate(-.25deg)}
+ 80%{transform:translate3d(1px,0,0) rotate(.15deg)}}
+/* The spark: a jagged red bolt (::before) over a soft
+   fire glow with embers (::after), both fading in only
+   for the shift beat. Sizes are %/clamp so portrait
+   phone and landscape PC keep the same proportion. */
+.px.b328-shop .p3d-cues .p3d-cue__picture::before,
+.px.b328-shop .p3d-cues .b353-cue-art::before,
+.px.b328-shop .p3d-cues .b353-cue-edition-art::before,
+.px.b328-shop .p3d-cues .p3d-cue__picture::after,
+.px.b328-shop .p3d-cues .b353-cue-art::after,
+.px.b328-shop .p3d-cues .b353-cue-edition-art::after{
+ content:"";position:absolute;pointer-events:none;
+ opacity:0;z-index:2;
+ animation:p3d-cue-spark 11s linear infinite;
+ animation-delay:var(--spark-delay,0s)}
+.px.b328-shop .p3d-cues .p3d-cue__picture::before,
+.px.b328-shop .p3d-cues .b353-cue-art::before,
+.px.b328-shop .p3d-cues .b353-cue-edition-art::before{
+ left:34%;top:6%;width:clamp(14px,18%,30px);height:88%;
+ background:linear-gradient(180deg,#fff3d6 0%,
+  #ffb03a 28%,#ff3b1f 62%,#c40000 100%);
+ clip-path:polygon(58% 0,100% 0,66% 34%,96% 34%,
+  30% 100%,44% 56%,12% 56%);
+ filter:drop-shadow(0 0 5px rgba(255,64,24,.95))
+  drop-shadow(0 0 12px rgba(255,24,0,.65))}
+.px.b328-shop .p3d-cues .p3d-cue__picture::after,
+.px.b328-shop .p3d-cues .b353-cue-art::after,
+.px.b328-shop .p3d-cues .b353-cue-edition-art::after{
+ inset:0;
+ background:
+  radial-gradient(circle at 22% 68%,#ffd76a 0 1.5px,
+   transparent 2.5px),
+  radial-gradient(circle at 52% 30%,#ff8a2a 0 1.5px,
+   transparent 2.5px),
+  radial-gradient(circle at 74% 62%,#ff4a1f 0 1.5px,
+   transparent 2.5px),
+  radial-gradient(55% 90% at 46% 50%,
+   rgba(255,52,16,.34) 0%,rgba(255,52,16,0) 70%)}
+@keyframes p3d-cue-spark{
+ 0%,72%,83%,100%{opacity:0}
+ 74%{opacity:1}
+ 75.5%{opacity:.25}
+ 77%{opacity:.95}
+ 78.5%{opacity:.35}
+ 80%{opacity:.8}}
+@media (prefers-reduced-motion:reduce){
+ .px.b328-shop .p3d-cues .p3d-cue__picture canvas,
+ .px.b328-shop .p3d-cues .p3d-cue__picture
+  .p3d-cue__swatch,
+ .px.b328-shop .p3d-cues .b353-cue-hero-canvas,
+ .px.b328-shop .p3d-cues .b353-cue-art,
+ .px.b328-shop .p3d-cues .p3d-cue__picture::before,
+ .px.b328-shop .p3d-cues .p3d-cue__picture::after,
+ .px.b328-shop .p3d-cues .b353-cue-art::before,
+ .px.b328-shop .p3d-cues .b353-cue-art::after,
+ .px.b328-shop .p3d-cues .b353-cue-edition-art::before,
+ .px.b328-shop .p3d-cues .b353-cue-edition-art::after{
+  animation:none!important}
+ .px.b328-shop .p3d-cues .p3d-cue__picture::before,
+ .px.b328-shop .p3d-cues .p3d-cue__picture::after,
+ .px.b328-shop .p3d-cues .b353-cue-art::before,
+ .px.b328-shop .p3d-cues .b353-cue-art::after,
+ .px.b328-shop .p3d-cues .b353-cue-edition-art::before,
+ .px.b328-shop .p3d-cues .b353-cue-edition-art::after{
+  opacity:0}
+ .px.b328-shop .p3d-cues .p3d-cue__picture canvas,
+ .px.b328-shop .p3d-cues .p3d-cue__picture
+  .p3d-cue__swatch,
+ .px.b328-shop .p3d-cues .b353-cue-hero-canvas,
+ .px.b328-shop .p3d-cues .b353-cue-art{
+  transform:none;opacity:1}}
 `;
 
 function ensureStyle(doc) {

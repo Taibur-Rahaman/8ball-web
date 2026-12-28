@@ -159,6 +159,12 @@ async function defaultAdminClient() {
         putConfig: (change) => call("/config", {
             method: "PUT",
             body: JSON.stringify(change)
+        }),
+        // Step460O invite reward (demo window config).
+        getInviteReward: () => call("/invite-reward"),
+        putInviteReward: (config) => call("/invite-reward", {
+            method: "PUT",
+            body: JSON.stringify({ config })
         })
     };
 }
@@ -223,6 +229,20 @@ const CSS = `
  .px.p3d-admin .p3d-admin__slider{min-height:32px}
  .px.p3d-admin .p3d-admin__save{min-height:44px}
 }
+.p3d-admin__invite { margin-top:18px; }
+.p3d-admin__invite-grid { display:grid; gap:10px;
+    grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); }
+.p3d-admin__invite-grid label { display:flex;
+    flex-direction:column; gap:5px; font-size:12px;
+    color:#A3AC9C; min-width:0; }
+.p3d-admin__invite-grid input,
+.p3d-admin__invite-grid select { min-height:44px;
+    border-radius:10px; padding:0 10px; min-width:0;
+    background:#070907; color:#EDEFE8;
+    border:1px solid rgba(237,239,232,0.22);
+    font:600 14px/1.2 "Barlow",sans-serif; }
+.p3d-admin__invite-grid input[type="checkbox"] {
+    min-height:24px; width:24px; accent-color:#C6FF5A; }
 @media (min-width:761px){
  .px.p3d-admin .p3d-admin__tiles{
    grid-template-columns:repeat(4,minmax(0,1fr)); }
@@ -310,6 +330,7 @@ export default class ProtoAdminView {
         this.config = null;
         this.overview = null;
         this.audit = null;
+        this.inviteReward = null;
         this.state = "idle";
         this.status = "";
         this.statusKind = "";
@@ -349,15 +370,19 @@ export default class ProtoAdminView {
         const savedAtStart = this._configVersion || 0;
         this.state = "loading";
         this._render();
-        let config, overview, audit;
+        let config, overview, audit, inviteReward;
         try {
             const client = await this._client();
-            [config, overview, audit] = await Promise.all([
+            [config, overview, audit, inviteReward] =
+                await Promise.all([
                 client.getConfig(),
                 client.getOverview
                     ? client.getOverview()
                     : { ok: false },
-                client.getAudit ? client.getAudit() : { ok: false }
+                client.getAudit ? client.getAudit() : { ok: false },
+                client.getInviteReward
+                    ? client.getInviteReward()
+                    : { ok: false }
             ]);
         } catch {
             if (gen !== this._loadGen) return null;
@@ -365,6 +390,7 @@ export default class ProtoAdminView {
             // escaped load() and left "Loading admin
             // config..." on screen forever.
             config = null; overview = null; audit = null;
+            inviteReward = null;
         }
         if (gen !== this._loadGen ||
                 savedAtStart !== (this._configVersion || 0)) {
@@ -386,6 +412,8 @@ export default class ProtoAdminView {
             ? overview : null;
         this.audit = audit && audit.ok &&
             Array.isArray(audit.audit) ? audit.audit : null;
+        this.inviteReward = inviteReward && inviteReward.ok
+            ? inviteReward : null;
         this.state = "ready";
         this._render();
         return this.config;
@@ -437,6 +465,47 @@ export default class ProtoAdminView {
         this._render();
         if (saveKey) this[saveKey]?.focus?.();
         return true;
+    }
+
+    async _saveInviteReward(config) {
+        if (this._saving) return false;
+        this._saving = true;
+        try {
+            let result = null;
+            try {
+                const client = await this._client();
+                result = client.putInviteReward
+                    ? await client.putInviteReward(config)
+                    : null;
+            } catch {
+                result = null;
+            }
+            if (!result || !result.ok) {
+                this.status = "Invite reward could not " +
+                    "be saved: " +
+                    ((result && (result.detail ||
+                        result.reason)) || "error");
+                this.statusKind = "bad";
+                this._render();
+                return false;
+            }
+            this.inviteReward = {
+                ...(this.inviteReward || {}),
+                config: result.config,
+                offer: result.offer
+            };
+            this._configVersion =
+                (this._configVersion || 0) + 1;
+            this.status = result.config &&
+                    result.config.enabled
+                ? "Invite reward saved - live in its window."
+                : "Invite reward saved - disabled.";
+            this.statusKind = "good";
+            this._render();
+            return true;
+        } finally {
+            this._saving = false;
+        }
     }
 
     _switchRow(name, sub) {
@@ -530,6 +599,144 @@ export default class ProtoAdminView {
                 this._pendingFocus = null;
             }
         } catch { /* best-effort */ }
+    }
+
+    _inviteRewardCard() {
+        const el = (t, c, x) => this._el(t, c, x);
+        const card = el("div",
+            "cut p3d-admin__card p3d-admin__invite");
+        card.appendChild(el("div", "sec", "Invite reward"));
+        const data = this.inviteReward;
+        if (!data || !data.config) {
+            card.appendChild(el("p", "t m",
+                "Invite reward config could not be " +
+                "loaded. Rewards stay off until it loads " +
+                "and an admin saves a window."));
+            return card;
+        }
+        const cfg = data.config;
+        const offer = data.offer || {};
+        card.appendChild(el("p", "t m",
+            offer.active
+                ? "LIVE in its window. Demo only - " +
+                    "bonus/Coins/cosmetic, never cash, " +
+                    "never withdrawable."
+                : cfg.enabled
+                    ? "Saved but outside its window - " +
+                        "no reward is granted now."
+                    : "Disabled. Invite signups still " +
+                        "attribute and auto-friend; no " +
+                        "reward is granted."));
+        const grid = el("div", "p3d-admin__invite-grid");
+        card.appendChild(grid);
+        const field = (label, control) => {
+            const wrap = el("label", null, label);
+            wrap.appendChild(control);
+            grid.appendChild(wrap);
+            return control;
+        };
+        const enabled = el("input");
+        enabled.type = "checkbox";
+        enabled.checked = cfg.enabled === true;
+        enabled.setAttribute?.("aria-label",
+            "Invite reward enabled");
+        field("Enabled", enabled);
+        const type = el("select");
+        for (const t of ["BONUS", "COINS", "SKIN",
+                "AVATAR", "FRAME"]) {
+            const opt = el("option", null, t);
+            opt.value = t;
+            type.appendChild(opt);
+        }
+        type.value = cfg.type || "BONUS";
+        field("Reward type", type);
+        const amount = el("input");
+        amount.type = "number";
+        amount.min = "0";
+        amount.step = "any";
+        amount.value = cfg.amount === null ||
+                cfg.amount === undefined ? ""
+            : cfg.type === "BONUS"
+                ? String(cfg.amount / 1000000)
+                : String(cfg.amount);
+        field("Amount (BONUS demo USDT / COINS coins)",
+            amount);
+        const item = el("input");
+        item.type = "text";
+        item.placeholder =
+            "midnight / box-phoenix / frame-gold";
+        item.value = cfg.itemId || "";
+        field("Item id (SKIN/AVATAR/FRAME)", item);
+        const recipient = el("select");
+        for (const r of ["INVITEE", "INVITER", "BOTH"]) {
+            const opt = el("option", null, r);
+            opt.value = r;
+            recipient.appendChild(opt);
+        }
+        recipient.value = cfg.recipient || "INVITEE";
+        field("Recipient", recipient);
+        const season = el("input");
+        season.type = "text";
+        season.placeholder = "2026-12";
+        season.value = cfg.seasonId || "";
+        field("Season (YYYY-MM)", season);
+        const local = (iso) => iso
+            ? String(iso).slice(0, 16) : "";
+        const starts = el("input");
+        starts.type = "datetime-local";
+        starts.value = local(cfg.startsAt);
+        field("Window starts", starts);
+        const ends = el("input");
+        ends.type = "datetime-local";
+        ends.value = local(cfg.endsAt);
+        field("Window ends (expired = no reward)", ends);
+        const save = el("button",
+            "b l p3d-admin__save", "Save invite reward");
+        save.type = "button";
+        save.addEventListener("click", () => {
+            const t = type.value;
+            const rawAmount = Number(amount.value);
+            this._saveInviteReward({
+                enabled: enabled.checked === true,
+                type: t,
+                amount: t === "BONUS"
+                    ? Math.round(rawAmount * 1000000)
+                    : t === "COINS"
+                        ? Math.round(rawAmount) : null,
+                itemId: item.value.trim() || null,
+                recipient: recipient.value,
+                seasonId: season.value.trim() || null,
+                startsAt: starts.value
+                    ? new Date(starts.value).toISOString()
+                    : null,
+                endsAt: ends.value
+                    ? new Date(ends.value).toISOString()
+                    : null
+            });
+        });
+        card.appendChild(save);
+        this.inviteSaveButton = save;
+        const grants = Array.isArray(data.grants)
+            ? data.grants : [];
+        const auditRows = Array.isArray(data.audit)
+            ? data.audit : [];
+        card.appendChild(el("p", "t m",
+            `${grants.length} recent grant(s) \u00b7 ` +
+            `${auditRows.length} config change(s) audited.`));
+        for (const g of grants.slice(0, 5)) {
+            const row = el("div", "li");
+            row.append(
+                el("span", null,
+                    `${g.recipientName || ""} \u00b7 ` +
+                    `${g.type}` +
+                    (g.itemName ? ` ${g.itemName}` : "") +
+                    (g.amount ? ` ${g.amount}` : "")),
+                el("span", "t m",
+                    `${g.status || ""} \u00b7 ` +
+                    `${g.createdAt || ""}`));
+            card.appendChild(row);
+        }
+        return card;
     }
 
     _render() {
@@ -757,6 +964,9 @@ export default class ProtoAdminView {
         };
         kv("Shot clock", "30 s, all modes");
         kv("Deposits / payouts", "Off");
+
+        // ---- Invite reward (Step460O, demo window) ----
+        this.element.appendChild(this._inviteRewardCard());
 
         // ---- Change log (real audit, honest empty) ----
         this.element.appendChild(el("div", "sec", "Change log"));

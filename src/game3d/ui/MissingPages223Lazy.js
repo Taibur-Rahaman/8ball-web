@@ -296,19 +296,20 @@ ${DOCK_CSS_VARS}
 .mp-page.mp-screen-practice .mp-practice-start{
  bottom:calc(98px + env(safe-area-inset-bottom,0px))}
 .mp-practice-nav{position:fixed;left:0;right:0;bottom:0;z-index:45;
- display:grid;grid-template-columns:repeat(5,minmax(0,1fr));
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) minmax(0,1.2fr) repeat(2,minmax(0,1fr));/* Step460B same columns as PageNav/Home */
  align-items:end;gap:2px;box-sizing:border-box;
  height:calc(70px + env(safe-area-inset-bottom,0px));
  padding:0 6px calc(8px + env(safe-area-inset-bottom,0px));
  border-top:1px solid rgba(198,255,90,.28);
  background:linear-gradient(180deg,#10180C 0%,#070906 100%);
  box-shadow:0 -10px 26px rgba(0,0,0,.5);
- font-family:"Barlow Condensed","Barlow",system-ui,sans-serif}
+ font-family:var(--dock-font);
+ -webkit-text-size-adjust:100%;text-size-adjust:100%}
 .mp-practice-nav__item{min-height:56px;min-width:0;display:flex;
  flex-direction:column;align-items:center;justify-content:center;
  gap:4px;padding:0;border:0;background:none;cursor:pointer;
- color:#A9B2A2;font:700 var(--dock-label)/1 "Barlow Condensed","Barlow",sans-serif;
- letter-spacing:.06em;text-transform:uppercase;
+ color:#A9B2A2;font:700 var(--dock-label)/1 var(--dock-font);
+ letter-spacing:var(--dock-label-spacing);text-transform:uppercase;
  -webkit-tap-highlight-color:transparent;
  transition:transform .16s cubic-bezier(.3,1.6,.5,1)}
 /* Step458C: same fixed dock icons as every page
@@ -329,12 +330,25 @@ ${DOCK_CSS_VARS}
 .mp-practice-nav__item:focus-visible{outline:2px solid #C6FF5A;
  outline-offset:-2px;border-radius:8px}
 .mp-practice-nav__item--play{align-self:end;margin-top:-20px;
- height:70px;min-height:70px;border-radius:16px 16px 12px 12px;
+ height:70px;min-height:70px;border-radius:16px 16px 12px 12px;gap:1px;
  background:linear-gradient(180deg,#E6FFA0 0%,#C6FF5A 40%,#9BE22D 100%);
  color:#0A1205;box-shadow:0 0 22px rgba(198,255,90,.5),
  inset 0 1px 0 rgba(255,255,255,.6),0 4px 0 #5E8A1C;
- font:italic 800 var(--dock-play-font)/1 "Barlow Condensed","Barlow",sans-serif;
- letter-spacing:.02em}
+ font:italic 800 var(--dock-play-font)/1 var(--dock-font);
+ letter-spacing:var(--dock-play-spacing)}
+/* Step460I ROOT CAUSE (Sir: text size differs page to
+   page): the label span was classed __label inside #app,
+   so arenaTypography #app [class*="__label"] (!important
+   straight Barlow 700, .16em tracking) restyled it -
+   RANKS text 47.6px vs 33px, PLAY 60.5px vs 37.5px on
+   every other page, while the button font-size still
+   read 12/20. Renamed __txt + explicit dock tokens. */
+.mp-practice-nav__txt{font:700 var(--dock-label)/1 var(--dock-font);
+ letter-spacing:var(--dock-label-spacing);text-transform:uppercase;
+ max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mp-practice-nav__item--play .mp-practice-nav__txt{
+ font:italic 800 var(--dock-play-font)/1 var(--dock-font);
+ letter-spacing:var(--dock-play-spacing)}
 @media (orientation:landscape),(min-width:1000px){
  .mp-page.mp-screen-practice .mp-wrap{
   padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
@@ -349,8 +363,9 @@ ${DOCK_CSS_VARS}
   gap:7px;border-radius:12px}
  .mp-page.mp-screen-practice .mp-practice-start{
   bottom:calc(72px + env(safe-area-inset-bottom,0px))}
- .mp-practice-nav__item--play{margin-top:0;height:48px;
-  min-height:48px;gap:8px;border-radius:14px}
+ .mp-practice-nav__item--play{margin-top:-16px;height:64px;
+  min-height:64px;flex-direction:row;gap:8px;
+  border-radius:16px 16px 14px 14px}/* Step460B raised centre PLAY */
  .mp-practice-nav__item--play .mp-practice-nav__icon{
   margin-top:0}}
 @media (orientation:portrait) and (max-height:800px){
@@ -617,8 +632,12 @@ export class PracticeView extends BasePage {
         if (!items.length || !this.element) return;
         const nav = this._el("nav", "mp-practice-nav");
         if (nav.style) {
-            nav.style.gridTemplateColumns =
-                `repeat(${items.length},minmax(0,1fr))`;
+            // Step460B: same column weights as PageNav/Home
+            // so centre PLAY is the same width every page.
+            nav.style.gridTemplateColumns = items.length === 5
+                ? "repeat(2,minmax(0,1fr)) minmax(0,1.2fr) " +
+                  "repeat(2,minmax(0,1fr))"
+                : `repeat(${items.length},minmax(0,1fr))`;
         }
         nav.setAttribute?.("aria-label", "Main menu");
         for (const item of items) {
@@ -653,7 +672,7 @@ export class PracticeView extends BasePage {
                 button.appendChild(icon);
             }
             button.appendChild(this._el("span",
-                "mp-practice-nav__label", item.label));
+                "mp-practice-nav__txt", item.label));
             button.setAttribute?.("data-nav", item.id);
             button.setAttribute?.("data-focus-key",
                 `practice-nav-${item.id}`);

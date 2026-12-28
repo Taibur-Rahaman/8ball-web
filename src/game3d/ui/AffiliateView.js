@@ -10,10 +10,12 @@
 // players arrive STARRED from the server (Rah***man) and no
 // balance is ever in the payload.
 //
-// Tracking only, and the view says so: no reward, rate or
-// payout is promised anywhere on this screen, because none
-// exists yet. If benefits launch later, this is where they
-// would be announced - not before.
+// Step460O: the admin-configured invite reward (demo
+// bonus / Coins / skin / avatar / frame in a season
+// window, never cash, never withdrawable) is announced
+// here exactly as the server sends it - active offer,
+// invited-by, reward received. With no active offer the
+// view says rewards are not live, as before.
 //
 // WIRING (done at Wave 1 coordinator merge, 2026-12-15):
 // main3d.js constructs this view with AffiliateClient, wraps
@@ -191,6 +193,39 @@ const KIND_LABELS = [
     ["wager", "Demo wagered"],
     ["rake_generated", "Demo rake"]
 ];
+
+/** Honest one-line reward description (demo, money OFF). */
+export function inviteRewardText(reward) {
+    if (!reward || !reward.type) return "";
+    if (reward.type === "BONUS") {
+        return `${formatUsdt(reward.amount || 0,
+            { fixed2: true })} demo bonus ` +
+            "(non-withdrawable)";
+    }
+    if (reward.type === "COINS") {
+        return `${Number(reward.amount || 0)
+            .toLocaleString("en-US")} Coins ` +
+            "(demo, non-withdrawable)";
+    }
+    const item = reward.itemName || reward.itemId || "item";
+    if (reward.type === "SKIN") return `${item} cue skin`;
+    if (reward.type === "AVATAR") return `${item} avatar`;
+    if (reward.type === "FRAME") return `${item}`;
+    return item;
+}
+
+function windowText(offer) {
+    const day = (iso) => {
+        const d = new Date(iso || "");
+        return Number.isNaN(d.getTime()) ? ""
+            : d.toLocaleDateString("en-GB",
+                { day: "numeric", month: "short",
+                    year: "numeric" });
+    };
+    const from = day(offer.startsAt);
+    const to = day(offer.endsAt);
+    return from && to ? ` ${from} - ${to}.` : "";
+}
 
 export default class AffiliateView {
 
@@ -396,7 +431,25 @@ export default class AffiliateView {
         this.element.appendChild(this._el(
             "p", "p3d-affiliate__note",
             "Share your code or link. Friends who join with it " +
-            "are counted here."));
+            "are counted here and added to your friends list."));
+
+        // Step460O invitee side: who invited me, and any
+        // reward I received for joining with their code.
+        const early = this.stats || {};
+        if (early.invitedBy && early.invitedBy.name) {
+            this.element.appendChild(this._el(
+                "p", "p3d-affiliate__note " +
+                    "p3d-affiliate__invited-by",
+                `You joined with ${early.invitedBy.name}'s ` +
+                "invite code - you are friends now."));
+        }
+        if (early.myReward) {
+            this.element.appendChild(this._el(
+                "p", "p3d-affiliate__note " +
+                    "p3d-affiliate__my-reward",
+                "Invite reward received: " +
+                inviteRewardText(early.myReward) + "."));
+        }
 
         if (this.state === "loading" || this.state === "idle") {
             this.element.appendChild(this._el(
@@ -494,17 +547,31 @@ export default class AffiliateView {
 
         left.appendChild(grid);
 
-        // How it works - tracking only, said plainly. The
-        // prototype coin rewards do not exist yet and are
-        // not promised here.
+        // How it works - the reward line is the server's
+        // live offer or the honest not-live copy.
         left.appendChild(this._el(
             "h4", "p3d-affiliate__subtitle", "How it works"));
+        const offer = stats.rewardOffer || null;
+        const rewardStep = offer && offer.active
+            ? "Invite reward live" +
+                (offer.seasonId
+                    ? ` (season ${offer.seasonId})` : "") +
+                ": " + inviteRewardText(offer) +
+                (offer.recipient === "INVITER"
+                    ? " for you when a friend joins."
+                    : offer.recipient === "BOTH"
+                        ? " for you and your friend."
+                        : " for your friend when they join.") +
+                windowText(offer) +
+                " Demo only - never cash, never withdrawable."
+            : "When they play, their matches show in your " +
+                "stats. Invite rewards are not live yet - " +
+                "nothing is earned from invites today.";
         [
             "Share your link with a friend.",
-            "They sign up with it and are counted here.",
-            "When they play, their matches show in your " +
-                "stats. Invite rewards are not live yet - " +
-                "nothing is earned from invites today."
+            "They sign up with it, are counted here, and " +
+                "you are added to each other's friends list.",
+            rewardStep
         ].forEach((text, index) => {
             const row = this._el("div", "step");
             row.append(
@@ -546,8 +613,10 @@ export default class AffiliateView {
                     this._el("span", null, friend.name || ""));
                 row.appendChild(this._el("span",
                     "tg " + (friend.hasPlayed ? "l" : ""),
-                    friend.hasPlayed
-                        ? "Played a match" : "Signed up"));
+                    (friend.hasPlayed
+                        ? "Played a match" : "Signed up") +
+                    (friend.rewardGranted
+                        ? " \u00b7 Reward sent" : "")));
                 right.appendChild(row);
 
             }

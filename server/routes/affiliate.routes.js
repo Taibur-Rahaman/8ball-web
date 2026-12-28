@@ -6,11 +6,17 @@ import {
     requirePlatformAdmin, isPlatformAdmin
 } from "../auth/PlatformAdminAuthority.js";
 import AffiliateService from "../services/AffiliateService.js";
+import InviteRewardService, {
+    publicInviteOffer
+} from "../services/InviteRewardService.js";
 
 // ============================================================
 // /api/affiliate (client changes 14 Dec §7, 2026-12-15)
 // ============================================================
 //
+//   GET /invite-reward         public reward offer summary
+//                              (demo, non-withdrawable; the
+//                              login form shows it pre-signup)
 //   GET /me                    own code, invite path, stats
 //                              (referred names starred, never
 //                              balances) - any signed-in player
@@ -34,6 +40,32 @@ export function createAffiliateRouter({
 } = {}) {
 
     const router = express.Router();
+
+    router.get("/invite-reward", async (req, res) => {
+
+        try {
+
+            const config =
+                await InviteRewardService.getConfig(db);
+
+            return res.json({
+                success: true,
+                offer: publicInviteOffer(config)
+            });
+
+        } catch (error) {
+
+            console.error(
+                "[affiliate] GET /invite-reward:", error);
+
+            return res.status(500).json({
+                success: false,
+                error: "INVITE_REWARD_FAILED"
+            });
+
+        }
+
+    });
 
     router.get("/me", authenticate, async (req, res) => {
 

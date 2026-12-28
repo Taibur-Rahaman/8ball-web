@@ -101,10 +101,28 @@ export const AI_HOST_INTENTS = Object.freeze([
     },
     {
         id: "who",
-        pattern: /\b(who|what) are you\b|\bare you (a )?(real|human|bot|ai|player)\b|\bwho is the (ai )?host\b/i,
+        // Step460C: "who is host" earned the help menu and
+        // "is the host human" / "is host a bot" silence -
+        // the host's own identity question must always get
+        // the disclosure answer.
+        pattern: /\b(who|what) are you\b|\bare you (a )?(real|human|bot|ai|player)( person)?\b|\bwho is (the )?(ai )?host\b|\bis (the )?(ai )?host (a )?(real|human|bot|ai|player|person)\b/i,
         reply: "I'm the AI Host - an automated helper for " +
             "World chat, not a player and not a person. " +
             "I post tips and answer basic help questions."
+    },
+    {
+        // Step460C: "do bots play money matches" / "is my
+        // opponent a bot" earned silence. The honest line:
+        // bots never play for money or entry fees (the fill
+        // refuses entry_fee > 0 server-side), and the
+        // strongest computer is Practice-only. It never
+        // confirms or denies any one opponent.
+        id: "bot-disclosure",
+        pattern: /\b(bots?|computer|ai) (play|plays|playing) (in )?(money|paid|cash)\b|\bbots? in (paid|money|cash) (matches|games)\b|\b(money|paid) matches?\b[^?]*\b(bots?|computer)\b|\b(opponent|player) (a )?(bot|computer|human|real)\b|\bwas (that|my opponent) a bot\b/i,
+        reply: "Bots never play for money or entry fees. " +
+            "The strongest computer, Human Model, is only " +
+            "in free Practice vs the computer - never a " +
+            "human opponent, never paid."
     },
     {
         id: "practice",
@@ -207,7 +225,16 @@ export const AI_HOST_INTENTS = Object.freeze([
 //   * money-safety is the one exception: a free-money /
 //     send-money pitch earns the warning even unaddressed.
 const ADDRESSED = /@\s*host\b|\bai host\b|\b8ball host\b|^\s*host\b(?!\s+(the|a|an|your|my|this|that)\b)|\b(hi|hello|hey|thanks|thank you)\s+host\b|\bhost\s*[.!]?\s*$/i;
-const HELP_QUESTION = /\bhow (do|to|can)\b|\bwhere (is|are|do i|can i)\b|\bwhat (is|are)\b|\bcan i (deposit|withdraw|practice|play|chat|report|block|challenge)\b|\bcan i (join|add)\b[^?]*\?|\bhelp\b[^.!]*\b(how|where|what|can)\b|\b(who|what) are you\b|\bare you (a )?(real|human|bot|ai|player)\b|\bwho is the (ai )?host\b|\bis practice (paid|free)\b|\bhow much is practice\b/i;
+// Step460C gate widening, disclosure questions only:
+// "is human model paid/a human", "how much is human
+// model", "do i pay for practice", "practice cost?",
+// "is the host human", "who is host", "do bots play
+// money matches", "is my opponent a bot" all earned
+// silence/help-menu. Chatter shapes ("great practice
+// game", "human model is unbeatable lol", "my opponent
+// was a bot lol" as a statement) still earn silence:
+// every added shape is a question form.
+const HELP_QUESTION = /\bhow (do|to|can)\b|\bwhere (is|are|do i|can i)\b|\bwhat (is|are)\b|\bcan i (deposit|withdraw|practice|play|chat|report|block|challenge)\b|\bcan i (join|add)\b[^?]*\?|\bhelp\b[^.!]*\b(how|where|what|can)\b|\b(who|what) are you\b|\bare you (a )?(real|human|bot|ai|player)( person)?\b|\bwho is (the )?(ai )?host\b|\bis (the )?(ai )?host (a )?(real|human|bot|ai|player|person)\b|\bis (practice|human model|the computer|computer opponent) (paid|free|a human|human|a computer)\b|\bhow much is (practice|human model)\b|\bdo i (have to )?pay for (practice|human model)\b|\b(practice|human model) cost\b|\b(do|are|can) bots? (play|playing|in)\b|\bis (my |the )?opponent (a )?(bot|computer|human|real)\b|\bopponent (human or bot|bot or human)\b/i;
 // Step458D: the address itself must not pick the intent.
 // "8ball host" alone matched the rules intent (\b8 ?ball\b)
 // and earned a rules lecture instead of the help menu, and

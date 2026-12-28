@@ -53,6 +53,12 @@ const ensureProto = (doc) => {
 
 export const STYLE_ID = "p3d-emote";
 export const BUBBLE_MS = 2600;
+// Step460E: an online send is only "sent" when the server
+// relays it back (the bubble). If no relay of my own phrase
+// arrives inside this window the send failed - say so and
+// hand the cooldown back so a retry is possible, instead
+// of the old silent nothing.
+export const SEND_ACK_MS = 4000;
 const MUTE_KEY = "p3d.chat.muted";
 
 const CSS = `
@@ -405,6 +411,7 @@ export default class EmoteBar {
         this._lastSentAt = null;
         this._hideBubble = null;
         this._rearm = null;
+        this._pendingAck = null;
 
         this.element = null;
         this.bubbleEl = null;
@@ -703,6 +710,7 @@ export default class EmoteBar {
             this.freeTextAllowed = false;
             this.open = false;
             this._clearBubble();
+            this._clearPendingAck();
             this._lastSentAt = null;
 
             if (this._rearm) {
@@ -750,7 +758,13 @@ export default class EmoteBar {
 
     toggle() {
 
-        if (!this.active || (this.button && this.button.disabled)) {
+        // Step460E: opening the panel is never gated on the
+        // send cooldown. It was: button.disabled (the hidden
+        // own button, disabled for the 3s cooldown) made the
+        // HUD phrases tap do nothing after every send, so
+        // chat looked dead. The cooldown gates SEND (with a
+        // wait message), not looking at the panel.
+        if (!this.active) {
             return;
         }
 
@@ -801,7 +815,32 @@ export default class EmoteBar {
         const now = this.now();
 
         if (!emoteAllowed(this._lastSentAt, now)) {
+            // Honest wait state, panel stays open: the old
+            // silent false (plus a toggle that would not
+            // reopen) read as "message not going".
+            this._showBubble("Chat",
+                "Wait a moment\u2026");
             return false;
+        }
+
+        if (!this.localMode) {
+            // Hand it on FIRST. onSend returns false when
+            // there is no live socket/match to send on; a
+            // throw is the same. Either way nothing was
+            // sent: say so, keep the panel open, and do not
+            // consume the cooldown for a phrase never said.
+            let handed = false;
+            try {
+                handed = typeof this.onSend === "function" &&
+                    this.onSend(emote.id) !== false;
+            } catch {
+                handed = false;
+            }
+            if (!handed) {
+                this._showBubble("Chat",
+                    "Not sent. Try again.");
+                return false;
+            }
         }
 
         this._lastSentAt = now;
@@ -824,16 +863,67 @@ export default class EmoteBar {
 
         if (this.localMode) {
             this._showBubble("You", emote.text);
-        } else if (typeof this.onSend === "function") {
-            try {
-                this.onSend(emote.id);
-            } catch {
-                // A failed send is a phrase that was not said.
-            }
+        } else {
+            this._armPendingAck();
         }
 
         return true;
 
+    }
+
+    /** No relay of my phrase in time = it did not go. */
+    _armPendingAck() {
+        this._clearPendingAck();
+        this._pendingAck = this.ticker.after(SEND_ACK_MS, () => {
+            this._pendingAck = null;
+            if (!this.active || this.localMode) return;
+            this._releaseCooldown();
+            this._showBubble("Chat",
+                "Not sent. Try again.");
+        });
+    }
+
+    _clearPendingAck() {
+        if (this._pendingAck) {
+            this._pendingAck();
+            this._pendingAck = null;
+        }
+    }
+
+    /** Hand the cooldown back after a failed send. */
+    _releaseCooldown() {
+        this._lastSentAt = null;
+        if (this._rearm) {
+            this._rearm();
+            this._rearm = null;
+        }
+        if (this.button) {
+            this.button.disabled = false;
+        }
+    }
+
+    /**
+     * The server refused a send (pool:chatRejected, sender
+     * only): show its words, never pretend it went. A
+     * cooldown refusal keeps the cooldown; every other
+     * refusal hands it back for a corrected retry.
+     */
+    showRejected(message, { keepCooldown = false } = {}) {
+        if (!this.active || !this.bubbleEl) {
+            return false;
+        }
+        this._clearPendingAck();
+        if (!keepCooldown) {
+            this._releaseCooldown();
+        }
+        // The bubble slot ellipsises long words; a refusal
+        // the player cannot finish reading is not honest.
+        const raw = typeof message === "string"
+            ? message.trim() : "";
+        const words = !raw ? "Not sent."
+            : raw.length <= 34 ? raw
+            : "Not sent. Presets & emoji only.";
+        return this._showBubble("Chat", words);
     }
 
     _clearBubble() {
@@ -928,11 +1018,28 @@ export default class EmoteBar {
 
         const emote = findEmote(message.id);
 
-        if (!emote || typeof message.userId !== "string") {
+        // Step460E root cause: the server relays a watcher's
+        // phrase with userId:null on purpose (the count says
+        // how many watch, never who), and this check demanded
+        // a string - so every watcher message was dropped on
+        // arrival at every table, the watcher's own included.
+        // A seated phrase still must carry its sender id.
+        const watcherPhrase = message.watcher === true;
+        if (!emote || (!watcherPhrase &&
+                typeof message.userId !== "string")) {
             return false;
         }
 
         const mine = myId !== null && message.userId === myId;
+
+        // My phrase came back: the send is acknowledged.
+        // A watcher cannot tell their own relay from another
+        // watcher's (no id, by design); either clears the
+        // pending state, and the bubble below is the proof
+        // a watcher phrase reached the table.
+        if (mine || (watcherPhrase && this.watcherMode)) {
+            this._clearPendingAck();
+        }
 
         if (!mine && this.muted) {
             return false;

@@ -10,9 +10,12 @@
 // re-sets it scoped to the callback path; see
 // googleAuth.routes.js).
 //
-// First code wins: a stored code is never overwritten by a
-// later link, mirroring the server's immutable attribution.
-// The stored code is cleared only after a successful
+// Step460O: the LATEST invite link wins before signup. A
+// stored code from an old link silently beating the link
+// the player just opened attributed them to the wrong
+// inviter; attribution is immutable only once the account
+// exists (server-side). The register form shows the code
+// and it stays editable. Cleared after a successful
 // registration consumes it (clearStoredRef).
 //
 // The device id is a random per-browser uuid used ONLY as a
@@ -61,17 +64,12 @@ export function storedRef() {
 }
 
 /**
- * Capture ?ref=CODE from a URL search string. Returns the
- * effective stored code (the new one, or the earlier one
- * that wins). Safe to call on every boot / login view open.
+ * Capture ?ref=CODE from a URL search string. A code in
+ * the link overwrites any stored one (latest link wins);
+ * no code in the link returns the stored one. Safe to
+ * call on every boot / login view open.
  */
 export function captureRefFromSearch(search) {
-
-    const existing = storedRef();
-
-    if (existing) {
-        return existing;
-    }
 
     let code = null;
 
@@ -83,7 +81,7 @@ export function captureRefFromSearch(search) {
     }
 
     if (!code) {
-        return null;
+        return storedRef();
     }
 
     const store = storage();

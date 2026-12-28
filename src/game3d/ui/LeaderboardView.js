@@ -3,7 +3,7 @@ import { displayUid } from "../../../shared/identity/publicUid.js";
 import {
     partnerBadgeLabel
 } from "../../../shared/identity/partnerBadge.js";
-import RankManager from "../../ranking/RankManager.js";
+import RankManager, { RANKS } from "../../ranking/RankManager.js";
 import { formatUsdt, UNITS_PER_USDT } from "../../shared/money.js";
 
 import { ensureOverlayStyles } from "./overlayPrimitive.js";
@@ -728,6 +728,333 @@ const CSS = `
 @media (prefers-reduced-motion:reduce){
  .px.p3d-board button.p3d-board__row{
   transition:none}}
+
+/* Step460G FINAL ratio rule: PC/desktop-site Ranks is
+   landscape ratio full-width - week/league rail left,
+   list right filling the viewport (was a narrow list
+   column with the right ~60% void at 1600). Phone
+   portrait stack untouched. */
+@media (min-width:900px){
+ .px.p3d-board .pbd{width:100%;max-width:none;
+  padding-left:clamp(18px,3vw,48px);
+  padding-right:clamp(18px,3vw,48px)}
+ .px.p3d-board .p3d-board__body{display:grid;
+  grid-template-columns:minmax(320px,420px) minmax(0,1fr);
+  column-gap:18px;row-gap:12px;align-items:start;width:100%}
+ .px.p3d-board .p3d-board__league{grid-column:1;grid-row:1;align-self:stretch}
+ .px.p3d-board .p3d-board__list{grid-column:2;grid-row:1/span 3;
+  min-width:0;width:100%}
+ .px.p3d-board .p3d-board__body>.emp,
+ .px.p3d-board .p3d-board__pager{grid-column:1/-1}
+ .px.p3d-board .p3d-board__youslot{margin-left:0;width:100%}
+ .px.p3d-board .p3d-board__list .p3d-board__row{width:100%;box-sizing:border-box}
+}
+
+/* Step460M cycle28 batch M (Sir: Ranks sizes wrong, same
+   fix as Chat; make Rank easy to understand): native
+   hierarchy - title 28/24, tabs 48/40, card heading
+   straight 18, name 16/15/17, plain sub 12.5 visible in
+   EVERY tab (was hidden week/friends, leaving two bare
+   numbers), labelled columns, rows 58 P / 46 L (was 36
+   clipping two-line rows) / 60 PC, avatar 40/34/42.
+   Dock/PLAY untouched (shared PageNav). */
+.px.p3d-board .tb button{min-height:48px;font-size:15px}
+.px.p3d-board .p3d-board__yourrank{padding:14px 16px;gap:8px}
+.px.p3d-board .p3d-board__ranklabel{font:800 11.5px/1 var(--fb);
+ letter-spacing:.14em;text-transform:uppercase;color:#a9b2a2}
+.px.p3d-board .p3d-board__rankrow{display:flex;align-items:baseline;
+ gap:12px;flex-wrap:wrap}
+.px.p3d-board .p3d-board__rankname{font:800 26px/1.05 var(--fb)}
+.px.p3d-board .p3d-board__rankscore{font:700 14px/1.2 var(--fb);
+ color:#eef1e8}
+.px.p3d-board .p3d-board__rankbar{height:10px;border-radius:999px;
+ background:rgba(237,239,232,.14);overflow:hidden}
+.px.p3d-board .p3d-board__rankbar>i{display:block;height:100%;
+ border-radius:999px;background:linear-gradient(90deg,#9be22d,#c6ff5a)}
+.px.p3d-board .p3d-board__ranknext{font:700 13.5px/1.35 var(--fb);
+ color:#eef1e8}
+.px.p3d-board .p3d-board__rankmean{font:600 13.5px/1.45 var(--fb);
+ color:#a9b2a2}
+.px.p3d-board .p3d-board__ladder{display:flex;flex-wrap:wrap;gap:4px}
+.px.p3d-board .p3d-board__ladder span{font:700 11px/1 var(--fb);
+ padding:5px 8px;border-radius:999px;border:1px solid #283528;
+ color:#a9b2a2}
+.px.p3d-board .p3d-board__ladder span.on{color:#0b1205;
+ background:#c6ff5a;border-color:#c6ff5a}
+.px.p3d-board .p3d-board__modenote{font:600 13.5px/1.45 var(--fb);
+ color:#c9d2c0;border-top:1px solid rgba(237,239,232,.09);
+ padding-top:8px}
+.px.p3d-board .p3d-board__colhead{display:grid;align-items:end;
+ gap:10px;padding:9px 14px 7px;
+ border-bottom:1px solid rgba(237,239,232,.12);
+ font:800 11px/1.15 var(--fb);letter-spacing:.08em;
+ text-transform:uppercase;color:#a9b2a2}
+.px.p3d-board .p3d-board__colhead span:last-child,
+.px.p3d-board .p3d-board__colhead .num{text-align:right}
+.px.p3d-board .p3d-board__body--rating .p3d-board__list .p3d-board__row,
+.px.p3d-board .p3d-board__youslot--rating .p3d-board__you,
+.px.p3d-board .p3d-board__body--rating .p3d-board__colhead{
+ grid-template-columns:38px minmax(0,1fr) 64px 76px 64px}
+.px.p3d-board .p3d-board__body--week .p3d-board__list .p3d-board__row,
+.px.p3d-board .p3d-board__youslot--week .p3d-board__you,
+.px.p3d-board .p3d-board__body--week .p3d-board__colhead{
+ grid-template-columns:38px minmax(0,1fr) 72px 84px}
+.px.p3d-board .p3d-board__body--friends .p3d-board__list .p3d-board__row,
+.px.p3d-board .p3d-board__youslot--friends .p3d-board__you,
+.px.p3d-board .p3d-board__body--friends .p3d-board__colhead{
+ grid-template-columns:38px minmax(0,1fr) 72px 72px}
+.px.p3d-board .p3d-board__body--winnings .p3d-board__list .p3d-board__row,
+.px.p3d-board .p3d-board__youslot--winnings .p3d-board__you,
+.px.p3d-board .p3d-board__body--winnings .p3d-board__colhead{
+ grid-template-columns:38px minmax(0,1fr) 72px 84px}
+.px.p3d-board .p3d-board__list .p3d-board__row{height:58px;
+ min-height:58px;padding:8px 14px}
+.px.p3d-board .p3d-board__ava,
+.px.p3d-board .p3d-board__ava .avw{width:40px;height:40px}
+.px.p3d-board .p3d-board__pos{font-size:18px}
+.px.p3d-board .p3d-board__player{font-size:16px;line-height:1.15}
+.px.p3d-board .p3d-board__body--week .p3d-board__sub,
+.px.p3d-board .p3d-board__body--friends .p3d-board__sub,
+.px.p3d-board .p3d-board__youslot--week .p3d-board__sub,
+.px.p3d-board .p3d-board__youslot--friends .p3d-board__sub{
+ display:block}
+.px.p3d-board .p3d-board__sub{font-size:12.5px;letter-spacing:0;
+ margin-top:2px}
+.px.p3d-board .p3d-board__wl{font-size:14px}
+.px.p3d-board .p3d-board__won{font-size:13.5px}
+.px.p3d-board .p3d-board__skill{text-align:right;white-space:nowrap;
+ font:700 15px/1 var(--fb);color:#eef1e8}
+.px.p3d-board .p3d-board__rating{font:800 17px/1 var(--fb);
+ letter-spacing:0}
+.px.p3d-board .p3d-board__you{min-height:58px}
+.px.p3d-board .p3d-board__youlabel{font-size:11.5px}
+.px.p3d-board .p3d-board__pager .b{min-height:44px;font-size:14px}
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-board .tb button{min-height:40px;font-size:14px}
+ .px.p3d-board .p3d-board__yourrank{padding:10px 14px;gap:6px}
+ .px.p3d-board .p3d-board__rankname{font-size:22px}
+ .px.p3d-board .p3d-board__ladder{display:none}
+ .px.p3d-board .p3d-board__rankmean,
+ .px.p3d-board .p3d-board__modenote{font-size:12.5px;line-height:1.35}
+ .px.p3d-board .p3d-board__colhead{padding:7px 14px 5px;
+  font-size:10.5px}
+ .px.p3d-board .p3d-board__list .p3d-board__row{height:46px;
+  min-height:46px;padding:5px 14px}
+ .px.p3d-board .p3d-board__ava,
+ .px.p3d-board .p3d-board__ava .avw{width:34px;height:34px}
+ .px.p3d-board .p3d-board__player{font-size:15px}
+ .px.p3d-board .p3d-board__sub{font-size:12px}
+ .px.p3d-board .p3d-board__pos{font-size:17px}
+ .px.p3d-board .p3d-board__rating{font-size:16px}
+ .px.p3d-board .p3d-board__you{min-height:48px}
+ .px.p3d-board .p3d-board__body--rating .p3d-board__list .p3d-board__row,
+ .px.p3d-board .p3d-board__youslot--rating .p3d-board__you,
+ .px.p3d-board .p3d-board__body--rating .p3d-board__colhead{
+  grid-template-columns:40px minmax(0,1fr) 76px 92px 76px}
+ .px.p3d-board .p3d-board__body--week .p3d-board__list .p3d-board__row,
+ .px.p3d-board .p3d-board__youslot--week .p3d-board__you,
+ .px.p3d-board .p3d-board__body--week .p3d-board__colhead{
+  grid-template-columns:40px minmax(0,1fr) 84px 96px}
+ .px.p3d-board .p3d-board__body--friends .p3d-board__list .p3d-board__row,
+ .px.p3d-board .p3d-board__youslot--friends .p3d-board__you,
+ .px.p3d-board .p3d-board__body--friends .p3d-board__colhead{
+  grid-template-columns:40px minmax(0,1fr) 84px 84px}
+}
+@media (min-width:900px){
+ .px.p3d-board .tb button{min-height:48px;font-size:15px}
+ .px.p3d-board .p3d-board__yourrank{padding:18px 20px;gap:10px}
+ .px.p3d-board .p3d-board__rankname{font-size:30px}
+ .px.p3d-board .p3d-board__rankscore{font-size:15px}
+ .px.p3d-board .p3d-board__ranknext,
+ .px.p3d-board .p3d-board__rankmean,
+ .px.p3d-board .p3d-board__modenote{font-size:14px}
+ .px.p3d-board .p3d-board__colhead{font-size:12px;padding:11px 18px 8px}
+ .px.p3d-board .p3d-board__list .p3d-board__row{height:60px;
+  min-height:60px;padding:9px 18px}
+ .px.p3d-board .p3d-board__ava,
+ .px.p3d-board .p3d-board__ava .avw{width:42px;height:42px}
+ .px.p3d-board .p3d-board__player{font-size:17px}
+ .px.p3d-board .p3d-board__sub{font-size:13px}
+ .px.p3d-board .p3d-board__pos{font-size:19px}
+ .px.p3d-board .p3d-board__wl,.px.p3d-board .p3d-board__won,
+ .px.p3d-board .p3d-board__skill{font-size:15px}
+ .px.p3d-board .p3d-board__rating{font-size:18px}
+ .px.p3d-board .p3d-board__you{min-height:60px;padding-left:18px;
+  padding-right:18px}
+ .px.p3d-board .p3d-board__body--rating .p3d-board__list .p3d-board__row,
+ .px.p3d-board .p3d-board__youslot--rating .p3d-board__you,
+ .px.p3d-board .p3d-board__body--rating .p3d-board__colhead{
+  grid-template-columns:48px minmax(0,1fr) 110px 140px 110px}
+ .px.p3d-board .p3d-board__body--week .p3d-board__list .p3d-board__row,
+ .px.p3d-board .p3d-board__youslot--week .p3d-board__you,
+ .px.p3d-board .p3d-board__body--week .p3d-board__colhead{
+  grid-template-columns:48px minmax(0,1fr) 130px 150px}
+ .px.p3d-board .p3d-board__body--friends .p3d-board__list .p3d-board__row,
+ .px.p3d-board .p3d-board__youslot--friends .p3d-board__you,
+ .px.p3d-board .p3d-board__body--friends .p3d-board__colhead{
+  grid-template-columns:48px minmax(0,1fr) 110px 130px}
+}
+
+/* Step460M round2: card must not eat the list on phone
+   (0 rows visible week P) or landscape (2 rows). */
+#app .px.p3d-board .pst .tb button,
+#app .px.p3d-board .ptitle .tb button{
+ min-height:48px;height:48px;font-size:15px}
+.px.p3d-board .p3d-board__sub{color:#a9b2a2;font-weight:600;
+ line-height:1.25;white-space:nowrap;overflow:hidden;
+ text-overflow:ellipsis}
+.px.p3d-board .p3d-board__wl{color:rgba(237,239,232,.72);
+ font-weight:700;text-align:right;white-space:nowrap}
+.px.p3d-board .p3d-board__won{color:#f7d250;font-weight:700;
+ text-align:right;white-space:nowrap}
+.px.p3d-board .p3d-board__colhead span{white-space:nowrap}
+@media (orientation:portrait) and (max-width:600px){
+ .px.p3d-board .p3d-board__weekwl{display:none}
+ .px.p3d-board .p3d-board__yourrank{padding:12px 14px;gap:6px}
+ .px.p3d-board .p3d-board__rankname{font-size:24px}
+ .px.p3d-board .p3d-board__ladder{flex-wrap:nowrap;
+  overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+ .px.p3d-board .p3d-board__ladder span{flex:none}
+ .px.p3d-board .p3d-board__rankmean,
+ .px.p3d-board .p3d-board__modenote{font-size:13px;line-height:1.4}
+ .px.p3d-board .p3d-board__modenote{border-top:0;padding-top:0}
+ .px.p3d-board .p3d-board__colhead{padding:8px 14px 6px}
+ .px.p3d-board .p3d-board__body--week .p3d-board__list .p3d-board__row,
+ .px.p3d-board .p3d-board__youslot--week .p3d-board__you,
+ .px.p3d-board .p3d-board__body--week .p3d-board__colhead{
+  grid-template-columns:38px minmax(0,1fr) 84px 84px}
+}
+@media (orientation:landscape) and (max-height:560px){
+ #app .px.p3d-board .pst .tb button,
+ #app .px.p3d-board .ptitle .tb button{
+  min-height:40px;height:40px;font-size:14px}
+ .px.p3d-board .p3d-board__rankmean{display:none}
+ .px.p3d-board .p3d-board__yourrank{gap:5px;padding:9px 14px}
+ .px.p3d-board .p3d-board__modenote{border-top:0;padding-top:0;
+  font-size:12px}
+ .px.p3d-board .p3d-board__list .p3d-board__row{height:44px;
+  min-height:44px}
+ .px.p3d-board .p3d-board__body--week .p3d-board__list .p3d-board__row,
+ .px.p3d-board .p3d-board__youslot--week .p3d-board__you,
+ .px.p3d-board .p3d-board__body--week .p3d-board__colhead{
+  grid-template-columns:40px minmax(0,1fr) 72px 84px 96px}
+}
+@media (min-width:900px){
+ .px.p3d-board .p3d-board__body--week .p3d-board__list .p3d-board__row,
+ .px.p3d-board .p3d-board__youslot--week .p3d-board__you,
+ .px.p3d-board .p3d-board__body--week .p3d-board__colhead{
+  grid-template-columns:48px minmax(0,1fr) 110px 130px 150px}
+}
+
+/* Step460M round3: name column must shrink (values were
+   overlapping name/sub), header never clips, ladder
+   chips never half-clip on phone. */
+.px.p3d-board .p3d-board__whowrap{min-width:0;overflow:hidden}
+.px.p3d-board .p3d-board__who{min-width:0}
+.px.p3d-board .p3d-board__player{overflow:hidden;
+ text-overflow:ellipsis}
+@media (orientation:portrait) and (max-width:600px){
+ .px.p3d-board .p3d-board__ladder{display:none}
+ .px.p3d-board .p3d-board__colhead{font-size:10px;
+  letter-spacing:.04em;gap:8px}
+ .px.p3d-board .p3d-board__list .p3d-board__row,
+ .px.p3d-board .p3d-board__you{gap:8px}
+ .px.p3d-board .p3d-board__body--rating .p3d-board__list .p3d-board__row,
+ .px.p3d-board .p3d-board__youslot--rating .p3d-board__you,
+ .px.p3d-board .p3d-board__body--rating .p3d-board__colhead{
+  grid-template-columns:34px minmax(0,1fr) 52px 68px 56px}
+ .px.p3d-board .p3d-board__body--week .p3d-board__list .p3d-board__row,
+ .px.p3d-board .p3d-board__youslot--week .p3d-board__you,
+ .px.p3d-board .p3d-board__body--week .p3d-board__colhead{
+  grid-template-columns:34px minmax(0,1fr) 76px 104px}
+ .px.p3d-board .p3d-board__body--friends .p3d-board__list .p3d-board__row,
+ .px.p3d-board .p3d-board__youslot--friends .p3d-board__you,
+ .px.p3d-board .p3d-board__body--friends .p3d-board__colhead{
+  grid-template-columns:34px minmax(0,1fr) 64px 76px}
+}
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-board .pbd{padding-top:2px}
+ .px.p3d-board .p3d-board__colhead{padding:5px 14px 4px}
+ .px.p3d-board .p3d-board__list .p3d-board__row{height:42px;
+  min-height:42px;padding:4px 14px;gap:8px}
+ .px.p3d-board .p3d-board__you{min-height:44px}
+ .px.p3d-board .p3d-board__body--rating .p3d-board__list .p3d-board__row,
+ .px.p3d-board .p3d-board__youslot--rating .p3d-board__you,
+ .px.p3d-board .p3d-board__body--rating .p3d-board__colhead{
+  grid-template-columns:36px minmax(0,1fr) 64px 84px 64px}
+ .px.p3d-board .p3d-board__body--week .p3d-board__list .p3d-board__row,
+ .px.p3d-board .p3d-board__youslot--week .p3d-board__you,
+ .px.p3d-board .p3d-board__body--week .p3d-board__colhead{
+  grid-template-columns:36px minmax(0,1fr) 64px 76px 96px}
+ .px.p3d-board .p3d-board__body--friends .p3d-board__list .p3d-board__row,
+ .px.p3d-board .p3d-board__youslot--friends .p3d-board__you,
+ .px.p3d-board .p3d-board__body--friends .p3d-board__colhead{
+  grid-template-columns:36px minmax(0,1fr) 72px 84px}
+}
+
+/* Step460M round4: phone portrait shows ONE labelled
+   number per row (name/sub full, no truncation, no
+   confusing number pile); landscape/PC show every
+   labelled column. Old week/friends W-L display:none
+   rules overridden where the column now shows. */
+.px.p3d-board .p3d-board__body--friends .p3d-board__wl,
+.px.p3d-board .p3d-board__youslot--friends .p3d-board__wl,
+.px.p3d-board .p3d-board__body--week .p3d-board__wl,
+.px.p3d-board .p3d-board__youslot--week .p3d-board__wl{
+ display:block}
+@media (orientation:portrait) and (max-width:600px){
+ .px.p3d-board .p3d-board__ava,
+ .px.p3d-board .p3d-board__ava .avw{width:38px;height:38px}
+ .px.p3d-board .p3d-board__body--week .p3d-board__skill,
+ .px.p3d-board .p3d-board__youslot--week .p3d-board__skill,
+ .px.p3d-board .p3d-board__wl,.px.p3d-board .p3d-board__won,
+ .px.p3d-board .p3d-board__body--week .p3d-board__colhead span:nth-child(3),
+ .px.p3d-board .p3d-board__body--week .p3d-board__colhead span:nth-child(4),
+ .px.p3d-board .p3d-board__body--rating .p3d-board__colhead span:nth-child(3),
+ .px.p3d-board .p3d-board__body--rating .p3d-board__colhead span:nth-child(4),
+ .px.p3d-board .p3d-board__body--friends .p3d-board__colhead span:nth-child(3),
+ .px.p3d-board .p3d-board__body--winnings .p3d-board__colhead span:nth-child(3){
+  display:none}
+ .px.p3d-board .p3d-board__body .p3d-board__list .p3d-board__row,
+ .px.p3d-board .p3d-board__youslot .p3d-board__you,
+ .px.p3d-board .p3d-board__body .p3d-board__colhead{
+  grid-template-columns:36px minmax(0,1fr) 104px}
+}
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-board .p3d-board__ava,
+ .px.p3d-board .p3d-board__ava .avw{width:32px;height:32px}
+ .px.p3d-board .p3d-board__sub{font-size:11.5px}
+ .px.p3d-board .p3d-board__body--week .p3d-board__weekwl,
+ .px.p3d-board .p3d-board__youslot--week .p3d-board__weekwl{
+  display:none}
+ .px.p3d-board .p3d-board__body--week .p3d-board__list .p3d-board__row,
+ .px.p3d-board .p3d-board__youslot--week .p3d-board__you,
+ .px.p3d-board .p3d-board__body--week .p3d-board__colhead{
+  grid-template-columns:36px minmax(0,1fr) 72px 92px}
+ .px.p3d-board .p3d-board__body--rating .p3d-board__list .p3d-board__row,
+ .px.p3d-board .p3d-board__youslot--rating .p3d-board__you,
+ .px.p3d-board .p3d-board__body--rating .p3d-board__colhead{
+  grid-template-columns:32px minmax(0,1fr) 52px 72px 56px}
+}
+
+/* Step460M round5: portrait one-number hide must beat
+   the round4 display:block restore. */
+@media (orientation:portrait) and (max-width:600px){
+ .px.p3d-board .p3d-board__body .p3d-board__wl,
+ .px.p3d-board .p3d-board__youslot .p3d-board__wl,
+ .px.p3d-board .p3d-board__body .p3d-board__won,
+ .px.p3d-board .p3d-board__youslot .p3d-board__won,
+ .px.p3d-board .p3d-board__body--week .p3d-board__skill,
+ .px.p3d-board .p3d-board__youslot--week .p3d-board__skill{
+  display:none}
+}
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-board .p3d-board__body--rating .p3d-board__list .p3d-board__row,
+ .px.p3d-board .p3d-board__youslot--rating .p3d-board__you,
+ .px.p3d-board .p3d-board__body--rating .p3d-board__colhead{
+  grid-template-columns:32px minmax(0,1fr) 48px 64px 52px}
+}
+
 `;
 
 function ensureStyle(doc) {
@@ -877,6 +1204,28 @@ const formatNumber = (value) => {
 const tierOf = (entry) => (entry.rank && entry.rank.rank)
     ? entry.rank.rank
     : RankManager.rankFor(entry.rating);
+
+/** "GOLD" -> "Gold": rank names in plain words. Pure. */
+export const plainRankName = (name) => {
+    const t = String(name || "").trim();
+    return t ? t.charAt(0).toUpperCase() +
+        t.slice(1).toLowerCase() : "";
+};
+
+/**
+ * Plain next-rank line for a skill score: what the rank is,
+ * and exactly how many points the next rank needs. Pure.
+ */
+export function rankProgressText(rating) {
+    const d = RankManager.describe(rating);
+    if (!d.next) {
+        return `${plainRankName(d.rank.name)} is the top rank. ` +
+            "There is no higher rank to reach.";
+    }
+    const pts = d.pointsToNext === 1 ? "point" : "points";
+    return `${d.pointsToNext} skill ${pts} to ` +
+        `${plainRankName(d.next.name)} rank.`;
+}
 
 export default class LeaderboardView {
 
@@ -1348,17 +1697,13 @@ export default class LeaderboardView {
         const el = (t, c, x) => this._el(t, c, x);
         const week = this.mode === "week";
 
-        this.bodyEl.className = "c p3d-board__body" +
-            (week ? " p3d-board__body--week" : "") +
-            (this.mode === "friends"
-                ? " p3d-board__body--friends" : "");
-        this.youSlot.className = "p3d-board__youslot" +
-            (week ? " p3d-board__youslot--week" : "") +
-            (this.mode === "friends"
-                ? " p3d-board__youslot--friends" : "");
+        this.bodyEl.className =
+            `c p3d-board__body p3d-board__body--${this.mode}`;
+        this.youSlot.className =
+            `p3d-board__youslot p3d-board__youslot--${this.mode}`;
 
         if (!this.entries.length) {
-            if (week) this.bodyEl.appendChild(this._buildLeagueNote());
+            this.bodyEl.appendChild(this._buildInfoCard());
             this.bodyEl.appendChild(protoEmpty(this.doc, "trophy",
                 week ? "NO MATCHES FINISHED THIS WEEK YET"
                     : this.mode === "friends"
@@ -1376,12 +1721,12 @@ export default class LeaderboardView {
         this.rowEls = [];
         this.myRow = null;
 
-        // FinalRanks: one column - the week note, then every
-        // row in order, with your row pinned under the list.
-        this.bodyEl.appendChild(week
-            ? this._buildLeagueNote()
-            : this._buildExplainer());
+        // Step460M: your-rank card first (what rank means +
+        // next-rank progress), then the labelled list, with
+        // your row pinned under it.
+        this.bodyEl.appendChild(this._buildInfoCard());
         const list = el("div", "lst p3d-board__list");
+        list.appendChild(this._buildColHead());
         for (const entry of this.entries) {
             // Step357: pinned You bar carries my row; the
             // design list skips it instead of duplicating.
@@ -1429,23 +1774,137 @@ export default class LeaderboardView {
 
     }
 
-    _buildExplainer() {
+    /** Plain column labels, so no number stands unexplained. */
+    _buildColHead() {
         const el = (t, c, x) => this._el(t, c, x);
-        const card = el("div", "cut pad c");
+        const head = el("div", "p3d-board__colhead");
+        head.setAttribute?.("aria-hidden", "true");
+        const labels = this.mode === "week"
+            ? ["Place", "Player", "Won\u2013Lost",
+                "Skill score", "Points this week"]
+            : this.mode === "friends"
+                ? ["Place", "Player", "Won\u2013Lost", "Skill score"]
+                : this.mode === "winnings"
+                    ? ["Place", "Player", "Won\u2013Lost", "Total won"]
+                    : ["Place", "Player", "Won\u2013Lost",
+                        "Total won", "Skill score"];
+        labels.forEach((label, i) => {
+            const cell = el("span", i > 1 ? "num" : null, label);
+            if (this.mode === "week" && i === 2) {
+                cell.className += " p3d-board__weekwl";
+            }
+            head.appendChild(cell);
+        });
+        return head;
+    }
+
+    /**
+     * Step460M (Sir: make Rank easy to understand): one card
+     * saying your rank in plain words, what it means, how
+     * far the next rank is, and what this tab is counting.
+     * Every figure is the server's `me` or the shared ladder.
+     */
+    _buildInfoCard() {
+        const el = (t, c, x) => this._el(t, c, x);
+        const card = el("div",
+            "cut gd pad c p3d-board__league p3d-board__yourrank");
         setVar(card, "--g", ".5em");
-        card.appendChild(el("span", "lb",
-            this.mode === "winnings" ? "Total won"
-                : this.mode === "friends" ? "Friends"
-                : "Global rating"));
-        card.appendChild(el("span", "t m",
-            this.mode === "winnings"
-                ? "Lifetime prize money from matches and " +
-                  "tournaments, after the fee."
-                : this.mode === "friends"
-                    ? "You and your accepted friends, " +
-                      "by rating."
-                    : "Rating from ranked matches. Practice and " +
-                      "friendly challenges don't count."));
+        const me = this.me;
+        const rating = me && Number.isFinite(Number(me.rating))
+            ? Number(me.rating) : null;
+
+        card.appendChild(el("span",
+            "p3d-board__ranklabel", "Your rank"));
+        if (rating === null) {
+            card.appendChild(el("span",
+                "p3d-board__rankname", "No rank yet"));
+            card.appendChild(el("span", "p3d-board__rankmean",
+                "Play a ranked match to get your first rank. " +
+                "Win to gain skill points, lose and points " +
+                "come off."));
+        } else {
+            const d = RankManager.describe(rating);
+            const row = el("div", "p3d-board__rankrow");
+            const name = el("span", "p3d-board__rankname",
+                plainRankName(d.rank.name));
+            name.style.color = d.rank.tone;
+            row.append(name, el("span", "p3d-board__rankscore",
+                `Skill score ${fmtNum(d.rating)}`));
+            card.appendChild(row);
+            const bar = el("div", "p3d-board__rankbar");
+            bar.setAttribute?.("role", "progressbar");
+            bar.setAttribute?.("aria-label",
+                rankProgressText(rating));
+            const fill = el("i");
+            fill.style.width =
+                `${Math.round(d.progress * 100)}%`;
+            bar.appendChild(fill);
+            card.appendChild(bar);
+            card.appendChild(el("span", "p3d-board__ranknext",
+                rankProgressText(rating)));
+            card.appendChild(el("span", "p3d-board__rankmean",
+                "Your rank comes from your skill score: win " +
+                "ranked matches to gain points and climb, " +
+                "lose and points come off. Ranks go " +
+                "Bronze up to Champion."));
+        }
+        const ladder = el("div", "p3d-board__ladder");
+        const currentId = rating === null ? null
+            : RankManager.rankFor(rating).id;
+        for (const rank of RANKS) {
+            ladder.appendChild(el("span",
+                rank.id === currentId ? "on" : null,
+                plainRankName(rank.name)));
+        }
+        card.appendChild(ladder);
+
+        // What this tab counts, in plain words.
+        if (this.mode === "week") {
+            const league = this.league || {};
+            const end = league.weekEnd
+                ? Date.parse(/T/.test(league.weekEnd)
+                    ? league.weekEnd
+                    : `${league.weekEnd}T00:00:00Z`) : NaN;
+            const lines = [
+                (Number.isFinite(end)
+                    ? `Week ends in ${timeLeft(end, this.now())}. `
+                    : "Week ends Monday 00:00 UTC. ") +
+                "Points are the rating you gained this week. " +
+                "Best points first."];
+            const reward = league.reward;
+            if (reward && typeof reward.name === "string" &&
+                Number.isInteger(reward.top) &&
+                Number.isInteger(reward.minMatches)) {
+                lines.push(
+                    `The top ${reward.top} with ` +
+                    `${reward.minMatches} or more matches ` +
+                    `earn the ${reward.name} cue.`);
+            }
+            const last = Array.isArray(league.lastWeek)
+                ? league.lastWeek : [];
+            if (last.length) {
+                lines.push("Last week: " + last
+                    .filter((r) => r &&
+                        typeof r.username === "string")
+                    .map((r) => `${r.position}. ${r.username} ` +
+                        `${signedPoints(r.points)}`)
+                    .join(" \u00b7 "));
+            }
+            card.appendChild(el("span",
+                "p3d-board__modenote", lines.join(" ")));
+        } else {
+            card.appendChild(el("span", "p3d-board__modenote",
+                this.mode === "winnings"
+                    ? "Lifetime prize money from " +
+                      "matches and tournaments, before any " +
+                      "fee is taken off. Total won is not profit."
+                    : this.mode === "friends"
+                        ? "You and your accepted friends, best " +
+                          "skill score first."
+                        : "All players, best skill score first. " +
+                          "Practice and friendly games do not " +
+                          "count."));
+        }
         return card;
     }
 
@@ -1541,8 +2000,9 @@ export default class LeaderboardView {
 
         const tier = tierOf(entry);
         const sub = el("span", "t sm m p3d-board__step-sub",
-            `LV ${entry.level ?? 1} · `);
-        const tierEl = el("span", "p3d-board__tier", tier.name);
+            `Level ${entry.level ?? 1} · `);
+        const tierEl = el("span", "p3d-board__tier",
+            `${plainRankName(tier.name)} rank`);
         tierEl.style.color = tier.tone;
         sub.appendChild(tierEl);
         step.appendChild(sub);
@@ -1591,12 +2051,6 @@ export default class LeaderboardView {
         setVar(nameRow, "--g", ".4em");
         nameRow.appendChild(el("span",
             "nm p3d-board__player", label));
-        if (this.mode === "week" &&
-                Number.isFinite(Number(entry.rating))) {
-            nameRow.appendChild(el("span",
-                "t sm m p3d-board__week-rating",
-                fmtNum(entry.rating)));
-        }
         // Step456D: UID in place on the row (8 hex capital).
         const rowUid = displayUid(entry.publicUid, entry.id);
         if (rowUid) {
@@ -1618,22 +2072,36 @@ export default class LeaderboardView {
         }
         mid.appendChild(nameRow);
 
-        const sub = el("span", "t sm m p3d-board__sub",
-            `LV ${entry.level ?? 1} · `);
-        const tierEl = el("span", "p3d-board__tier", tier.name);
+        // Step460M: plain sub in every tab - rank name and
+        // level in words; the bare win % is gone (Won-Lost
+        // column already says it, with a label).
+        const sub = el("span", "p3d-board__sub");
+        const tierEl = el("span", "p3d-board__tier",
+            `${plainRankName(tier.name)} rank`);
         tierEl.style.color = tier.tone;
         sub.append(tierEl,
-            el("span", null, ` · ${entry.winRate ?? 0}%`));
+            el("span", null, ` · Level ${entry.level ?? 1}`));
         mid.appendChild(sub);
         whoWrap.appendChild(mid);
         node.appendChild(whoWrap);
 
-        node.appendChild(el("span", "t sm m p3d-board__wl",
-            `${entry.wins ?? 0}–${entry.losses ?? 0}`));
+        if (this.mode !== "week") {
+            node.appendChild(el("span", "p3d-board__wl",
+                `${entry.wins ?? 0}–${entry.losses ?? 0}`));
+        } else {
+            node.appendChild(el("span",
+                "p3d-board__wl p3d-board__weekwl",
+                `${entry.wins ?? 0}–${entry.losses ?? 0}`));
+            // Week: skill score is its own labelled column,
+            // not a bare number beside the name.
+            node.appendChild(el("span", "p3d-board__skill",
+                Number.isFinite(Number(entry.rating))
+                    ? fmtNum(entry.rating) : "—"));
+        }
 
         if (this.mode === "rating") {
             node.appendChild(el("span",
-                "t sm go p3d-board__won",
+                "p3d-board__won",
                 formatTotalWon(entry.totalWinningsUnits)));
         }
 
@@ -1680,70 +2148,6 @@ export default class LeaderboardView {
 
         this.youEl = bar;
         this.youSlot.appendChild(bar);
-
-    }
-
-    /**
-     * The weekly league card: reset countdown, reward and last
-     * week - every figure the server's.
-     */
-    _buildLeagueNote() {
-
-        const el = (t, c, x) => this._el(t, c, x);
-        const league = this.league || {};
-        const card = el("div", "cut gd pad c p3d-board__league");
-        setVar(card, "--g", ".7em");
-
-        const end = league.weekEnd
-            ? Date.parse(/T/.test(league.weekEnd)
-                ? league.weekEnd
-                : `${league.weekEnd}T00:00:00Z`) : NaN;
-
-        const head = el("div", "r sb");
-        const left = el("span", "r");
-        setVar(left, "--g", ".7em");
-        const titles = el("span", "c");
-        setVar(titles, "--g", ".3em");
-        const title = el("span", "h go",
-            Number.isFinite(end)
-                ? `Week ends in ${timeLeft(end, this.now())}`
-                : "Week ends Monday 00:00 UTC");
-        setVar(title, "--z", "1.9em");
-        titles.append(title,
-            el("span", "t sm m",
-                "Points are the rating you gained this week."));
-        // Step440C cycle11: 3.4em trophy dwarfed the design
-        // (~22px) and stretched the week card.
-        left.append(protoIcon(this.doc, "trophy", 1.7), titles);
-        // Step353 batch3: week card compaction - the reset
-        // moment was printed three times (title / RESETS IN /
-        // Monday line) at ~2x design height, pushing every
-        // row down. One title + note (+ reward) now.
-        head.append(left);
-        card.appendChild(head);
-
-        const reward = league.reward;
-        if (reward && typeof reward.name === "string" &&
-            Number.isInteger(reward.top) &&
-            Number.isInteger(reward.minMatches)) {
-            card.appendChild(el("div",
-                "t sm p3d-board__league-line",
-                `The top ${reward.top} with ${reward.minMatches} or more matches ` +
-                `earn the ${reward.name} cue.`));
-        }
-
-        const last = Array.isArray(league.lastWeek)
-            ? league.lastWeek : [];
-        if (last.length) {
-            card.appendChild(el("div",
-                "t sm m p3d-board__league-line p3d-board__league-last",
-                "Last week: " + last
-                    .filter((r) => r && typeof r.username === "string")
-                    .map((r) => `${r.position}. ${r.username} ${signedPoints(r.points)}`)
-                    .join(" · ")));
-        }
-
-        return card;
 
     }
 

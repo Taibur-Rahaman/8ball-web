@@ -603,6 +603,30 @@ const CSS = `
  .px .p3d-trust__stat{padding:9px 12px}
  .px .p3d-trust__all-matches{min-height:44px}
 }
+
+/* Step460J (Sir, phone): the install sheet could outgrow
+   a short phone - at 320x640 the iOS sheet was 623px in
+   a 640px viewport and its icon/title clipped off the
+   top (the body is overflow:hidden, flex-end), and at
+   844x390 the snooze note clipped at the bottom. The
+   sheet now caps to its body and scrolls inside itself,
+   and compacts on short screens. Tall phone portrait
+   and PC geometry are unchanged. */
+.p3d-trust__sheet{max-height:100%;overflow-y:auto;
+ overscroll-behavior:contain;scrollbar-width:none}
+.p3d-trust__sheet::-webkit-scrollbar{display:none}
+.p3d-trust__sheet-head{min-width:0}
+.p3d-trust__sheet-titles{min-width:0}
+@media (max-height:700px){
+ .p3d-trust__sheet{padding:16px 16px
+  max(16px,env(safe-area-inset-bottom));gap:10px}
+ .p3d-trust__sheet-words{gap:8px}
+ .p3d-trust__sheet-icon{width:46px;height:46px;
+  border-radius:14px}
+ .p3d-trust__sheet-icon .i{--s:34px}
+ .px .p3d-trust__sheet-title{font-size:20px}
+ .px .p3d-trust__install-btn{min-height:48px}
+}
 `;
 
 export function ensureTrustStyle(doc) {

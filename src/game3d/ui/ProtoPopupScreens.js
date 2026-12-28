@@ -2631,7 +2631,7 @@ export const protoPopupScreens = {
         const searchInput = this.el("input", "in", null, {
             placeholder: "Name or UID",
             ariaLabel: "Search players by username or UID",
-            attrs: { maxlength: "36", autocomplete: "off",
+            attrs: { maxlength: "48", autocomplete: "off",
                 autocapitalize: "characters",
                 autocorrect: "off", spellcheck: "false" }
         });
@@ -3523,7 +3523,7 @@ export const protoPopupScreens = {
                             autocapitalize: "characters",
                             autocorrect: "off",
                             spellcheck: "false",
-                            maxlength: "36",
+                            maxlength: "48",
                             value: local.query || ""
                         },
                         on: {

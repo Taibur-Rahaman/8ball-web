@@ -42,15 +42,14 @@ check("ball texture 1280x640 aniso16, numeral 800, font redraw",
     read("../../gameplay/GameplayScene.js")
         .includes("clearBallTextureCache()"));
 const hud = read("../GameplayHUD.js");
-check("tray: 15 slots pocketed order + empty sockets, aria counts",
-    hud.includes("_renderTray(model)") &&
-    hud.includes("for (let slot = 0; slot < 15; slot += 1)") &&
-    hud.includes("p3d-tray__empty") &&
-    hud.includes("remaining`"));
-check("tray slots: portrait strip slot, landscape between cards",
-    hud.includes(".p3d-tray{top:133px;left:88px;right:106px") &&
-    hud.includes(".p3d-tray{top:7px;left:252px;right:306px") &&
-    hud.includes("p3d-hud--strip-show .p3d-tray{display:none}"));
+// Step460A deliberate: centre tray superseded by per-side
+// card trays (Sir 29 Dec, each player's own side).
+check("per-side tray: pocketed+remaining+count on each card",
+    !hud.includes("p3d-tray") &&
+    hud.includes("sideBallsFor") &&
+    hud.includes("p3d-player__count") &&
+    hud.includes("p3d-chip--in") &&
+    hud.includes("p3d-chip--left"));
 check("no WAITING inactive card, heading tag only",
     !hud.includes(': "WAITING";') &&
     hud.includes("this.matchTurn.textContent = \"\";"));

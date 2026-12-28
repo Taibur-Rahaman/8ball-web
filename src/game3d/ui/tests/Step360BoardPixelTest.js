@@ -11,15 +11,18 @@ function check(name, cond) {
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
 console.log("\nSTEP 360 BOARD PIXEL ROUND6\n");
 const hud = read("../GameplayHUD.js");
-check("A1 full group set renders (ghost row never reflows)",
-    hud.includes('[1, 2, 3, 4, 5, 6, 7]') &&
-    hud.includes('[9, 10, 11, 12, 13, 14, 15]'));
-check("A2 potted/missing balls ghosted",
-    hud.includes('!numbers.includes(number)') &&
-    hud.includes("p3d-chip--potted"));
-check("A3 ball row role img + N left label",
+// Step460A deliberate: per-side tray supersedes ghost row -
+// pocketed glossy on own card, remaining dim numbered.
+check("A1 per-side pocketed+remaining renders",
+    hud.includes("sideBallsFor") &&
+    hud.includes("side.pocketed") &&
+    hud.includes("side.remaining"));
+check("A2 pocketed ring, remaining dim",
+    hud.includes("p3d-chip--in") &&
+    hud.includes("p3d-chip--left"));
+check("A3 ball row role img + pocketed/left label",
     hud.includes('setAttribute("role", "img")') &&
-    hud.includes("`${remaining} left`"));
+    hud.includes("Pocketed: ${side.pocketed"));
 check("A4 avatar clock var + urgent class from seconds",
     hud.includes('setProperty(\n                    "--clock"') &&
     hud.includes("p3d-player__avatar--urgent"));

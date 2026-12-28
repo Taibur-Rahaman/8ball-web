@@ -52,7 +52,7 @@ console.log("B. WEEKLY LEAGUE first, switching both ways");
     check("B1 the league shows first, and the ladder has not been asked for", v.mode === "week" && calls.league === 1 && calls.ladder === 0 && text.includes("+48") && !text.includes("1,900"));
     check("B2 the tab and the eyebrow say which table this is", v.tabEls.week.className.includes("--current") && !v.tabEls.rating.className.includes("--current") && text.includes("Points are the rating you gained this week."));
     check("B3 rows show rating and the week's gain (FinalRanks)", text.includes("+48") && text.includes("1,248"));
-    check("B4 the list shows signed points and the week's W-L", text.includes("-22") && text.includes("0–2"));
+    check("B4 signed points + week W-L under plain labels (Step460M)", text.includes("-22") && text.includes("Points this week") && text.includes("Won–Lost") && text.includes("0–2"));
     // RE-BASELINED Step357b (Step353 batch3 compaction):
     // the reset moment is printed once, as the countdown
     // from the server weekEnd - no Monday/RESETS repeats.

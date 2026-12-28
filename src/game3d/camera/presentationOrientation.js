@@ -310,7 +310,7 @@ export function applyPresentationClasses(app, orientation,
         const effW = app.clientWidth || width;
         const effH = app.clientHeight || height;
         for (const name of BOARD_LAYOUT_CLASSES) app.classList.remove(name);
-        if (effW > 0 && effH > 0) app.classList.add(boardLayoutClass(effW, effH));
+        if (effW > 0 && effH > 0) app.classList.add(boardLayoutClass(effW, effH, layout.orientation));
     }
 
     return layout;
@@ -336,9 +336,10 @@ export function applyWholeAppRotation(app, layout, width, height) {
         app.classList.remove(name);
     }
 
-    // Step459A: whole-screen rotation is phone-only. On
-    // PC/laptop it made angled sideways text, a black half
-    // screen and a clipped vertical dock (Sir verdict).
+    // Whole-screen rotation is phone-only. On PC/laptop it
+    // made angled sideways text, a black half screen and a
+    // clipped vertical dock (Sir verdict); the PC toggle
+    // switches the upright board branch instead (Step460A).
     const rotated = layout &&
         (layout.mode === "letterbox" ||
          layout.mode === "pillarbox") &&
@@ -493,8 +494,9 @@ export async function rotateWholeScreen(orientation, options = {}) {
     const nav = options.nav ||
         (typeof navigator !== "undefined" ? navigator : null);
 
-    // Step459A: no fullscreen/orientation-lock rotation on
-    // PC/laptop - desktop stays upright landscape full width.
+    // No fullscreen/orientation-lock rotation on PC/laptop:
+    // the toggle switches the upright board branch through
+    // the preference path, text always readable (Step460A).
     if (win && Math.min(win.innerWidth || 0,
         win.innerHeight || 0) > 520) {
         return { fullscreen: false, locked: false, fallback: false };

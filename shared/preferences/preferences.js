@@ -78,19 +78,19 @@ export function isOrientation(value) {
  * design default), portrait/landscape force their branch.
  */
 export function resolvedOrientation(orientation, width, height) {
-    // Step459A (Sir, laptop verdict): PC/laptop (short edge
-    // >520) is ALWAYS landscape upright - no whole-screen
-    // rotation, no sideways text, whatever the saved choice
-    // or window shape. Phones keep portrait/landscape choice.
-    if (Math.min(Number(width) || 0, Number(height) || 0) > 520) {
-        return "landscape";
-    }
-    if (orientation === "portrait" ||
-        orientation === "landscape") {
-        return orientation;
-    }
-    return (Number(width) || 0) >= (Number(height) || 0)
-        ? "landscape" : "portrait";
+    // Step460A FINAL ratio (Sir, 29 Dec): PC all landscape;
+    // phone portrait all portrait; phone auto-rotate
+    // landscape all landscape; phone desktop-site landscape.
+    // Device class + held shape decide, never a stored
+    // manual toggle: PC/desktop-site (short edge > 520) is
+    // landscape in any window; a phone follows how it is
+    // held (auto-rotate), portrait upright, landscape
+    // sideways. Tall PC window = landscape letterbox,
+    // upright, never whole-screen rotation.
+    void orientation;
+    const w = Number(width) || 0, h = Number(height) || 0;
+    if (Math.min(w, h) > 520) return "landscape";
+    return w >= h ? "landscape" : "portrait";
 }
 
 function cleanField(key, value) {
@@ -310,14 +310,13 @@ export function presentationLayout(orientation, width, height) {
     const w = Number(width) || 0;
     const h = Number(height) || 0;
     const viewport = w >= h ? "landscape" : "portrait";
-    // Step459A: PC never letterbox/pillarbox-rotates (above).
+    // Step460A FINAL ratio: PC/desktop-site landscape,
+    // phone follows held shape - whatever was stored.
+    void orientation;
     const forced = Math.min(w, h) > 520
-        ? "landscape"
-        : (orientation === "portrait" ||
-            orientation === "landscape"
-            ? orientation : viewport);
+        ? "landscape" : viewport;
 
-    const mode = Math.min(w, h) > 520 || forced === viewport
+    const mode = forced === viewport
         ? "native"
         : (forced === "portrait" ? "pillarbox" : "letterbox");
 

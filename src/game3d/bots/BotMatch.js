@@ -115,8 +115,23 @@ export function botMatchTag(_level) {
  * capped the same way in start().
  */
 export function botMatchLevel(level) {
-    return level === PRACTICE_LEVEL.PRO
-        ? PRACTICE_LEVEL.HARD : level;
+    // Step460C: same canonicalisation as the server cap -
+    // "pro" / " PRO " / "MODEL_PRO" must cap to HARD too,
+    // and "MODEL_HARD" must play Hard, not fall through to
+    // the adaptive bot's weakest rung. Unknown values pass
+    // through (start() refuses a falsy level).
+    if (typeof level !== "string") return level;
+    const norm = level.trim().toUpperCase()
+        .replace(/^MODEL_/, "");
+    if (norm === PRACTICE_LEVEL.PRO) {
+        return PRACTICE_LEVEL.HARD;
+    }
+    if (norm === PRACTICE_LEVEL.EASY ||
+            norm === PRACTICE_LEVEL.MEDIUM ||
+            norm === PRACTICE_LEVEL.HARD) {
+        return norm;
+    }
+    return level;
 }
 
 export default class BotMatch {

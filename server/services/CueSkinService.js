@@ -67,7 +67,8 @@ export default class CueSkinService {
                 "SELECT skin_id FROM cue_skin_purchases WHERE user_id = $1",
                 [userId]),
             db.query(
-                "SELECT skin_id FROM cue_skin_grants WHERE user_id = $1",
+                "SELECT skin_id, source FROM cue_skin_grants " +
+                "WHERE user_id = $1",
                 [userId]),
             // Temporary skins (2026-12-12, plan §12): only
             // unexpired rows count. An expired row is gone from
@@ -83,6 +84,12 @@ export default class CueSkinService {
 
         const boughtIds = new Set(owned.rows.map((row) => row.skin_id));
         const grantedIds = new Set(granted.rows.map((row) => row.skin_id));
+        // Step460O: an INVITE reward grant is a permanent
+        // owned skin (admin chose it as the invite prize),
+        // for-sale or earned alike.
+        const inviteGrantedIds = new Set(granted.rows
+            .filter((row) => row.source === "INVITE")
+            .map((row) => row.skin_id));
         const tempById = new Map(temp.rows.map((row) => [
             row.skin_id,
             row.expires_at instanceof Date
@@ -92,9 +99,13 @@ export default class CueSkinService {
 
         // A bought cue is owned by its purchase; an earned cue only
         // by its grant; a temporary cue only while its grant is
-        // unexpired. Neither list can stand in for the other.
+        // unexpired. Neither list can stand in for the other -
+        // except an INVITE reward grant (Step460O), which is
+        // owned outright. A STREAK/LEAGUE grant row for a
+        // for-sale cue still unlocks nothing (D8).
         const has = (skin) => isFreeSkin(skin) ||
             tempById.has(skin.id) ||
+            inviteGrantedIds.has(skin.id) ||
             (isEarnedSkin(skin)
                 ? grantedIds.has(skin.id)
                 : boughtIds.has(skin.id));
@@ -174,6 +185,11 @@ export default class CueSkinService {
                     WHERE g.user_id = u.id AND g.skin_id = u.cue_skin
                 ) AS granted,
                 EXISTS (
+                    SELECT 1 FROM cue_skin_grants g
+                    WHERE g.user_id = u.id AND g.skin_id = u.cue_skin
+                      AND g.source = 'INVITE'
+                ) AS invite_granted,
+                EXISTS (
                     SELECT 1 FROM temporary_skins t
                     WHERE t.user_id = u.id AND t.skin_id = u.cue_skin
                     AND t.expires_at > NOW()
@@ -190,6 +206,7 @@ export default class CueSkinService {
 
             const has = isFreeSkin(skin) ||
                 row.temp === true ||
+                row.invite_granted === true ||
                 (isEarnedSkin(skin)
                     ? row.granted === true
                     : row.owned === true);
@@ -547,6 +564,11 @@ export default class CueSkinService {
                     SELECT 1 FROM cue_skin_grants
                     WHERE user_id = $1 AND skin_id = $2
                 ))
+                OR EXISTS (
+                    SELECT 1 FROM cue_skin_grants
+                    WHERE user_id = $1 AND skin_id = $2
+                      AND source = 'INVITE'
+                )
                 OR EXISTS (
                     SELECT 1 FROM temporary_skins
                     WHERE user_id = $1 AND skin_id = $2

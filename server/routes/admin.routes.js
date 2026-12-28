@@ -12,6 +12,9 @@ import {
     updatePlatformConfig,
     listPlatformConfigAudit
 } from "../services/PlatformConfigService.js";
+import InviteRewardService, {
+    publicInviteOffer
+} from "../services/InviteRewardService.js";
 import AdminOpsService, { flagStatus, audit }
     from "../services/AdminOpsService.js";
 
@@ -668,6 +671,52 @@ export function createAdminRouter({ getLiveState, db = pool } = {}) {
         res.json({
             success: true,
             config: result.config,
+            changed: result.changed
+        });
+    }));
+
+    // ---- invite reward (Step460O) ----
+    // Admin-set signup reward: type BONUS/COINS/SKIN/
+    // AVATAR/FRAME, amount or item, recipient, season +
+    // start/end window. Demo/money OFF - BONUS is the
+    // non-withdrawable bonus balance, COINS are Coins,
+    // items are cosmetics. Writes are validated + audited
+    // by InviteRewardService; outside the window no
+    // reward is granted.
+    router.get("/invite-reward", safe(async (req, res) => {
+        const config = await InviteRewardService.getConfig(db);
+        res.json({
+            success: true,
+            config,
+            offer: publicInviteOffer(config),
+            audit: await InviteRewardService.listAudit(
+                db, req.query.limit),
+            grants: await InviteRewardService.listGrants(
+                db, req.query.limit)
+        });
+    }));
+
+    router.put("/invite-reward", safe(async (req, res) => {
+        const body = req.body && typeof req.body === "object"
+            ? req.body : {};
+        const result = await InviteRewardService.setConfig(
+            db,
+            Object.hasOwn(body, "config") ? body.config : body,
+            req.userId);
+        if (!result.ok) {
+            return res.status(400).json({
+                success: false,
+                error: result.error,
+                detail: result.detail
+            });
+        }
+        console.log(
+            `[admin] ${req.userId} invite reward config ` +
+            (result.changed ? "changed" : "unchanged"));
+        res.json({
+            success: true,
+            config: result.config,
+            offer: publicInviteOffer(result.config),
             changed: result.changed
         });
     }));

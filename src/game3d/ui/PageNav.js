@@ -57,7 +57,14 @@ export const DOCK_METRICS = Object.freeze({
 });
 export const DOCK_CSS_VARS =
     ":root{--dock-icon:32px;--dock-label:12px;" +
-    "--dock-play-icon:32px;--dock-play-font:20px}";
+    "--dock-play-icon:32px;--dock-play-font:20px;" +
+    // Step460I: ONE token set for every dock copy. Font
+    // stack + tracking were per-copy literals (Home had
+    // no Barlow fallback, Practice label span was hit by
+    // arenaTypography #app [class*="__label"] and rendered
+    // straight Barlow .16em - PLAY text 60.5px vs 37.5px).
+    "--dock-font:\"Barlow Condensed\",\"Barlow\",system-ui,sans-serif;" +
+    "--dock-label-spacing:.72px;--dock-play-spacing:.4px}";
 
 const CSS = `
 ${DOCK_CSS_VARS}
@@ -75,7 +82,8 @@ ${DOCK_CSS_VARS}
     border-top: 1px solid rgba(198,255,90,0.28);
     background: linear-gradient(180deg, #10180C 0%, #070906 100%);
     box-shadow: 0 -10px 26px rgba(0,0,0,0.5);
-    font-family: "Barlow Condensed", "Barlow", system-ui, sans-serif;
+    font-family: var(--dock-font);
+    -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
 }
 .p3d-pagenav--show { display: grid; }
 .p3d-pagenav__item {
@@ -92,8 +100,8 @@ ${DOCK_CSS_VARS}
     background: none;
     cursor: pointer;
     color: #A9B2A2;
-    font: 700 var(--dock-label)/1 "Barlow Condensed", "Barlow", system-ui, sans-serif;
-    letter-spacing: 0.06em;
+    font: 700 var(--dock-label)/1 var(--dock-font);
+    letter-spacing: var(--dock-label-spacing);
     text-transform: uppercase;
     -webkit-tap-highlight-color: transparent;
     transition: transform .16s cubic-bezier(.3,1.6,.5,1);
@@ -102,11 +110,28 @@ ${DOCK_CSS_VARS}
 .p3d-pagenav__icon { width: var(--dock-icon); height: var(--dock-icon); display: block; flex: none;
     transition: transform .16s cubic-bezier(.3,1.6,.5,1); }
 .p3d-pagenav__item:active .p3d-pagenav__icon { transform: scale(.88); }
-.p3d-pagenav__item--current .p3d-pagenav__label { font-weight: 800; }
+/* Step460I: current = colour + pill only. A weight bump
+   made that page's label read bigger than every other. */
 .p3d-pagenav__icon svg { width: 100%; height: 100%; display: block; }
 .p3d-pagenav__icon img { width: 100%; height: 100%; display: block; object-fit: contain; filter: drop-shadow(0 3px 6px rgba(0,0,0,0.65)); }
 .p3d-pagenav__item--current .p3d-pagenav__icon img { filter: drop-shadow(0 0 9px rgba(198,255,90,0.75)); }
-.p3d-pagenav__label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.p3d-pagenav__label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font: 700 var(--dock-label)/1 var(--dock-font);
+    letter-spacing: var(--dock-label-spacing); }
+.p3d-pagenav__item--play .p3d-pagenav__label {
+    font: italic 800 var(--dock-play-font)/1 var(--dock-font);
+    letter-spacing: var(--dock-play-spacing); }
+/* Step460I: arenaTypography #app [class*="__label"]
+   (!important straight Barlow .16em) must never restyle
+   dock text if this bar is ever mounted inside #app. */
+#app .p3d-pagenav .p3d-pagenav__label {
+    font-family: var(--dock-font) !important;
+    font-style: normal !important; font-weight: 700 !important;
+    letter-spacing: var(--dock-label-spacing); }
+#app .p3d-pagenav .p3d-pagenav__item--play .p3d-pagenav__label {
+    font-style: italic !important; font-weight: 800 !important;
+    font-size: var(--dock-play-font) !important;
+    letter-spacing: var(--dock-play-spacing); }
 .p3d-pagenav__item--current { color: #C6FF5A; cursor: default; }
 .p3d-pagenav__item--play {
     z-index: 2;
@@ -121,8 +146,9 @@ ${DOCK_CSS_VARS}
     gap: 1px;
     font-style: italic;
     font-weight: 800;
+    font-family: var(--dock-font);
     font-size: var(--dock-play-font);
-    letter-spacing: 0.02em;
+    letter-spacing: var(--dock-play-spacing);
 }
 .p3d-pagenav__item--play .p3d-pagenav__icon {
     width: var(--dock-play-icon); height: var(--dock-play-icon);
@@ -156,13 +182,17 @@ ${DOCK_CSS_VARS}
        stay the fixed dock tokens (no landscape shrink). */
     .p3d-pagenav__item { min-height: 48px; flex-direction: row; gap: 7px;
         border-radius: 12px; }
+    /* Step460B (Sir 29 Dec): PLAY stays the raised centre
+       button in the floating dock too - 64px tall, lifted
+       16px so its top stands above the 56px dock bar,
+       bottom aligned with the other tabs. */
     .p3d-pagenav__item--play {
-        margin-top: 0;
-        height: 48px;
-        min-height: 48px;
+        margin-top: -16px;
+        height: 64px;
+        min-height: 64px;
         flex-direction: row;
         gap: 8px;
-        border-radius: 14px;
+        border-radius: 16px 16px 14px 14px;
     }
     .p3d-pagenav__item--play .p3d-pagenav__icon {
         margin-top: 0; }
@@ -181,8 +211,8 @@ ${DOCK_CSS_VARS}
    only, 1px wide scaled on X - no layout), dock rises in /
    sinks out instead of popping. Items sit above the pill. */
 .p3d-pagenav__indicator {
-    position: absolute; left: 0; bottom: calc(4px + env(safe-area-inset-bottom, 0px));
-    width: 1px; height: 58px; border-radius: 14px;
+    position: absolute; left: 0; bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    width: 1px; height: 56px; border-radius: 14px;
     background: rgba(198,255,90,0.16);
     box-shadow: inset 0 0 0 1px rgba(198,255,90,0.45);
     transform-origin: left center; opacity: 0;

@@ -118,11 +118,20 @@ export function createAdaptiveBot({
     random = Math.random
 } = {}) {
     const style = personaStyle(persona);
-    const maxIndex = maxLevel && LEVEL_ORDER.includes(maxLevel)
-        ? LEVEL_ORDER.indexOf(maxLevel)
+    // Step460C: normalise level spellings before the cap
+    // read - a lowercase maxLevel ("hard") used to miss
+    // LEVEL_ORDER and silently drop the ceiling entirely
+    // (step-up could then reach Human Model), and a
+    // "MODEL_HARD" start fell to the weakest rung.
+    const canon = (value) => typeof value === "string"
+        ? value.trim().toUpperCase().replace(/^MODEL_/, "")
+        : value;
+    const cap = canon(maxLevel);
+    const maxIndex = cap && LEVEL_ORDER.includes(cap)
+        ? LEVEL_ORDER.indexOf(cap)
         : LEVEL_ORDER.length - 1;
     const startIndex = Math.min(maxIndex,
-        Math.max(0, LEVEL_ORDER.indexOf(level)));
+        Math.max(0, LEVEL_ORDER.indexOf(canon(level))));
     let levelIndex = startIndex;
     const log = [];
     const playerShots = []; // booleans: did the player pot this shot?

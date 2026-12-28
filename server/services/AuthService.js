@@ -5,6 +5,7 @@ import pool from "../config/database.js";
 import { passwordHashGate } from "./PasswordHashGate.js";
 import WalletService from "./WalletService.js";
 import AffiliateService from "./AffiliateService.js";
+import InviteRewardService from "./InviteRewardService.js";
 import { refreshDecision } from "./refreshTokenPolicy.js";
 import { isReservedAiHostUsername }
     from "../../shared/chat/aiHost.js";
@@ -401,7 +402,8 @@ export default class AuthService {
             // at account creation, behind a SAVEPOINT so a
             // tracking fault can never fail the signup. An
             // absent/unknown/self code attributes nothing.
-            await AffiliateService.attributeReferralGuarded(
+            const attribution =
+                await AffiliateService.attributeReferralGuarded(
                 client, {
                     inTransaction: true,
                     referredUserId: user.id,
@@ -425,7 +427,29 @@ export default class AuthService {
             // not see this transaction's uncommitted user row.
             await WalletService.createWallet(user.id);
 
+            // Step460O: admin-window invite reward (demo,
+            // non-withdrawable), granted only on a fresh
+            // attribution and only inside its window.
+            // Guarded - a reward fault never fails signup.
+            const inviteReward = attribution &&
+                attribution.attributed
+                ? await InviteRewardService
+                    .grantForSignupGuarded(pool, {
+                        referrerUserId:
+                            attribution.referrerUserId,
+                        referredUserId: user.id,
+                        flags: attribution.flags || []
+                    })
+                : null;
+
             return {
+                invite: attribution &&
+                    attribution.attributed ? {
+                        attributed: true,
+                        friendAdded:
+                            attribution.friendAdded === true,
+                        reward: inviteReward
+                    } : { attributed: false },
                 user: AuthService._publicUser(user),
                 accessToken:
                     AuthService._signAccessToken(user),

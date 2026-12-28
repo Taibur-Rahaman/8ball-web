@@ -561,8 +561,12 @@ export const VENUE_SWIPE_CSS = `
  .px .px-layer[data-go="play-setup"] .db>.c{
   grid-template-columns:minmax(0,1.05fr) minmax(420px,.95fr);
   align-content:center}
+ /* Step460D PC wide (Sir page-by-page): 440px card left
+    the bottom ~40% void and JOIN stranded at the foot.
+    Card grows with viewport height, block centres. */
  .px .px-layer[data-go="play-setup"] .vs-card{
-  height:440px;min-height:440px}
+  height:clamp(440px,52vh,600px);
+  min-height:clamp(440px,52vh,600px)}
  .px .px-layer[data-go="play-setup"] .vs-img{height:100%}
  .px .px-layer[data-go="play-setup"] .df{
   width:min(1280px,100%);margin-left:auto;margin-right:auto}
@@ -575,7 +579,7 @@ export const VENUE_SWIPE_CSS = `
    rgba(18,70,46,.38),rgba(18,70,46,0) 70%),#070A07;
   border-left:1px solid #283528;border-right:1px solid #283528}
  .px .px-layer[data-go="play-setup"] .db{
-  justify-content:flex-start;padding-top:28px}
+  justify-content:center;padding-top:28px}
  .px .px-layer[data-go="play-setup"] .vs-name{font-size:44px}
  .px .px-layer[data-go="play-setup"] .vs-sub{font-size:16px}
 }

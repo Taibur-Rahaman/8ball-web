@@ -1036,6 +1036,9 @@ export default class LoginView {
         // wire it (e.g. back to a guest lobby); without it the
         // button only leaves the create-account form.
         this.onBack = options.onBack || null;
+        // Step460O: injectable invite-offer client (tests).
+        this.inviteRewardClient =
+            options.inviteRewardClient || null;
 
         // Guards against a double submit from a fast second click
         // or an Enter keypress landing while the first request is
@@ -1258,9 +1261,10 @@ export default class LoginView {
             wrap.append(label, control);
 
             const describedBy = [];
+            let hint = null;
 
             if (hintText) {
-                const hint = el("div", "p3d-field__hint", hintText);
+                hint = el("div", "p3d-field__hint", hintText);
                 hint.setAttribute("id", `${id}-hint`);
                 wrap.append(hint);
                 describedBy.push(`${id}-hint`);
@@ -1275,7 +1279,8 @@ export default class LoginView {
                 this._liveValidateRegister();
             });
 
-            this.regFields[key] = { wrap, input, error, control };
+            this.regFields[key] =
+                { wrap, input, error, control, hint };
 
             return wrap;
 
@@ -1333,7 +1338,15 @@ export default class LoginView {
             captureRefFromLocation() || "";
 
         const referralField = field("referral",
-            "Invite code (optional)", this.regReferralInput);
+            "Invite code (optional)", this.regReferralInput,
+            "Joining with a code adds your inviter to " +
+            "your friends list.");
+        this.regReferralHint =
+            this.regFields.referral.hint;
+        // Step460O: show the live admin invite reward
+        // (demo, non-withdrawable) beside the code box.
+        // Best-effort: no offer / offline keeps the hint.
+        this._loadInviteOffer();
 
         // One SHOW/HIDE for both password boxes, inside the first.
         // Words rather than an eye icon: nothing is drawn or loaded
@@ -2098,6 +2111,34 @@ export default class LoginView {
      * Nothing about the account is decided here: the server checks
      * every rule again and owns uniqueness.
      */
+    async _loadInviteOffer() {
+
+        try {
+
+            const client = this.inviteRewardClient ||
+                (await import(
+                    "../../network/AffiliateClient.js"))
+                    .default;
+            const result =
+                await client.getInviteReward();
+            const offer = result && result.offer;
+            if (!result || !result.ok || !offer ||
+                    !offer.active || !this.regReferralHint) {
+                return;
+            }
+            const { inviteRewardText } = await import(
+                "./AffiliateView.js");
+            this.regReferralHint.textContent =
+                "Joining with a code adds your inviter " +
+                "to your friends list. Invite reward: " +
+                inviteRewardText(offer) + ".";
+
+        } catch {
+            // The static hint already tells the truth.
+        }
+
+    }
+
     async register() {
 
         if (this.busy) {

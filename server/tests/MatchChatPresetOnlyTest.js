@@ -23,8 +23,13 @@ import {
     matchFreeTextAllowed
 } from "../../shared/constants/Emotes.js";
 import {
-    matchChatHasFreeText, MATCH_CHAT_REJECTION
+    matchChatHasFreeText, MATCH_CHAT_REJECTION,
+    MATCH_CHAT_COOLDOWN_REJECTION,
+    MATCH_CHAT_UNKNOWN_REJECTION
 } from "../services/MatchChatPolicy.js";
+import {
+    HELLO_PRESETS, presetHelloId
+} from "../../shared/constants/Emotes.js";
 import ClubService from "../services/ClubService.js";
 import {
     DirectMessageService, MemoryDirectMessageStore
@@ -63,9 +68,12 @@ check("A6 no arguments: no typing",
     matchFreeTextAllowed(null) === false);
 
 // B. the whitelist is the existing preset set, by id only
-check("B1 six phrases + four emoji, exact ids",
+// Step460E re-baseline: Step446 Sir presets are eight
+// phrases (niceplay/excellent added); this pin still named
+// the old six and was failing before this batch.
+check("B1 eight phrases + four emoji, exact ids",
     EMOTES.map((e) => e.id).join(",") ===
-    "gl,nice,unlucky,oops,thanks,gg,clap,fire,laugh,ball");
+    "niceplay,excellent,gl,nice,unlucky,oops,thanks,gg,clap,fire,laugh,ball");
 check("B2 preset phrase accepted by id",
     findEmote("nice")?.text === "Nice shot" &&
     findEmote("gl")?.text === "Good luck" &&
@@ -77,8 +85,22 @@ check("B3 emoji accepted by id",
     findEmote("ball")?.text === "🎱");
 check("B4 arbitrary words are not a preset",
     findEmote("you are bad") === null &&
-    findEmote("hello") === null &&
-    findEmote("Nice shot") === null);
+    findEmote("Nice shot") === null &&
+    findEmote("Ready when you are") === null);
+// Step460E: SAY HELLO chips are presets by id, not typed.
+check("B4b hello presets resolve by id, chips map to ids",
+    HELLO_PRESETS.map((e) => e.id).join(",") ===
+        "hello,havefun,ready" &&
+    findEmote("hello")?.text === "Hello" &&
+    findEmote("havefun")?.text === "Have fun" &&
+    findEmote("ready")?.text === "Ready when you are" &&
+    presetHelloId("Hello") === "hello" &&
+    presetHelloId("Have fun") === "havefun" &&
+    presetHelloId("Ready when you are") === "ready" &&
+    presetHelloId("Good luck") === "gl" &&
+    presetHelloId("typed abuse") === null &&
+    presetHelloId(null) === null &&
+    !EMOTES.some((e) => e.id === "hello"));
 check("B5 id lookup is exact and typed",
     findEmote("NICE") === null && findEmote(5) === null &&
     findEmote({ $ne: 1 }) === null && findEmote(null) === null);
@@ -127,13 +149,17 @@ check("D1 one preset per 3 seconds, boundaries exact",
         emote.indexOf("matchChatHasFreeText(data)") <
             emote.indexOf("findEmote((data || {}).id)") &&
         /socket\.emit\("pool:chatRejected", \{\s*matchId: game\.matchId, \.\.\.MATCH_CHAT_REJECTION\s*\}\);/.test(emote));
-    check("E2 unknown preset id dropped silently, never relayed",
-        /const emote = findEmote\(\(data \|\| \{\}\)\.id\);\s*if \(!emote\) \{\s*return;\s*\}/.test(emote));
+    // Step460E: unknown id / cooldown refuse honestly to
+    // the seated/watching sender; never relayed either way.
+    check("E2 unknown preset id refused to sender, never relayed",
+        /const emote = findEmote\(\(data \|\| \{\}\)\.id\);\s*if \(!emote\) \{\s*socket\.emit\("pool:chatRejected", \{\s*matchId: game\.matchId,\s*\.\.\.MATCH_CHAT_UNKNOWN_REJECTION\s*\}\);\s*return;\s*\}/.test(emote) &&
+        MATCH_CHAT_UNKNOWN_REJECTION.reason === "UNKNOWN_PRESET");
     check("E3 relay is still id-only (no payload string crosses)",
         /emitToMatch\(game\.matchId, "pool:emote", \{\s*matchId: game\.matchId,\s*userId: seated \? userId : null,\s*id: emote\.id,\s*watcher: !seated\s*\}\);/.test(emote) &&
         !/data\.text|\.message/.test(emote));
-    check("E4 cooldown kept on the socket, set only on relay",
-        /if \(!emoteAllowed\(socket\.data\.lastEmoteAt, now\)\) \{\s*return;\s*\}/.test(emote) &&
+    check("E4 cooldown kept on the socket, set only on relay, refusal honest",
+        /if \(!emoteAllowed\(socket\.data\.lastEmoteAt, now\)\) \{\s*socket\.emit\("pool:chatRejected", \{\s*matchId: game\.matchId,\s*\.\.\.MATCH_CHAT_COOLDOWN_REJECTION\s*\}\);\s*return;\s*\}/.test(emote) &&
+        MATCH_CHAT_COOLDOWN_REJECTION.reason === "COOLDOWN" &&
         (emote.match(/socket\.data\.lastEmoteAt = now;/g) || []).length === 1 &&
         emote.indexOf("socket.data.lastEmoteAt = now;") >
             emote.indexOf("emoteAllowed(socket.data.lastEmoteAt, now)"));
