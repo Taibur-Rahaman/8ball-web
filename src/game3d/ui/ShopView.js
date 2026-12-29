@@ -480,11 +480,10 @@ const CSS = `
 /* Step474 cycle42: ChatGPT mockup same-to-same.
    Teal/gold panel, banner header, image tabs, rarity
    frame cards. Money OFF demo labels baked in art. */
-.px.b328-shop.shop474{background:#04231f url(/assets/design/shop474-shop_panel_background.webp) center/cover no-repeat}
 .px.b328-shop.shop474 .pt,.px.b328-shop.shop474 .pst{display:none!important}
 .px.b328-shop.shop474 .pbd{gap:8px;padding:10px 14px 18px;max-width:1920px;margin-inline:auto;width:100%;box-sizing:border-box}
 .px.b328-shop.shop474 .pbd>.cut.gd{display:none}
-.s474-head{position:relative;display:flex;align-items:center;gap:10px;padding:8px 14px;border-radius:22px;background:url(/assets/design/shop474-shop_header_banner.webp) center/100% 100% no-repeat,linear-gradient(180deg,#0b4a44,#06332f);border:2px solid #c9a44a;box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 8px 20px rgba(0,0,0,.45);min-height:64px}
+.s474-head{position:relative;display:flex;align-items:center;gap:10px;padding:8px 14px;border-radius:22px;background:linear-gradient(180deg,#18220f,#0e140a);border:2px solid #c9a44a;box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 8px 20px rgba(0,0,0,.45);min-height:64px}
 .s474-head img{display:block}
 .s474-brand{height:52px;width:auto}
 .s474-demo{height:26px;width:auto}
@@ -514,9 +513,9 @@ const CSS = `
 .s474-card .act{margin-left:auto;width:52%;padding:0;border:0;background:none;cursor:not-allowed}
 .s474-card .act img{width:100%;display:block}
 .s474-card .act.wide{margin-inline:auto;width:62%}
-.s474-note{color:#bfe8dd;font-size:12.5px;font-weight:500;margin:0;text-align:center}
+.s474-note{color:#9fb08c;font-size:12.5px;font-weight:500;margin:0;text-align:center}
 .px.b328-shop.shop474 .pn.on{gap:10px}
-.px.b328-shop.shop474 .pn>.cut,.px.b328-shop.shop474 .pn .gd2>.cut{background:linear-gradient(180deg,#0a3d38,#062a27);border-color:rgba(201,164,74,.5)}
+.px.b328-shop.shop474 .pn>.cut,.px.b328-shop.shop474 .pn .gd2>.cut{background:linear-gradient(180deg,#18220f,#0e140a);border-color:rgba(198,255,90,.35)}
 @media (max-width:700px){
  .s474-head{flex-wrap:wrap;justify-content:center;padding:8px 10px;border-radius:16px}
  .s474-brand{height:34px}.s474-title{height:38px;order:-1;flex-basis:100%;object-fit:contain}
@@ -533,6 +532,65 @@ const CSS = `
  .s474-grid{gap:8px}
 }
 @media (prefers-reduced-motion:reduce){.s474-tab,.s474-close{transition:none!important}}
+/* Step475: Sir verdict - teal mockup theme off-guideline,
+   table previews bad, background bad, coins/gems wrong
+   (USDT direct), cue backgrounds, PUBG-style Inventory,
+   native not hybrid-fake. Guideline: near-black green
+   #0d120d/#141b11, lime #c6ff5a, gold #f7d250. Native
+   DOM/CSS chrome + cards; only item art is imagery. */
+.px.b328-shop.shop474{background:radial-gradient(90% 55% at 50% -5%,rgba(198,255,90,.16),transparent 60%),radial-gradient(60% 40% at 90% 100%,rgba(247,210,80,.08),transparent 60%),linear-gradient(180deg,#141b11,#0d120d 55%,#090d08)}
+.s475-head{display:flex;align-items:center;gap:12px;padding:10px 16px;border-radius:18px;background:linear-gradient(180deg,#1c2413,#10160c);border:1px solid rgba(198,255,90,.35);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 10px 24px rgba(0,0,0,.45)}
+.s475-brand{font:italic 800 26px "Barlow Condensed",sans-serif;color:#eef3e4;letter-spacing:.04em}.s475-brand b{color:#c6ff5a}
+.s475-title{font:italic 800 34px "Barlow Condensed",sans-serif;color:#f7d250;letter-spacing:.14em;margin-inline:auto;text-shadow:0 2px 0 rgba(0,0,0,.5)}
+.s475-demo{font-size:11px;font-weight:800;letter-spacing:.08em;color:#0b0f05;background:#f7d250;border-radius:999px;padding:4px 9px}
+.s475-usdt{font-weight:800;font-size:15px;color:#c6ff5a;background:rgba(198,255,90,.1);border:1px solid rgba(198,255,90,.45);border-radius:999px;padding:8px 14px;white-space:nowrap}
+.s475-close{width:44px;height:44px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:#241407;color:#ffb3a7;font-size:20px;font-weight:800;cursor:pointer}
+.s475-tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.s475-tab{min-height:48px;border-radius:14px;border:1px solid rgba(237,239,232,.14);background:linear-gradient(180deg,#18220f,#10160c);color:#cfd8c2;font:italic 800 19px "Barlow Condensed",sans-serif;letter-spacing:.08em;cursor:pointer;text-transform:uppercase}
+.s475-tab.on{color:#0b0f05;background:linear-gradient(180deg,#dcff8f,#c6ff5a);border-color:#c6ff5a;box-shadow:0 6px 16px rgba(198,255,90,.25)}
+.s475-card{position:relative;border-radius:18px;padding:12px 12px 10px;display:flex;flex-direction:column;gap:6px;background:linear-gradient(180deg,#18220f,#0e140a);border:1px solid rgba(237,239,232,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 10px 20px rgba(0,0,0,.4);overflow:hidden}
+.s475-card.r-rare{border-color:rgba(96,180,255,.55)}.s475-card.r-epic{border-color:rgba(198,120,255,.6)}.s475-card.r-legendary{border-color:rgba(247,210,80,.75);box-shadow:0 0 18px rgba(247,210,80,.18),0 10px 20px rgba(0,0,0,.4)}
+.s475-name{font:italic 800 24px "Barlow Condensed",sans-serif;color:#eef3e4;text-align:center;line-height:1}
+.s475-rar{text-align:center;font-size:11px;font-weight:800;letter-spacing:.18em;text-transform:uppercase;color:#9fb08c}.r-rare .s475-rar{color:#7cc4ff}.r-epic .s475-rar{color:#d8a6ff}.r-legendary .s475-rar{color:#f7d250}
+.s475-stage{position:relative;border-radius:14px;min-height:118px;display:grid;place-items:center;overflow:hidden;background:radial-gradient(75% 90% at 50% 0%,rgba(255,255,255,.22),transparent 55%),radial-gradient(60% 60% at 50% 85%,rgba(198,255,90,.28),transparent 70%),linear-gradient(160deg,#1e7a3c,#0d4d24 60%,#08331a);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12),inset 0 -18px 28px rgba(0,0,0,.45)}
+.s475-stage.cue{background:radial-gradient(80% 90% at 50% 0%,rgba(247,210,80,.28),transparent 55%),linear-gradient(115deg,transparent 42%,rgba(255,255,255,.14) 50%,transparent 58%),linear-gradient(160deg,#2a1c0d,#141005 60%,#0d120d)}
+.s475-stage img{max-width:88%;max-height:104px;object-fit:contain;filter:drop-shadow(0 12px 14px rgba(0,0,0,.55))}
+.s475-stage .art-ball{width:96px;height:96px}
+.s475-badge{position:absolute;top:10px;left:-4px;z-index:2;background:#f7d250;color:#141005;font-size:11px;font-weight:800;letter-spacing:.06em;padding:4px 10px;border-radius:0 999px 999px 0}
+.s475-foot{display:flex;align-items:center;gap:8px;margin-top:auto}
+.s475-price{font-weight:800;font-size:16px;color:#f7d250;white-space:nowrap}
+.s475-act{margin-left:auto;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid #c6ff5a;background:linear-gradient(180deg,#dcff8f,#c6ff5a);color:#0b0f05;font-weight:800;cursor:not-allowed}
+.s475-act.wide{margin-inline:auto}.s475-act[disabled]{opacity:.75}
+/* Tables: real mini table preview */
+.s475-table{position:relative;width:100%;aspect-ratio:2/1;border-radius:16px;padding:7%;box-sizing:border-box;background:linear-gradient(145deg,var(--rail1),var(--rail2));box-shadow:inset 0 2px 2px rgba(255,255,255,.25),inset 0 -8px 16px rgba(0,0,0,.55),0 12px 22px rgba(0,0,0,.45)}
+.s475-cloth{position:relative;width:100%;height:100%;border-radius:8px;background:radial-gradient(70% 90% at 50% 0%,rgba(255,255,255,.18),transparent 55%),linear-gradient(160deg,var(--cloth1),var(--cloth2));box-shadow:inset 0 0 0 3px rgba(0,0,0,.35),inset 0 0 24px rgba(0,0,0,.5)}
+.s475-pocket{position:absolute;width:9%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 40% 35%,#333,#000 70%);box-shadow:inset 0 2px 4px #000,0 0 0 2px rgba(247,210,80,.35)}
+.s475-ball{position:absolute;width:7.5%;aspect-ratio:1;border-radius:50%;box-shadow:inset -3px -4px 6px rgba(0,0,0,.45),0 3px 5px rgba(0,0,0,.5)}
+/* PUBG-style Inventory: category rail + slot grid + detail */
+.s475-inv{display:grid;grid-template-columns:150px minmax(0,1fr) 240px;gap:12px;align-items:start}
+.s475-rail{display:flex;flex-direction:column;gap:6px}
+.s475-rail button{min-height:48px;text-align:left;padding:0 14px;border-radius:12px;border:1px solid rgba(237,239,232,.14);background:#141b11;color:#cfd8c2;font-weight:700;cursor:pointer}
+.s475-rail button.on{color:#0b0f05;background:#c6ff5a;border-color:#c6ff5a}
+.s475-slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px}
+.s475-slot{position:relative;border-radius:14px;padding:10px;background:linear-gradient(180deg,#18220f,#0e140a);border:1px solid rgba(237,239,232,.16);color:#eef3e4;cursor:pointer;text-align:center;min-height:132px}
+.s475-slot.on{border-color:#c6ff5a;box-shadow:0 0 0 1px #c6ff5a,0 8px 18px rgba(0,0,0,.4)}
+.s475-slot .eq{position:absolute;top:8px;right:8px;background:#c6ff5a;color:#0b0f05;font-size:10px;font-weight:800;border-radius:999px;padding:2px 7px}
+.s475-slot .nm{display:block;margin-top:8px;font-weight:700;font-size:14px}
+.s475-detail{border-radius:16px;padding:14px;background:linear-gradient(180deg,#1c2413,#0e140a);border:1px solid rgba(198,255,90,.35);color:#eef3e4}
+.s475-detail h3{margin:8px 0 4px;font:italic 800 26px "Barlow Condensed",sans-serif}
+.s475-detail .use{width:100%;min-height:48px;border-radius:12px;border:1px solid #c6ff5a;background:#c6ff5a;color:#0b0f05;font-weight:800;cursor:pointer}
+.s475-detail .use[disabled]{opacity:.6;cursor:default}
+@media (max-width:900px){.s475-inv{grid-template-columns:110px minmax(0,1fr)}.s475-detail{grid-column:1/-1}}
+
+.px.b328-shop .s475-tab{text-align:center}
+.px.b328-shop .s475-tab.on{background:linear-gradient(180deg,#dcff8f,#c6ff5a);color:#0b0f05}
+.px.b328-shop .s475-act{background:linear-gradient(180deg,#dcff8f,#c6ff5a);color:#0b0f05}
+.px.b328-shop .s475-slot{background:linear-gradient(180deg,#18220f,#0e140a)}
+.px.b328-shop .s475-rail button.on{background:#c6ff5a;color:#0b0f05}
+.px.b328-shop .s475-detail .use{background:#c6ff5a;color:#0b0f05;text-align:center}
+.px.b328-shop .s475-close{background:#241407;color:#ffb3a7}
+@media (max-width:700px){.s475-tabs{display:flex;overflow-x:auto}.s475-tab{flex:0 0 118px}.s475-head{flex-wrap:wrap;justify-content:center}.s475-title{order:-1;flex-basis:100%;text-align:center}.s475-stage{min-height:96px}}
+
 `;
 
 function ensureStyle(doc) {
@@ -682,6 +740,7 @@ export default class ShopView {
         this._renderSkins();
         this._renderBadges();
         this._renderAvatars();
+        this._renderInventory();
 
         this.messageEl = el("div", "t sm", "");
         this.messageEl.setAttribute("role", "status");
@@ -735,6 +794,7 @@ h.textContent = "Shop";
                     this.rewards = me && me.ok !== false ? me : null;
                 } catch { this.rewards = null; }
                 this._renderSkins();
+                this._renderInventory();
             })());
         }
         if (this.profileClient &&
@@ -749,6 +809,7 @@ h.textContent = "Shop";
                 } catch { /* panes keep their honest empty */ }
                 this._renderBadges();
                 this._renderAvatars();
+                this._renderInventory();
             })());
         }
         await Promise.all(jobs);
@@ -845,46 +906,30 @@ h.textContent = "Shop";
 
     _buildMockupChrome(body) {
         const el = (t, c, x) => this._el(t, c, x);
-        const head = el("div", "s474-head");
-        head.append(this._img("shop_title_8ballx",
-            "s474-brand", "8BallX"));
-        head.append(this._img("mode_demo", "s474-demo",
-            "Demo / money off"));
-        head.append(this._img("shop_title", "s474-title",
-            "Shop"));
-        for (const [icon, amount, label] of [
-            ["icon_coin", "amount_24800", "24,800 demo coins"],
-            ["icon_gem", "amount_360", "360 demo gems"]]) {
-            const cur = el("span", "s474-cur");
-            cur.setAttribute("role", "img");
-            cur.setAttribute("aria-label", label);
-            cur.append(this._img("currency_bar", "bar"),
-                this._img(icon, "ic"),
-                this._img(amount, "amt"));
-            head.appendChild(cur);
-        }
-        const close = el("button", "s474-close");
+        const head = el("div", "s475-head");
+        const brand = el("span", "s475-brand");
+        brand.append(el("span", null, "8BALL"), el("b", null, "X"));
+        head.append(brand, el("span", "s475-demo", "DEMO · MONEY OFF"),
+            el("span", "s475-title", "SHOP"));
+        this._usdtPill = el("span", "s475-usdt", "USDT");
+        this._usdtPill.setAttribute("aria-label", "USDT balance");
+        head.appendChild(this._usdtPill);
+        const close = el("button", "s475-close", "\u2715");
         close.type = "button";
         close.setAttribute("aria-label", "Close shop");
-        close.appendChild(this._img("btn_close", ""));
         close.addEventListener("click", () => {
-            if (typeof this.onBack === "function") {
-                this.onBack();
-            }
+            if (typeof this.onBack === "function") this.onBack();
         });
         head.appendChild(close);
         body.appendChild(head);
-        const tabs = el("div", "s474-tabs");
+        const tabs = el("div", "s475-tabs");
         tabs.setAttribute("role", "tablist");
         tabs.setAttribute("aria-label", "Shop sections");
         this._mockTabs = TABS.map((label, i) => {
-            const b = el("button", "s474-tab");
+            const b = el("button", "s475-tab" + (i === 0 ? " on" : ""), label);
             b.type = "button";
             b.setAttribute("role", "tab");
             b.setAttribute("aria-label", label);
-            b.appendChild(this._img(
-                `tab_${label.toLowerCase()}` +
-                (i === 0 ? "_active" : ""), "", label));
             b.addEventListener("click", () => this.setTab(i));
             tabs.appendChild(b);
             return b;
@@ -895,50 +940,43 @@ h.textContent = "Shop";
     _syncMockTabs(index) {
         if (!this._mockTabs) return;
         this._mockTabs.forEach((b, i) => {
-            const label = TABS[i];
-            b.setAttribute("aria-selected",
-                i === index ? "true" : "false");
-            const im = b.querySelector &&
-                b.querySelector("img");
-            if (im) {
-                im.setAttribute("src", shopArt(
-                    `tab_${label.toLowerCase()}` +
-                    (i === index ? "_active" : "")));
-            }
+            b.setAttribute("aria-selected", i === index ? "true" : "false");
+            b.className = "s475-tab" + (i === index ? " on" : "");
         });
     }
 
     _demoCard(item) {
         const el = (t, c, x) => this._el(t, c, x);
-        const card = el("div", "s474-card");
+        const card = el("div", `s475-card r-${item.rarity}`);
         card.setAttribute("role", "group");
         card.setAttribute("aria-label",
             `${item.name} (${item.rarity}) demo preview`);
-        card.append(this._img(
-            `item_card_${item.rarity}`, "frame"));
-        card.append(this._img(`name_${item.slug}`, "nm",
-            item.name));
-        card.append(this._img(`rarity_${item.rarity}`,
-            "rar", item.rarity));
-        card.append(this._img(item.art,
-            item.kind === "cue" ? "art-cue" : "art-ball",
-            item.name));
         if (item.badge) {
-            card.append(this._img(item.badge, "badge"));
+            const labels = { badge_new: "NEW", badge_hot: "HOT",
+                badge_off_demo: "-50% OFF · DEMO",
+                badge_limited_demo: "LIMITED · DEMO" };
+            card.appendChild(el("span", "s475-badge",
+                labels[item.badge] || "DEMO"));
         }
-        const foot = el("div", "foot");
-        if (item.amount && item.action !== "equipped" &&
-                item.action !== "locked") {
-            foot.append(this._img(item.coin, "ic"),
-                this._img(item.amount, "amt"));
+        card.append(el("span", "s475-name", item.name),
+            el("span", "s475-rar", item.rarity));
+        const stage = el("div",
+            "s475-stage" + (item.kind === "cue" ? " cue" : ""));
+        stage.appendChild(this._img(item.art,
+            item.kind === "cue" ? "art-cue" : "art-ball", item.name));
+        card.appendChild(stage);
+        const foot = el("div", "s475-foot");
+        const priced = item.usdt && item.action !== "equipped" &&
+            item.action !== "locked";
+        if (priced) {
+            foot.appendChild(el("span", "s475-price",
+                `${item.usdt} USDT`));
         }
-        const actName = item.action === "buy"
-            ? "btn_buy_demo" : item.action === "claim"
-            ? "btn_claim_demo" : item.action === "locked"
-            ? "btn_locked" : "btn_equipped";
-        const act = el("button", "act" +
-            (item.amount && item.action !== "equipped" &&
-                item.action !== "locked" ? "" : " wide"));
+        const actText = item.action === "buy" ? "BUY · DEMO"
+            : item.action === "claim" ? "CLAIM · DEMO"
+            : item.action === "locked" ? "LOCKED" : "EQUIPPED";
+        const act = el("button",
+            "s475-act" + (priced ? "" : " wide"), actText);
         act.type = "button";
         act.disabled = true;
         act.setAttribute("aria-disabled", "true");
@@ -949,7 +987,6 @@ h.textContent = "Shop";
                 ? `${item.name} locked`
                 : `${item.name}: buying is not open yet, ` +
                     "demo only, nothing charged");
-        act.appendChild(this._img(actName, ""));
         foot.appendChild(act);
         card.appendChild(foot);
         return card;
@@ -986,6 +1023,179 @@ h.textContent = "Shop";
             "cues", "Open cues");
     }
 
+    _tablePreview(design, big = false) {
+        const el = (t, c, x) => this._el(t, c, x);
+        const key = String(design.id || design.name || "").toLowerCase();
+        const palettes = [
+            ["walnut", "#8a5a33", "#3d2817", "#1e7a3c", "#0d4d24"],
+            ["mahogany", "#9c4a38", "#451f18", "#1e7a3c", "#0d4d24"],
+            ["blue", "#3a2a18", "#171008", "#2456a6", "#122c5c"],
+            ["gold", "#c9a44a", "#7a5c14", "#14532d", "#082f1a"],
+            ["black", "#2b2b2b", "#0a0a0a", "#14532d", "#052e16"],
+            ["onyx", "#2b2b2b", "#0a0a0a", "#14532d", "#052e16"],
+            ["red", "#5c1a1a", "#2a0a0a", "#7f1d1d", "#450a0a"],
+            ["purple", "#3b1d5c", "#1c0d2e", "#4c1d95", "#2e1065"]];
+        const pal = palettes.find(([k]) => key.includes(k)) ||
+            [null, "#6b4a2f", "#2e1d10", "#1e7a3c", "#0d4d24"];
+        const table = el("div", "s475-table p3d-shop__cloth" +
+            (big ? " p3d-shop__cloth--big" : ""));
+        table.style.setProperty("--rail1", pal[1]);
+        table.style.setProperty("--rail2", pal[2]);
+        table.style.setProperty("--cloth1", pal[3]);
+        table.style.setProperty("--cloth2", pal[4]);
+        table.setAttribute("role", "img");
+        table.setAttribute("aria-label",
+            `${design.name || "Table"} preview`);
+        const cloth = el("div", "s475-cloth");
+        for (const [x, y] of [[1,2],[47,0],[93,2],[1,88],[47,92],[93,88]]) {
+            const pk = el("span", "s475-pocket");
+            pk.style.left = x + "%"; pk.style.top = y + "%";
+            cloth.appendChild(pk);
+        }
+        for (const [x, y, c] of [[22,44,"#ffffff"],[62,38,"#111111"],
+                [70,52,"#e11d48"],[78,40,"#f7d250"]]) {
+            const b = el("span", "s475-ball");
+            b.style.left = x + "%"; b.style.top = y + "%";
+            b.style.background =
+                `radial-gradient(circle at 35% 30%,#fff8,transparent 40%),${c}`;
+            cloth.appendChild(b);
+        }
+        table.appendChild(cloth);
+        return table;
+    }
+
+    _renderInventory() {
+        const pane = this.panes && this.panes[5];
+        if (!pane) return;
+        clearNode(pane);
+        const el = (t, c, x) => this._el(t, c, x);
+        const boards = (this.rewards && Array.isArray(this.rewards.boards)
+            ? this.rewards.boards : []).filter((b) => b.owned);
+        const skins = this.rewards &&
+            Array.isArray(this.rewards.temporarySkins)
+            ? this.rewards.temporarySkins : [];
+        const badgeIds = [...this._ownedBadgeIds()];
+        const avatarOwnership = new Map((this.cosmetics &&
+            Array.isArray(this.cosmetics.avatars)
+            ? this.cosmetics.avatars : []).map((a) => [a.id, a]));
+        const avatars = AVATAR_IDS
+            .filter((id) => { const st = avatarOwnership.get(id);
+                return st ? st.owned
+                    : AVATARS[id].tier === "default"; })
+            .map((id) => ({ id }));
+        const cats = [
+            ["Tables", boards.map((b) => ({ kind: "table", id: b.id,
+                name: b.name || humanIdLabel(b.id, "Table"),
+                equipped: b.equipped === true ||
+                    (this.rewards && this.rewards.equippedBoard === b.id),
+                board: b }))],
+            ["Skins", skins.map((sk) => ({ kind: "skin", id: sk.skinId,
+                name: humanIdLabel(sk.skinId, "Cue skin"),
+                equipped: false }))],
+            ["Badges", badgeIds.map((id) => ({ kind: "badge", id,
+                name: (BADGES[id] && BADGES[id].name) || id,
+                equipped: Boolean(this.cosmetics &&
+                    Array.isArray(this.cosmetics.featuredBadges) &&
+                    this.cosmetics.featuredBadges.includes(id)) }))],
+            ["Avatars", avatars.map((a) => ({ kind: "avatar", id: a.id,
+                name: (AVATARS[a.id] && AVATARS[a.id].name) || a.id,
+                equipped: Boolean(this.profile &&
+                    this.profile.avatar === a.id) }))]
+        ];
+        if (!this._invCat || !cats.some(([n]) => n === this._invCat)) {
+            this._invCat = (cats.find(([, items]) => items.length) ||
+                cats[0])[0];
+        }
+        const wrap = el("div", "s475-inv");
+        const rail = el("div", "s475-rail");
+        rail.setAttribute("role", "tablist");
+        rail.setAttribute("aria-label", "Inventory categories");
+        for (const [name, items] of cats) {
+            const b = el("button", name === this._invCat ? "on" : "",
+                `${name} (${items.length})`);
+            b.type = "button";
+            b.addEventListener("click", () => {
+                this._invCat = name; this._invSel = null;
+                this._renderInventory();
+            });
+            rail.appendChild(b);
+        }
+        wrap.appendChild(rail);
+        const items = (cats.find(([n]) => n === this._invCat) ||
+            cats[0])[1];
+        const grid = el("div", "s475-slots");
+        if (!items.length) {
+            grid.appendChild(el("p", "t m",
+                "Nothing owned here yet. Owned items only - " +
+                "win or earn them in play."));
+        }
+        if (!this._invSel || !items.some((i) => i.id === this._invSel)) {
+            this._invSel = items.length ? items[0].id : null;
+        }
+        for (const item of items) {
+            const slot = el("button",
+                "s475-slot" + (item.id === this._invSel ? " on" : ""));
+            slot.type = "button";
+            slot.setAttribute("aria-label",
+                `${item.name}${item.equipped ? ", equipped" : ""}`);
+            if (item.kind === "table") {
+                slot.appendChild(this._tablePreview(item.board));
+            } else if (item.kind === "badge") {
+                const art = el("span");
+                art.style.width = "4em"; art.style.height = "4em";
+                art.style.display = "inline-block";
+                paintBadgeTemplate(art, item.id);
+                slot.appendChild(art);
+            } else if (item.kind === "avatar") {
+                slot.appendChild(protoAvatar(this.doc, item.id,
+                    item.name, 4));
+            } else {
+                slot.appendChild(protoIcon(this.doc, "cue", 4));
+            }
+            if (item.equipped) {
+                slot.appendChild(el("span", "eq", "EQUIPPED"));
+            }
+            slot.appendChild(el("span", "nm", item.name));
+            slot.addEventListener("click", () => {
+                this._invSel = item.id; this._renderInventory();
+            });
+            grid.appendChild(slot);
+        }
+        wrap.appendChild(grid);
+        const sel = items.find((i) => i.id === this._invSel) || null;
+        const detail = el("div", "s475-detail");
+        if (sel) {
+            if (sel.kind === "table") {
+                detail.appendChild(this._tablePreview(sel.board, true));
+            }
+            detail.append(el("h3", null, sel.name),
+                el("p", "t m", sel.equipped
+                    ? "Equipped - in use now."
+                    : "Owned - yours to use."));
+            const use = el("button", "use",
+                sel.equipped ? "EQUIPPED" : "EQUIP");
+            use.type = "button";
+            use.disabled = this.busy || sel.equipped ||
+                sel.kind !== "table";
+            if (sel.kind === "table" && !sel.equipped) {
+                use.addEventListener("click",
+                    () => this._equipBoard(sel.board));
+            } else if (sel.kind !== "table") {
+                use.textContent = sel.equipped ? "EQUIPPED"
+                    : "USE IN EFFECTS";
+                use.disabled = sel.equipped;
+                use.addEventListener("click", () => this.setTab(4));
+            }
+            detail.appendChild(use);
+        } else {
+            detail.append(el("h3", null, "Inventory"),
+                el("p", "t m",
+                    "Only items you own appear here."));
+        }
+        wrap.appendChild(detail);
+        pane.appendChild(wrap);
+    }
+
     _renderSkins() {
         const pane = this.panes[3];
         if (!pane) return;
@@ -1016,17 +1226,7 @@ h.textContent = "Shop";
             (b) => b.id === this._skinPreviewId) || null;
         if (previewBoard) {
             const prev = el("div", "cut pad c p3d-shop__skin-preview");
-            const cloth = el("div",
-                "p3d-shop__cloth p3d-shop__cloth--big");
-            const key = String(previewBoard.id ||
-                previewBoard.name || "").toLowerCase();
-            cloth.style.background =
-                key.includes("walnut") ? "linear-gradient(135deg,#6b4a2f,#3d2817)"
-                : key.includes("mahogany") ? "linear-gradient(135deg,#7a3b2e,#451f18)"
-                : key.includes("blue") ? "linear-gradient(135deg,#2456a6,#122c5c)"
-                : key.includes("gold") ? "linear-gradient(135deg,#c9a44a,#7a5c14)"
-                : "linear-gradient(135deg,#1e7a3c,#0d4d24)";
-            cloth.appendChild(protoIcon(this.doc, "ball8", 4));
+            const cloth = this._tablePreview(previewBoard, true);
             const previewInUse = previewBoard.equipped === true ||
                 (me && me.equippedBoard === previewBoard.id);
             prev.appendChild(el("span", "lb",
@@ -1131,16 +1331,7 @@ h.textContent = "Shop";
             setVar(card, "--g", ".6em");
             // Step426D: cloth swatch in the board's own
             // colour (was identical 8-ball on every tile).
-            const cloth = el("div", "p3d-shop__cloth");
-            const clothKey = String(design.id || design.name || "")
-                .toLowerCase();
-            cloth.style.background =
-                clothKey.includes("walnut") ? "linear-gradient(135deg,#6b4a2f,#3d2817)"
-                : clothKey.includes("mahogany") ? "linear-gradient(135deg,#7a3b2e,#451f18)"
-                : clothKey.includes("blue") ? "linear-gradient(135deg,#2456a6,#122c5c)"
-                : clothKey.includes("gold") ? "linear-gradient(135deg,#c9a44a,#7a5c14)"
-                : "linear-gradient(135deg,#1e7a3c,#0d4d24)";
-            cloth.appendChild(protoIcon(this.doc, "ball8", 3));
+            const cloth = this._tablePreview(design);
             card.appendChild(cloth);
             const name = el("span", "h p3d-shop__name",
                 design.name || humanIdLabel(design.id, "Board skin"));
@@ -1692,6 +1883,11 @@ h.textContent = "Shop";
     }
 
     setBalances({ usdtText = null, coins = null } = {}) {
+        if (this._usdtPill) {
+            this._usdtPill.textContent =
+                typeof usdtText === "string" && usdtText
+                    ? usdtText : "USDT";
+        }
         // Step421D1: the CueBuy sheet balance/after rows
         // read the same server figure the pill shows.
         if (this.cueShop &&
