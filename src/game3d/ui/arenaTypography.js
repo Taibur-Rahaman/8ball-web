@@ -431,5 +431,57 @@ body .px.p3d-acct .p3d-acct__lead{
 #app .px .p3d-wallet__balance-card .lb{
  font-size:max(11px,1.15em)!important}
 
+/* Step471 cycle39: Auth/Account PC width + un-QA'd pages.
+   1. Login PC cap was a fixed 1440px centred with
+      (100vw-1440px)/2 from min-width:1100px, so at a
+      1280px PC window hero sat at x=-80 and the form
+      card ran to x=1360 (20 elements past the right
+      edge, measured). Cap is now fluid:
+      min(1440px,100vw), hero/form keep the 640/778
+      split proportionally; 1920px unchanged (240..1680),
+      phone P/L untouched (media starts at 1100px).
+   2. Forgot-password account card was widened to 1440px
+      by Step462 but every item stayed grid-column:1
+      (560px), leaving the right half empty. Lead stays
+      left; email label/primary/slot move to column 2,
+      matching Reset's two-column board.
+   3. Venues PC flow chip: fixed 64px segment width
+      clipped "1v1 - 2 PLAYERS" (scrollWidth 77 >
+      clientWidth 62 at 1920; landscape already had the
+      auto/min-156 fix, PC did not).
+   4. Challenges sub-11px labels: win figure 10.5px in
+      compact landscape and BRONZE tier label 10.5px at
+      every size -> 11px floor (Step462/470 rule). */
+@media (min-width:1100px) and (min-aspect-ratio:1/1){
+ #app .px.p3d-login{--authw:min(1440px,calc(100vw - 28px))}
+ #app .px.p3d-login .p3d-login__hero{
+  left:calc((100vw - var(--authw))/2)!important;
+  width:calc(var(--authw)*.4444)!important}
+ #app .px.p3d-login .p3d-login__card{
+  margin-left:calc((100vw - var(--authw))/2 + var(--authw)*.4597)!important;
+  margin-right:calc((100vw - var(--authw))/2)!important}
+ #app .px.p3d-login .p3d-login__wordmark,
+ #app .px.p3d-login .p3d-login__titlerow,
+ #app .px.p3d-login .p3d-login__subtitle,
+ #app .px.p3d-login .p3d-login__social,
+ #app .px.p3d-login .p3d-login__terms{
+  left:calc((100vw - var(--authw))/2 + 18px)!important;
+  width:calc(var(--authw)*.4444 - 36px)!important}
+ body .px.p3d-acct--forgot .p3d-acct__col{
+  grid-template-columns:1fr 1fr!important}
+ body .px.p3d-acct--forgot .p3d-acct__lead{
+  grid-column:1!important;grid-row:2!important}
+ body .px.p3d-acct--forgot .p3d-acct__label{
+  grid-column:2!important;grid-row:2!important;margin-top:10px!important}
+ body .px.p3d-acct--forgot .p3d-acct__primary{
+  grid-column:2!important;grid-row:3!important}
+ body .px.p3d-acct--forgot .p3d-acct__form>.p3d-acct__slot{
+  grid-column:2!important;grid-row:4!important}
+ #app .px .p3d-venues-left .sg button{
+  width:auto!important;min-width:156px!important;padding:0 12px!important}
+}
+#app .px.b328-chal .p3d-chal__money span,
+#app .px.b328-chal .gd2 .st .lb{font-size:11px!important}
+
 `;
 export default TYPOGRAPHY_CSS;
