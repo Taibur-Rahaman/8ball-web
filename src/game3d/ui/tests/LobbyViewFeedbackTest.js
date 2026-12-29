@@ -347,9 +347,21 @@ section("D. icon+drawer home no longer promises screens (Wave 24-B)");
     routed.navEls.profile.click();
     routed.navEls.friends.click();
     routed.drawer.items.tournament.click();
-    check("D5 profile/friends icons route; tournament via drawer",
-        seen.join() === "profile,friends,tournament",
-        JSON.stringify(seen));
+    // Step480 cycle48 (2026-12-30) re-baseline: Step452G
+    // (Sir priority) deliberately rerouted the drawer
+    // tournament door to the local Knockouts choose-a-table
+    // page (openKnockouts, 4/8/16 row) instead of
+    // onNavigate("tournament") to the old TournamentLobby
+    // page, so "tournament" must NOT appear in seen. The
+    // pin is strengthened: the click must actually open
+    // play-setup in 4-player KNOCKOUT mode, not go dead.
+    check("D5 profile/friends route; drawer tournament opens Knockouts",
+        seen.join() === "profile,friends" &&
+        routed.protoPopups.isOpen("play-setup") &&
+        routed.currentMode().size === 4 &&
+        routed.currentMode().kind === "KNOCKOUT",
+        JSON.stringify(seen) + " mode=" +
+        JSON.stringify(routed.currentMode()));
 }
 
 // ============================================================

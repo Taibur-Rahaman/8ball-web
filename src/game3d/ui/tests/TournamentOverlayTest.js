@@ -573,7 +573,18 @@ section("E. it is not a view, and does not become one");
         // page) - deliberate task page, admitted after
         // verifying main3d registers it + PAGE_OF_VIEW
         // null (E3b below now covers it too).
-        "CHALLENGE_SENT"
+        "CHALLENGE_SENT",
+        // Step480 cycle48 (2026-12-30) re-baseline:
+        // FOUNDING_TABLE / PLAYER_PASSPORT are the
+        // Step454G marketing pages (Own Your Table founding
+        // reservation, interest-only; Player Passport real
+        // stamps) - deliberate full pages, neither an
+        // overlay view. Admitted after verifying main3d
+        // registers both and maps both in PAGE_OF_VIEW
+        // ("none"); E3c below pins that so these cannot
+        // become stray enum entries admitted just to
+        // silence E3.
+        "FOUNDING_TABLE", "PLAYER_PASSPORT"
     ];
 
     const unexpected = viewNames.filter(
@@ -601,6 +612,18 @@ section("E. it is not a view, and does not become one");
                     `viewState\\.register\\(\\s*VIEW\\.${n},`)
                     .test(main) &&
                 new RegExp(`\\[VIEW\\.${n}\\]: null`)
+                    .test(main)));
+
+    // Step480 cycle48: same guard as E3b for the Step454G
+    // pages admitted above (registered + PAGE_OF_VIEW
+    // "none", bar shown, no tab current).
+    check("E3c Step454G views registered pages, PAGE none",
+        ["FOUNDING_TABLE", "PLAYER_PASSPORT"]
+            .every((n) =>
+                new RegExp(
+                    `viewState\\.register\\(\\s*VIEW\\.${n},`)
+                    .test(main) &&
+                new RegExp(`\\[VIEW\\.${n}\\]: "none"`)
                     .test(main)));
 
     check("E4 opening it shows no view",

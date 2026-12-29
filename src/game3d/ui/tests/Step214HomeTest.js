@@ -35,14 +35,27 @@ check("A1 design sections present",
         "fh-promo", "fh-live", "fh-friends", "fh-spin",
         "fh-chat", "fh-tabs"].every((c) =>
         findByClass(home.element, c).length > 0));
+// Step480 cycle48 (2026-12-30) re-baseline: Step456D
+// deliberately replaced the PRACTICE tile sub "Free vs CPU"
+// with "vs the computer" (Sir caption ruling: "Practice vs
+// the computer", never "CPU" jargon; Step456DTest pins the
+// absence). Pin the new copy and keep the old copy out.
 check("A2 exact design copy",
     ["8-BALL · 1v1", "PLAY 1v1", "ENTRY FROM",
         "PLAY NOW", "CHALLENGE", "Play a friend",
         "KNOCKOUTS", "4, 8 or 16 players", "PRACTICE",
-        "Free vs CPU", "THIS WEEK", "LIVE NOW",
+        "vs the computer", "THIS WEEK", "LIVE NOW",
         "Matches you can watch", "FRIENDS", "LEAGUE",
         "DAILY SPIN", "WORLD CHAT", "SEASON PASS"]
-        .every((l) => text.includes(l)));
+        .every((l) => text.includes(l)) &&
+    !text.includes("Free vs CPU"),
+    "missing: " + ["8-BALL · 1v1", "PLAY 1v1", "ENTRY FROM",
+        "PLAY NOW", "CHALLENGE", "Play a friend",
+        "KNOCKOUTS", "4, 8 or 16 players", "PRACTICE",
+        "vs the computer", "THIS WEEK", "LIVE NOW",
+        "Matches you can watch", "FRIENDS", "LEAGUE",
+        "DAILY SPIN", "WORLD CHAT", "SEASON PASS"]
+        .filter((l) => !text.includes(l)).join(", "));
 check("A3 no design sample figures at boot",
     !text.includes("12.40") && !text.includes("48 points") &&
     !text.includes("1,246") && !text.includes("38 here") &&

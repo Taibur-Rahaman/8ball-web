@@ -406,13 +406,23 @@ console.log("H. Step 247 practice full page (A7 dedupe: spin already a page)");
         // (MissingPages223Lazy), global bar mapping is
         // coordinator wiring - not pinned here.
     const model = practiceModel();
+    // Step480 cycle48 (2026-12-30) re-baseline: Step468
+    // (Sir, 29 Dec 2026) deliberately added the three
+    // adaptive practice models between Hard and Human
+    // Model, so the picker has 7 levels, not 4. Pin the
+    // exact id order (stronger than a count) and that an
+    // adaptive id is selectable; default stays Medium.
     check("H2 default Medium, unknown id falls back, Human Model valid",
         model.selected === "MODEL_MEDIUM" &&
         practiceModel("NOPE").selected === "MODEL_MEDIUM" &&
         practiceModel("PRO").selected === "PRO" &&
         practiceModel("MODEL_HARD").selected ===
             "MODEL_HARD" &&
-        model.levels.length === 4 &&
+        practiceModel("ADAPTIVE_30").selected ===
+            "ADAPTIVE_30" &&
+        model.levels.map((l) => l.id).join() ===
+            "MODEL_EASY,MODEL_MEDIUM,MODEL_HARD," +
+            "ADAPTIVE_40,ADAPTIVE_30,ADAPTIVE_10,PRO" &&
         model.caption === "Practice vs the computer");
     const doc = makeDocument();
     const calls = [];
@@ -442,8 +452,18 @@ console.log("H. Step 247 practice full page (A7 dedupe: spin already a page)");
             allText(b).includes("Back")));
     const radios = buttons(view.element).filter((b) =>
         b.getAttribute("role") === "radio");
-    check("H5 four level radios, Medium checked by default",
-        radios.length === 4 &&
+    // Step480 cycle48: 7 radios since Step468 (see H2);
+    // exact labels pinned in order via aria-labels.
+    check("H5 seven level radios, Medium checked by default",
+        radios.length === 7 &&
+        radios.map((b) => b.getAttribute("aria-label"))
+            .join() ===
+            "Practice level Easy,Practice level Medium," +
+            "Practice level Hard," +
+            "Practice level One USDT 40/60," +
+            "Practice level Two USDT 30/70," +
+            "Practice level Higher USDT 10/90," +
+            "Practice level Human Model" &&
         radios.filter((b) =>
             b.getAttribute("aria-checked") === "true")
             .length === 1 &&
