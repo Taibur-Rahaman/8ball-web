@@ -2288,7 +2288,7 @@ export const protoPopupScreens = {
                     "Tier rewards are paid at season end.")
             ]),
             Object.keys(rewards).length
-                ? this.el("div", "trk2", TIER_ORDER
+                ? this.el("div", "trk2 sp-pop-track", TIER_ORDER
                     .filter((name) => rewards[name])
                     .map((name) => {
                         const mine = tier === name;
@@ -2302,7 +2302,7 @@ export const protoPopupScreens = {
                         // the reward words are the real
                         // cue/frame (was generic "Reward").
                         return this.el("div",
-                            "tier" + (mine ? " cur"
+                            "tier sp-pop-tier" + (mine ? " cur"
                                 : done ? " done" : ""), [
                                 this.el("span", "no",
                                     `${name} · ` + (mine

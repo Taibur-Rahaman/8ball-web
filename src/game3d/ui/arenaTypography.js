@@ -483,5 +483,77 @@ body .px.p3d-acct .p3d-acct__lead{
 #app .px.b328-chal .p3d-chal__money span,
 #app .px.b328-chal .gd2 .st .lb{font-size:11px!important}
 
+/* Step472 cycle40: Season Pass modal tier cards (Sir
+   screenshot 29 Dec). Root cause: modal reused proto
+   .trk2/.tier/.no - .no is font 1.6em/2.4em, so the
+   two-line wrap ("BRONZE - YOUR / TIER") made a ~150px
+   mostly-empty header card, and reward cards sized to
+   their own text (Bronze 1 line shorter than the rest).
+   Scoped sp-pop-* classes: compact single-line header,
+   4-col grid PC/landscape, 2x2 phone portrait, reward
+   cards stretch to one height with 2-line text reserve. */
+#app .px .sp-pop-track{display:grid!important;
+ grid-template-columns:repeat(4,minmax(0,1fr))!important;
+ gap:12px!important;overflow:visible!important;
+ padding:0!important;align-items:stretch!important}
+#app .px .sp-pop-tier{width:auto!important;min-width:0!important;
+ display:flex!important;flex-direction:column!important;
+ gap:0!important}
+#app .px .sp-pop-tier .no{display:flex!important;
+ align-items:center!important;justify-content:center!important;
+ min-height:36px!important;padding:7px 6px!important;
+ font-size:17px!important;line-height:1.1!important;
+ letter-spacing:.04em!important;text-align:center!important;
+ white-space:nowrap!important;border-radius:12px 12px 0 0!important}
+#app .px .sp-pop-tier .rw{flex:1!important;height:auto!important;
+ min-height:148px!important;justify-content:flex-start!important;
+ padding:14px 10px 12px!important;gap:6px!important;
+ border-radius:0 0 16px 16px!important}
+#app .px .sp-pop-tier .rw .t{min-height:2.6em!important;
+ display:flex!important;align-items:flex-start!important;
+ justify-content:center!important}
+@media (max-aspect-ratio:1/1){
+ #app .px .sp-pop-track{grid-template-columns:
+  repeat(2,minmax(0,1fr))!important;gap:10px!important}
+ #app .px .sp-pop-tier .no{font-size:15px!important;
+  min-height:34px!important}
+ #app .px .sp-pop-tier .rw{min-height:138px!important}
+}
+@media (orientation:landscape) and (max-height:560px){
+ #app .px .sp-pop-tier .no{font-size:14px!important;
+  min-height:30px!important;padding:5px 4px!important}
+ #app .px .sp-pop-tier .rw{min-height:118px!important;
+  padding:10px 8px!important}
+}
+
+/* Step472b: Home bottom row (This Week / Shop promo /
+   Live) stretches to the leftover grid height on
+   landscape/PC, but content stayed natural size at the
+   top: measured empty bottom PC week 64px, shop 98px,
+   live 201px (L 9/42/99). Fill instead of shrink so
+   the equal-height design row stays: goal chips grow
+   and spread, shop art/title scale up, live rail
+   centres its content. Portrait already compact
+   (empty 13px) and untouched. */
+@media (orientation:landscape){
+ #app .fh .fh-main{align-content:start!important}
+ #app .fh .fh-week .fh-goals{flex:1!important;
+  align-items:stretch!important}
+ #app .fh .fh-week .fh-goal{justify-content:space-between!important;
+  padding:calc(var(--u)*1) calc(var(--u)*.9)!important}
+ #app .fh .fh-promo{gap:calc(var(--u)*1.6)!important}
+ #app .fh .fh-promo-av,#app .fh .fh-promo-av .fh-img{
+  width:calc(var(--u)*8.6)!important;
+  height:calc(var(--u)*8.6)!important}
+ #app .fh .fh-promo-t{font-size:calc(var(--u)*2.8)!important}
+ #app .fh .fh-promo-s{font-size:calc(var(--u)*1.35)!important}
+ #app .fh .fh-promo-mid{gap:calc(var(--u)*.45)!important}
+ #app .fh .fh-live .fh-live-rail{flex:1!important;
+  justify-content:center!important}
+ #app .fh .fh-spin-art,#app .fh .fh-spin-art .fh-img{
+  width:calc(var(--u)*8)!important;
+  height:calc(var(--u)*8)!important}
+}
+
 `;
 export default TYPOGRAPHY_CSS;
