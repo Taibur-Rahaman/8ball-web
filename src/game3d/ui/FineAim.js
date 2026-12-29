@@ -95,12 +95,12 @@ const CSS = `
 /* ---- FINAL MATCH RAILS (Batch F, Sir 22 Dec) ----
    FINE AIM at the foot of the portrait right rail, under POWER;
    on the landscape left rail under SPIN. Label as drawn. */
-.p3d-fineaim::before{content:"FINE AIM";color:#A9B2A2;left:50%;right:auto;transform:translateX(-50%);white-space:nowrap;font-size:10px;letter-spacing:0}/* Lane4: label sw64>cw42 clipped at portrait right rail */
+.p3d-fineaim::before{content:"FINE AIM";color:#A9B2A2;left:50%;right:auto;transform:translateX(-50%);white-space:nowrap;font-size:11px;letter-spacing:0}/* Lane4: label sw64>cw42 clipped at portrait right rail */
 .p3d-fineaim__btn{border-radius:12px;background:linear-gradient(180deg,#20291a,#0d120d);border:1px solid rgba(237,239,232,.16);color:#EEF1E8}
 @media (orientation:portrait) and (max-width:700px){
  .p3d-fineaim{right:max(6px,env(safe-area-inset-right));bottom:calc(max(26px,env(safe-area-inset-bottom)) + 34px);flex-direction:column}
  .p3d-fineaim__btn{width:44px;height:38px}
- .p3d-fineaim__btn--zoom{width:44px;font-size:10px}
+ .p3d-fineaim__btn--zoom{width:44px;font-size:11px}
 }
 @media (orientation:landscape) and (max-height:520px){
  .p3d-fineaim{left:max(14px,env(safe-area-inset-left));bottom:calc(max(10px,env(safe-area-inset-bottom)) + 56px)}
@@ -165,7 +165,7 @@ const CSS = `
 
 
 /* Step452B FINE AIM label inside 44px rail */
-.p3d-fineaim::before{width:44px!important;left:50%!important;transform:translateX(-50%)!important;font-size:8.5px!important;letter-spacing:0!important;text-align:center!important;overflow:hidden!important}
+.p3d-fineaim::before{width:48px!important;left:50%!important;transform:translateX(-50%)!important;font-size:11px!important;letter-spacing:0!important;text-align:center!important;overflow:visible!important;white-space:normal!important;line-height:1.05!important}
 @media (orientation:portrait){#app .p3d-fineaim.p3d-fineaim{right:6px!important}}
 /* Step454B: three buttons in an 86/80px column shrank to
    ~26px tall tap targets (Sir phone rail). Stack is now

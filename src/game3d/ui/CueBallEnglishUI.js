@@ -211,7 +211,7 @@ const CSS = `
     border: 1px solid rgba(255, 255, 255, 0.22);
     background: rgba(12, 14, 18, 0.82);
     color: rgba(255, 255, 255, 0.88);
-    font: 700 10px/1 system-ui, sans-serif;
+    font: 700 11px/1 system-ui, sans-serif;
     letter-spacing: 0.04em;
     cursor: pointer;
     touch-action: manipulation;

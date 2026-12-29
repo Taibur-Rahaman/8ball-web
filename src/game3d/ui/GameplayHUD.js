@@ -118,7 +118,7 @@ const CSS = `
     flex: none;
     display: grid;
     place-items: center;
-    font-size: clamp(10px, 0.9vw, 13px);
+    font-size: clamp(11px, 0.9vw, 13px);
     font-weight: 700;
     color: rgba(240, 226, 184, 0.85);
 }
@@ -140,7 +140,7 @@ const CSS = `
     border-radius: 999px;
     border: 1px solid rgba(255, 176, 66, 0.65);
     color: #ffb042;
-    font-size: 9px;
+    font-size: 11px;
     font-weight: 800;
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -150,7 +150,7 @@ const CSS = `
 .p3d-player__turn {
     flex: 0 0 100%;
     margin-left: 0;
-    font-size: clamp(8px, 0.7vw, 10px);
+    font-size: clamp(11px, 0.7vw, 11px);
     font-weight: 700;
     letter-spacing: 0.10em;
     color: #e9c877;
@@ -170,7 +170,7 @@ const CSS = `
 }
 
 .p3d-player__group {
-    font-size: clamp(10px, 0.85vw, 12.5px);
+    font-size: clamp(11px, 0.85vw, 12.5px);
     letter-spacing: 0.06em;
     opacity: 0.9;
     display: flex;
@@ -192,14 +192,14 @@ const CSS = `
 .p3d-dot--none   { background: rgba(255,255,255,0.16); }
 
 .p3d-player__balls {
-    font-size: clamp(10px, 0.85vw, 12.5px);
+    font-size: clamp(11px, 0.85vw, 12.5px);
     opacity: 0.78;
     white-space: nowrap;
 }
 
 .p3d-player__eight {
     margin-top: 5px;
-    font-size: clamp(8.5px, 0.72vw, 10.5px);
+    font-size: clamp(11px, 0.72vw, 11px);
     letter-spacing: 0.09em;
     opacity: 0.55;
 }
@@ -276,7 +276,7 @@ const CSS = `
 .px.p3d-hud .p3d-player--active{box-shadow:inset 0 0 0 2px #C6FF5A,0 0 22px rgba(198,255,90,.28)}
 .px.p3d-hud .p3d-player__avatar{width:52px;height:52px;border-radius:0;clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);background:#1B2416;border:0;color:#C6FF5A;font:800 18px "Barlow Condensed",sans-serif;position:relative}
 /* Step 319: dead right:-2px/bottom:-2px pruned (later identical-selector rule sets right:0;bottom:0). */
-.px.p3d-hud .p3d-player__level{position:absolute;background:#C6FF5A;color:#0B0E0A;font:800 10px/1 "Barlow Condensed",sans-serif;padding:2px 4px}
+.px.p3d-hud .p3d-player__level{position:absolute;background:#C6FF5A;color:#0B0E0A;font:800 11px/1 "Barlow Condensed",sans-serif;padding:2px 4px}
 .px.p3d-hud .p3d-player__name{font:800 20px/1 "Barlow Condensed",sans-serif;letter-spacing:.03em;color:#EDEFE8;text-transform:uppercase}
 .px.p3d-hud .p3d-player__group{font:700 11px/1 "Barlow Condensed",sans-serif;letter-spacing:.1em;color:#C6FF5A;text-transform:uppercase}
 .px.p3d-hud .p3d-player__chips{display:flex;gap:4px;margin-top:4px}
@@ -360,14 +360,14 @@ const CSS = `
 .p3d-banner--small .p3d-banner__bars { display: none; }
 
 .p3d-banner__title {
-    font-size: clamp(14px, 1.5vw, 21px);
+    font-size: clamp(14px, 1.5vw,21px);
     font-weight: 800;
     letter-spacing: 0.16em;
     text-shadow: 0 2px 10px rgba(0,0,0,0.85);
 }
 .p3d-banner__detail {
     margin-top: 2px;
-    font-size: clamp(10px, 0.9vw, 13px);
+    font-size: clamp(11px, 0.9vw, 13px);
     opacity: 0.82;
     letter-spacing: 0.05em;
 }
@@ -386,7 +386,7 @@ const CSS = `
     border-radius: 999px;
     background: rgba(14, 12, 11, 0.7);
     border: 1px solid rgba(196, 160, 92, 0.22);
-    font-size: clamp(10px, 0.9vw, 13px);
+    font-size: clamp(11px, 0.9vw, 13px);
     letter-spacing: 0.10em;
     font-weight: 700;
     opacity: 0;
@@ -397,7 +397,7 @@ const CSS = `
 .p3d-strip__hint {
     display: block;
     margin-top: 2px;
-    font-size: clamp(9px, 0.75vw, 11px);
+    font-size: clamp(11px, 0.75vw, 11px);
     font-weight: 500;
     letter-spacing: 0.04em;
     opacity: 0.75;
@@ -481,14 +481,14 @@ const CSS = `
     /* WS6: big and visible - the clock is the difference
        between a shot and a forfeit, and 13px on a phone is
        neither. */
-    font-size: clamp(20px, 2.2vw, 28px);
+    font-size: clamp(20px, 2.2vw,28px);
     font-weight: 700;
     font-variant-numeric: tabular-nums;
 }
 .p3d-turnclock__label {
     display: block;
     margin-top: 1px;
-    font-size: clamp(8px, 0.7vw, 10px);
+    font-size: clamp(11px, 0.7vw, 11px);
     font-weight: 600;
     letter-spacing: 0.10em;
     opacity: 0.7;
@@ -526,7 +526,7 @@ const CSS = `
     border-radius: 999px;
     background: rgba(10, 13, 9, 0.88);
     border: 1px solid rgba(255, 77, 77, 0.4);
-    font-size: clamp(10px, 0.9vw, 13px);
+    font-size: clamp(11px, 0.9vw, 13px);
     letter-spacing: 0.10em;
     font-weight: 700;
     white-space: nowrap;
@@ -573,7 +573,7 @@ const CSS = `
 .p3d-hud__tournament:not([style*="display: none"]) ~ .p3d-hud__exit {
     top: calc(var(--pad) + 52px);
 }
-.p3d-exit__title { font-size: clamp(16px, 1.6vw, 22px); font-weight: 800; letter-spacing: 0.06em; }
+.p3d-exit__title { font-size: clamp(16px, 1.6vw,22px); font-weight: 800; letter-spacing: 0.06em; }
 .p3d-exit__body { margin-top: 8px; opacity: 0.8; font-size: clamp(11px, 1vw, 13px); line-height: 1.4; }
 .p3d-exit__stake { margin-top: 10px; font-weight: 700; }
 /* Step345 FinalLeave: rounded sheet, design rows, stacked
@@ -783,7 +783,7 @@ const CSS = `
  * wider than a phone. The card now bounds its own width, so
  * without a wrap rule the name would be the thing that clips. */
 .p3d-over__winner {
-    font-size: clamp(19px, 2vw, 30px);
+    font-size: clamp(19px, 2vw,30px);
     font-weight: 800;
     letter-spacing: 0.10em;
     color: #f0d79a;
@@ -805,7 +805,7 @@ const CSS = `
     cursor: pointer;
     padding: 8px 18px;
     border-radius: 8px;
-    font: 700 clamp(10px, 0.85vw, 12.5px)/1 system-ui, sans-serif;
+    font: 700 clamp(11px, 0.85vw, 12.5px)/1 system-ui, sans-serif;
     letter-spacing: 0.09em;
     color: #f2ece0;
     background: rgba(92, 64, 38, 0.85);
@@ -994,7 +994,7 @@ const CSS = `
     .p3d-player__avatar {
         width: 22px;
         height: 22px;
-        font-size: 9px;
+        font-size: 11px;
     }
 
     /*
@@ -1004,7 +1004,7 @@ const CSS = `
      * the glyphs are tightened rather than clipped.
      */
     .p3d-player__name {
-        font-size: clamp(9px, 2.6vw, 12px);
+        font-size: clamp(11px, 2.6vw, 12px);
         letter-spacing: 0;
         min-width: 0;
 
@@ -1060,7 +1060,7 @@ const CSS = `
     }
 
     .p3d-player__turn {
-        font-size: 7px;
+        font-size: 11px;
         flex: 0 0 100%;
         margin-left: 0;
     }
@@ -1088,7 +1088,7 @@ const CSS = `
          */
         top: 18%;
         right: max(6px, env(safe-area-inset-right));
-        width: clamp(84px, 15vw, 124px);
+        width: clamp(96px, 15vw, 124px);
         display: flex;
         flex-direction: column;
         gap: 7px;
@@ -1113,7 +1113,7 @@ const CSS = `
         align-items: center;
         justify-content: space-between;
         gap: 4px;
-        font-size: 8px;
+        font-size: 11px;
         font-weight: 800;
         letter-spacing: .08em;
         text-transform: uppercase;
@@ -1135,7 +1135,7 @@ const CSS = `
         display: grid;
         place-items: center;
         border-radius: 50%;
-        font-size: 7px;
+        font-size: 11px;
         font-weight: 800;
         color: #151515;
         background: #e7dfc9;
@@ -1164,7 +1164,7 @@ const CSS = `
     }
 
     .p3d-mobile-empty {
-        font-size: 8px;
+        font-size: 11px;
         line-height: 1.3;
         opacity: .55;
         padding: 3px 0;
@@ -1188,14 +1188,14 @@ const CSS = `
         right: calc(42px + env(safe-area-inset-right));
         bottom: max(10px, env(safe-area-inset-bottom));
         min-width: 52px;
-        font-size: 9px;
+        font-size: 11px;
     }
 
     .p3d-strip {
         bottom: max(7px, env(safe-area-inset-bottom));
         max-width: 45vw;
         padding: 5px 9px;
-        font-size: 9px;
+        font-size: 11px;
     }
 
     /* The player panels take min(72vw, 430px) of the centre here,
@@ -1209,7 +1209,7 @@ const CSS = `
     }
 
     .p3d-turnclock__value { font-size: 18px; }
-    .p3d-turnclock__label { font-size: 7px; letter-spacing: 0.04em; }
+    .p3d-turnclock__label { font-size: 11px; letter-spacing: 0.04em; }
 
     .p3d-hud__keys { display: none; }
 }
@@ -1233,7 +1233,7 @@ const CSS = `
     position: absolute;
     left: var(--pad);
     bottom: var(--pad);
-    font-size: clamp(9px, 0.72vw, 11px);
+    font-size: clamp(11px, 0.72vw, 11px);
     line-height: 1.5;
     opacity: 0.32;
 }
@@ -1253,7 +1253,7 @@ const CSS = `
     border-radius: 8px; clip-path: none;
     background: rgba(92, 64, 38, 0.85); color: #f2ece0;
     box-shadow: none;
-    font: 700 clamp(10px, 0.85vw, 12.5px)/1 system-ui, sans-serif;
+    font: 700 clamp(11px, 0.85vw, 12.5px)/1 system-ui, sans-serif;
     letter-spacing: 0.09em; text-transform: none;
     padding: 8px 18px;
 }
@@ -1297,7 +1297,7 @@ const CSS = `
 .px.p3d-hud .p3d-strip--bad { color: #FF7A7A; }
 .px.p3d-hud .p3d-hud__prize-amount { color: #F7D250; }
 .px.p3d-hud .p3d-banner__title {
-    font: 800 clamp(20px, 2.4vw, 34px)/1 "Barlow Condensed", sans-serif;
+    font: 800 clamp(20px, 2.4vw,34px)/1 "Barlow Condensed", sans-serif;
     letter-spacing: 0.03em; text-transform: uppercase;
     text-shadow: 0 1px 0 #9BE22D, 0 2px 0 #78B81C,
         0 10px 22px rgba(0,0,0,0.7);
@@ -1340,7 +1340,7 @@ const CSS = `
 }
 .px.p3d-hud .p3d-exit__title,
 .px.p3d-hud .p3d-over__winner {
-    font: 800 clamp(24px, 2.4vw, 34px)/1 "Barlow Condensed", sans-serif;
+    font: 800 clamp(24px, 2.4vw,34px)/1 "Barlow Condensed", sans-serif;
     letter-spacing: 0.03em; text-transform: uppercase; color: #EDEFE8;
 }
 .px.p3d-hud .p3d-exit__body { color: #A3AC9C; opacity: 1; }
@@ -1462,7 +1462,7 @@ const CSS = `
 .px.p3d-hud .p3d-player__group{color:#C9CEC4;font:700 11px/1 "Barlow",system-ui,sans-serif;letter-spacing:.08em}
 .px.p3d-hud .p3d-player__group .p3d-dot{display:none}
 .px.p3d-hud .p3d-player__chips{display:flex;gap:3px;margin-top:6px}
-.px.p3d-hud .p3d-chip{width:17px;height:17px;flex:0 0 17px;font-size:8px}
+.px.p3d-hud .p3d-chip{width:17px;height:17px;flex:0 0 17px;font-size:11px}
 /* Opponent card mirrored, as drawn: avatar right, words right.
    :last-child, not nth-child(2) - the retired clock sits between
    the cards in the DOM, so nth-child(2) was the clock. */
@@ -1576,7 +1576,7 @@ const CSS = `
 /* Batch F landscape seat pills: two drawn lines - avatar/name/
    status, then chips/group - inside a 64px pill. */
 .px.p3d-hud .p3d-hud__prize-words{display:flex;flex-direction:column;align-items:center;gap:2px}
-.px.p3d-hud .p3d-hud__prize-label{font-size:8px;letter-spacing:.08em;color:#A9B2A2}
+.px.p3d-hud .p3d-hud__prize-label{font-size:11px;letter-spacing:.08em;color:#A9B2A2}
 .px.p3d-hud .p3d-hud__prize-amount{font:800 13px/1.1 "Barlow",sans-serif;color:#F7D250;white-space:normal;text-align:center}
 @media (orientation:landscape) and (max-height:520px){
  .px.p3d-hud .p3d-player{display:grid;grid-template-columns:40px 1fr auto;grid-template-rows:24px 20px;column-gap:7px;align-content:center}
@@ -1703,8 +1703,8 @@ const CSS = `
  #app .px.px.p3d-hud .p3d-player--active{background:#101A0C!important;border-color:#C6FF5A!important}
  #app .px.px.p3d-hud .p3d-player__avatar{position:relative!important;width:40px!important;height:40px!important}
  #app .px.px.p3d-hud .p3d-player__name{font:700 13.5px/1.15 Barlow,sans-serif!important;letter-spacing:0!important;text-transform:none!important}
- #app .px.px.p3d-hud .p3d-player__status{font:700 10px/1.2 Barlow,sans-serif!important;letter-spacing:.6px!important}
- #app .px.px.p3d-hud .p3d-player__group{font:700 10px/1.2 Barlow,sans-serif!important;letter-spacing:1px!important;color:#A9B2A2!important}
+ #app .px.px.p3d-hud .p3d-player__status{font:700 11px/1.2 Barlow,sans-serif!important;letter-spacing:.6px!important}
+ #app .px.px.p3d-hud .p3d-player__group{font:700 11px/1.2 Barlow,sans-serif!important;letter-spacing:1px!important;color:#A9B2A2!important}
  #app .px.px.p3d-hud .p3d-player__chips{gap:3px!important;margin-top:5px!important}
  #app .px.px.p3d-hud .p3d-chip{width:19px!important;height:19px!important;flex-basis:19px!important}
  #app .px.px.p3d-hud button.p3d-btn.p3d-hud__exit{top:108px!important;bottom:auto!important;left:8px!important;width:70px!important;min-width:70px!important;height:40px!important;min-height:40px!important;border-radius:12px!important}
@@ -1730,8 +1730,8 @@ const CSS = `
  #app .px.px.p3d-hud .p3d-player--active{background:#101A0C!important;border-color:#C6FF5A!important}
  #app .px.px.p3d-hud .p3d-player__avatar{position:relative!important;width:34px!important;height:34px!important}
  #app .px.px.p3d-hud .p3d-player__name{font:700 13px/1.1 Barlow,sans-serif!important;letter-spacing:0!important;text-transform:none!important}
- #app .px.px.p3d-hud .p3d-player__status{font:700 9.5px/1.1 Barlow,sans-serif!important;letter-spacing:.76px!important}
- #app .px.px.p3d-hud .p3d-player__group{font:700 9.5px/1.1 Barlow,sans-serif!important;letter-spacing:.76px!important;color:#A9B2A2!important}
+ #app .px.px.p3d-hud .p3d-player__status{font:700 11px/1.1 Barlow,sans-serif!important;letter-spacing:.76px!important}
+ #app .px.px.p3d-hud .p3d-player__group{font:700 11px/1.1 Barlow,sans-serif!important;letter-spacing:.76px!important;color:#A9B2A2!important}
  #app .px.px.p3d-hud .p3d-chip{width:15px!important;height:15px!important;flex:0 1 15px!important;min-width:0!important}
  #app .px.px.p3d-hud button.p3d-btn.p3d-hud__exit{top:56px!important;bottom:auto!important;left:var(--s448-colx)!important;width:56px!important;min-width:56px!important;height:38px!important;min-height:38px!important;border-radius:11px!important}
  #app .px.px.p3d-hud .p3d-hud__rotate{top:100px!important;bottom:auto!important;left:calc(var(--s448-colx) + 6px)!important;right:auto!important;width:44px!important;height:38px!important;border-radius:11px!important}
@@ -1934,8 +1934,8 @@ const CSS = `
  #app .px.px.p3d-hud .p3d-player:last-child{grid-template-columns:minmax(0,1fr) 40px!important}
  #app .px.px.p3d-hud .p3d-player__avatar{width:40px!important;height:40px!important;font-size:13px!important}
  #app .px.px.p3d-hud .p3d-player__name{font-size:13.5px!important;line-height:17px!important;margin-top:0!important}
- #app .px.px.p3d-hud .p3d-player__status{font-size:10px!important;line-height:12px!important;margin-top:0!important}
- #app .px.px.p3d-hud .p3d-chip{width:19px!important;height:19px!important;flex-basis:19px!important;font-size:9.5px!important}
+ #app .px.px.p3d-hud .p3d-player__status{font-size:11px!important;line-height:12px!important;margin-top:0!important}
+ #app .px.px.p3d-hud .p3d-chip{width:19px!important;height:19px!important;flex-basis:19px!important;font-size:11px!important}
  #app .px.px.p3d-hud button.p3d-btn.p3d-hud__exit{top:129px!important;left:10px!important;width:70px!important;min-width:70px!important;height:42px!important;min-height:42px!important}
  #app .px.px.p3d-hud .p3d-hud__rotate{top:130px!important;right:58px!important;width:40px!important;height:40px!important}
  #app .px.px.p3d-hud .p3d-hud__phrases{top:130px!important;right:10px!important;width:40px!important;height:40px!important}
@@ -1995,11 +1995,11 @@ const CSS = `
 #app .px.px.p3d-hud .p3d-chip--in{box-shadow:0 0 0 1.5px #C6FF5A,0 2px 5px rgba(0,0,0,.5)}
 #app .px.px.p3d-hud .p3d-chip--left{filter:saturate(.3) brightness(.58);opacity:.72;box-shadow:none}
 #app .px.px.p3d-hud .p3d-chip--eight-next{background:radial-gradient(circle at 32% 26%,rgba(255,255,255,.65) 0,rgba(255,255,255,0) 26%),radial-gradient(circle at 50% 50%,#FBF8EF 0 6.1px,rgba(0,0,0,0) 6.5px),#141414;color:#121212;box-shadow:0 0 0 1.5px #F2C230,0 2px 5px rgba(0,0,0,.5)}
-#app .px.px.p3d-hud .p3d-player__count{flex:none;font:800 10px/1 "Barlow Condensed","Barlow",system-ui,sans-serif;letter-spacing:.05em;color:#C6FF5A;white-space:nowrap;border:1px solid rgba(198,255,90,.45);border-radius:999px;padding:3px 6px;margin-left:2px}
-#app .px.px.p3d-hud .p3d-player__none{font:700 9px/1 "Barlow",system-ui,sans-serif;letter-spacing:.08em;color:#A9B2A2;white-space:nowrap}
+#app .px.px.p3d-hud .p3d-player__count{flex:none;font:800 11px/1 "Barlow Condensed","Barlow",system-ui,sans-serif;letter-spacing:.05em;color:#C6FF5A;white-space:nowrap;border:1px solid rgba(198,255,90,.45);border-radius:999px;padding:3px 6px;margin-left:2px}
+#app .px.px.p3d-hud .p3d-player__none{font:700 11px/1 "Barlow",system-ui,sans-serif;letter-spacing:.08em;color:#A9B2A2;white-space:nowrap}
 @media (orientation:landscape) and (max-height:700px){
- #app .px.px.p3d-hud .p3d-player__count{font-size:9px;padding:2px 5px}
- #app .px.px.p3d-hud .p3d-player__none{font-size:8px}
+ #app .px.px.p3d-hud .p3d-player__count{font-size:11px;padding:2px 5px}
+ #app .px.px.p3d-hud .p3d-player__none{font-size:11px}
 }
 `;
 

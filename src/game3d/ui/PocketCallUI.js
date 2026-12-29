@@ -246,7 +246,7 @@ const CSS = `
     border-radius: 50%;
     background: #F4F4EE;
     color: #111;
-    font: 800 9px/12px system-ui, sans-serif;
+    font: 800 11px/12px system-ui, sans-serif;
     text-align: center;
 }
 
@@ -423,12 +423,12 @@ const CSS = `
 
 /* Step426B (Claude at-the-table + Watching/Replay L): the
    called pocket wears a lime pill beside its ring, about
-   75x22, tick + CALLED. The bottom hint bar is only the
+   84x24, tick + CALLED (Step478: 11px floor). The bottom hint bar is only the
    uncalled instruction slot; once called it leaves and
    this chip (projected with the rings) carries the state
    in both orientations. Opponent preview: gold, matching
    their ring. */
-.p3d-call__chip{position:absolute;left:-200px;top:-200px;width:75px;height:22px;border-radius:11px;background:#C6FF5A;color:#070a07;font:800 10.5px/22px "Barlow",system-ui,sans-serif;letter-spacing:.08em;text-align:center;pointer-events:none;z-index:7;display:none;box-shadow:0 2px 8px rgba(0,0,0,.45);white-space:nowrap}
+.p3d-call__chip{position:absolute;left:-200px;top:-200px;width:84px;height:24px;border-radius:12px;background:#C6FF5A;color:#070a07;font:800 11px/24px "Barlow",system-ui,sans-serif;letter-spacing:.08em;text-align:center;pointer-events:none;z-index:7;display:none;box-shadow:0 2px 8px rgba(0,0,0,.45);white-space:nowrap}
 .p3d-call__chip--show{display:block}
 .p3d-call__chip--theirs{background:#F7D250}
 
@@ -1322,11 +1322,11 @@ export default class PocketCallUI {
             Math.max(...points.map((q) => q.x)) * 1.15;
         const H = (host && host.clientHeight) ||
             Math.max(...points.map((q) => q.y)) * 1.15;
-        const left = Math.round(Math.max(4, Math.min(W - 79,
+        const left = Math.round(Math.max(4, Math.min(W - 88,
             pt.x < W / 2 ? pt.x + size / 2 + 6
-                : pt.x - size / 2 - 6 - 75)));
-        const top = Math.round(Math.max(4, Math.min(H - 26,
-            pt.y - 11)));
+                : pt.x - size / 2 - 6 - 84)));
+        const top = Math.round(Math.max(4, Math.min(H - 28,
+            pt.y - 12)));
         if (this._chipBox && this._chipBox.left === left &&
             this._chipBox.top === top) {
             return;
