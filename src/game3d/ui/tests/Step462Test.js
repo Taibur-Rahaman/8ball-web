@@ -1,0 +1,22 @@
+// Step462 pins: body token + Auth PC width + defect fixes.
+import assert from "node:assert";
+import fs from "node:fs";
+const src = fs.readFileSync(new URL("../arenaTypography.js", import.meta.url), "utf8");
+let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; };
+ok(src.includes("Step462 cycle30"), "step462 block");
+ok(src.includes("--type-body-size:14px"), "body token 14");
+ok(/p3d-coach__line[\s\S]{0,400}font-size:var\(--type-body-size\)/.test(src), "coach body 14");
+ok(src.includes("#app .p3d-rewards p"), "rewards body");
+ok(src.includes("p3d-tour__note"), "tournament body");
+ok(src.includes("p3d-acct__lead"), "account lead body");
+ok(src.includes("p3d-vcard__crowd"), "venues tiny floor");
+ok(src.includes("font-size:11px!important"), "label floor 11");
+ok(/p3d-friends__sub\{white-space:normal/.test(src), "friends sub wrap");
+ok(src.includes("p3d-wallet__limits .t"), "wallet limits wrap");
+ok(/p3d-vcard__room\{white-space:normal/.test(src), "venues room wrap");
+ok(src.includes("width:min(1440px,97vw)"), "coach wide 1440");
+ok(src.includes("p3d-coach__drill{padding:16px 20px"), "drill inset");
+ok(src.includes("(100vw - 1440px)/2 + 662px"), "auth card 1440 cap");
+ok(src.includes("p3d-login__terms{bottom:40px"), "terms clear");
+ok(src.includes("max-width:1440px!important"), "account col 1440");
+console.log(`Step462Test ${n}/${n}`);

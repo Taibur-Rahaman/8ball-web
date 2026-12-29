@@ -255,5 +255,97 @@ export const TYPOGRAPHY_CSS = `
 #app .px .p3d-settings__switch::before,#app .mp-switch::before{
  content:"";position:absolute;left:0;right:0;top:50%;
  height:44px;transform:translateY(-50%)}
+/* Step462 cycle30: body-text measure (Friends/Notifications/
+   Wallet/Challenges/Tournament/Coach/Rewards/Venues/Auth/
+   Account x P/L/PC) - main body was 14/500 on most pages but
+   Coach 16/400, Rewards 11-13/400, Tournament 12.5-13.5/400,
+   Venues-L 10-10.5, Account lead 14.5-15.5 (proto --u scale).
+   One body token everywhere: 14px/500 straight Barlow;
+   secondary/label floor 11px. Headings/hero unchanged. */
+#app .px.p3d-coach .p3d-coach__line,
+#app .px.p3d-coach .p3d-coach__drill,
+#app .px.p3d-coach .p3d-coach__match,
+#app .px.p3d-coach .p3d-coach__coach,
+#app .p3d-rewards p,#app .p3d-rewards [class*="__sub"],
+#app .p3d-rewards [class*="__note"],
+#app .px .p3d-tour__note,#app .px .p3d-tour__desc,
+#app .px .p3d-tour__how p,#app .px .p3d-tour p{
+ font-family:var(--type-body)!important;font-style:normal!important;
+ font-size:var(--type-body-size)!important;font-weight:500!important;
+ line-height:1.45!important}
+#app .px.p3d-coach .li,#app .px.p3d-coach .st,
+#app .px .p3d-tour__empty,#app .px .p3d-tour__status,
+#app .px .p3d-tour .t,#app .px .p3d-tour .t span{
+ font-family:var(--type-body)!important;font-style:normal!important;
+ font-size:var(--type-body-size)!important;font-weight:500!important;
+ line-height:1.45!important}
+#app .px .p3d-vcard__money *{font-size:11px!important}
+#app .px.p3d-coach .step,#app .px.p3d-coach .step span,
+#app .px.p3d-coach .note,
+#app .px.b328-ko .b328-ko__how,#app .px.b328-ko .b328-ko__how span,
+#app .px.b328-ko .sec .t,#app .px.b328-ko .sec p{
+ font-family:var(--type-body)!important;font-style:normal!important;
+ font-size:var(--type-body-size)!important;font-weight:500!important;
+ line-height:1.45!important}
+@media (orientation:landscape) and (max-height:560px){
+ #app .px .p3d-vcard__money{flex-wrap:wrap!important}
+ #app .px .b.s.p3d-vcard__play{padding:0 5px!important}
+}
+body .px.p3d-acct .p3d-acct__lead{
+ font-size:var(--type-body-size)!important;font-weight:500!important;
+ line-height:1.45!important}
+/* Tiny-label floor 11px (was 9.5-10.5 Venues-L/Friends-L/
+   Challenges win figures); PLAY chip stays straight. */
+#app .px .p3d-vcard__crowd,#app .px .p3d-vcard__crowd span,
+#app .px .p3d-vcard__money,#app .px .p3d-vcard__room,
+#app .px .p3d-vcard__room>span:first-child,
+#app .px .b.s.p3d-vcard__play{
+ font-size:11px!important}
+#app .px .p3d-friends__section,#app .px .p3d-chal__section{
+ font-size:11px!important}
+/* Friends P: sub line ellipsised the UID (sw227/cw194);
+   wrap to a second line instead of cutting the UID. */
+#app .px .p3d-friends__sub{white-space:normal!important;
+ overflow:visible!important;text-overflow:clip!important;
+ line-height:1.35!important}
+/* Wallet P: limits sub truncated (sw231/cw216) - wrap. */
+#app .px .p3d-wallet__limits .t{white-space:normal!important;
+ overflow:visible!important;text-overflow:clip!important}
+/* Venues L: room name truncated (Harbour Lou... sw71/cw63)
+   in the 4-across card; wrap, crowd chip may wrap too. */
+#app .px .p3d-vcard__room{white-space:normal!important;
+ overflow:visible!important;text-overflow:clip!important;
+ flex-wrap:wrap!important}
+/* Coach PC: card capped 980 centred (black sides at 1920)
+   and drill title clipped by the cut corner (THIN CUT T
+   cut, note on same line). Wide cap 1440, drill card
+   inset padding, name/note stacked. */
+@media (min-width:1100px){
+ #app .px.p3d-coach .p3d-coach__card{
+  width:min(1440px,97vw)!important}
+}
+#app .px.p3d-coach .p3d-coach__drill{padding:16px 20px!important}
+#app .px.p3d-coach .p3d-coach__drill-name{
+ display:block!important;line-height:1.1!important}
+/* Auth PC width: login cap was 1180 (370px black sides at
+   1920, terms last line clipped at hero bottom) and account
+   col 980. One wide cap 1440 landscape, terms clear. */
+@media (min-width:1100px) and (min-aspect-ratio:1/1){
+ #app .px.p3d-login .p3d-login__hero{
+  left:calc((100vw - 1440px)/2)!important;width:640px!important}
+ #app .px.p3d-login .p3d-login__card{
+  margin-left:calc((100vw - 1440px)/2 + 662px)!important;
+  margin-right:calc((100vw - 1440px)/2)!important}
+ #app .px.p3d-login .p3d-login__wordmark,
+ #app .px.p3d-login .p3d-login__titlerow,
+ #app .px.p3d-login .p3d-login__subtitle,
+ #app .px.p3d-login .p3d-login__social,
+ #app .px.p3d-login .p3d-login__terms{
+  left:calc((100vw - 1440px)/2 + 18px)!important;width:604px!important}
+ #app .px.p3d-login .p3d-login__terms{bottom:40px!important}
+ body .px.p3d-acct .p3d-acct__col{
+  width:min(1440px,100%)!important;max-width:1440px!important;
+  grid-template-columns:minmax(300px,560px) minmax(330px,560px)!important}
+}
 `;
 export default TYPOGRAPHY_CSS;
