@@ -59,8 +59,8 @@ check("no transition waiting / balls-moving / opponent-turn text",
     !scene.includes('return "OPPONENT\'S TURN";') &&
     !scene.includes('return "BALLS MOVING";') &&
     !scene.includes('text = "Balls moving"'));
-check("3D rack visual off in live game, logic/sound kept",
-    read("../../main3d.js").includes("visual: false") &&
+check("3D rack visual ON in live game (Step467 Sir pocket return), logic/sound kept",
+    read("../../main3d.js").includes("visual: true") &&
     read("../../balls/BallReturn.js")
         .includes("this.group.visible = this.visual;"));
 check("disclosed practice + Human Model preserved in HUD",

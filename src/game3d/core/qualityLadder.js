@@ -137,7 +137,7 @@ export const QUALITY_RUNGS = Object.freeze([
 
 export const QUALITY_THRESHOLDS = Object.freeze({
     /** Evaluation window of accumulated frame time. */
-    EVAL_MS: 1500,
+    EVAL_MS: 800, // Step467 decide in 0.8s
     /** Average frame above this steps down. */
     DOWN_AVG_MS: 22,
     /** Average frame above this is proven slow in one window. */
@@ -149,14 +149,14 @@ export const QUALITY_THRESHOLDS = Object.freeze({
     /** Consecutive headroom windows before stepping up. */
     UP_WINDOWS: 4,
     /** Samples discarded after a change (recompile hitch). */
-    COOLDOWN_MS: 2000,
+    COOLDOWN_MS: 800, // Step467
     /** No return to a rung that just failed, for this long. */
     BLOCKED_RETURN_MS: 30000,
     /** Frames longer than this are a tab switch / stall, not
      * a frame rate, and are ignored. */
     MAX_FRAME_MS: 250,
     /** Grace after the render loop (re)starts. */
-    START_GRACE_MS: 2500
+    START_GRACE_MS: 1000 // Step467
 });
 
 /** The rung a fixed mode pins, or null for Auto. Low pins the
@@ -372,7 +372,8 @@ export class AdaptiveQuality {
             this._blockedUntilMs = this._clockMs +
                 QUALITY_THRESHOLDS.BLOCKED_RETURN_MS;
 
-            return this._propose(target, critical, "step-down");
+            return this._propose(target, critical, "step-down",
+                avg > QUALITY_THRESHOLDS.SEVERE_AVG_MS);
 
         }
 
@@ -408,7 +409,7 @@ export class AdaptiveQuality {
 
     }
 
-    _propose(target, critical, reason) {
+    _propose(target, critical, reason, severe = false) {
 
         if (target === this.rung) {
             this.pendingRung = null;
@@ -416,7 +417,10 @@ export class AdaptiveQuality {
             return null;
         }
 
-        if (critical) {
+        // Step467: a SEVERE step-down applies even mid-shot.
+        // One resize hitch beats a whole shot in slow motion /
+        // hang (Sir phone verdict 29 Dec). Mild changes still wait.
+        if (critical && !(reason === "step-down" && severe)) {
             this.pendingRung = target;
             this.pendingReason = reason;
             return null;

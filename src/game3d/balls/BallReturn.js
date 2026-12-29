@@ -83,15 +83,15 @@ export const BALL_RETURN = Object.freeze({
     // The line the balls lie on, out from the table's edge. Less
     // than a ball's radius: a little of every ball is under the
     // timber.
-    EDGE: 0.24, // Step452B balls out from under timber
+    EDGE: 0.20, // Step467 inside frame, full ball visible
 
     // Heights: the trough's floor and the ledge's top, both under the
     // cloth (y = 0) and well under the rails.
     // Step452F: raised from -0.42/-0.12 - rack balls sat so
     // deep the top rail clipped them on Sir's phone. Still
     // below the cloth, ball top below the ledge top.
-    FLOOR_Y: -0.34,
-    LEDGE_TOP: -0.04,
+    FLOOR_Y: -0.22, // Step467 raised: pocketed ball rolls back visible at side
+    LEDGE_TOP: 0.05, // Step467 cabinet lip above cloth edge
 
     // How far the ledge reaches in under the timber past its edge,
     // and past the trough at each end.
@@ -105,7 +105,7 @@ export const BALL_RETURN = Object.freeze({
     // The table's shade across the ledge: how far it reaches out
     // from the edge, and how dark it is at the edge.
     SHADE: 0.34,
-    SHADE_ALPHA: 0.34, // Step452B
+    SHADE_ALPHA: 0.16, // Step467 lighter, balls readable
 
     // The rack sits this far off centre toward its way in, so its
     // far end - where the balls stand - keeps clear of the spin

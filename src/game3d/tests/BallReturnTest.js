@@ -459,7 +459,7 @@ section("G. the wiring");
         /scene: pool\.scene/.test(around) && /gameplay,/.test(around) &&
         /materials: pool\.table && pool\.table\.materials/.test(around) &&
         /sound: gameSound/.test(around) &&
-        /visual: false/.test(around) &&
+        /visual: true/.test(around) &&
         /try \{\s*new BallReturn/.test(around) && /\[rack\] setup failed/.test(around));
 
     const scene = new THREE.Scene();

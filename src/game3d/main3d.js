@@ -3300,9 +3300,10 @@ async function startEngine(container) {
                 gameplay,
                 materials: pool.table && pool.table.materials,
                 sound: gameSound,
-                // Step458B: HUD tray is the tray; the 3D
-                // ledge peeked over the rail on phones.
-                visual: false
+                // Step467 Sir: pocket return rail missing -
+                // pocketed ball must roll back along the side.
+                // Raised/in-frame ledge (BallReturn constants).
+                visual: true
             });
         } catch (error) {
             console.error("[rack] setup failed:", error && error.message);

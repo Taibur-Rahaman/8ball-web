@@ -181,7 +181,13 @@ export default class Pool3D {
         // 2x and blurry) and one slow window dropped them
         // further. Now the ladder steps down only on proven
         // slow frames (qualityLadder DOWN_WINDOWS).
-        this.quality = new AdaptiveQuality({ rung: 0 });
+        // Step467: touch phones start Balanced (DPR2.5/PCF), not
+        // High DPR3/PCFSoft - Sir: shot super slow, hang. Ladder
+        // steps UP on proven headroom, down fast if still slow.
+        const coarse = typeof window !== "undefined" &&
+            typeof window.matchMedia === "function" &&
+            window.matchMedia("(pointer: coarse)").matches;
+        this.quality = new AdaptiveQuality({ rung: coarse ? 1 : 0 });
         this.shotCriticalProvider = null;
         this._appliedQualityRung = this.quality.rung; // Step452B
         this._lastRenderTime = null;
@@ -195,6 +201,9 @@ export default class Pool3D {
         this._createCamera();
         this._createLights();
         this._createTable();
+        if (this.quality.rung > 0) {
+            this._applyQualityRung(this.quality.rung);
+        }
 
         this._onResize = this._onResize.bind(this);
         this._scheduleResize = this._scheduleResize.bind(this);
@@ -1087,6 +1096,18 @@ export default class Pool3D {
         // device that has already stepped all the way down.
         const renderCapFps =
             QUALITY_RUNGS[this._appliedQualityRung].renderCapFps;
+
+        // Step467 emergency: frame >50ms = GPU cannot keep up;
+        // skip alternate draws (physics already stepped above)
+        // so balls stay real-time instead of slow-motion hang.
+        if (delta > 0.05) {
+            this._emergencySkip = !this._emergencySkip;
+            if (this._emergencySkip) {
+                return;
+            }
+        } else {
+            this._emergencySkip = false;
+        }
 
         if (renderCapFps && Number.isFinite(timestamp) &&
             Number.isFinite(this._lastRenderTime) &&
