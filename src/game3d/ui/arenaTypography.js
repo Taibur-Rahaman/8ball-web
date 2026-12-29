@@ -555,5 +555,60 @@ body .px.p3d-acct .p3d-acct__lead{
   height:calc(var(--u)*8)!important}
 }
 
+/* Step473 cycle41 (Sir 29 Dec): Shop featured cue/ball
+   too big on phone + ALL pages font/text/heading same
+   match. Audit 15 pages x P/L/PC/W800/PC1280 found:
+   page titles already one token (28P/24L italic
+   Condensed 800) but sub-11px labels survived on
+   Settings (10.5 heads, 9.5 NEW), Seasons (10.5 icon
+   names x15), Clubs (9.5 tabs), Shop (10.5 PREVIEW,
+   10 IN USE), Home (9.5-10.8 labels); body outliers
+   12/12.5/13.5px at weight 400 (Shop/Seasons/Auth)
+   vs 14/500 token; row names 14.5/700 (Settings/Shop)
+   vs 15/700 name token. Featured: Doomsday ball art
+   88px on phone dwarfed its 22px name; cue hero name
+   26px off the 28/24 heading token; Home shop promo
+   ball 86px L / 153px PC after Step472 fill.
+   One scale everywhere: title 28/24, subhead 18,
+   name 15/700, body 14/500, secondary 12.5/500,
+   label 11/700 floor. Hero/display sizes stay drawn. */
+#app .px.b328-shop .b353-doom-art{width:64px!important;
+ height:64px!important}
+#app .px.b328-shop .b353-doom-name,
+#app .px .p3d-cues .b353-cue-hero-name{
+ font-family:var(--type-display)!important;
+ font-style:italic!important;font-weight:800!important;
+ font-size:var(--type-title-size)!important;line-height:1!important}
+#app .px .p3d-cues .b353-cue-art{height:40px!important}
+#app .fh .fh-promo-av,#app .fh .fh-promo-av .fh-img{
+ max-width:96px!important;max-height:96px!important}
+@media (orientation:landscape) and (max-height:560px){
+ #app .px.b328-shop .b353-doom-art{width:52px!important;
+  height:52px!important}
+ #app .fh .fh-promo-av,#app .fh .fh-promo-av .fh-img{
+  max-width:72px!important;max-height:72px!important}
+}
+/* Label floor 11px on every page (was 9.5-10.8) */
+#app .px.p3d-settings .sec .h,#app .p3d-settings__new,
+#app .sp-icon-name,#app .p3d-clubs__tab,
+#app .px .b353-cue-preview,#app .px .p3d-cue__inuse,
+#app .fh .fh-elab,#app .fh .fh-kick,#app .fh .fh-goal-n,
+#app .fh .fh-promo-badge,#app .fh .fh-tile-s{
+ font-size:11px!important}
+/* Body one token: 14/500 main, 12.5/500 secondary;
+   weight 400 body text is gone (400 stays only on
+   auth or-divider / terms fine print by design). */
+#app .px.b328-shop .b353-cue-hero-sub,
+#app .px.b328-shop .b353-doom-copy,
+#app .px.b328-shop .b353-looks,
+#app .px.b328-shop .b353-edition-copy,
+#app .px.b328-shop .b353-cue-looks,
+#app .px .p3d-cue__sub{
+ font-size:var(--type-secondary-size)!important;
+ font-weight:500!important;line-height:1.4!important}
+#app .px.p3d-settings .p3d-settings__label,
+#app .px.b328-shop .b353-cue-edition-name{
+ font-size:15px!important;font-weight:700!important}
+
 `;
 export default TYPOGRAPHY_CSS;
