@@ -382,6 +382,13 @@ const CSS = `
  #app .px.px.p3d-english .p3d-english__presets{top:198px!important}
 }
 
+/* Step484 Claude landscape: spin in left column */
+@media (orientation:landscape){
+ #app .p3d-english.p3d-english{left:28px!important;right:auto!important;top:min(38dvh,330px)!important;bottom:auto!important;width:56px!important;height:56px!important}
+}
+@media (orientation:landscape) and (max-height:520px){
+ #app .p3d-english.p3d-english{left:22px!important;top:150px!important;width:48px!important;height:48px!important}
+}
 `;
 
 function ensureStyle() {

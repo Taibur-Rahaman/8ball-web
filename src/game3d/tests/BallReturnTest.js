@@ -111,11 +111,8 @@ section("A. the rack");
 {
     const { rack } = setup();
 
-    check("A1 Step480: slider trough ON the long side rail (Claude " +
-        "table strip), inside fitted extent, not under cards",
-        Math.abs(rack.x - 2.4 - C.RAIL_INSET) < 1e-9 &&
-        rack.x + R < FRAME_X && rack.x - R > 2.4 &&
-        Math.abs(rack.group.rotation.y - Math.PI / 2) < 1e-9);
+    check("A1 Step484: external end trough beyond foot frame, pocket clear",
+        rack.z + C.CHANNEL_HALF < -FRAME_Z && rack.group.rotation.y === 0);
 
     check("A2 room for every object ball: the first inside the far end, " +
         "the fifteenth on the straight, clear of the curve out",
@@ -138,11 +135,8 @@ section("A. the rack");
         start.w > 0 && start.w - R < C.CHANNEL_HALF && Math.abs(joined.w) < 1e-9 &&
         Math.abs(joined.s - rack.straightS) < 1e-9);
 
-    const ends = [rack.worldZ(-rack.ledgeHalfLength), rack.worldZ(rack.ledgeHalfLength)];
-    check("A5 it stays inside the table's length, apron pod present",
-        ends.every((z) => Math.abs(z) <= FRAME_Z) &&
-        !!rack.group.getObjectByName("BallReturnApron"),
-        ends.map((z) => z.toFixed(2)).join(" "));
+    check("A5 trough length inside table width, external in z",
+        rack.ledgeHalfLength <= FRAME_X && rack.z + C.CHANNEL_HALF < -FRAME_Z);
 
     const materials = {
         cabinetWood: new THREE.MeshStandardMaterial(),
@@ -185,8 +179,7 @@ section("B. one pot");
     const roll = t.calls.find((c) => c.k === "roll");
     check("B2 it starts out under the table's edge, and the roll starts as it does",
         entry.state === "rolling" && entry.mesh.visible &&
-        entry.mesh.position.x < t.rack.x &&
-        entry.mesh.position.z < t.rack.z &&
+        entry.mesh.position.z > t.rack.z &&
         roll && roll.a[2] === entry.rollId);
 
     const q0 = entry.mesh.quaternion.clone();
@@ -371,17 +364,12 @@ section("E. a phone held upright");
         Math.abs(e.mesh.position.x - x) < 1e-9 && e.mesh.position.z === z &&
         Math.abs(t.rack.group.position.x - t.rack.x) < 1e-9);
 
-    // Safari apron: trough rides outboard into fitted strip.
-    t.gameplay.gameplayCamera.returnApron = 1.2;
     t.step();
-    check("E2 portrait apron moves trough + pod outboard, balls with it",
-        Math.abs(t.rack.x - (2.72 + 1.2)) < 1e-9 &&
-        Math.abs(e.mesh.position.x - (x + 1.2)) < 1e-9 &&
-        t.rack.apronMesh.visible === true);
-
+    check("E2 portrait trough stays external end (no apron)",
+        Math.abs(e.mesh.position.x - x) < 1e-9 && t.rack.apronMesh.visible === false);
     t.gameplay.gameplayCamera.isPortrait = false;
     t.step();
-    check("E3 landscape back on the top long rail, pod hidden",
+    check("E3 landscape same external end trough, pod hidden",
         Math.abs(t.rack.entries[0].mesh.position.x - x) < 1e-9 &&
         t.rack.apronMesh.visible === false);
 }

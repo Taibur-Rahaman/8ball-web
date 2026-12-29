@@ -82,9 +82,10 @@ export const BALL_RETURN = Object.freeze({
     // The trough's wall, seen from above, on its open side.
     WALL: 0.075,
 
-    // Step480: ball line on the long side rail, inset from
-    // the cushion nose (x = PLAY_WIDTH/2 + RAIL_INSET).
-    RAIL_INSET: 0.32,
+    // Step484 Claude: external end trough beyond the foot
+    // frame (landscape left vertical, portrait top), never
+    // over a pocket. Centre this far past the frame edge.
+    END_OUT: 0.30,
     // Channel half-width across the rail (wall each side).
     CHANNEL_HALF: 0.24,
 
@@ -306,21 +307,20 @@ export default class BallReturn {
         this.straightS = this.startS - C.TURN;
         this.farS = -this.innerHalf + R + C.END_GAP;
 
-        // Ball line on the long side rail (outer edge
-        // PLAY_WIDTH/2+RAIL_WIDTH+FRAME_WIDTH=3.0); portrait
-        // apron moves it outboard into the fitted strip.
         this.edgeW = C.CHANNEL_HALF;
-        this.x = TABLE.PLAY_WIDTH / 2 + C.RAIL_INSET;
-        this.z = C.SHIFT;
+        this.x = 0;
+        this.z = -(TABLE.PLAY_LENGTH / 2 + TABLE.RAIL_WIDTH +
+            TABLE_VISUAL.FRAME_WIDTH + C.END_OUT);
         this.y = C.FLOOR_Y + R;
         this.portrait = false;
         this.apron = 0;
 
         this.group = this._build(Object.assign(fallbackMaterials(), materials || {}));
-        // Local +s (entry end) -> world -Z (top in portrait,
-        // left in landscape); local depth -> world X.
-        this.group.rotation.y = Math.PI / 2;
-        this.group.position.set(this.x, 0, this.z);
+        // Local +s = world +X (entry: portrait right /
+        // landscape bottom); collect toward -X. Depth +w
+        // toward table (+Z). Trough sits outside foot end.
+        this.group.rotation.y = 0;
+        this.group.position.set(0, 0, this.z);
         this.group.visible = this.visual;
 
         if (scene) {
@@ -465,10 +465,8 @@ export default class BallReturn {
 
     }
 
-    /** World z of a point `s` along the trough (entry at -Z). */
-    worldZ(s) {
-        return this.z - s;
-    }
+    worldZ(s) { return this.z; }
+    worldX(s) { return s; }
 
     // --------------------------------------------------------
     // Every frame
@@ -537,35 +535,11 @@ export default class BallReturn {
     }
 
     _orient() {
-
         const camera = this.gameplay && this.gameplay.gameplayCamera;
-        const portrait = !!(camera && camera.isPortrait);
-        const apron = portrait
-            ? Math.max(0, Math.min(1.4, Number(camera.returnApron) || 0)) : 0;
-
-        if (portrait === this.portrait && Math.abs(apron - this.apron) < 1e-9) {
-            return;
-        }
-
-        this.portrait = portrait;
-        this.apron = apron;
-        // Trough outer edge flush with the fitted apron edge;
-        // apron 0 = sunk in the side rail itself.
-        this.x = TABLE.PLAY_WIDTH / 2 + BALL_RETURN.RAIL_INSET + apron;
-        this.group.position.set(this.x, 0, this.z);
-        if (this.apronMesh) {
-            this.apronMesh.visible = apron > 0.05;
-            // Pod spans rail outer edge (x=3.0) to trough:
-            // local -z is toward the table.
-            const depth = apron + 0.35;
-            this.apronMesh.scale.z = depth / 1.1;
-            this.apronMesh.position.z = -(depth / 2 - 0.1);
-        }
-
-        for (const entry of this.entries) {
-            this._place(entry);
-        }
-
+        this.portrait = !!(camera && camera.isPortrait);
+        this.apron = 0;
+        if (this.apronMesh) this.apronMesh.visible = false;
+        this.group.position.set(0, 0, this.z);
     }
 
     _sync(now) {
@@ -738,7 +712,7 @@ export default class BallReturn {
     _place(entry) {
 
         const at = this.pathAt(entry.u);
-        entry.mesh.position.set(this.x - at.w, this.y, this.worldZ(at.s));
+        entry.mesh.position.set(at.s, this.y, this.z + at.w);
 
     }
 
@@ -746,8 +720,8 @@ export default class BallReturn {
 
         const from = entry.mesh.position;
         const at = this.pathAt(u);
-        const x = this.x - at.w;
-        const z = this.worldZ(at.s);
+        const x = at.s;
+        const z = this.z + at.w;
 
         rollMesh(entry.mesh, x - from.x, z - from.z, R);
         entry.u = u;

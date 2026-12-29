@@ -208,6 +208,13 @@ const CSS = `
  #app .p3d-fineaim.p3d-fineaim{bottom:88px!important;height:112px!important}
 }
 
+/* Step484 Claude landscape: fine aim left column under spin */
+@media (orientation:landscape){
+ #app .p3d-fineaim.p3d-fineaim{left:34px!important;right:auto!important;top:calc(min(38dvh,330px) + 86px)!important;bottom:auto!important;width:44px!important;height:110px!important}
+}
+@media (orientation:landscape) and (max-height:520px){
+ #app .p3d-fineaim.p3d-fineaim{left:24px!important;top:224px!important;height:92px!important}
+}
 `;
 
 function ensureStyle(doc) {

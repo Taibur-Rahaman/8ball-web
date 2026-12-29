@@ -403,6 +403,11 @@ const CSS = `
  #app .px.px.p3d-power{top:268px!important;height:min(200px,calc(100dvh - 468px))!important}
 }
 
+/* Step484 Claude landscape/PC: power right column */
+@media (orientation:landscape) and (min-height:521px){
+ #app .px.px.p3d-power{right:34px!important;left:auto!important;top:190px!important;bottom:auto!important;width:30px!important;height:calc(100dvh - 330px)!important;min-height:180px!important}
+ #app .px.px.p3d-power__label{right:22px!important;left:auto!important;top:168px!important;bottom:auto!important;width:54px!important}
+}
 `;
 
 function ensureStyle() {
