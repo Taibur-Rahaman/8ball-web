@@ -458,6 +458,22 @@ const CSS = `
 @media (prefers-reduced-motion:reduce){
  .px.b328-shop .p3d-shop__preview-action{
   transition:none!important}}
+/* Step464: avatar/badge tiles get depth - radial stage,
+   glossy art, state glow (were flat discs on flat cards). */
+.px.b328-shop .pn > .gd2 > .cut{
+ background:radial-gradient(90% 70% at 50% 0%,
+  rgba(198,255,90,.10),rgba(198,255,90,0) 60%),
+  linear-gradient(180deg,#18220f,#0d120d);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.07),
+  0 8px 18px rgba(0,0,0,.35)}
+.px.b328-shop .pn > .gd2 .avw{width:54px;height:54px;
+ border-radius:50%;overflow:hidden;
+ box-shadow:0 0 0 1px rgba(247,210,80,.35),
+  0 6px 14px rgba(0,0,0,.5)}
+.px.b328-shop .pn > .gd2 > .cut.on .avw{
+ box-shadow:0 0 0 2px #c6ff5a,0 0 18px rgba(198,255,90,.35)}
+.px.b328-shop .p3d-shop__tile--locked .avw{
+ filter:grayscale(.45) brightness(.82)}
 `;
 
 function ensureStyle(doc) {

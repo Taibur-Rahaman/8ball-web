@@ -8,7 +8,8 @@ import {
 } from "../../ranking/XpSystem.js";
 import { paintFrame, frameRank } from "./frames.js";
 import {
-    SEASON_ICONS, SEASON_COLLECTION, SEASON_TOKEN_SRC
+    SEASON_ICONS, SEASON_COLLECTION, SEASON_TOKEN_SRC,
+    tierBadgeSrc, seasonTierState
 } from "./seasonAssets.js";
 
 // ============================================================
@@ -554,6 +555,9 @@ const CSS = `
  width:64px;text-align:center}
 .px.p3d-seasons .sp-icon-cell img{width:52px;height:52px;
  object-fit:contain;display:block}
+.px.p3d-seasons .sp-tier-badge{position:absolute;inset:6%;
+ width:88%;height:88%;object-fit:contain;display:block;
+ filter:drop-shadow(0 4px 8px rgba(0,0,0,.55))}
 .px.p3d-seasons .sp-icon-name{font:600 10.5px/1.2
  Barlow,system-ui,sans-serif;color:#A9B2A2}
 @media (min-width:1000px){
@@ -1100,16 +1104,18 @@ export default class SeasonsView {
         }
 
         const me = this.me;
-        const myTier = me && typeof me.tier === "string"
-            ? me.tier : null;
+        // Step464: one derived state - chip/bar/cards agree
+        // even if a stale tier string rides a fresh rating.
+        const tierState = seasonTierState(
+            me && me.tier, me && me.rating);
+        const myTier = me ? tierState.tier : null;
 
         // ---- seasonHead: Step460F native pass hero ----
         // Gold pass card (Claude tokens): medallion, season
         // id, smooth tier track with nodes, rating + ends
         // as native chips. Data/copy unchanged and honest:
         // no pass exists to buy, money stays off.
-        const tierIndex = myTier
-            ? TIER_ORDER.indexOf(myTier) : -1;
+        const tierIndex = myTier ? tierState.index : -1;
         const head = el("div", "cut gd pad sp-hero");
         const heroTop = el("div", "sp-hero-top");
         const medallion = el("span", "sp-medallion");
@@ -1136,7 +1142,7 @@ export default class SeasonsView {
         const trackRow = el("div", "sp-track-row");
         const bar = el("span", "br sp-bar");
         setVar(bar, "--v", tierIndex >= 0
-            ? `${Math.round(((tierIndex + 1) / TIER_ORDER.length) * 100)}%`
+            ? `${Math.round(tierState.fraction * 100)}%`
             : "0%");
         bar.appendChild(el("i"));
         trackRow.appendChild(bar);
@@ -1154,7 +1160,11 @@ export default class SeasonsView {
         const chipRow = el("div", "sp-chip-row");
         chipRow.appendChild(el("span", "sp-chip sp-chip--rating",
             me && me.rating !== undefined && me.rating !== null
-                ? `${tierName(myTier)} · ${me.rating} rating`
+                ? `${tierName(myTier)} · ${me.rating} rating` +
+                    (tierState.nextTier
+                        ? ` · ${tierState.toNext} to ` +
+                            tierName(tierState.nextTier)
+                        : " · top tier")
                 : "Rating resets to 1000 at season end"));
         const ends = formatSeasonEnd(this.season.endsAt);
         const endsValue = el("span",
@@ -1213,18 +1223,8 @@ export default class SeasonsView {
             frameWrap.style.height = "3.6em";
             frameWrap.style.flex = "none";
             frameWrap.style.display = "inline-flex";
-            const frameDisc = el("span",
-                "p3d-seasons__frame-disc", "8");
-            frameDisc.style.position = "absolute";
-            frameDisc.style.inset = "17%";
-            frameDisc.style.borderRadius = "50%";
-            frameDisc.style.display = "grid";
-            frameDisc.style.placeItems = "center";
-            frameDisc.style.background =
-                "radial-gradient(circle at 35% 30%," +
-                "#2e4a3a,#0a1a12)";
-            frameDisc.style.color = "#edeFE8";
-            frameDisc.style.fontWeight = "800";
+            const frameDisc = art(tierBadgeSrc(tier),
+                "sp-tier-badge", `${tierName(tier)} badge`);
             const frameArt = el("span",
                 "p3d-seasons__frame-art");
             frameArt.style.position = "absolute";

@@ -57,6 +57,10 @@ import PreferencesClient
     from "../../network/PreferencesClient.js";
 import { slotUrl, guardBrandImage } from "./branding.js";
 import {
+    SEASON_TOKEN_SRC, TIER_ORDER, tierBadgeSrc,
+    seasonTierState, seasonRewardText
+} from "./seasonAssets.js";
+import {
     wrapVenueIndex, venueDragStep, venueWheelStep,
     venueTrackTransform, venueHintSeen, markVenueHintSeen,
     venueHintStorage, venueReducedMotion
@@ -2205,99 +2209,125 @@ export const protoPopupScreens = {
         };
     },
     _scr_season_pop(entry) {
-        const doc = this.doc;
         const season = entry.data?.season;
         const me = entry.data?.me;
         const stateSeason = this.state().season || {};
-        const tier = me?.tier || stateSeason.tier || null;
+        // Step464: same derived state as SeasonsView - a
+        // stale tier string can no longer fight the rating,
+        // and the bar is within-band progress (not 0/25%
+        // disagreement between home, modal and page).
         const rating = me?.rating ?? stateSeason.rating ?? null;
+        const ts = seasonTierState(
+            me?.tier || stateSeason.tier, rating);
+        const tier = (me || stateSeason.tier || rating !== null)
+            ? ts.tier : null;
         const rewards = season?.rewards &&
             typeof season.rewards === "object"
-            ? Object.entries(season.rewards) : [];
+            ? season.rewards : {};
+        const artImg = (src, size, label) => this.el("img",
+            "sp-pop-art", null, {
+                attrs: { src, alt: label || "",
+                    loading: "lazy", decoding: "async" },
+                style: { width: size, height: size,
+                    objectFit: "contain", display: "block",
+                    flex: "none",
+                    filter: "drop-shadow(0 4px 8px " +
+                        "rgba(0,0,0,.55))" }
+            });
         const body = this.el("div", "c", [
             this.el("div", "cut gd pad r sb wr", [
-                this.ic("crest", 5.4),
+                artImg(SEASON_TOKEN_SRC, "5.4em", ""),
                 this.el("div", "c f1", [
-                    this.el("span", "r", [
+                    this.el("span", "r wr", [
                         this.el("span", "h",
                             season?.seasonId
                                 ? `Season ${season.seasonId}`
                                 : "Season pass",
                             { style: { "--z": "2.2em" } }),
-                        protoTag(doc,
-                            tier ? String(tier).toUpperCase()
-                                : "—", "g")
+                        protoTag(this.doc,
+                            tier || "—", "g")
                     ], { style: { "--g": ".6em" } }),
                     this.el("span", "r", [
                         this.el("span", "br f1",
                             [this.el("i")],
-                            {
-                                style: {
-                                    "--v": Number.isFinite(
-                                        stateSeason.fraction)
-                                        ? `${Math.round(
-                                            stateSeason.fraction *
-                                            100)}%` : "0%"
-                                }
-                            }),
+                            { style: { "--v":
+                                `${Math.round(
+                                    ts.fraction * 100)}%` } }),
                         this.el("span", "t sm m",
                             Number.isFinite(rating)
-                                ? `${num(rating)} rating`
+                                ? `${num(rating)} rating` +
+                                    (ts.nextTier
+                                        ? ` · ${ts.toNext} to ` +
+                                            ts.nextTier
+                                        : " · top tier")
                                 : "— rating")
                     ], { style: { "--g": ".7em" } })
-                ], {
-                    style: { "--g": ".5em", minWidth: "16em" }
-                }),
+                ], { style: { "--g": ".5em",
+                    minWidth: "16em" } }),
                 this.el("div", "c", [
                     this.el("span", "lb", "Ends in"),
                     this.el("span", "h",
                         season?.endsAt
                             ? countdownLabel(season.endsAt)
                             : "—")
-                ], {
-                    style: {
-                        "--g": ".4em", alignItems: "flex-end"
-                    }
-                })
+                ], { style: { "--g": ".4em",
+                    alignItems: "flex-end" } })
             ]),
             this.el("div", "r sb", [
                 this.el("span", "lb",
                     "Tier rewards are paid at season end.")
             ]),
-            rewards.length
-                ? this.el("div", "trk2", rewards.map(
-                    ([name, reward]) => {
-                        const mine = tier &&
-                            String(name).toLowerCase() ===
-                            String(tier).toLowerCase();
+            Object.keys(rewards).length
+                ? this.el("div", "trk2", TIER_ORDER
+                    .filter((name) => rewards[name])
+                    .map((name) => {
+                        const mine = tier === name;
+                        const done = tier &&
+                            TIER_ORDER.indexOf(name) < ts.index;
+                        // Step464: state lives IN FLOW in
+                        // the tier bar (was an absolute
+                        // .rw .tg pill overlapping the
+                        // crest/calendar tile), each tier
+                        // shows its own ChatGPT badge, and
+                        // the reward words are the real
+                        // cue/frame (was generic "Reward").
                         return this.el("div",
-                            "tier" + (mine ? " cur" : ""), [
+                            "tier" + (mine ? " cur"
+                                : done ? " done" : ""), [
                                 this.el("span", "no",
-                                    String(name).toUpperCase()),
+                                    `${name} · ` + (mine
+                                        ? "YOUR TIER"
+                                        : done ? "REACHED"
+                                        : "AHEAD")),
                                 this.el("div",
-                                    "rw cut" +
-                                    (mine ? " cl" : " lk"), [
-                                        this.ic("crest", 3.4),
+                                    "rw cut" + (mine
+                                        ? " cl"
+                                        : done ? "" : " lk"),
+                                    [
+                                        artImg(tierBadgeSrc(name),
+                                            "3.6em",
+                                            `${name} badge`),
                                         this.el("span", "h",
-                                            typeof reward ===
-                                                "string"
-                                                ? reward
-                                                : reward?.name ||
-                                                    reward?.label ||
-                                                    "Reward",
-                                            {
-                                                style: {
-                                                    "--z": "1.3em"
-                                                }
-                                            }),
-                                        mine
-                                            ? protoTag(doc,
-                                                "Your tier", "l")
-                                            : null
-                                    ])
+                                            name.charAt(0) +
+                                            name.slice(1)
+                                                .toLowerCase(),
+                                            { style:
+                                                { "--z": "1.3em" } }),
+                                        this.el("span",
+                                            "t sm m",
+                                            seasonRewardText(
+                                                rewards[name]),
+                                            { style: {
+                                                textAlign: "center",
+                                                lineHeight: "1.3" } })
+                                    ],
+                                    { style: { height: "auto",
+                                        minHeight: "7.2em",
+                                        padding: ".7em .5em",
+                                        gap: ".35em" } })
                             ]);
                     }))
-                : protoEmpty(doc, this.icons, "crest",
+                : protoEmpty(this.doc, this.icons, "crest",
                     entry.data
                         ? "No tier rewards listed"
                         : "Loading season…",

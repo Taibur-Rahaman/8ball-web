@@ -569,6 +569,20 @@ export function isWinningCardMessage(message) {
  *  decides, exactly as before this check existed. Pure, for
  *  the suite. Username only - no user id is compared, sent
  *  or stored here. */
+/** Step464: repeated identical AI Host lines (welcome/tip
+ * re-posted across restarts) collapse to the latest one -
+ * one host, not a wall of the same host row. Player rows
+ * are never touched. Pure. */
+export function dedupeHostMessages(messages) {
+    const list = Array.isArray(messages) ? messages : [];
+    const lastHostAt = new Map();
+    list.forEach((m, i) => {
+        if (isAiHostMessage(m)) lastHostAt.set(m.body, i);
+    });
+    return list.filter((m, i) =>
+        !isAiHostMessage(m) || lastHostAt.get(m.body) === i);
+}
+
 export function isOwnChatMessage(message, currentUsername) {
     if (!message ||
         typeof message.username !== "string" ||
@@ -1289,7 +1303,8 @@ export default class GlobalChatView {
 
     _renderMessages(messages) {
         const prev = this.messages || [];
-        this.messages = Array.isArray(messages) ? messages.slice(-50) : [];
+        this.messages = dedupeHostMessages(
+            Array.isArray(messages) ? messages.slice(-50) : []);
         this._renderStrip();
         if (!this.listEl) {
             return;

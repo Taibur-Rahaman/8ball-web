@@ -375,6 +375,15 @@ function publicMessage(row) {
             : typeof row.featuredBadge === "string"
                 ? row.featuredBadge
                 : null,
+        // Step464: author's real avatar + rating (client
+        // already painted message.avatar/rating, but the
+        // payload never carried them - every chat row fell
+        // back to a bare initial). Id shape only, never a URL.
+        avatar: typeof row.avatar === "string" &&
+                /^[a-z0-9-]{1,32}$/.test(row.avatar)
+            ? row.avatar : null,
+        rating: Number.isFinite(row.rating)
+            ? row.rating : null,
         // Step456B AI Host: derived HERE, server-side, from
         // the one identity a player can never hold - kind
         // 'system' (postMessage refuses it from players) +
@@ -748,6 +757,10 @@ export class ChatService {
         // read already joined it (null pre-061 / no shelf).
         if (row && row.featured_badge === undefined) {
             row.featured_badge = account.featured_badge ?? null;
+        }
+        if (row && row.avatar === undefined) {
+            row.avatar = account.avatar ?? null;
+            row.rating = account.rating ?? null;
         }
         await this.store.pruneOlderThan(
             new Date(nowMs - CHAT_RETENTION_HOURS * 60 * 60 * 1000)
@@ -1229,7 +1242,7 @@ export class PostgresChatStore {
         try {
             const { rows } = await this.db.query(
                 `SELECT u.username, u.created_at, u.matches_played, u.level,
-                        fb.featured_badge
+                        u.avatar, u.rating, fb.featured_badge
                    FROM users u
                    LEFT JOIN LATERAL (
                        SELECT badge_id AS featured_badge
@@ -1248,7 +1261,8 @@ export class PostgresChatStore {
                 throw error;
             }
             const { rows } = await this.db.query(
-                `SELECT username, created_at, matches_played, level
+                `SELECT username, created_at, matches_played, level,
+                        avatar, rating
                    FROM users WHERE id = $1`,
                 [userId]
             );
@@ -1291,8 +1305,9 @@ export class PostgresChatStore {
             const { rows } = await this.db.query(
                 `SELECT cm.id, cm.user_id, cm.username, cm.body,
                         cm.kind, cm.match_id, cm.created_at,
-                        fb.featured_badge
+                        u.avatar, u.rating, fb.featured_badge
                    FROM chat_messages cm
+                   LEFT JOIN users u ON u.id = cm.user_id
                    LEFT JOIN LATERAL (
                        SELECT badge_id AS featured_badge
                          FROM user_badges
@@ -1314,13 +1329,15 @@ export class PostgresChatStore {
                 throw error;
             }
             const { rows } = await this.db.query(
-                `SELECT id, user_id, username, body, kind, match_id,
-                        created_at
-                   FROM chat_messages
-                  WHERE channel = 'global'
-                    AND created_at > NOW() - INTERVAL '24 hours'
-                    AND hidden_at IS NULL
-                  ORDER BY created_at DESC, id DESC
+                `SELECT cm.id, cm.user_id, cm.username, cm.body,
+                        cm.kind, cm.match_id, cm.created_at,
+                        u.avatar, u.rating
+                   FROM chat_messages cm
+                   LEFT JOIN users u ON u.id = cm.user_id
+                  WHERE cm.channel = 'global'
+                    AND cm.created_at > NOW() - INTERVAL '24 hours'
+                    AND cm.hidden_at IS NULL
+                  ORDER BY cm.created_at DESC, cm.id DESC
                   LIMIT $1`,
                 [limit]
             );

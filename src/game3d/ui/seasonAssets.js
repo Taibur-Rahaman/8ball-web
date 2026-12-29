@@ -80,3 +80,69 @@ export const SEASON_COLLECTION = Object.freeze([
     badge: `${DESIGN}/season-badge-${id}.webp`,
     avatar: `${DESIGN}/season-avatar-${id}.webp`
 })));
+
+/** Step464: one ChatGPT badge per season tier (was one flat
+ * crest/frame disc repeated on every tier card + modal). */
+export const TIER_ORDER = Object.freeze(
+    ["BRONZE", "SILVER", "GOLD", "DIAMOND"]);
+const TIER_BADGE = Object.freeze({
+    BRONZE: "desert-empire", SILVER: "frost-kingdom",
+    GOLD: "royal-gold", DIAMOND: "galaxy-cosmic"
+});
+export function normalizeTier(tier) {
+    const t = typeof tier === "string"
+        ? tier.trim().toUpperCase() : "";
+    return TIER_ORDER.includes(t) ? t : null;
+}
+export function tierBadgeSrc(tier) {
+    const t = normalizeTier(tier) || "BRONZE";
+    return `${DESIGN}/season-badge-${TIER_BADGE[t]}.webp`;
+}
+const BANDS = Object.freeze([1000, 1200, 1400, 1700]);
+/** Single tier truth for page/modal/home: rating (when the
+ * server sent one) derives tier+progress, so chip, bar and
+ * cards can never disagree; otherwise the sent tier, bar 0
+ * at band start. Fraction = progress within band to next. */
+export function seasonTierState(tier, rating) {
+    const hasRating = Number.isFinite(rating);
+    const value = hasRating ? rating : null;
+    let index = normalizeTier(tier)
+        ? TIER_ORDER.indexOf(normalizeTier(tier)) : 0;
+    if (hasRating) {
+        index = value >= 1700 ? 3 : value >= 1400 ? 2
+            : value >= 1200 ? 1 : 0;
+    }
+    const nextAt = index < 3 ? BANDS[index + 1] : null;
+    const fraction = hasRating && nextAt
+        ? Math.max(0, Math.min(1,
+            (value - BANDS[index]) / (nextAt - BANDS[index])))
+        : hasRating ? 1 : 0;
+    return Object.freeze({
+        tier: TIER_ORDER[index], index, rating: value,
+        fraction, nextAt,
+        nextTier: nextAt ? TIER_ORDER[index + 1] : null,
+        toNext: nextAt && hasRating
+            ? Math.max(0, nextAt - value) : null
+    });
+}
+const CUE_LABEL = Object.freeze({ midnight: "Midnight",
+    "royal-gold": "Royal Gold", neon: "Neon Pulse" });
+/** Real reward words for modal/page (never generic "Reward",
+ * never a Coins denomination - coins stay hidden, Step353). */
+export function seasonRewardText(reward) {
+    if (!reward || typeof reward !== "object") {
+        return "Tier reward at season end";
+    }
+    const parts = [];
+    if (typeof reward.cueSkin === "string" && reward.cueSkin) {
+        parts.push(`${CUE_LABEL[reward.cueSkin] ||
+            reward.cueSkin.replace(/[-_]+/g, " ")} cue skin`);
+    }
+    if (typeof reward.frame === "string" && reward.frame) {
+        const name = reward.frame.replace(/^frame-/, "");
+        parts.push(`${name.charAt(0).toUpperCase() +
+            name.slice(1)} profile frame`);
+    }
+    return parts.length ? parts.join(" · ")
+        : "Tier reward at season end";
+}

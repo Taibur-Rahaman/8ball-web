@@ -225,7 +225,13 @@ export function announceClubMessage(clubId, message,
             createdAt: message.createdAt ?? null,
             featuredBadge:
                 typeof message.featuredBadge === "string"
-                    ? message.featuredBadge : null
+                    ? message.featuredBadge : null,
+            // Step464: same avatar/rating history carries.
+            avatar: typeof message.avatar === "string" &&
+                    /^[a-z0-9-]{1,32}$/.test(message.avatar)
+                ? message.avatar : null,
+            rating: Number.isFinite(message.rating)
+                ? message.rating : null
         }
     };
     (async () => {

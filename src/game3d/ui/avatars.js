@@ -29,7 +29,11 @@ const STYLE_ID = "pool3d-avatars-style";
 
 const CSS = `
 .p3d-ava-art { padding: 0 !important; overflow: hidden; background: none !important; }
-.p3d-ava-art > svg { width: 100%; height: 100%; display: block; }
+.p3d-ava-art > svg { width: 100%; height: 100%; display: block;
+  filter: drop-shadow(0 3px 6px rgba(0,0,0,.5)) saturate(1.12); }
+.p3d-ava-art > img { width: 100%; height: 100%; display: block;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 6px rgba(0,0,0,.55)) saturate(1.1); }
 `;
 
 /** A round badge: a two-colour ground and whatever is drawn on it. */
@@ -37,7 +41,12 @@ const badge = (id, from, to, art) =>
     `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">` +
     `<defs><linearGradient id="av-${id}" x1="0" y1="0" x2="1" y2="1">` +
     `<stop offset="0" stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient></defs>` +
-    `<circle cx="32" cy="32" r="32" fill="url(#av-${id})"/>${art}</svg>`;
+    `<circle cx="32" cy="32" r="32" fill="url(#av-${id})"/>` +
+    `<ellipse cx="32" cy="58" rx="30" ry="14" fill="#000" opacity="0.28"/>` +
+    `${art}` +
+    `<ellipse cx="22" cy="13" rx="17" ry="8" fill="#fff" opacity="0.20" transform="rotate(-24 22 13)"/>` +
+    `<circle cx="32" cy="32" r="30.5" fill="none" stroke="#fff" stroke-opacity="0.22" stroke-width="1.6"/>` +
+    `<circle cx="32" cy="32" r="27.5" fill="none" stroke="#000" stroke-opacity="0.30" stroke-width="1.2"/></svg>`;
 
 const ball = (fill, number, stripe) =>
     `<circle cx="32" cy="32" r="21" fill="${stripe ? "#f6f2e6" : fill}"/>` +
@@ -174,6 +183,21 @@ function ensureStyle(doc) {
  * @param {string} [fallback]
  * @returns {boolean} whether an emblem was drawn
  */
+/** Step464: earned avatars wear the ChatGPT season art
+ * (shop tiles were flat SVG beside the 3D season strip);
+ * default emblems keep their drawings, now glossed. */
+const ART_AVATARS = Object.freeze({
+    "season-comet": "/assets/design/season-avatar-galaxy-cosmic.webp",
+    "season-laurel": "/assets/design/season-avatar-royal-gold.webp",
+    "box-phoenix": "/assets/design/season-avatar-dragon-fire.webp",
+    "box-onyx": "/assets/design/season-avatar-void-dark-matter.webp",
+    "shot-sniper": "/assets/design/season-avatar-neon-cyber.webp"
+});
+export function avatarArtSrc(id) {
+    return Object.prototype.hasOwnProperty.call(ART_AVATARS, id)
+        ? ART_AVATARS[id] : null;
+}
+
 export function paintAvatar(element, avatarId, fallback = "") {
 
     if (!element) {
@@ -190,7 +214,21 @@ export function paintAvatar(element, avatarId, fallback = "") {
 
         // this file's own constant, never anything sent or typed
         element.textContent = "";
-        element.innerHTML = AVATARS[avatarId].svg;
+        const artSrc = avatarArtSrc(avatarId);
+        const doc = element.ownerDocument ||
+            (typeof document !== "undefined" ? document : null);
+        if (artSrc && doc && doc.createElement &&
+                element.appendChild) {
+            element.innerHTML = "";
+            const img = doc.createElement("img");
+            img.setAttribute?.("src", artSrc);
+            img.setAttribute?.("alt", "");
+            img.setAttribute?.("loading", "lazy");
+            img.setAttribute?.("decoding", "async");
+            element.appendChild(img);
+        } else {
+            element.innerHTML = AVATARS[avatarId].svg;
+        }
 
         if (classes && typeof classes.add === "function") {
             classes.add("p3d-ava-art");
