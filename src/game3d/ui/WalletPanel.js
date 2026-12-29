@@ -445,7 +445,7 @@ const CSS = `
    + comma-clipped chevron at the card edge); balance
    figure back toward design 56px in portrait. */
 .px .p3d-wallet__limitrow{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;column-gap:12px;row-gap:2px;align-items:center;padding:10px 12px;clip-path:none}
-.px .p3d-wallet__limitrow::before{content:"❚❚";grid-row:1/span 2;width:44px;height:44px;display:grid;place-items:center;border:1px solid #283528;border-radius:12px;background:#0d120d;color:#8fd8ff;font-size:13px;letter-spacing:2px}
+.px .p3d-wallet__limitrow::before{content:"";background-image:linear-gradient(90deg,transparent 14px,#8fd8ff 14px,#8fd8ff 19px,transparent 19px,transparent 25px,#8fd8ff 25px,#8fd8ff 30px,transparent 30px);background-repeat:no-repeat;background-position:center;background-size:44px 18px;grid-row:1/span 2;width:44px;height:44px;display:grid;place-items:center;border:1px solid #283528;border-radius:12px;background:#0d120d;color:#8fd8ff;font-size:13px;letter-spacing:2px}
 .px .p3d-wallet__limitrow>.c{grid-column:2;min-width:0}
 .px .p3d-wallet__limitrow .p3d-wallet__limits{grid-column:3;grid-row:1/span 2;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;display:grid;place-items:center;clip-path:none;border:0;background:transparent;font-size:30px;line-height:1;color:#a9b2a2}
 .px .p3d-wallet__limitrow .p3d-wallet__limits{font-size:0}

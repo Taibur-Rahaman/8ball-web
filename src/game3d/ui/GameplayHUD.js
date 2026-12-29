@@ -3204,7 +3204,7 @@ export default class GameplayHUD {
         try {
             this.phrasesBtn.innerHTML =
                 '<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"></path></svg>';
-        } catch { this.phrasesBtn.textContent = "💬"; }
+        } catch { this.phrasesBtn.textContent = "Chat"; }
         this.phrasesBtn.type = "button";
         this.phrasesBtn.setAttribute?.("aria-label", "Phrases and emotes");
         // Step434B: quick chat is a menu popup; EmoteBar

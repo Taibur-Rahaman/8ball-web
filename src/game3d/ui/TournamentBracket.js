@@ -1,4 +1,5 @@
 import { ensureProtoTheme } from "./protoTheme.js";
+import { paintGlyphIcon } from "./resourceArt.js";
 
 // ============================================================
 // TOURNAMENT BRACKET - the board, and nothing else
@@ -542,9 +543,11 @@ export default class TournamentBracket {
                     "p3d-tdet__stop" +
                     (state ? ` p3d-tdet__stop--${state}` : ""));
 
-                stop.appendChild(this._el("div", "p3d-tdet__stop-dot",
-                    state === "won" ? "✓"
-                        : state === "out" ? "✕" : String(round)));
+                const dot = this._el("div", "p3d-tdet__stop-dot",
+                    state === "won" || state === "out" ? "" : String(round));
+                if (state === "won") paintGlyphIcon(dot, "check", 14);
+                if (state === "out") paintGlyphIcon(dot, "cross", 14);
+                stop.appendChild(dot);
                 stop.appendChild(this._el("div", "p3d-tdet__stop-name",
                     shortRoundLabel(round, totalRounds)));
 
@@ -560,7 +563,9 @@ export default class TournamentBracket {
             const cup = this._el("div",
                 "p3d-tdet__stop p3d-tdet__stop--cup" +
                 (crowned ? " p3d-tdet__stop--won" : ""));
-            cup.appendChild(this._el("div", "p3d-tdet__stop-dot", "★"));
+            const cupDot = this._el("div", "p3d-tdet__stop-dot");
+            paintGlyphIcon(cupDot, "star", 16);
+            cup.appendChild(cupDot);
             cup.appendChild(this._el("div", "p3d-tdet__stop-name", "CHAMPION"));
             road.appendChild(cup);
 

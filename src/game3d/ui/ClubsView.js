@@ -3,6 +3,7 @@ import { displayUid } from "../../../shared/identity/publicUid.js";
 import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
 import { protoIcon, protoTopBar } from "./protoPage.js";
 import { paintAvatar } from "./avatars.js";
+import { paintClubEmblem, emptyArtEl } from "./resourceArt.js";
 import { tabUid, paintTab, wireTabKeys, wireTabPanel, labelTabPanel, addTabIndicator } from "./tablist.js";
 import { swapIn } from "./motion.js";
 import {
@@ -1629,7 +1630,11 @@ export default class ClubsView {
                 `${entry.members ?? "?"} of ` +
                 `${entry.capacity ?? 50} members \u00b7 ` +
                 `${entry.weeklyPoints ?? 0} pts this week`));
-        card.append(el("span", "h go", "\u265f"), words);
+        const emblem = el("span", "p3d-club-emblem");
+        emblem.style.width = "48px"; emblem.style.height = "48px";
+        emblem.style.display = "inline-flex"; emblem.style.flex = "none";
+        paintClubEmblem(emblem, entry.clubId || entry.id || entry.name);
+        card.append(emblem, words);
         this.applyBody.append(card,
             el("div", "note",
                 this.myClub
@@ -2403,11 +2408,11 @@ export default class ClubsView {
             (Number.isFinite(this.myClub.weeklyPoints)
                 ? ` \u00b7 ${this.myClub.weeklyPoints} pts this week`
                 : ` \u00b7 ${this.myClub.wins ?? 0} wins`)));
-        const medallion = this._art("icon-world-chat",
-            "p3d-clubs__medallion");
-        bar.append(medallion ||
-            el("span", "h go p3d-clubs__glyph", "\u265f"),
-            words);
+        const medallion = el("span", "p3d-clubs__medallion p3d-club-emblem");
+        medallion.style.width = "46px"; medallion.style.height = "46px";
+        medallion.style.display = "inline-flex"; medallion.style.flex = "none";
+        paintClubEmblem(medallion, this.myClub.id || this.myClub.name);
+        bar.append(medallion, words);
         const role = this._myRole();
         if (role) {
             const me = (this.myClub.members || []).find(
@@ -2633,8 +2638,8 @@ export default class ClubsView {
     _renderHomeTab(el) {
         if (!this.myClub) {
             const emp = el("div", "emp");
-            const empArt = this._art("icon-world-chat",
-                "p3d-clubs__empty-art");
+            const empArt = emptyArtEl(this.doc, "club", 64);
+            empArt.className += " p3d-clubs__empty-art";
             if (empArt) emp.appendChild(empArt);
             emp.append(el("div", "h", "No club yet"),
                 el("div", "t m p3d-clubs__line",
@@ -2669,9 +2674,10 @@ export default class ClubsView {
         // inside protoIcon); the club name beside it is the
         // label. No club-uploaded emblem exists in the
         // payload, so none is claimed.
-        const crest = protoIcon(this.doc, "crest", 5);
-        crest.className =
-            `${crest.className || ""} p3d-clubs__crest`.trim();
+        const crest = el("span", "p3d-clubs__crest p3d-club-emblem");
+        crest.style.width = "64px"; crest.style.height = "64px";
+        crest.style.display = "inline-flex"; crest.style.flex = "none";
+        paintClubEmblem(crest, club.id || club.name);
         const nameCol = el("span", "c f1");
         const name = el("span", "h",
             String(club.name || "My club").toUpperCase());
@@ -2880,8 +2886,8 @@ export default class ClubsView {
     _renderChatTab(el) {
         if (!this.myClub) {
             const emp = el("div", "emp");
-            const empArt = this._art("icon-world-chat",
-                "p3d-clubs__empty-art");
+            const empArt = emptyArtEl(this.doc, "club", 64);
+            empArt.className += " p3d-clubs__empty-art";
             if (empArt) emp.appendChild(empArt);
             emp.append(el("div", "h", "Club chat"),
                 el("div", "t m p3d-clubs__line",
@@ -2896,9 +2902,11 @@ export default class ClubsView {
         // rules as one slim line, then exactly one
         // disclosed AI host strip.
         const chatHead = el("div", "p3d-clubs__chat-head");
-        const medallion = this._art("icon-world-chat",
-            "p3d-clubs__medallion");
-        if (medallion) chatHead.appendChild(medallion);
+        const medallion = el("span", "p3d-clubs__medallion p3d-club-emblem");
+        medallion.style.width = "46px"; medallion.style.height = "46px";
+        medallion.style.display = "inline-flex"; medallion.style.flex = "none";
+        paintClubEmblem(medallion, this.myClub.id || this.myClub.name);
+        chatHead.appendChild(medallion);
         chatHead.appendChild(el("div",
             "sec p3d-clubs__section", "CLUB CHAT"));
         const memberCount = Number.isInteger(
@@ -2926,8 +2934,8 @@ export default class ClubsView {
         this._chatNodes = new Map();
         if (this.chatMessages.length === 0) {
             const emp = el("div", "emp");
-            const empArt = this._art("icon-world-chat",
-                "p3d-clubs__empty-art");
+            const empArt = emptyArtEl(this.doc, "club", 64);
+            empArt.className += " p3d-clubs__empty-art";
             if (empArt) emp.appendChild(empArt);
             emp.append(el("div", "h", "No messages yet"),
                 el("div", "t m p3d-clubs__line p3d-clubs__dim",
@@ -3276,8 +3284,8 @@ export default class ClubsView {
         right.appendChild(sec);
         if (this.leaderboard.length === 0) {
             const emp = el("div", "emp");
-            const empArt = this._art("icon-world-chat",
-                "p3d-clubs__empty-art");
+            const empArt = emptyArtEl(this.doc, "club", 64);
+            empArt.className += " p3d-clubs__empty-art";
             if (empArt) emp.appendChild(empArt);
             emp.append(el("div", "h", "No clubs yet"),
                 el("div", "t m",
@@ -3296,9 +3304,12 @@ export default class ClubsView {
                 el("span", "t sm m",
                     `${entry.members ?? "?"} members \u00b7 ` +
                     `${entry.matches ?? 0} matches`));
+            const emblem = el("span", "p3d-club-emblem");
+            emblem.style.width = "36px"; emblem.style.height = "36px";
+            emblem.style.display = "inline-flex"; emblem.style.flex = "none";
+            paintClubEmblem(emblem, id || entry.name);
             row.append(el("span", "rk" + (i === 0 ? " t1" : ""),
-                String(i + 1)),
-                el("span", "p3d-clubs__glyph", "\u265f"), words,
+                String(i + 1)), emblem, words,
                 el("span", "p3d-clubs__points",
                     String(entry.wins ?? 0)));
             right.appendChild(row);
@@ -3373,8 +3384,8 @@ export default class ClubsView {
         main.appendChild(countRow);
         if (!list.length) {
             const emp = el("div", "emp");
-            const empArt = this._art("icon-world-chat",
-                "p3d-clubs__empty-art");
+            const empArt = emptyArtEl(this.doc, "club", 64);
+            empArt.className += " p3d-clubs__empty-art";
             if (empArt) emp.appendChild(empArt);
             emp.append(el("div", "h", "No clubs found"),
                 el("div", "t m",
@@ -3397,11 +3408,11 @@ export default class ClubsView {
                     (Number.isFinite(entry.weeklyPoints)
                         ? ` \u00b7 ${entry.weeklyPoints} pts this week`
                         : ` \u00b7 ${entry.wins ?? 0} wins`)));
-            const findArt = this._art("icon-world-chat",
-                "p3d-clubs__medallion");
-            row.append(findArt ||
-                el("span", "p3d-clubs__glyph", "\u265f"),
-                words);
+            const findArt = el("span", "p3d-clubs__medallion p3d-club-emblem");
+            findArt.style.width = "46px"; findArt.style.height = "46px";
+            findArt.style.display = "inline-flex"; findArt.style.flex = "none";
+            paintClubEmblem(findArt, id || entry.name);
+            row.append(findArt, words);
             const capacity = Number.isInteger(entry.capacity)
                 ? entry.capacity
                 : (Number.isInteger(entry.maxMembers)

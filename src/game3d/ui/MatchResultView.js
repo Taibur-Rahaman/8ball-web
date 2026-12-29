@@ -2,6 +2,7 @@ import { formatUsdt } from "../../shared/money.js";
 import { findStakeByEntryFee } from "../../match/StakeConfig.js";
 import { maskUsername } from "../../../shared/identity/maskUsername.js";
 import { playCoinFlow } from "./CoinFlow.js";
+import { paintGlyphIcon } from "./resourceArt.js";
 // winningCard.js is NOT imported statically (Step 271 bundle
 // audit): every use sits inside an async share/download tap
 // handler below, so the card renderer loads on first tap via
@@ -1419,7 +1420,9 @@ export default class MatchResultView {
         if (rows) this.bodyEl.appendChild(settle);
         const voidNote = el("div",
             "p3d-result__pendingnote");
-        voidNote.append(el("i", null, "⛨"),
+        const voidIcon = el("i");
+        paintGlyphIcon(voidIcon, "shield", 16);
+        voidNote.append(voidIcon,
             el("span", null,
                 "Nobody won, so nobody was paid. It shows " +
                 "as Void in Match history."));

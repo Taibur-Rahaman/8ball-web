@@ -53,6 +53,7 @@ import {
     formatDesignUnits, shortMatchId, formatMatchDuration
 } from "./trustShared.js";
 import { ReconnectOverlay } from "./ReconnectOverlay.js";
+import { paintGlyphIcon } from "./resourceArt.js";
 
 // Re-exports (Step 261): the formatters and the overlay
 // moved to eager modules; this surface is unchanged.
@@ -1010,7 +1011,7 @@ export class YourGameView extends TrustPage {
 
         if (typeof this.onNavigate === "function") {
             const all = protoButton(this.doc,
-                "☰  Match history  ›",
+                "Match history  ›",
                 "w p3d-trust__btn p3d-trust__all-matches",
                 () => this.onNavigate("match-history"));
             this.allMatchesButton = all;
@@ -1483,7 +1484,8 @@ export class ReportProblemView extends TrustPage {
                 const note = el("p",
                     "t sm m p3d-trust__report-note");
                 const shield = el("span",
-                    "p3d-trust__note-icon", "⛨");
+                    "p3d-trust__note-icon");
+                paintGlyphIcon(shield, "shield", 18);
                 shield.setAttribute("aria-hidden", "true");
                 note.append(shield, el("span", null,
                     "The server keeps its own record of " +
@@ -1887,12 +1889,12 @@ export class HelpView extends TrustPage {
                     `p3d-trust__help-${id}`);
                 row.type = "button";
                 row.setAttribute("data-help", id);
-                const icons = { support: "✉", report: "⚑",
-                    terms: "§", "match-history": "☰",
-                    "fair-play": "⛨" };
+                const icons = { support: "mail", report: "flag",
+                    terms: "scale", "match-history": "list",
+                    "fair-play": "shield" };
                 const icon = el("span",
-                    "p3d-trust__help-icon",
-                    icons[id] || "›");
+                    "p3d-trust__help-icon");
+                paintGlyphIcon(icon, icons[id] || "shield", 20);
                 icon.setAttribute("aria-hidden", "true");
                 const words = el("span", "f1 c");
                 setVar(words, "--g", ".3em");

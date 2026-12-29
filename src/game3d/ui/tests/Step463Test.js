@@ -1,0 +1,27 @@
+// Step463 pins: resources batch.
+import assert from "node:assert";
+import fs from "node:fs";
+import { CLUB_EMBLEM_VARIANTS, clubEmblemVariant, clubEmblemSvg, EMPTY_ART_KINDS, emptyArtSvg, glyphIconSvg } from "../resourceArt.js";
+let n=0; const ok=(c,m)=>{assert.ok(c,m);n++;};
+ok(CLUB_EMBLEM_VARIANTS.length===6,"6 club emblems");
+ok(new Set(CLUB_EMBLEM_VARIANTS.map(v=>v.id)).size===6,"emblem ids unique");
+ok(clubEmblemVariant("Dhaka Kings")===clubEmblemVariant("Dhaka Kings"),"emblem deterministic");
+ok(clubEmblemSvg("x").includes("<svg")&&clubEmblemSvg("x").includes("linearGradient"),"emblem glossy svg");
+ok(EMPTY_ART_KINDS.length===6,"6 empty kinds");
+for(const k of EMPTY_ART_KINDS) ok(emptyArtSvg(k).includes("<svg"),"empty "+k);
+ok(emptyArtSvg("bogus").includes("<svg"),"empty fallback");
+for(const g of ["shield","mail","flag","list","chat","star","pause","check","cross","scale"]) ok(glyphIconSvg(g).includes("<svg"),"glyph "+g);
+const read=f=>fs.readFileSync(new URL("../"+f,import.meta.url),"utf8");
+ok(read("ClubsView.js").includes("paintClubEmblem"),"clubs emblem wired");
+ok(read("ClubsView.js").includes('emptyArtEl(this.doc, "club"'),"clubs empty art");
+ok(!read("GameplayHUD.js").includes("💬"),"no chat emoji");
+ok(!read("TrustViews.js").includes("⛨")&&!read("TrustViews.js").includes("☰"),"trust glyphs purged");
+ok(!read("TournamentBracket.js").includes('"★"'),"bracket star purged");
+ok(!read("WalletPanel.js").includes("❚"),"wallet pause purged");
+ok(read("cuePainting.js").includes("contact shadow"),"cue shadow");
+ok(read("cuePainting.js").includes("specular streak"),"cue specular");
+ok(read("frames.js").includes('opacity="0.22"'),"frame glow");
+ok(read("ChatDrawerTabs.js").includes('emptyArtEl(this.doc, "friends"'),"friends empty");
+ok(read("NotificationsView.js").includes('"notifications"'),"notif empty");
+ok(read("ReplaysView.js").includes('"replays"'),"replays empty");
+console.log(`Step463Test ${n}/${n}`);

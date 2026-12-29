@@ -8,6 +8,7 @@ import { displayUid, classifyUidQuery,
     uppercaseUidTyping }
     from "../../../shared/identity/publicUid.js";
 import { paintAvatar } from "./avatars.js";
+import { emptyArtEl } from "./resourceArt.js";
 import { formatUsdt } from "../../shared/money.js";
 import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
 import { tabUid, paintTab, wireTabKeys, wireTabPanel, addTabIndicator } from "./tablist.js";
@@ -1410,7 +1411,7 @@ export default class FriendsView {
             this._section("REQUESTS"));
         if (!incoming.length) {
             const emp = el("div", "emp");
-            emp.append(el("div", "h", "No requests"),
+            emp.append(emptyArtEl(this.doc, "friends", 56), el("div", "h", "No requests"),
                 el("div", "t m p3d-friends__empty",
                     "When someone adds you, it shows up here."));
             requestsEl.appendChild(emp);
@@ -1581,7 +1582,8 @@ export default class FriendsView {
             `FRIENDS \u00b7 ${onlineListed} IN THE APP`));
         if (!listed.length) {
             const emp = el("div", "emp");
-            emp.append(el("div", "h",
+            emp.append(emptyArtEl(this.doc, "friends", 56),
+                el("div", "h",
                     friends.length
                         ? "Everyone is in a match"
                         : "No friends yet"),
@@ -1688,7 +1690,8 @@ export default class FriendsView {
             "YOUR GAMES WITH FRIENDS"));
         if (!this.games || !this.games.length) {
             const emp = el("div", "emp");
-            emp.append(el("div", "h",
+            emp.append(emptyArtEl(this.doc, "matches", 56),
+                el("div", "h",
                     "No games with friends yet"),
                 el("div", "t m p3d-friends__empty",
                     "Play a friend and the result will " +
@@ -1743,7 +1746,7 @@ export default class FriendsView {
             "Players you met recently"));
         if (!recent.length) {
             const emp = el("div", "emp");
-            emp.append(el("div", "h", "No recent players"),
+            emp.append(emptyArtEl(this.doc, "matches", 56), el("div", "h", "No recent players"),
                 el("div", "t m p3d-friends__empty",
                     "Players you meet at a table will show " +
                     "up here."));

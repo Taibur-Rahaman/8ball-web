@@ -402,6 +402,17 @@ export function paintCuePreview(doc, skinId, options = {}) {
     const taper = (v) => 0.96 - 0.56 * Math.min(1, Math.max(0, (v - 0.3) / 0.7));
     const half = (t) => mid * taper(from + (to - from) * t);
 
+    // Step463: soft contact shadow under the cue render
+    if (typeof g.ellipse === "function") {
+        g.save();
+        g.globalAlpha = 0.35;
+        g.fillStyle = "#000000";
+        g.beginPath();
+        g.ellipse(width / 2, height * 0.88, width * 0.46,
+            Math.max(2, height * 0.09), 0, 0, Math.PI * 2);
+        g.fill();
+        g.restore();
+    }
     g.save();
     g.beginPath();
     g.moveTo(0, mid - half(0));
@@ -434,6 +445,12 @@ export function paintCuePreview(doc, skinId, options = {}) {
     shade.addColorStop(1, "rgba(0, 0, 0, 0.62)");
     g.fillStyle = shade;
     g.fillRect(0, 0, width, height);
+    // Step463: lacquer specular streak along the shaft
+    g.globalAlpha = 0.5;
+    g.fillStyle = "#ffffff";
+    g.fillRect(width * 0.06, height * 0.30, width * 0.82,
+        Math.max(1, height * 0.045));
+    g.globalAlpha = 1;
     g.restore();
 
     return canvas;

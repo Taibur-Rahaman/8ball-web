@@ -1,6 +1,7 @@
 import { formatUsdt } from "../../shared/money.js";
 
 import { ensureOverlayStyles } from "./overlayPrimitive.js";
+import { paintGlyphIcon } from "./resourceArt.js";
 
 // ============================================================
 // TOURNAMENT JOIN CONFIRMATION
@@ -960,13 +961,15 @@ export default class TournamentJoinDialog {
 
         const notes = el("div", "p3d-tjoin__notes");
         for (const [mark, text, flag] of [
-            ["✓", "Leave before it starts and your whole " +
+            ["check", "Leave before it starts and your whole " +
                 "entry comes back.", false],
-            ["⚑", "Once it starts the entry stays in the " +
+            ["flag", "Once it starts the entry stays in the " +
                 "pot. Lose a round and you're out.", true]]) {
             const note = el("div", "p3d-tjoin__note" +
                 (flag ? " p3d-tjoin__note--flag" : ""));
-            note.append(el("i", null, mark),
+            const markEl = el("i");
+            paintGlyphIcon(markEl, mark, 16);
+            note.append(markEl,
                 el("span", null, text));
             notes.appendChild(note);
         }

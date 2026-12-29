@@ -1,5 +1,6 @@
 import { shouldAutoScroll } from "./GlobalChatView.js";
 import { paintAvatar } from "./avatars.js";
+import { emptyArtEl, paintClubEmblem } from "./resourceArt.js";
 import { formatUsdt } from "../../shared/money.js";
 import {
     holdClubRoom,
@@ -212,8 +213,11 @@ export const chatDrawerTabs = {
                         this.club.memberCount !== undefined
                             ? `${this.club.memberCount} members`
                             : "Club chat"));
-                this.clubHead.append(
-                    this._el("span", "h go", "\u265f"), words);
+                const emblem = this._el("span", "p3d-club-emblem");
+                emblem.style.width = "40px"; emblem.style.height = "40px";
+                emblem.style.display = "inline-flex"; emblem.style.flex = "none";
+                paintClubEmblem(emblem, this.club.id || this.club.name);
+                this.clubHead.append(emblem, words);
             }
         }
         this.clubScroll.replaceChildren?.();
@@ -225,9 +229,10 @@ export const chatDrawerTabs = {
         if (this.clubInput) this.clubInput.disabled = !composeOn;
         if (this.clubSend) this.clubSend.disabled = !composeOn;
         if (!this.clubMessages.length) {
-            this.clubScroll.appendChild(this._el(
-                "div", "emp p3d-drawer__empty",
-                emptyText || "No messages yet \u2014 say hello to your club."));
+            const emp = this._el("div", "emp p3d-drawer__empty");
+            emp.append(emptyArtEl(this.doc, "messages", 56),
+                this._el("span", null, emptyText || "No messages yet \u2014 say hello to your club."));
+            this.clubScroll.appendChild(emp);
             return;
         }
         for (const m of this.clubMessages) {
@@ -496,9 +501,10 @@ export const chatDrawerTabs = {
         const removed = this.clubMessages.length !== before;
         if (removed && this.clubMessages.length === 0 &&
             this.clubScroll) {
-            this.clubScroll.appendChild(this._el(
-                "div", "emp p3d-drawer__empty",
-                "No messages yet \u2014 say hello to your club."));
+            const emp = this._el("div", "emp p3d-drawer__empty");
+            emp.append(emptyArtEl(this.doc, "messages", 56),
+                this._el("span", null, "No messages yet \u2014 say hello to your club."));
+            this.clubScroll.appendChild(emp);
         }
         return removed;
     },
@@ -571,9 +577,10 @@ export const chatDrawerTabs = {
             this.dmCompose.style.display = "none";
         }
         if (!this.friends.length) {
-            this.friendsScroll.appendChild(this._el(
-                "div", "emp p3d-drawer__empty",
-                emptyText || "No friends yet \u2014 add players from World chat."));
+            const emp = this._el("div", "emp p3d-drawer__empty");
+            emp.append(emptyArtEl(this.doc, "friends", 56),
+                this._el("span", null, emptyText || "No friends yet \u2014 add players from World chat."));
+            this.friendsScroll.appendChild(emp);
             return;
         }
         const isOnline = (f) => f.online === true ||
@@ -723,9 +730,10 @@ export const chatDrawerTabs = {
             "div", "h p3d-drawer__dm-title", this.activeDm));
         this.friendsScroll.appendChild(head);
         if (!this.dmMessages.length) {
-            this.friendsScroll.appendChild(this._el(
-                "div", "p3d-drawer__empty",
-                "No messages yet — say hello."));
+            const emp = this._el("div", "p3d-drawer__empty");
+            emp.append(emptyArtEl(this.doc, "messages", 56),
+                this._el("span", null, "No messages yet — say hello."));
+            this.friendsScroll.appendChild(emp);
         }
         for (const m of this.dmMessages) {
             const row = this._el("div", "msg p3d-drawer__msg" +
@@ -887,10 +895,11 @@ export const chatDrawerTabs = {
                 this.challengesScroll.firstChild);
         }
         if (!this.challenges.length) {
-            this.challengesScroll.appendChild(this._el(
-                "div", "emp p3d-drawer__empty",
-                emptyText ||
+            const emp = this._el("div", "emp p3d-drawer__empty");
+            emp.append(emptyArtEl(this.doc, "matches", 56),
+                this._el("span", null, emptyText ||
                 "No open duels right now \u2014 throw one from the CHALLENGES board."));
+            this.challengesScroll.appendChild(emp);
             return;
         }
         for (const c of this.challenges) {

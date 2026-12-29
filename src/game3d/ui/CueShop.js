@@ -82,7 +82,7 @@ const CSS = `
 .p3d-cue__picture canvas {
     width: 100%;
     display: block;
-    filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.7));
+    filter: drop-shadow(0 6px 10px rgba(0,0,0,.55)) saturate(1.08); /* Step463 cue render */
 }
 .p3d-cue__detail { height: 30px; }
 .p3d-cue__whole { height: 9px; opacity: 0.95; }

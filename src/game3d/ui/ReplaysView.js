@@ -5,6 +5,7 @@ import {
     buildCoachDiagram, coachLineText, tablePositionPercent
 } from "./coachDiagram.js";
 import { ensureProtoTheme } from "./protoTheme.js";
+import { emptyArtEl } from "./resourceArt.js";
 // Headless DOM stubs may lack dataset; the theme is decoration.
 const ensureProto = (doc) => {
     try {
@@ -1970,9 +1971,8 @@ export default class ReplaysView {
             } else if (this.matches.length === 0) {
                 const empty = el("div",
                     "emp p3d-replays__empty");
-                const disc = el("span",
-                    "p3d-replays__empty-disc", "8");
-                disc.setAttribute?.("aria-hidden", "true");
+                const disc = emptyArtEl(this.doc, "replays", 64);
+                disc.className += " p3d-replays__empty-disc";
                 const cta = el("button",
                     "p3d-replays__empty-cta",
                     typeof this.onPractice === "function"

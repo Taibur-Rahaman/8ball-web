@@ -1,6 +1,7 @@
 import { ensureOverlayStyles } from "./overlayPrimitive.js";
 import { paintBadge } from "./badges.js";
 import { paintAvatar } from "./avatars.js";
+import { emptyArtEl } from "./resourceArt.js";
 import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
 import { mutedPlayers } from "./mutedPlayers.js";
 import {
@@ -1272,7 +1273,10 @@ export default class GlobalChatView {
         if (visible === 0) {
             if (!this._emptyEl) {
                 this._emptyEl = this._el(
-                    "div", "p3d-chat__empty", EMPTY_HISTORY_LINE);
+                    "div", "p3d-chat__empty");
+                this._emptyEl.append(
+                    emptyArtEl(this.doc, "messages", 56),
+                    this._el("span", null, EMPTY_HISTORY_LINE));
             }
             if (this._emptyEl.parentNode !== this.listEl) {
                 this.listEl.appendChild(this._emptyEl);

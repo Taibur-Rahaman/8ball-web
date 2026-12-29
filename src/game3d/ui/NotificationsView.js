@@ -2,6 +2,7 @@ import { ensureOverlayStyles } from "./overlayPrimitive.js";
 import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
 import { tabUid, paintTab, wireTabKeys, wireTabPanel, labelTabPanel } from "./tablist.js";
 import { protoTopBar } from "./protoPage.js";
+import { emptyArtEl } from "./resourceArt.js";
 
 // ============================================================
 // NOTIFICATIONS VIEW (2026-12-13, plan P5)
@@ -1109,6 +1110,7 @@ export default class NotificationsView {
         if (visible.length === 0) {
             const emp = this._el("div", "emp");
             emp.append(
+                emptyArtEl(this.doc, "notifications", 64),
                 this._el("div", "h", "No notifications"),
                 this._el("div",
                     "t m p3d-notifications__empty",

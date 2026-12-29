@@ -134,8 +134,14 @@ function frameSvg(id) {
         `stop-color="${tier.mid}"/><stop offset="1" ` +
         `stop-color="${tier.dark}"/></linearGradient></defs>` +
         // outer + inner ring, transparent centre
+        `<circle cx="50" cy="50" r="46" fill="none" ` +
+        `stroke="${tier.mid}" stroke-width="${band + 5}" opacity="0.22"/>` +
         `<circle cx="50" cy="50" r="44" fill="none" ` +
         `stroke="url(#${gid})" stroke-width="${band}"/>` +
+        `<circle cx="50" cy="50" r="44" fill="none" ` +
+        `stroke="#ffffff" stroke-width="1.2" opacity="0.35" ` +
+        `stroke-dasharray="70 210" stroke-linecap="round" ` +
+        `transform="rotate(-55 50 50)"/>` +
         `<circle cx="50" cy="50" r="${44 + band / 2}" fill="none" ` +
         `stroke="${tier.dark}" stroke-width="1.4"/>` +
         `<circle cx="50" cy="50" r="${44 - band / 2}" fill="none" ` +
