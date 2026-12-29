@@ -228,7 +228,12 @@ export function hudSafeArea(width, height, device = {},
     }
 
     if (height > width) {
-        const short = height <= 700;
+        // Step480 Safari: browser chrome leaves 664-763px page
+        // heights; the full 181px header reserve shrank the
+        // table and left a 66-98px empty side strip. Compact
+        // header (CSS max-height:800) up to 800, full design
+        // header only on tall/home-screen pages.
+        const short = height <= 800;
         return {
             top: (short ? 136 : PORTRAIT_INSETS.top) + extraTop,
             right: portraitRailReserve(width) + extraRight,
@@ -251,27 +256,20 @@ export function hudSafeArea(width, height, device = {},
         // slack splits 54/46 into the two control columns, which
         // the HUD centres its controls in. Short landscape keeps
         // the compact 52px columns so controls still fit.
-        if (height <= 340) {
-            return {
-                top: 46,
-                right: LANDSCAPE_COLUMN + sideExtra("right"),
-                bottom: 2,
-                left: LANDSCAPE_COLUMN + sideExtra("left"),
-                tight: true
-            };
-        }
-        const tableW = Math.min(width - 180,
-            (height - LANDSCAPE_TOP - LANDSCAPE_BOTTOM) * 1.8);
-        const slack = Math.max(104, width - tableW);
-        const left = Math.round(slack * 0.541) + sideExtra("left");
+        // Step480 Safari sideways: no 340px cliff. 844x340 gave
+        // a 532px table, 844x342 only 452px because reserves
+        // jumped to slack columns. Top reserve now eases
+        // 46->58px between 340 and 390px page height and side
+        // columns stay at the Claude design 112px, so table
+        // width is continuous in page height.
+        const k = Math.max(0, Math.min(1, (height - 340) / 50));
         return {
-            top: LANDSCAPE_TOP,
-            right: Math.max(52, Math.round(slack - Math.round(slack * 0.541))) +
-                sideExtra("right"),
-            bottom: LANDSCAPE_BOTTOM + Math.min(inset("bottom"),
-                DEVICE_INSET_BUDGET.landscapeBottom),
-            left,
-            // nothing floats over the table here, so it needs no air
+            top: Math.round(46 + (LANDSCAPE_TOP - 46) * k),
+            right: 112 + sideExtra("right"),
+            bottom: Math.round(2 + (LANDSCAPE_BOTTOM - 2) * k) +
+                Math.min(inset("bottom"),
+                    DEVICE_INSET_BUDGET.landscapeBottom),
+            left: 112 + sideExtra("left"),
             tight: true
         };
     }

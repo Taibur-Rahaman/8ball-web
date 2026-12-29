@@ -454,6 +454,10 @@ const CSS = `
  #app .px.px.p3d-call__called{right:2px!important;top:96px!important;width:88px!important;height:42px!important}
 }
 
+@media (orientation:portrait) and (max-height:800px){
+ #app .px.px.p3d-call__called{left:8px!important;right:58px!important;bottom:8px!important;height:44px!important}
+}
+
 `;
 
 function ensureStyle() {

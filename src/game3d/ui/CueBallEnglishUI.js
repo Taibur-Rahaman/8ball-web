@@ -377,6 +377,11 @@ const CSS = `
  #app .px.px.p3d-english .p3d-english__presets{top:128px!important;left:56px!important}
 }
 
+@media (orientation:portrait) and (max-height:800px){
+ #app .px.px.p3d-english{top:198px!important;width:42px!important;height:42px!important}
+ #app .px.px.p3d-english .p3d-english__presets{top:198px!important}
+}
+
 `;
 
 function ensureStyle() {

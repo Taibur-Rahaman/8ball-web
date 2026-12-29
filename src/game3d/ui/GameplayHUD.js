@@ -2001,6 +2001,23 @@ const CSS = `
  #app .px.px.p3d-hud .p3d-player__count{font-size:11px;padding:2px 5px}
  #app .px.px.p3d-hud .p3d-player__none{font-size:11px}
 }
+/* Step480 Safari portrait (664-800px page): compact header
+   like short portrait, table reserve top136/bottom48. */
+@media (orientation:portrait) and (max-height:800px){
+ #app .px.px.p3d-hud .p3d-hud__players{top:24px!important;left:8px!important;right:8px!important}
+ #app .px.px.p3d-hud .p3d-player{height:72px!important;padding:6px 8px!important;grid-template-columns:34px minmax(0,1fr)!important;grid-template-rows:16px 12px 12px 17px!important;row-gap:1px!important}
+ #app .px.px.p3d-hud .p3d-player:last-child{grid-template-columns:minmax(0,1fr) 34px!important}
+ #app .px.px.p3d-hud .p3d-player__avatar{width:34px!important;height:34px!important}
+ #app .px.px.p3d-hud .p3d-chip{width:16px!important;height:16px!important;flex-basis:16px!important}
+ #app .px.px.p3d-hud button.p3d-btn.p3d-hud__exit{top:102px!important;left:8px!important;width:64px!important;min-width:64px!important;height:36px!important;min-height:36px!important}
+ #app .px.px.p3d-hud .p3d-hud__rotate{top:102px!important;right:50px!important;width:36px!important;height:36px!important}
+ #app .px.px.p3d-hud .p3d-hud__phrases{top:102px!important;right:8px!important;width:36px!important;height:36px!important}
+ #app .px.px.p3d-hud .p3d-hud__prize{top:144px!important;width:54px!important;height:48px!important}
+ #app .px.px.p3d-hud .p3d-strip{top:103px!important;left:80px!important;right:94px!important}
+ #app .px.px.p3d-hud::after{top:136px!important}
+ :root{--s449-bh:min(calc((100dvw - 56px)*1.8),calc(100dvh - 184px))}
+}
+
 `;
 
 // How long a shot banner stays up.

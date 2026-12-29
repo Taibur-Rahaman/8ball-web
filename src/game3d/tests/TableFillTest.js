@@ -95,13 +95,13 @@ console.log("  -- A. the insets --");
 
     // A phone held sideways (2026-12-08): a column of controls each side.
     const side = hudSafeArea(844, 390);
-    check("A4b Step458A landscape tray-gap: top58, slack columns136/116, bottom3",
-        side.left === 136 && side.right === 116 && side.top === 58 && side.bottom === 3 && side.tight === true,
+    check("A4b Step480 landscape: top58, design columns112/112, bottom3",
+        side.left === 112 && side.right === 112 && side.top === 58 && side.bottom === 3 && side.tight === true,
         JSON.stringify(side));
     const notchedSide = hudSafeArea(844, 390, { left: 47, right: 47, bottom: 21 });
     // Step427A: side extra capped at 30, home bar budgeted to 0.
     check("A4c side notch budgeted: columns +30 each, top58/bottom3 stay",
-        notchedSide.left === 166 && notchedSide.right === 146 &&
+        notchedSide.left === 142 && notchedSide.right === 142 &&
         notchedSide.top === 58 && notchedSide.bottom === 3,
         JSON.stringify(notchedSide));
 
@@ -154,8 +154,8 @@ function frame(width, height, insets) {
 
     // Step412: exact-fit camera (margin = timber, no 2% spare)
     // fills even the old insets to their bottom edge.
-    check("B1 before: old insets, table now fills to their bottom edge",
-        before.left > 30 && Math.abs(674 - before.bottom - 70) < 0.5, f(before));
+    check("B1 Step480 apron: old insets, fitted strip fills band, table left",
+        Math.abs(before.left - 21) < 0.5 && Math.abs(674 - before.bottom - 70) < 0.5, f(before));
     check("B2 Step455A 393x674: board 272.2 wide on left inset 2 (height-limited max)",
         Math.abs(now.left - 2) < 0.5 && Math.abs((now.right - now.left) - 272.22) < 0.5, f(now));
     check("B3 board fills band height exactly: top136 bottom626 (674-48)",
@@ -181,16 +181,16 @@ function frame(width, height, insets) {
     // caller are framed exactly as before.
     const centred = frame(393, 674, { top: 150, right: 48, bottom: 70, left: 8 });
     const middle = (centred.left + centred.right) / 2;
-    check("B7 no alignment given: centred in its space, as before",
-        Math.abs(middle - (8 + (393 - 48)) / 2) < 0.5, middle.toFixed(2));
+    check("B7 Step480 no alignment: fitted extent centred, table left of centre",
+        middle < (8 + (393 - 48)) / 2 - 10, middle.toFixed(2));
 }
 
 {
     // Sideways at 844 x 390: the table between the two columns.
     const box = frame(844, 390, hudSafeArea(844, 390));
     const loose = frame(844, 390, { top: 58, right: 116, bottom: 3, left: 136 });
-    check("B8 Step458A sideways 844x390: board 592x329@136,58 tray-gap, zero overlap",
-        Math.abs(box.left - 136) < 0.5 && Math.abs(box.right - 728) < 0.5 &&
+    check("B8 Step480 sideways 844x390: board 592x329 centred in design columns",
+        Math.abs(box.left - 125.9) < 0.5 && Math.abs(box.right - 718.1) < 0.5 &&
         Math.abs(box.top - 58) < 0.5 && Math.abs(box.bottom - 387) < 0.5,
         `left ${box.left.toFixed(1)} right ${box.right.toFixed(1)} top ${box.top.toFixed(1)} bottom ${box.bottom.toFixed(1)}`);
     // Step412: wide margin is exact-fit too, so tight and loose

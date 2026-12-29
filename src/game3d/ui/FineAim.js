@@ -204,6 +204,10 @@ const CSS = `
  #app .p3d-fineaim.p3d-fineaim{bottom:44px!important;left:4px!important;height:92px!important}
 }
 
+@media (orientation:portrait) and (max-height:800px){
+ #app .p3d-fineaim.p3d-fineaim{bottom:88px!important;height:112px!important}
+}
+
 `;
 
 function ensureStyle(doc) {

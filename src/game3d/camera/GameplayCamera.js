@@ -138,6 +138,11 @@ export default class GameplayCamera {
         // caller (main3d) holds a switch until between shots.
         this.presentationOrientation = null;
 
+        // Step480: portrait ball-return apron width (world
+        // units) fitted beside the table when Safari leaves
+        // an empty side strip; 0 when the table fills width.
+        this.returnApron = 0;
+
     }
 
     /**
@@ -272,6 +277,20 @@ export default class GameplayCamera {
         // fill its space edge to edge, as portrait does.
         this.tight = insets.tight === true;
 
+        // Step480: expand the fitted across-extent into the
+        // empty side strip (integrated return trough apron)
+        // instead of shrinking the table. Only as far as the
+        // strip needs, capped; tall pages keep apron 0.
+        this.returnApron = 0;
+        if (this.isPortrait && this.hasSafeArea) {
+            const freeV = Math.max(0.1, 1 - this.safe.top - this.safe.bottom);
+            const freeH = Math.max(0.1, 1 - this.safe.left - this.safe.right);
+            const along = TABLE.PLAY_LENGTH + TABLE.RAIL_WIDTH * 2 + SAFE_AREA_MARGIN;
+            const across = TABLE.PLAY_WIDTH + TABLE.RAIL_WIDTH * 2 + SAFE_AREA_MARGIN;
+            const needed = along * (freeH / freeV) * this.aspect;
+            this.returnApron = Math.max(0, Math.min(1.4, needed - across));
+        }
+
         this._applyViewOffset();
 
     }
@@ -321,7 +340,12 @@ export default class GameplayCamera {
         // The table's centre on screen, as fractions from the top
         // left. With align 0.5 this is the middle of the free space,
         // exactly as before.
-        const cx = s.left + tableH / 2 + align.x * Math.max(0, freeH - tableH);
+        // Fitted extent centre sits apron/2 to +X of table
+        // centre (portrait screen-right); shift projection so
+        // the table itself stays against the left inset.
+        const apronShift = this.isPortrait
+            ? (this.returnApron || 0) / 2 / (seen * aspect) : 0;
+        const cx = s.left + tableH / 2 + align.x * Math.max(0, freeH - tableH) - apronShift;
         const cy = s.top + tableV / 2 + align.y * Math.max(0, freeV - tableV);
 
         this.camera.setViewOffset(
@@ -443,7 +467,7 @@ export default class GameplayCamera {
             margin;
 
         return this.isPortrait
-            ? { vertical: alongTable, horizontal: acrossTable }
+            ? { vertical: alongTable, horizontal: acrossTable + (this.returnApron || 0) }
             : { vertical: acrossTable, horizontal: alongTable };
 
     }

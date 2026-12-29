@@ -398,6 +398,11 @@ const CSS = `
  #app .px.px.p3d-power{top:110px!important;right:12px!important;height:calc(100dvh - 160px)!important}
 }
 
+@media (orientation:portrait) and (max-height:800px){
+ #app .px.px.p3d-power__label{top:250px!important}
+ #app .px.px.p3d-power{top:268px!important;height:min(200px,calc(100dvh - 468px))!important}
+}
+
 `;
 
 function ensureStyle() {

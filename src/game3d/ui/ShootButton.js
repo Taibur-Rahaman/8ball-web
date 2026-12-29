@@ -214,6 +214,10 @@ const CSS = `
  #app .px.px.p3d-shoot{right:2px!important;width:48px!important;min-width:48px!important;height:40px!important;min-height:40px!important}
 }
 
+@media (orientation:portrait) and (max-height:800px){
+ #app .px.px.p3d-shoot{bottom:44px!important;height:38px!important;min-height:38px!important}
+}
+
 `;
 
 function ensureStyle(doc) {

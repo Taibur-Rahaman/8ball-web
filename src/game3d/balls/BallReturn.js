@@ -17,12 +17,14 @@ import BallShadows from "./BallShadows.js";
 //
 // ---- WHAT IT LOOKS LIKE ----
 //
-// Part of the table: a ledge of the table's own cabinet wood at the
-// foot end (the end the balls are racked at, -Z), lower than the
-// rails and reaching in under them, with a trough as long as fifteen
-// balls sunk into it. The balls lie along the table's edge, a little
-// of each one tucked under the timber, in the table's shadow (a soft
-// shade falls from the edge across the ledge and the balls).
+// Part of the table (Step480, Claude table picture: the table
+// rect includes a strip for potted balls, cloth not centred):
+// a slider trough sunk into the long side rail (+X - right
+// side in portrait, top rail in landscape), cabinet wood,
+// fifteen balls long. In Safari portrait the trough rides an
+// integrated cabinet apron fitted into the empty side strip
+// (GameplayCamera.returnApron), so balls roll down the side
+// and collect in view, never cut off under the cards.
 //
 // A potted ball runs under the table for a moment (UNDER_NEAR..FAR,
 // longer from the far pockets), comes out from under the table's
@@ -80,14 +82,8 @@ export const BALL_RETURN = Object.freeze({
     // The trough's wall, seen from above, on its open side.
     WALL: 0.075,
 
-    // Step468 (Sir: board correction - old design side rail where
-    // pocketed balls come up and collect on top): the trough is
-    // ON the foot-end rail itself (top rail in portrait, left
-    // end rail in landscape/PC), inside the camera's fitted
-    // extent. Step467 put it outside the table edge
-    // (centre z=-5.6 vs fitted half-extent 5.4) so it was
-    // cropped by the HUD safe area on phone and PC alike.
-    // Ball line inset from the cushion nose, into the rail:
+    // Step480: ball line on the long side rail, inset from
+    // the cushion nose (x = PLAY_WIDTH/2 + RAIL_INSET).
     RAIL_INSET: 0.32,
     // Channel half-width across the rail (wall each side).
     CHANNEL_HALF: 0.24,
@@ -112,9 +108,9 @@ export const BALL_RETURN = Object.freeze({
     SHADE: 0.34,
     SHADE_ALPHA: 0, // Step468 on top rail: no shade over collected balls
 
-    // The rack sits this far off centre toward its way in, so its
-    // far end - where the balls stand - keeps clear of the spin
-    // control at the bottom left of a landscape screen.
+    // Trough centre along the table length, off centre toward
+    // the collecting end so the entry curve clears the corner
+    // pocket at the rack end.
     SHIFT: 0.15,
 
     // Seconds under the table, from the drop to the way out: from a
@@ -310,15 +306,21 @@ export default class BallReturn {
         this.straightS = this.startS - C.TURN;
         this.farS = -this.innerHalf + R + C.END_GAP;
 
-        // Ball line on the foot rail, inside the fitted extent
-        // (outer edge PLAY_LENGTH/2+RAIL_WIDTH+FRAME_WIDTH=5.4;
-        // ball spans z -4.98..-5.26, clear of cushion and edge).
+        // Ball line on the long side rail (outer edge
+        // PLAY_WIDTH/2+RAIL_WIDTH+FRAME_WIDTH=3.0); portrait
+        // apron moves it outboard into the fitted strip.
         this.edgeW = C.CHANNEL_HALF;
-        this.z = -(TABLE.PLAY_LENGTH / 2 + C.RAIL_INSET);
+        this.x = TABLE.PLAY_WIDTH / 2 + C.RAIL_INSET;
+        this.z = C.SHIFT;
         this.y = C.FLOOR_Y + R;
+        this.portrait = false;
+        this.apron = 0;
 
         this.group = this._build(Object.assign(fallbackMaterials(), materials || {}));
-        this.group.position.set(C.SHIFT, 0, this.z);
+        // Local +s (entry end) -> world -Z (top in portrait,
+        // left in landscape); local depth -> world X.
+        this.group.rotation.y = Math.PI / 2;
+        this.group.position.set(this.x, 0, this.z);
         this.group.visible = this.visual;
 
         if (scene) {
@@ -333,9 +335,6 @@ export default class BallReturn {
         this._rollSeq = 0;
         this._last = null;
 
-        // +1: the way out at world +x (landscape, the top of the
-        // screen). -1: mirrored (portrait, the left).
-        this.sign = 1;
 
         // Soft shadows under the rack's balls, as under the table's,
         // on the trough's floor. BallShadows measures a ball's height
@@ -405,6 +404,20 @@ export default class BallReturn {
         floor.receiveShadow = true;
         group.add(floor);
 
+        // Integrated cabinet apron (portrait Safari strip):
+        // wood pod from the rail out to the trough, shown and
+        // scaled by _orient when the camera fits an apron.
+        const apron = new THREE.Mesh(
+            flatSolid(roundedRect(new THREE.Shape(),
+                halfLength, 0.55, 0.2), C.FLOOR_Y - 0.12, C.LEDGE_TOP - 0.045, 0.014),
+            materials.cabinetWood);
+        apron.name = "BallReturnApron";
+        apron.position.z = -0.55;
+        apron.visible = false;
+        apron.receiveShadow = true;
+        group.add(apron);
+        this.apronMesh = apron;
+
         // The table's shade, falling from its edge across the ledge
         // and the balls in it: drawn over them, under nothing else.
         const shadeGeometry = new THREE.PlaneGeometry(2 * halfLength, C.SHADE);
@@ -452,9 +465,9 @@ export default class BallReturn {
 
     }
 
-    /** World x of a point `s` along the trough. */
-    worldX(s) {
-        return this.sign * (s + BALL_RETURN.SHIFT);
+    /** World z of a point `s` along the trough (entry at -Z). */
+    worldZ(s) {
+        return this.z - s;
     }
 
     // --------------------------------------------------------
@@ -526,15 +539,28 @@ export default class BallReturn {
     _orient() {
 
         const camera = this.gameplay && this.gameplay.gameplayCamera;
-        const sign = camera && camera.isPortrait ? -1 : 1;
+        const portrait = !!(camera && camera.isPortrait);
+        const apron = portrait
+            ? Math.max(0, Math.min(1.4, Number(camera.returnApron) || 0)) : 0;
 
-        if (sign === this.sign) {
+        if (portrait === this.portrait && Math.abs(apron - this.apron) < 1e-9) {
             return;
         }
 
-        this.sign = sign;
-        this.group.scale.x = sign;
-        this.group.position.x = this.worldX(0);
+        this.portrait = portrait;
+        this.apron = apron;
+        // Trough outer edge flush with the fitted apron edge;
+        // apron 0 = sunk in the side rail itself.
+        this.x = TABLE.PLAY_WIDTH / 2 + BALL_RETURN.RAIL_INSET + apron;
+        this.group.position.set(this.x, 0, this.z);
+        if (this.apronMesh) {
+            this.apronMesh.visible = apron > 0.05;
+            // Pod spans rail outer edge (x=3.0) to trough:
+            // local -z is toward the table.
+            const depth = apron + 0.35;
+            this.apronMesh.scale.z = depth / 1.1;
+            this.apronMesh.position.z = -(depth / 2 - 0.1);
+        }
 
         for (const entry of this.entries) {
             this._place(entry);
@@ -712,7 +738,7 @@ export default class BallReturn {
     _place(entry) {
 
         const at = this.pathAt(entry.u);
-        entry.mesh.position.set(this.worldX(at.s), this.y, this.z + at.w);
+        entry.mesh.position.set(this.x - at.w, this.y, this.worldZ(at.s));
 
     }
 
@@ -720,8 +746,8 @@ export default class BallReturn {
 
         const from = entry.mesh.position;
         const at = this.pathAt(u);
-        const x = this.worldX(at.s);
-        const z = this.z + at.w;
+        const x = this.x - at.w;
+        const z = this.worldZ(at.s);
 
         rollMesh(entry.mesh, x - from.x, z - from.z, R);
         entry.u = u;
