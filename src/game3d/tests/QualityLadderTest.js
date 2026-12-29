@@ -131,20 +131,26 @@ section("C. step-down");
 // ============================================================
 
 {
+    // Step470 re-baseline (29 Dec 2026): Step467 intentionally
+    // cut EVAL_MS 1500 -> 800 and COOLDOWN_MS 2000 -> 800 (Sir
+    // phone heavy/slow verdict), so the old feed durations
+    // spanned multiple windows. Same intents, scaled feeds:
+    // <1 window, exactly 1 slow window, 2nd window steps down,
+    // cooldown discards, then 2 fresh slow windows step again.
     const q = new AdaptiveQuality();
-    check("C1 a brief slow patch (< one window) changes nothing",
-        feed(q, 33, 1).length === 0 && q.rung === 0);
+    check("C1 a brief slow patch (< one 800ms window) changes nothing",
+        feed(q, 33, 0.7).length === 0 && q.rung === 0);
     check("C1b one slow window alone is not proven slow (Step458B)",
-        feed(q, 33, 1).length === 0 && q.rung === 0);
-    const changes = feed(q, 33, 2.5);
+        feed(q, 33, 0.3).length === 0 && q.rung === 0);
+    const changes = feed(q, 33, 1);
     check("C2 sustained ~30 FPS steps down one rung",
         changes.length === 1 && changes[0].rung === 1 &&
         changes[0].reason === "step-down");
     check("C3 cooldown: the recompile hitch cannot re-trigger",
-        feed(q, 33, 2.5).length === 0 && q.rung === 1);
-    const next = feed(q, 33, 5.5);
+        feed(q, 33, 0.4).length === 0 && q.rung === 1);
+    const next = feed(q, 33, 2.5);
     check("C4 still slow after cooldown: next rung down",
-        next.length >= 1 && q.rung === 2);
+        next.length === 1 && next[0].rung === 2 && q.rung === 2);
     feed(q, 33, 30);
     check("C5 bottoms out at Minimum and stays",
         q.rung === 3 && feed(q, 33, 10).length === 0);
@@ -176,19 +182,32 @@ section("D. step-up + hysteresis");
     feed(q, 20, 20);
     check("D1 hysteresis band (~50 FPS) holds the rung",
         q.rung === 2);
-    const early = feed(q, 16.7, 4.5);
+    // Step470 re-baseline (29 Dec 2026): UP_WINDOWS is 4 and
+    // Step467 cut EVAL_MS to 800, so sustained headroom is
+    // 4 x 800ms = ~3.2 s (was ~6 s at 1.5 s windows). 2.4 s
+    // is 3 good windows (no step-up); the 4th steps up.
+    const early = feed(q, 16.7, 2.4);
     check("D2 headroom must be sustained: no early step-up",
         early.length === 0 && q.rung === 2);
-    const up = feed(q, 16.7, 3);
-    check("D3 ~6 s of headroom steps up one rung (Step458B)",
+    const up = feed(q, 16.7, 1);
+    check("D3 ~3.2 s of headroom steps up one rung (Step467)",
         up.length === 1 && up[0].rung === 1);
 }
 
 {
     // Down from 1 to 2, then fast frames: the rung that just
     // failed is not retried until the block expires.
+    // Step470 re-baseline (29 Dec 2026): at 800ms windows the
+    // step-down lands at ~1.65 s and the 800ms cooldown ends
+    // ~2.45 s, so a 2 s setup feed ends inside cooldown with
+    // no partial slow window carried into the fast phase
+    // (the old 4 s feed at 1.5 s windows left the same state;
+    // at 800ms it left a partial slow window that mixed with
+    // fast frames and stepped down again). Block is still
+    // 30 s from the step-down: 20 s fast stays blocked, the
+    // next 12 s crosses expiry and retries on fresh evidence.
     const q = new AdaptiveQuality({ rung: 1 });
-    feed(q, 33, 4);
+    feed(q, 33, 2);
     check("D4 setup: stepped down to rung 2", q.rung === 2);
     feed(q, 16.7, 20);
     check("D5 no bounce back into the failed rung (30 s block)",

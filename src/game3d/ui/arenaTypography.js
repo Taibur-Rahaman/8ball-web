@@ -408,5 +408,28 @@ body .px.p3d-acct .p3d-acct__lead{
 #app .p3d-rewards__chip{max-width:100%!important;
  white-space:normal!important}
 
+/* Step470 cycle38: Step462 noted leftovers. Root causes:
+   Tournament empty-card <p> is fixed 13.5px/400 in
+   TournamentLobbyView and Step462's .p3d-tour selectors
+   never matched it (card lives under .b328-ko, no
+   .p3d-tour ancestor) -> body token 14px/500.
+   Friends split-btn <small> ("free, unranked" /
+   "USDT - SOON") fixed 10.5px, 9.5px in compact
+   landscape -> 11px floor (split-btn min-height 46 P /
+   32 L still holds 13px label + 11px small + 1px gap).
+   Wallet CASH BALANCE is proto .lb 1.15em, so the
+   landscape proto scale shrank it to 8.3px -> floor at
+   11px, larger drawn sizes (P 13px) unchanged via max().
+   The balance-card .lb is only CASH BALANCE (Coins card
+   carries no balance-card class and is hidden). */
+#app .px.b328-ko .b328-ko__emptycard p{
+ font-family:var(--type-body)!important;font-style:normal!important;
+ font-size:var(--type-body-size)!important;font-weight:500!important;
+ line-height:1.45!important}
+#app .px.p3d-friends .p3d-friends__split-btn small{
+ font-size:11px!important;line-height:1.1!important}
+#app .px .p3d-wallet__balance-card .lb{
+ font-size:max(11px,1.15em)!important}
+
 `;
 export default TYPOGRAPHY_CSS;
