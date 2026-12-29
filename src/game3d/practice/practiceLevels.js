@@ -79,15 +79,15 @@ export const ALL_PRACTICE_LEVELS = Object.freeze([
     Object.freeze({ id: PRACTICE_LEVEL.ADAPTIVE_40, label: "One USDT 40/60",
         hidden: false, winTarget: 0.60, adaptive: true, humanTarget: 0.40,
         description: "Adaptive computer: total target You 40 : Computer 60. " +
-            "After every match the total ratio is re-checked and the " +
-            "computer gets stronger or easier for the next match. " +
-            "Free practice only." }),
+            "First match is a warm-up, then after every match the " +
+            "total ratio is re-checked and the computer gets " +
+            "stronger or easier. Free practice only." }),
     Object.freeze({ id: PRACTICE_LEVEL.ADAPTIVE_30, label: "Two USDT 30/70",
         hidden: false, winTarget: 0.70, adaptive: true, humanTarget: 0.30,
         description: "Adaptive computer: total target You 30 : Computer 70. " +
-            "After every match the total ratio is re-checked and the " +
-            "computer gets stronger or easier for the next match. " +
-            "Free practice only." }),
+            "After every match the total ratio is re-checked: win " +
+            "twice in a row and it gets stronger, fall behind and " +
+            "it eases. Free practice only." }),
     Object.freeze({ id: PRACTICE_LEVEL.ADAPTIVE_10, label: "Higher USDT 10/90",
         hidden: false, winTarget: 0.90, adaptive: true, humanTarget: 0.10,
         description: "Adaptive computer: total target You 10 : Computer 90, " +

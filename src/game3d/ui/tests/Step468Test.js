@@ -49,8 +49,11 @@ c("tag discloses practice", practiceTag("ADAPTIVE_30") === "PRACTICE · Two USDT
     }
     c("human 4-6 = 40:60 target -> skill near start",
         Math.abs(s3.skill - 0.68) < 0.06 && r.totalRatio === 0.4);
-    // One match step bounded.
-    const one = recordAdaptiveMatch(freshAdaptiveState("ADAPTIVE_10"), "ADAPTIVE_10", true);
+    // One match step bounded (Step469: measured after the
+    // opening, streak-free; first-win transition may jump).
+    const one = recordAdaptiveMatch(
+        { matches: 4, humanWins: 1, humanStreak: 0,
+          computerStreak: 1, skill: 1.15 }, "ADAPTIVE_10", true);
     c("one match bounded step", Math.abs(one.skillAfter - one.skillBefore) <= 0.18);
 }
 // Persistence round-trip with injected storage.

@@ -217,6 +217,10 @@ export default class CueController3D {
         // Current offset of the tip behind the ball surface.
         this.offset = CUE.CUE_REST_DISTANCE;
 
+        // Step469 feathering: practice strokes while the
+        // disclosed computer settles (presentation only).
+        this._feather = null;
+
         // Step424C: drawn length after the rail clamp; the
         // full LENGTH until the first _applyTransform().
         this.visibleLength = CUE.LENGTH;
@@ -675,6 +679,7 @@ export default class CueController3D {
      * @param {number} power - normalised 0..1
      */
     startStroke(power) {
+        this._feather = null;
 
         this.strokePower = THREE.MathUtils.clamp(power, 0, 1);
 
@@ -724,6 +729,22 @@ export default class CueController3D {
     }
 
     /**
+     * Practice strokes (feathering) while aiming: the cue
+     * draws back and returns 2-3 times, amplitude growing
+     * slightly, settling to rest before the real stroke.
+     * Presentation only - tip never reaches the ball,
+     * aim/power untouched. Cancelled by startStroke().
+     */
+    setFeather(durationSec, amplitude = 0.18, cycles = 3) {
+        const dur = Math.max(0.15, Math.min(1.6, durationSec || 0));
+        this._feather = {
+            t: 0, dur,
+            amp: Math.max(0.04, Math.min(0.4, amplitude)),
+            cycles: Math.max(1, Math.min(4, cycles | 0))
+        };
+    }
+
+    /**
      * @param {number} delta - seconds
      */
     update(delta) {
@@ -740,12 +761,30 @@ export default class CueController3D {
 
             case PHASE.IDLE: {
 
-                // Rest just off the ball while aiming.
-                this.offset = THREE.MathUtils.lerp(
-                    this.offset,
-                    CUE.CUE_STRIKE_DISTANCE,
-                    1 - Math.exp(-12 * delta)
-                );
+                if (this._feather) {
+                    // Feathering practice strokes: smooth
+                    // back-and-return, last return settles
+                    // exactly to the strike distance.
+                    const f = this._feather;
+                    f.t += delta;
+                    const k = Math.min(1, f.t / f.dur);
+                    const wave = 0.5 - 0.5 * Math.cos(
+                        2 * Math.PI * f.cycles * k);
+                    this.offset = CUE.CUE_STRIKE_DISTANCE +
+                        f.amp * wave * (0.55 + 0.45 * k) *
+                        (1 - k * k * 0.85);
+                    if (k >= 1) {
+                        this._feather = null;
+                        this.offset = CUE.CUE_STRIKE_DISTANCE;
+                    }
+                } else {
+                    // Rest just off the ball while aiming.
+                    this.offset = THREE.MathUtils.lerp(
+                        this.offset,
+                        CUE.CUE_STRIKE_DISTANCE,
+                        1 - Math.exp(-12 * delta)
+                    );
+                }
 
                 break;
 

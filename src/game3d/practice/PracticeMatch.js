@@ -1,6 +1,7 @@
 import {
     describeTable,
     execute,
+    humanTiming,
     planPlacement,
     planShot,
     tuningFor
@@ -9,7 +10,7 @@ import {
     computerName, practiceLevel, practiceTag, PRACTICE_LEVELS
 } from "./practiceLevels.js";
 import {
-    adaptiveStore, isAdaptiveLevel
+    adaptiveStore, isAdaptiveLevel, skillForNextMatch
 } from "./adaptivePractice.js";
 
 // ============================================================
@@ -153,6 +154,36 @@ export function humanAimTiming(human) {
         totalMs: pauseMs + aimSweepElapsedMs(sweepMs) + holdMs };
 }
 
+/**
+ * Step469 human-like cue movement, pro-tricks style, for
+ * the adaptive models (disclosed computer): approach drift,
+ * two-stage settle wobble and feathering practice strokes,
+ * scaled by skill - warm-up loose and wobbly, Higher tight
+ * and deliberate. Presentation only: final angle/power are
+ * the planned shot's, untouched. Returns humanTiming shape
+ * or null for plain levels.
+ */
+export function proCuePresentation(level, skill, shot, random = Math.random) {
+    if (!isAdaptiveLevel(level)) return null;
+    const sk = Number.isFinite(skill) ? skill : 0.68;
+    const norm = Math.max(0, Math.min(1, (sk + 0.5) / 1.8));
+    const power = Number.isFinite(shot?.power) ? shot.power : 0.5;
+    const timing = humanTiming({
+        difficulty: Math.max(0.15, Math.min(1,
+            0.25 + 0.55 * norm + 0.2 * power)),
+        kind: shot?.kind === "BREAK" ? "BREAK" : "POT",
+        random
+    });
+    return {
+        ...timing,
+        // Warm-up settles wide; pro skill settles tight.
+        wobbleDeg: sk < 0 ? 1.7
+            : Math.max(0.35, 1.15 - 0.65 * norm),
+        featherAmp: 0.10 + 0.24 * power,
+        featherCycles: power > 0.75 ? 2 : 3
+    };
+}
+
 function defaultSchedule(fn, ms) {
     return setTimeout(fn, ms);
 }
@@ -289,10 +320,12 @@ export default class PracticeMatch {
 
         this.active = true;
         this.level = level;
-        // Step468: adaptive skill for THIS match, from the
-        // total-ratio state; re-evaluated after it finishes.
+        // Step468/469: adaptive skill for THIS match, from
+        // the total-ratio state (One USDT opening warm-up
+        // until first human win); re-evaluated after it.
         this.adaptiveSkill = isAdaptiveLevel(level)
-            ? adaptiveStore().load(level).skill : null;
+            ? skillForNextMatch(adaptiveStore().load(level), level)
+            : null;
         this._adaptiveRecorded = false;
         this._busy = false;
         this._streak = 0;
@@ -737,7 +770,9 @@ export default class PracticeMatch {
         // exactly the planned angle. Timing/cue movement
         // only; _shoot still sets the exact final angle.
         const human = shot.human &&
-            Number.isFinite(shot.human.sweepMs) ? shot.human : null;
+            Number.isFinite(shot.human.sweepMs) ? shot.human
+            : proCuePresentation(this.level, this.adaptiveSkill,
+                shot, this.random);
         const humanPlan = human ? humanAimTiming(human) : null;
         const sweepMs = humanPlan ? humanPlan.sweepMs
             : thinkMs === null ? AIM_SWEEP_MS
@@ -783,9 +818,17 @@ export default class PracticeMatch {
             if (step < steps) {
                 this._after(AIM_STEP_MS, sweep);
             } else {
-                this._after(
-                    aimHoldRemainingMs(
-                        aimStartedAt, this.now(), holdMs),
+                const holdLeft = aimHoldRemainingMs(
+                    aimStartedAt, this.now(), holdMs);
+                // Feathering practice strokes during the
+                // hold, like a pro settling (Step469).
+                if (human && g.cue &&
+                        typeof g.cue.setFeather === "function") {
+                    g.cue.setFeather(holdLeft / 1000,
+                        human.featherAmp ?? 0.18,
+                        human.featherCycles ?? 3);
+                }
+                this._after(holdLeft,
                     () => this._shoot(token, shot));
             }
 
