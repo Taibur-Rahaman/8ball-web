@@ -68,12 +68,12 @@ const CSS = `
 .px .p3d-chal__grid { display:grid; gap:1em; margin:0; grid-template-columns:repeat(auto-fill,minmax(25em,1fr)); }
 .px .p3d-chal__card { border:0; border-radius:0; padding:1.2em; }
 .px .p3d-chal__title { font:800 1.6em/1 var(--fc); text-transform:uppercase; letter-spacing:.03em; }
-.px .p3d-chal__meta { font:600 1.15em/1.35 var(--fb); color:var(--mu); opacity:1; margin:0; }
+.px .p3d-chal__meta { font:600 max(11px,1.15em)/1.35 var(--fb); color:var(--mu); opacity:1; margin:0; }
 .px .p3d-chal__row { display:flex; gap:.8em; margin:0; flex-wrap:wrap; align-items:center; justify-content:space-between; }
 .px .p3d-chal__form { display:flex; gap:.6em; margin:0; flex-wrap:wrap; align-items:center; }
 .px .p3d-chal__form select, .px .p3d-chal__form input { height:4em; padding:0 1.1em; background:#070a07; border:1px solid var(--ln); border-radius:2px; font:600 1.4em var(--fb); color:var(--tx); }
-.px .p3d-chal__section { font:700 1.15em/1 var(--fc); letter-spacing:.08em; text-transform:uppercase; color:var(--mu); margin:0; }
-.px .p3d-tour__status { font:600 1.2em/1.4 var(--fb); color:var(--mu); margin:0; min-height:0; }
+.px .p3d-chal__section { font:700 max(11px,1.15em)/1 var(--fc); letter-spacing:.08em; text-transform:uppercase; color:var(--mu); margin:0; }
+.px .p3d-tour__status { font:600 max(11px,1.2em)/1.4 var(--fb); color:var(--mu); margin:0; min-height:0; }
 .px .p3d-btn { min-height:max(41px,3.2em); padding:0 1em; font:800 1.35em/1 var(--fc); letter-spacing:.05em; text-transform:uppercase; border-radius:0; clip-path:polygon(.5em 0,100% 0,100% calc(100% - .5em),calc(100% - .5em) 100%,0 100%,0 .5em); }
 
 /* Wave 27 B: challenge flow states (new / sent-waiting /
@@ -84,7 +84,7 @@ const CSS = `
     gap:.8em; padding:1.2em; }
 .px .p3d-chal__steps { display:flex; gap:.6em; flex-wrap:wrap; }
 .px .p3d-chal__step { display:flex; align-items:center; gap:.5em;
-    font:700 1.2em/1 var(--fc); letter-spacing:.05em;
+    font:700 max(11px,1.2em)/1 var(--fc); letter-spacing:.05em;
     text-transform:uppercase; color:var(--mu); }
 .px .p3d-chal__step .n { width:1.9em; height:1.9em; display:grid;
     place-items:center; border:1px solid var(--ln);
@@ -98,10 +98,10 @@ const CSS = `
 .px .p3d-chal__countdown { font:800 1.7em/1 var(--fc);
     color:var(--li); font-variant-numeric:tabular-nums; }
 .px .p3d-chal__summary { flex-basis:100%; }
-.px .p3d-chal__stats { font:600 1.15em/1.35 var(--fb);
+.px .p3d-chal__stats { font:600 max(11px,1.15em)/1.35 var(--fb);
     color:var(--mu); }
 .px .p3d-chal__stats:empty { display:none; }
-.px .p3d-chal__result { font:800 1.2em/1 var(--fc);
+.px .p3d-chal__result { font:800 max(11px,1.2em)/1 var(--fc);
     letter-spacing:.05em; }
 .px .p3d-chal__result.won { color:var(--li); }
 .px .p3d-chal__result.lost { color:var(--mu); }

@@ -272,10 +272,10 @@ button.p3d-chat__name {
 .px .p3d-chat__strip { border:0; border-radius:0; margin:0; font:600 1.3em/1.35 var(--fb); color:var(--go); }
 .px .p3d-chat__list { gap:.7em; padding:.2em .2em .6em; }
 .px .p3d-chat__msg { font:600 1.3em/1.35 var(--fb); }
-.px .p3d-chat__name { color:var(--mu); font:700 1.15em/1 var(--fb); }
-.px .p3d-chat__time { font-size:1.15em; color:var(--mu); }
+.px .p3d-chat__name { color:var(--mu); font:700 max(11px,1.15em)/1 var(--fb); }
+.px .p3d-chat__time { font-size:max(11px,1.15em); color:var(--mu); }
 .px .p3d-chat__blocks { border:0; border-radius:0; margin:0; font:600 1.3em/1.35 var(--fb); }
-.px .p3d-chat__status { font:600 1.2em/1.4 var(--fb); color:var(--mu); margin:0; min-height:0; }
+.px .p3d-chat__status { font:600 max(11px,1.2em)/1.4 var(--fb); color:var(--mu); margin:0; min-height:0; }
 .px .p3d-chat__input { height:4em; min-height:4em; border-radius:2px; border:1px solid var(--ln); background:#070a07; font:600 1.4em var(--fb); padding:0 1.1em; }
 .px .p3d-chat__empty { font:600 1.3em/1.35 var(--fb); color:var(--mu); }
 .px .p3d-btn { min-height:max(41px,3.2em); padding:0 1em; font:800 1.35em/1 var(--fc); letter-spacing:.05em; text-transform:uppercase; border-radius:0; clip-path:polygon(.5em 0,100% 0,100% calc(100% - .5em),calc(100% - .5em) 100%,0 100%,0 .5em); }
@@ -305,10 +305,10 @@ button.p3d-chat__name {
 .px.p3d-chat .p3d-chat__actions { display:flex; flex-direction:column;
   gap:.2em; flex:none; margin-left:0; }
 .px.p3d-chat .p3d-chat__mini { min-height:32px; padding:.3em .5em;
-  background:none; clip-path:none; font:600 1.05em/1 var(--fb);
+  background:none; clip-path:none; font:600 max(11px,1.05em)/1 var(--fb);
   color:var(--mu); text-decoration:underline; }
 .px .p3d-chat__rating { color:var(--mu);
-  font:600 1.1em/1 var(--fb); }
+  font:600 max(11px,1.1em)/1 var(--fb); }
 .px .p3d-chat__body.gate .lkrow { display:flex; }
 .px .p3d-chat__body.gate .p3d-chat__compose { display:none; }
 .px .p3d-chat__body:not(.gate) .p3d-chat__compose { display:flex; }

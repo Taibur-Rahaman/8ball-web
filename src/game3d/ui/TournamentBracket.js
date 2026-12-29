@@ -250,7 +250,7 @@ const CSS = `
 .px .p3d-tdet__slot--won { color:var(--li); background:transparent; }
 .px .p3d-tdet__slot--lost { color:var(--mu); opacity:1; }
 .px .p3d-tdet__slot--tbd { color:var(--mu); opacity:1; font-style:normal; }
-.px .p3d-tdet__seed { font:700 1.05em/1 var(--fb); color:var(--mu); margin-left:auto; }
+.px .p3d-tdet__seed { font:700 max(11px,1.05em)/1 var(--fb); color:var(--mu); margin-left:auto; }
 .px .p3d-tdet__cup { border:0; border-radius:0; background:transparent; }
 .px .p3d-tdet__cup-name { font:700 1.3em/1 var(--fb); color:var(--mu); }
 .px .p3d-tdet__cup--won .p3d-tdet__cup-name { color:var(--go); }

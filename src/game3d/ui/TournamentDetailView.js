@@ -304,21 +304,21 @@ const CSS = `
 .px:not(.P) .pst { display:none; }
 .px.p3d-tdet .p3d-over__card { width:100%; max-width:none; height:100%; max-height:none; padding:0; border:0; border-radius:0; background:transparent; box-shadow:none; display:flex; flex-direction:column; overflow:hidden; }
 .px .p3d-tdet__title { font:800 2.4em/1 var(--fc); text-transform:uppercase; color:var(--tx); }
-.px .p3d-tdet__badge { border-radius:2px; font:700 1.05em/1 var(--fb); letter-spacing:.06em; text-transform:uppercase; }
+.px .p3d-tdet__badge { border-radius:2px; font:700 max(11px,1.05em)/1 var(--fb); letter-spacing:.06em; text-transform:uppercase; }
 .px .p3d-tdet__stats { display:flex; gap:1.4em; flex-wrap:wrap; }
-.px .p3d-tdet__label { font:700 1.15em/1 var(--fc); letter-spacing:.08em; text-transform:uppercase; color:var(--mu); }
+.px .p3d-tdet__label { font:700 max(11px,1.15em)/1 var(--fc); letter-spacing:.08em; text-transform:uppercase; color:var(--mu); }
 .px .p3d-tdet__value { font:800 1.8em/1 var(--fc); color:var(--tx); }
 .px .p3d-tdet__value--gold { color:var(--go); }
 .px .p3d-tdet__you { border:0; border-radius:0; background:transparent; padding:0; font:600 1.3em/1.35 var(--fb); }
 .px .p3d-tdet__champion { border:0; border-radius:0; }
 .px .p3d-tdet__champion-name { font:800 2.2em/1 var(--fc); text-transform:uppercase; color:var(--go); }
-.px .p3d-tdet__status, .px .p3d-tdet__empty { font:600 1.2em/1.4 var(--fb); color:var(--mu); padding:0; text-align:left; }
+.px .p3d-tdet__status, .px .p3d-tdet__empty { font:600 max(11px,1.2em)/1.4 var(--fb); color:var(--mu); padding:0; text-align:left; }
 .px .p3d-tdet__error { color:var(--rd); }
 .px .p3d-tdet__prematch { border:0; border-radius:0; background:transparent; padding:0; }
-.px .p3d-tdet__prematch-title { font:700 1.15em/1 var(--fc); letter-spacing:.08em; text-transform:uppercase; color:var(--li); }
+.px .p3d-tdet__prematch-title { font:700 max(11px,1.15em)/1 var(--fc); letter-spacing:.08em; text-transform:uppercase; color:var(--li); }
 .px .p3d-tdet__prematch-round { font:800 1.8em/1 var(--fc); text-transform:uppercase; }
 .px .p3d-tdet__prematch-line { font:700 1.4em/1.15 var(--fb); }
-.px .p3d-tdet__prematch-wait { font:600 1.15em/1.35 var(--fb); color:var(--mu); }
+.px .p3d-tdet__prematch-wait { font:600 max(11px,1.15em)/1.35 var(--fb); color:var(--mu); }
 .px .p3d-btn { min-height:max(41px,3.2em); padding:0 1em; font:800 1.35em/1 var(--fc); letter-spacing:.05em; text-transform:uppercase; border-radius:0; clip-path:polygon(.5em 0,100% 0,100% calc(100% - .5em),calc(100% - .5em) 100%,0 100%,0 .5em); }
 
 /* Step 328 Batch C: bracket screen density - compact hero/next

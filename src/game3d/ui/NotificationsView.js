@@ -158,12 +158,12 @@ const CSS = `
 .px .p3d-notifications__list { gap:.4em; padding:0; }
 .px .p3d-notifications__item { border:0; border-radius:0; padding:.7em 1em; background:rgba(237,239,232,.05); font:600 1.3em/1.35 var(--fb); }
 .px .p3d-notifications__item--unread { box-shadow:inset 2px 0 0 var(--go); }
-.px .p3d-notifications__kind { font:700 1.15em/1 var(--fc); letter-spacing:.08em; color:var(--mu); }
+.px .p3d-notifications__kind { font:700 max(11px,1.15em)/1 var(--fc); letter-spacing:.08em; color:var(--mu); }
 .px .p3d-notifications__item--unread .p3d-notifications__kind { color:var(--li); }
 .px .p3d-notifications__body { margin:0; }
-.px .p3d-notifications__time { font-size:1.15em; color:var(--mu); margin:0; }
-.px .p3d-notifications__badge { font:700 1.15em/1 var(--fc); letter-spacing:.08em; text-transform:uppercase; color:var(--mu); }
-.px .p3d-notifications__status { font:600 1.2em/1.4 var(--fb); color:var(--mu); margin:0; min-height:0; }
+.px .p3d-notifications__time { font-size:max(11px,1.15em); color:var(--mu); margin:0; }
+.px .p3d-notifications__badge { font:700 max(11px,1.15em)/1 var(--fc); letter-spacing:.08em; text-transform:uppercase; color:var(--mu); }
+.px .p3d-notifications__status { font:600 max(11px,1.2em)/1.4 var(--fb); color:var(--mu); margin:0; min-height:0; }
 .px .p3d-notifications__empty { font:600 1.3em/1.35 var(--fb); color:var(--mu); }
 .px .p3d-btn { min-height:max(41px,3.2em); padding:0 1em; font:800 1.35em/1 var(--fc); letter-spacing:.05em; text-transform:uppercase; border-radius:0; clip-path:polygon(.5em 0,100% 0,100% calc(100% - .5em),calc(100% - .5em) 100%,0 100%,0 .5em); }
 

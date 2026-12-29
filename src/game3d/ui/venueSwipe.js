@@ -199,7 +199,7 @@ export const VENUE_SWIPE_CSS = `
 .px .vs-sub{font:500 1.25em/1.25 var(--fb);color:#D7DDD0;white-space:nowrap;
   overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .px .vs-meta{display:flex;align-items:center;gap:.7em;flex-wrap:wrap;
-  font:700 1.15em/1 var(--fc);letter-spacing:.08em;text-transform:uppercase;
+  font:700 max(11px,1.15em)/1 var(--fc);letter-spacing:.08em;text-transform:uppercase;
   color:#A9B2A2}
 .px .vs-card--prev .vs-meta{justify-content:flex-end}
 .px .vs-entry{color:#F7D250}
@@ -216,7 +216,7 @@ export const VENUE_SWIPE_CSS = `
 .px .vs-arrow-chev{font-size:2.6em;line-height:.75;color:#C6FF5A}
 .px .vs-arrow:hover .vs-arrow-chev,
 .px .vs-arrow:focus-visible .vs-arrow-chev{color:#070a07}
-.px .vs-arrow-word{font:800 1em/1 var(--fc);letter-spacing:.14em;
+.px .vs-arrow-word{font:800 max(11px,1em)/1 var(--fc);letter-spacing:.14em;
   text-transform:uppercase}
 .px .vs-dots{display:flex;align-items:center;justify-content:center;
   min-width:0;padding:0 .4em}
@@ -246,7 +246,7 @@ export const VENUE_SWIPE_CSS = `
 }
 @media (max-height:500px){
   .px .vs-wrap{gap:.45em}
-  .px .vs-hint{padding:.35em .9em;font-size:1.15em}
+  .px .vs-hint{padding:.35em .9em;font-size:max(11px,1.15em)}
   .px .vs-img{height:7.2em}
   .px .vs-info{padding:1.4em .9em .6em}
   .px .vs-name{font-size:2.1em}

@@ -217,9 +217,9 @@ const CSS = `
 .px .p3d-tour__card { border:0; border-radius:0; padding:.7em 1em; background:rgba(237,239,232,.05); }
 .px .p3d-tour__card--featured { padding:1.2em; }
 .px .p3d-tour__name { font:800 2.4em/1 var(--fc); text-transform:uppercase; color:var(--tx); }
-.px .p3d-tour__badge { border-radius:2px; font:700 1.05em/1 var(--fb); letter-spacing:.06em; text-transform:uppercase; padding:.35em .5em; }
+.px .p3d-tour__badge { border-radius:2px; font:700 max(11px,1.05em)/1 var(--fb); letter-spacing:.06em; text-transform:uppercase; padding:.35em .5em; }
 .px .p3d-tour__meta { display:flex; gap:1.4em; flex-wrap:wrap; }
-.px .p3d-tour__label { font:700 1.15em/1 var(--fc); letter-spacing:.08em; text-transform:uppercase; color:var(--mu); }
+.px .p3d-tour__label { font:700 max(11px,1.15em)/1 var(--fc); letter-spacing:.08em; text-transform:uppercase; color:var(--mu); }
 .px .p3d-tour__value { font:800 1.8em/1 var(--fc); color:var(--tx); }
 .px .p3d-tour__value--gold { color:var(--go); }
 .px .p3d-tour__status, .px .p3d-tour__empty { font:600 1.3em/1.35 var(--fb); color:var(--mu); padding:0; text-align:left; }

@@ -238,7 +238,7 @@ const CSS = `
 .px:not(.P) .pst { display:none; }
 .px .p3d-clubs__card { width:100%; max-width:none; height:100%; max-height:none; padding:0; border:0; border-radius:0; background:transparent; display:flex; flex-direction:column; overflow:hidden; }
 .px .p3d-clubs__body { flex:1; overflow-y:auto; min-height:0; padding:1.2em; display:flex; flex-direction:column; gap:1.2em; }
-.px .p3d-clubs__section { font:700 1.15em/1 var(--fc); letter-spacing:.08em; text-transform:uppercase; color:var(--mu); margin:0; }
+.px .p3d-clubs__section { font:700 max(11px,1.15em)/1 var(--fc); letter-spacing:.08em; text-transform:uppercase; color:var(--mu); margin:0; }
 .px .p3d-clubs__line { font:600 1.3em/1.35 var(--fb); }
 .px .p3d-clubs__dim { color:var(--mu); }
 
@@ -247,11 +247,11 @@ const CSS = `
 .px .p3d-clubs__item { border:0; border-radius:0; padding:.7em 1em; margin:0; background:rgba(237,239,232,.05); font:600 1.3em/1.35 var(--fb); }
 .px .p3d-clubs__item--mine { background:linear-gradient(90deg,rgba(198,255,90,.24),rgba(198,255,90,.04)); box-shadow:inset 2px 0 0 var(--li); }
 .px .p3d-clubs__msg { font:600 1.3em/1.35 var(--fb); }
-.px .p3d-clubs__name { color:var(--mu); font:700 1.15em/1 var(--fb); }
-.px .p3d-clubs__status { font:600 1.2em/1.4 var(--fb); color:var(--mu); margin:0; padding:0 1.2em .8em; min-height:0; }
+.px .p3d-clubs__name { color:var(--mu); font:700 max(11px,1.15em)/1 var(--fb); }
+.px .p3d-clubs__status { font:600 max(11px,1.2em)/1.4 var(--fb); color:var(--mu); margin:0; padding:0 1.2em .8em; min-height:0; }
 .px .p3d-clubs__status--bad { color:var(--rd); }
 .px .p3d-clubs__status--good { color:var(--li); }
-.px .p3d-clubs__role { border-radius:2px; font:700 1.05em/1 var(--fb); letter-spacing:.06em; text-transform:uppercase; padding:.35em .5em; }
+.px .p3d-clubs__role { border-radius:2px; font:700 max(11px,1.05em)/1 var(--fb); letter-spacing:.06em; text-transform:uppercase; padding:.35em .5em; }
 /* Step 249 (223a #2): Final design buttons are rounded
    (radius 1.2em, italic), not prototype-chamfered. This
    rule tied the protoPage supplement's .px .b on

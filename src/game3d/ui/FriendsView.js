@@ -270,13 +270,13 @@ const CSS = `
 .px .p3d-friends__invite-words { flex:1 1 14em; min-width:0; display:flex; flex-direction:column; gap:.3em; }
 .px .p3d-friends__ava { width:4em; height:4em; border-radius:0; font:800 1.4em/1 var(--fc); }
 .px .p3d-friends__name { font:700 1.4em/1.15 var(--fb); }
-.px .p3d-friends__sub { font:600 1.15em/1.35 var(--fb); letter-spacing:0; color:var(--mu); }
+.px .p3d-friends__sub { font:600 max(11px,1.15em)/1.35 var(--fb); letter-spacing:0; color:var(--mu); }
 .px .p3d-friends__sub--on { color:var(--li); }
-.px .p3d-friends__section { font:700 1.15em/1 var(--fc); letter-spacing:.08em; text-transform:uppercase; color:var(--mu); margin:0; }
+.px .p3d-friends__section { font:700 max(11px,1.15em)/1 var(--fc); letter-spacing:.08em; text-transform:uppercase; color:var(--mu); margin:0; }
 .px .p3d-friends__count { border-radius:1em; background:var(--li); color:var(--ink); font:800 1.3em/1.9em var(--fc); padding:0 .5em; }
 .px .p3d-friends__search { border:0; border-radius:0; padding:0; background:transparent; gap:.6em; }
 .px .p3d-friends__input { height:4em; min-height:4em; padding:0 1.1em; background:#070a07; border:1px solid var(--ln); border-radius:2px; font:600 1.4em var(--fb); }
-.px .p3d-friends__status { font:600 1.2em/1.4 var(--fb); color:var(--mu); margin:0; min-height:0; }
+.px .p3d-friends__status { font:600 max(11px,1.2em)/1.4 var(--fb); color:var(--mu); margin:0; min-height:0; }
 .px .p3d-friends__empty { border:0; border-radius:0; font:600 1.3em/1.35 var(--fb); color:var(--mu); }
 .px .p3d-friends__fb { border-radius:0; }
 .px .p3d-btn { min-height:max(41px,3.2em); padding:0 1em; font:800 1.35em/1 var(--fc); letter-spacing:.05em; text-transform:uppercase; border-radius:0; clip-path:polygon(.5em 0,100% 0,100% calc(100% - .5em),calc(100% - .5em) 100%,0 100%,0 .5em); }

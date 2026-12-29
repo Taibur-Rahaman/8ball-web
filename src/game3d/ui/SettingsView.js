@@ -142,9 +142,9 @@ const CSS = `
 .px:not(.P) .pst { display:none; }
 .px .p3d-settings__row { padding:.75em 0; border-bottom:1px solid var(--ln); gap:1em; }
 .px .p3d-settings__label { font:700 1.4em/1.15 var(--fb); }
-.px .p3d-settings__hint { font:600 1.15em/1.35 var(--fb); color:var(--mu); opacity:1; }
+.px .p3d-settings__hint { font:600 max(11px,1.15em)/1.35 var(--fb); color:var(--mu); opacity:1; }
 .px .p3d-settings__note { font:600 1.3em/1.35 var(--fb); color:var(--mu); opacity:1; margin:0; }
-.px .p3d-settings__status { font:600 1.2em/1.4 var(--fb); color:var(--mu); opacity:1; }
+.px .p3d-settings__status { font:600 max(11px,1.2em)/1.4 var(--fb); color:var(--mu); opacity:1; }
 .px .p3d-settings__segment { border:0; border-radius:0; overflow:visible; gap:.5em; }
 .px .p3d-settings__segment button { --c:.5em; --k:var(--ln); --f:linear-gradient(180deg,#161f16,#070a07); position:relative; isolation:isolate; clip-path:polygon(var(--c) 0,100% 0,100% calc(100% - var(--c)),calc(100% - var(--c)) 100%,0 100%,0 var(--c)); background:var(--k); min-height:3.6em; padding:0 1.2em; font:800 1.45em/1 var(--fc); letter-spacing:.05em; text-transform:uppercase; color:var(--mu); opacity:1; }
 .px .p3d-settings__segment button::before { content:""; position:absolute; inset:1px; z-index:-1; clip-path:inherit; background:var(--f); }
