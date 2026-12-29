@@ -124,9 +124,9 @@ export const BALL_RETURN = Object.freeze({
 
     // Its pace out, u/s, slowing by DECEL u/s/s but never below
     // MIN_SPEED: the trough runs slightly downhill.
-    SPEED: 3.0,
-    DECEL: 0.6,
-    MIN_SPEED: 1.2,
+    SPEED: 2.2,
+    DECEL: 0.45,
+    MIN_SPEED: 0.9,
 
     // The knock back when it stops: share of its speed, at most
     // RECOIL_MAX, out and back in RECOIL_TIME seconds.
@@ -334,6 +334,7 @@ export default class BallReturn {
         this._lastEmerge = -Infinity;
         this._rollSeq = 0;
         this._last = null;
+        this._initialSyncDone = false;
 
 
         // Soft shadows under the rack's balls, as under the table's,
@@ -489,7 +490,7 @@ export default class BallReturn {
 
             try {
                 const now = self.now();
-                const dt = self._last === null ? 0 : Math.min(0.1, Math.max(0, now - self._last));
+                const dt = self._last === null ? 0 : Math.min(2, Math.max(0, now - self._last));
                 self._last = now;
                 self.update(dt, now);
                 self.shadows.update(camera);
@@ -517,7 +518,15 @@ export default class BallReturn {
 
         this._orient();
         this._sync(now);
-        this._advance(dt, now);
+        // Wall-clock substeps: draw-skip / slow frames must not
+        // freeze the return while its sound runs on real time.
+        let left = Math.max(0, dt);
+        if (left === 0) this._advance(0, now);
+        while (left > 0) {
+            const step = Math.min(0.05, left);
+            this._advance(step, now);
+            left -= step;
+        }
 
         for (let i = 0; i < this._shadowSlots.length; i += 1) {
             const entry = this.entries[i];
@@ -590,12 +599,18 @@ export default class BallReturn {
                     break;
                 }
 
-                const z = this._dropping.has(ball) ? this._dropping.get(ball) : null;
+                // If the 0.30s drop finished between draws (draw-skip,
+                // server replay), still animate after the initial
+                // restored snapshot; only first-seen restored balls rest.
+                const z = this._dropping.has(ball) ? this._dropping.get(ball)
+                    : (this._initialSyncDone && ball.mesh ? ball.mesh.position.z : null);
                 this._dropping.delete(ball);
                 this._add(ball, z, now);
 
             }
         }
+
+        this._initialSyncDone = true;
 
         // A drop that ended without a pot (a correction) is forgotten.
         for (const ball of this._dropping.keys()) {

@@ -218,6 +218,8 @@ const CSS = `
  #app .px.px.p3d-shoot{bottom:44px!important;height:38px!important;min-height:38px!important}
 }
 
+/* Step487 Claude: no SHOOT pill; power release shoots */
+#app .px.px.p3d-shoot{display:none!important}
 `;
 
 function ensureStyle(doc) {

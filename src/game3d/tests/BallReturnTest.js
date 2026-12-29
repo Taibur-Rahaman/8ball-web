@@ -316,7 +316,7 @@ section("D. what the table says goes");
     t.pockets.pocketed.add(balls[2]);
     t.step();
     t.pockets.pocketed.delete(balls[0]);
-    t.step();
+    for (let i = 0; i < 60 * 5; i += 1) t.step(); // Step487 missed-drop ball rolls in, then closes up
 
     check("D2 a ball taken back out of the pocketed set leaves, and the rest close up",
         JSON.stringify(t.rack.numbers) === "[2,3]" &&

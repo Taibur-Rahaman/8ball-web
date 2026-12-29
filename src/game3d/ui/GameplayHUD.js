@@ -2018,6 +2018,24 @@ const CSS = `
  :root{--s449-bh:min(calc((100dvw - 56px)*1.8),calc(100dvh - 184px))}
 }
 
+/* Step487 Claude FinalMatch: compact header, left exit/chat, right winner, no bottom clutter */
+@media (orientation:landscape){
+ #app .px.px.p3d-hud .p3d-hud__players{top:7px!important;padding:0 10px!important}
+ #app .px.px.p3d-hud .p3d-player{height:44px!important;flex-basis:246px!important;padding:5px 10px!important;border-radius:24px!important}
+ #app .px.px.p3d-hud .p3d-player__avatar{width:28px!important;height:28px!important}
+ #app .px.px.p3d-hud button.p3d-btn.p3d-hud__exit{top:58px!important;left:22px!important;width:68px!important;height:38px!important}
+ #app .px.px.p3d-hud .p3d-hud__phrases{top:auto!important;bottom:10px!important;left:34px!important;right:auto!important;width:44px!important;height:38px!important}
+ #app .px.px.p3d-hud .p3d-hud__prize{top:58px!important;right:22px!important;width:64px!important}
+ #app .px.px.p3d-hud .p3d-strip{display:none!important}
+ #app .px.px.p3d-hud .p3d-strip--show{display:flex!important;top:7px!important;left:50%!important;right:auto!important;transform:translateX(-50%)!important;width:min(300px,34dvw)!important;height:34px!important}
+ #app .px.px.p3d-hud .p3d-practice-tag{top:7px!important;left:50%!important;transform:translateX(-50%)!important}
+}
+@media (orientation:portrait){
+ #app .px.px.p3d-hud .p3d-player{height:72px!important}
+ #app .px.px.p3d-hud button.p3d-btn.p3d-hud__exit{top:88px!important;left:10px!important;width:70px!important;height:42px!important}
+ #app .px.px.p3d-hud .p3d-hud__phrases{top:88px!important;right:10px!important}
+ #app .px.px.p3d-hud .p3d-strip{height:44px!important}
+}
 `;
 
 // How long a shot banner stays up.
