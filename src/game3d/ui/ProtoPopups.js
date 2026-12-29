@@ -267,7 +267,7 @@ function ensureBatchHCss(doc) {
 .px-popups .p3d-nc{gap:10px!important}
 .px-popups .p3d-nc-search{min-height:40px;height:40px}
 .px-popups .p3d-nc-entry button{min-height:48px;height:48px;padding:2px}
-.px-popups .p3d-nc-entry .t{font-size:9.5px}
+.px-popups .p3d-nc-entry .t{font-size:11px}
 .px-popups .px-layer[data-go="challenge-create"] .df .b.q{display:none}
 /* Step421B1 loop: NC landscape fits winner-gets + search
    above SEND footer. */

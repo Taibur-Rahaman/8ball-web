@@ -29,7 +29,7 @@ const CSS = `
  display:flex;flex-direction:column;gap:14px;box-sizing:border-box}
 .mp-head{display:flex;align-items:center;gap:12px}
 .mp-back{width:46px;height:46px;min-height:46px;padding:0;border-radius:14px;
- border:1px solid #283528;background:#0F150F;color:#EEF1E8;
+ border:1px solid #283528;background:#161f16;color:#EEF1E8;
  font:800 26px/1 "Barlow Condensed",sans-serif;
  cursor:pointer;flex:none;display:flex;align-items:center;justify-content:center}
 .mp-back__chev{display:grid;place-items:center;line-height:0}
@@ -55,11 +55,11 @@ const CSS = `
 .mp-value--lime{color:#C6FF5A}
 .mp-value--gold{color:#F7D250}
 .mp-btn{min-height:52px;border-radius:12px;border:1px solid #283528;
- background:#0F150F;color:#EEF1E8;cursor:pointer;padding:10px 16px;
+ background:#161f16;color:#EEF1E8;cursor:pointer;padding:10px 16px;
  font:800 17px "Barlow Condensed",sans-serif;letter-spacing:.07em;
  text-transform:uppercase;text-align:center}
 .mp-btn--lime{background:linear-gradient(180deg,#D9FF8C,#C6FF5A 45%,#A6E23A);
- color:#0A1205;border-color:#5E8A1C}
+ color:#070a07;border-color:#5E8A1C}
 .mp-btn--danger{color:#FF9B8C;border-color:#5A2F2A}
 .mp-btn[disabled]{opacity:.45;cursor:not-allowed}
 .mp-btn--lime[disabled]{opacity:.35;filter:grayscale(.55)}/* Lane4: SOON spin must not look tappable-lime */
@@ -85,7 +85,7 @@ const CSS = `
  letter-spacing:.04em;text-transform:uppercase}
 .mp-bonus .mp-btn{min-height:44px;padding:8px 14px;flex:none}
 .mp-hero{width:100%;border-radius:16px;border:1px solid #283528;
- object-fit:cover;aspect-ratio:16/10;background:#0B0E0A}
+ object-fit:cover;aspect-ratio:16/10;background:#070a07}
 .mp-seats{display:flex;align-items:center;justify-content:center;
  gap:18px;padding:8px 0;text-align:center}
 .mp-seat{display:flex;flex-direction:column;align-items:center;gap:4px;
@@ -120,7 +120,7 @@ const CSS = `
  margin:0 auto}
 .mp-level{display:flex;align-items:center;gap:12px;width:100%;
  min-height:56px;padding:10px 14px;border-radius:12px;cursor:pointer;
- border:1px solid #283528;background:#0F150F;color:#EEF1E8;
+ border:1px solid #283528;background:#161f16;color:#EEF1E8;
  text-align:left;box-sizing:border-box}
 .mp-level--on{border-color:#5E8A1C;background:#16220F}
 .mp-level-words{flex:1;min-width:0;display:flex;
@@ -136,7 +136,7 @@ const CSS = `
 .mp-switch[disabled]{opacity:.75}
 /* Splash (34/35): full-bleed branding art, wordmark, connect
    line, 18+ footer. Sits above every view until hidden. */
-.mp-splash{position:fixed;inset:0;z-index:200;background:#050605;
+.mp-splash{position:fixed;inset:0;z-index:200;background:#070a07;
  color:#EEF1E8;font-family:"Barlow",system-ui,sans-serif;
  display:flex;flex-direction:column;align-items:center;
  justify-content:center;gap:14px;text-align:center;
@@ -361,7 +361,7 @@ const CSS = `
 .mp-practice-hero .mp-robot{width:min(168px,42vw);margin:0}
 .mp-practice-words{display:flex;flex-direction:column;gap:8px;min-width:0}
 .mp-practice-vs{font:italic 800 40px/.95 "Barlow Condensed",sans-serif;text-transform:uppercase}
-.mp-tag--lime{background:#C6FF5A;color:#0A1205;border-color:#C6FF5A;border-radius:3px;transform:skewX(-8deg)}
+.mp-tag--lime{background:#C6FF5A;color:#070a07;border-color:#C6FF5A;border-radius:3px;transform:skewX(-8deg)}
 .mp-level-bars{display:flex;align-items:flex-end;gap:3px;flex:none;width:26px}
 .mp-level-bars i{display:block;width:6px;border-radius:2px;background:#3A4A3A}
 .mp-level-bars i:nth-child(1){height:8px}.mp-level-bars i:nth-child(2){height:14px}.mp-level-bars i:nth-child(3){height:20px}
@@ -630,7 +630,7 @@ const CSS = `
 /* Step353 batch7 FirstShot on-table overlay. */
 .mp-first-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .mp-first-top{display:flex;align-items:center;gap:10px}
-.mp-first-pill{background:#C6FF5A;color:#0A1205;font:italic 800 14px/1 "Barlow Condensed",sans-serif;letter-spacing:.04em;padding:7px 12px;clip-path:polygon(7px 0,100% 0,calc(100% - 7px) 100%,0 100%)}
+.mp-first-pill{background:#C6FF5A;color:#070a07;font:italic 800 14px/1 "Barlow Condensed",sans-serif;letter-spacing:.04em;padding:7px 12px;clip-path:polygon(7px 0,100% 0,calc(100% - 7px) 100%,0 100%)}
 .mp-first-nousdt{color:#A9B2A2;font-size:13px;flex:1;min-width:0}
 .mp-first-skip{min-height:40px!important;padding:6px 4px!important;border:0!important;background:none!important;color:#C6FF5A!important;font-size:14px!important;letter-spacing:0!important;text-transform:none!important}
 .mp-first-vs{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 12px;border:1px solid #283528;border-radius:14px;background:#0D120D}
@@ -777,7 +777,7 @@ button.mp-bal{font:700 15px/1 "Barlow",sans-serif}
 .mp-incoming-seats .mp-seat-ava{background:radial-gradient(circle at 35% 30%,#e4ff9a,#c6ff5a 72%);color:#0b0f05;border:2px solid rgba(255,255,255,.7)}
 .mp-incoming-seats .mp-seat:last-child .mp-seat-ava{background:radial-gradient(circle at 35% 30%,#ffe98a,#f7d250 70%)}
 .mp-incoming-seats .mp-seat-sub{text-transform:none;letter-spacing:0;font-size:12.5px}
-.mp-incoming-actions .mp-btn--danger{order:-1;background:#141b11;border:1px solid #283528;color:#eef1e8}
+.mp-incoming-actions .mp-btn--danger{order:-1;background:#161f16;border:1px solid #283528;color:#eef1e8}
 .mp-bal{padding:0 8px 0 15px}
 .mp-bal::after{content:"+";width:30px;height:30px;margin-left:8px;border:1.5px solid #8a7428;border-radius:50%;display:grid;place-items:center;color:#f7d250;font-size:18px}
 
@@ -806,7 +806,7 @@ button.mp-bal{font:700 15px/1 "Barlow",sans-serif}
 .mp-waiting-notify{flex-direction:row;align-items:center;gap:12px}
 .mp-waiting-bell{flex:none;font-size:20px;color:#9fd8ff;display:grid;place-items:center}
 .mp-waiting-notify-words{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
-.mp-waiting-turnon{flex:none;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid #283528;background:#141b11;color:#EEF1E8;font:800 14px/1 "Barlow Condensed",sans-serif;letter-spacing:.06em;cursor:pointer}
+.mp-waiting-turnon{flex:none;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid #283528;background:#161f16;color:#EEF1E8;font:800 14px/1 "Barlow Condensed",sans-serif;letter-spacing:.06em;cursor:pointer}
 .mp-waiting-turnon[disabled]{opacity:.65;cursor:default}
 .mp-waiting-row .mp-check--clock{border-color:#f7d250;color:#f7d250}
 @media (orientation:landscape) and (max-height:560px){
@@ -821,7 +821,7 @@ button.mp-bal{font:700 15px/1 "Barlow",sans-serif}
    absence kept. */
 .mp-count,.mp-vs,.mp-waiting-who{font-weight:800}
 .mp-btn{border-radius:14px;letter-spacing:1.08px}
-.mp-btn--lime{background:linear-gradient(180deg,#D9FF8C 0%,#C6FF5A 45%,#A6E23A 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 4px 0 #5E8A1C,0 12px 20px rgba(198,255,90,.14);color:#0A1205}
+.mp-btn--lime{background:linear-gradient(180deg,#D9FF8C 0%,#C6FF5A 45%,#A6E23A 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 4px 0 #5E8A1C,0 12px 20px rgba(198,255,90,.14);color:#070a07}
 .mp-btn--danger{background:linear-gradient(180deg,#2A1512 0%,#190C0A 100%);border:1px solid #5A2F2A;color:#FF9B8C}
 /* Step421B1: Incoming avatar art discs (protoAvatar). */
 .mp-incoming-seats .mp-seat .avw{width:64px;height:64px;border-radius:50%;overflow:hidden;display:grid;place-items:center}
@@ -834,7 +834,7 @@ button.mp-bal{font:700 15px/1 "Barlow",sans-serif}
 /* Step421A1 batch-A P1/P2: Practice fit + chrome, Spin
    info, FirstShot table/rails. */
 .mp-info-btn{margin-left:auto;width:42px;height:42px;flex:none;
- border-radius:12px;border:1px solid #5E8A1C;background:#0F150F;
+ border-radius:12px;border:1px solid #5E8A1C;background:#161f16;
  color:#C6FF5A;font:800 19px/1 Georgia,serif;font-style:italic;
  cursor:pointer;display:grid;place-items:center}
 .mp-screen-practice .mp-topbar{display:none}
@@ -909,7 +909,7 @@ button.mp-bal{font:700 15px/1 "Barlow",sans-serif}
 .mp-first-power{flex:1;width:22px;min-height:120px}
 .mp-first-fine{width:34px;flex:1;min-height:64px;
  border:1px solid #283528;border-radius:10px;
- background:repeating-linear-gradient(180deg,#141B11 0 7px,
+ background:repeating-linear-gradient(180deg,#161f16 0 7px,
   #0D120D 7px 14px)}
 .mp-first-exit{min-height:40px;padding:6px 10px;
  border-radius:10px;border:1px solid #5A2F2A;background:#160E0C;

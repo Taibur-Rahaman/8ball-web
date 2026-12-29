@@ -272,7 +272,7 @@ const CSS = `
 .px.p3d345-terms .p3d421-note{grid-area:note}
 .p3d421-donebar{grid-area:done;position:sticky;bottom:0;z-index:3;
  padding:12px 0 calc(10px + env(safe-area-inset-bottom,0px));
- background:linear-gradient(180deg,rgba(5,6,5,0),#050605 38%)}
+ background:linear-gradient(180deg,rgba(5,6,5,0),#070a07 38%)}
 .px .p3d345-send:not([disabled]){background:linear-gradient(
  180deg,#d8ff8a,#c6ff5a 45%,#9be22d);color:#0b0f05;opacity:1}
 .px .p3d345-send[disabled]{background:#1a211a;color:#7f887a;
@@ -292,7 +292,7 @@ const CSS = `
  .px.p3d345-terms .p3d421-note{order:0}
  .p3d421-donebar{position:sticky;bottom:0;z-index:3;
   padding:10px 0 6px;background:linear-gradient(180deg,
-  rgba(5,6,5,0),#050605 38%)}
+  rgba(5,6,5,0),#070a07 38%)}
  .px.p3d345-support .p3d345-textarea{min-height:84px}
  .px.p3d345-support .p3d345-row{min-height:44px}
 }

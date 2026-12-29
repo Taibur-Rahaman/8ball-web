@@ -30,7 +30,7 @@ const CSS = `
     padding: 0;
     border: 1px solid rgba(255, 255, 255, 0.14);
     background: rgba(7, 9, 6, 0.85);
-    color: var(--arena-text, #EDEFE8);
+    color: var(--arena-text, #eef1e8);
     cursor: pointer;
     pointer-events: auto;
 }

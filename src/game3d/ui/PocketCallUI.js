@@ -320,7 +320,7 @@ const CSS = `
 .p3d-call .p3d-call__status {
     font: 800 20px/1.2 var(--arena-font-display, system-ui), system-ui, sans-serif;
     letter-spacing: 0.04em;
-    color: #EDEFE8;
+    color: #eef1e8;
     min-height: 24px;
 }
 
@@ -382,7 +382,7 @@ const CSS = `
     border: 0; border-radius: 0;
     clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px),
         calc(100% - 14px) 100%, 0 100%, 0 14px);
-    background: linear-gradient(180deg, #141b11, #0B0E0A);
+    background: linear-gradient(180deg, #161f16, #070a07);
     box-shadow: inset 0 0 0 1px rgba(198,255,90,0.42);
 }
 .p3d-call__called {
@@ -392,14 +392,14 @@ const CSS = `
     gap: 3px; padding: 9px 14px; pointer-events: none;
     clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px),
         calc(100% - 8px) 100%, 0 100%, 0 8px);
-    background: linear-gradient(180deg, #11160F, #0B0E0A);
+    background: linear-gradient(180deg, #161f16, #070a07);
     box-shadow: inset 0 0 0 1px rgba(237,239,232,0.16);
     text-align: center;
 }
 .p3d-call__called--show { display: flex; }
 .p3d-call__called-cap {
     font: 700 11px/1 "Barlow Condensed", sans-serif;
-    letter-spacing: 0.08em; text-transform: uppercase; color: #A3AC9C;
+    letter-spacing: 0.08em; text-transform: uppercase; color: #a9b2a2;
 }
 .p3d-call__called-name {
     font: 800 20px/1 "Barlow Condensed", sans-serif; color: #C6FF5A;
@@ -428,7 +428,7 @@ const CSS = `
    this chip (projected with the rings) carries the state
    in both orientations. Opponent preview: gold, matching
    their ring. */
-.p3d-call__chip{position:absolute;left:-200px;top:-200px;width:75px;height:22px;border-radius:11px;background:#C6FF5A;color:#0A1205;font:800 10.5px/22px "Barlow",system-ui,sans-serif;letter-spacing:.08em;text-align:center;pointer-events:none;z-index:7;display:none;box-shadow:0 2px 8px rgba(0,0,0,.45);white-space:nowrap}
+.p3d-call__chip{position:absolute;left:-200px;top:-200px;width:75px;height:22px;border-radius:11px;background:#C6FF5A;color:#070a07;font:800 10.5px/22px "Barlow",system-ui,sans-serif;letter-spacing:.08em;text-align:center;pointer-events:none;z-index:7;display:none;box-shadow:0 2px 8px rgba(0,0,0,.45);white-space:nowrap}
 .p3d-call__chip--show{display:block}
 .p3d-call__chip--theirs{background:#F7D250}
 

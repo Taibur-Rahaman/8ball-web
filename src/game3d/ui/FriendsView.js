@@ -46,7 +46,7 @@ const CSS = `
 .p3d-friends {
     --fr-lime: var(--arena-lime, #C6FF5A);
     --fr-gold: var(--arena-gold, #F7D250);
-    --fr-text: var(--arena-text, #EDEFE8);
+    --fr-text: var(--arena-text, #eef1e8);
     --fr-dim: rgba(237, 239, 232, 0.52);
     --fr-line: rgba(237, 239, 232, 0.08);
     --fr-display: var(--arena-font-display, system-ui, sans-serif);
@@ -98,7 +98,7 @@ const CSS = `
     color: var(--fr-dim);
 }
 .p3d-friends__status--good { color: var(--fr-lime); }
-.p3d-friends__status--bad { color: #ff8a7a; }
+.p3d-friends__status--bad { color: #ff7a7a; }
 .p3d-friends__section {
     display: flex;
     align-items: center;
@@ -142,7 +142,7 @@ const CSS = `
     place-items: center;
     font: 800 14px/1 var(--fr-display);
     color: #fff;
-    background: radial-gradient(circle at 35% 30%, #2b3227, #0b0e0a 72%);
+    background: radial-gradient(circle at 35% 30%, #2b3227, #070a07 72%);
     border: 2px solid rgba(237, 239, 232, 0.25);
 }
 .p3d-friends__dot {
@@ -152,7 +152,7 @@ const CSS = `
     width: 12px;
     height: 12px;
     border-radius: 50%;
-    border: 2px solid #050605;
+    border: 2px solid #070a07;
     background: #59605a;
 }
 .p3d-friends__dot--on {
@@ -189,7 +189,7 @@ const CSS = `
     color: #fff;
     box-shadow: none;
 }
-.p3d-friends__sub--live { color: #ff8a7a; }
+.p3d-friends__sub--live { color: #ff7a7a; }
 .p3d-friends__ghost {
     background: transparent;
     border: 1px solid rgba(237, 239, 232, 0.18);
@@ -275,7 +275,7 @@ const CSS = `
 .px .p3d-friends__section { font:700 1.15em/1 var(--fc); letter-spacing:.08em; text-transform:uppercase; color:var(--mu); margin:0; }
 .px .p3d-friends__count { border-radius:1em; background:var(--li); color:var(--ink); font:800 1.3em/1.9em var(--fc); padding:0 .5em; }
 .px .p3d-friends__search { border:0; border-radius:0; padding:0; background:transparent; gap:.6em; }
-.px .p3d-friends__input { height:4em; min-height:4em; padding:0 1.1em; background:#070907; border:1px solid var(--ln); border-radius:2px; font:600 1.4em var(--fb); }
+.px .p3d-friends__input { height:4em; min-height:4em; padding:0 1.1em; background:#070a07; border:1px solid var(--ln); border-radius:2px; font:600 1.4em var(--fb); }
 .px .p3d-friends__status { font:600 1.2em/1.4 var(--fb); color:var(--mu); margin:0; min-height:0; }
 .px .p3d-friends__empty { border:0; border-radius:0; font:600 1.3em/1.35 var(--fb); color:var(--mu); }
 .px .p3d-friends__fb { border-radius:0; }
@@ -311,7 +311,7 @@ const CSS = `
             rgba(198, 255, 90, .15), rgba(5, 6, 5, 0) 62%),
         radial-gradient(50% 50% at 50% 118%,
             rgba(198, 255, 90, .12), rgba(5, 6, 5, 0) 70%),
-        var(--bg, #050605);
+        var(--bg, #070a07);
 }
 .px.p3d-friends .p3d-friends__card {
     width: 100%;
@@ -389,7 +389,7 @@ const CSS = `
 .px.p3d-friends .p3d-friends__name{font-size:14px}
 .px.p3d-friends .p3d-friends__sub{font-size:11.5px}
 .px.p3d-friends .p3d-friends__act{min-height:36px;padding:0 12px;font-size:12.5px}
-.px.p3d-friends .p3d-friends__section{font-size:10.5px;letter-spacing:.08em}
+.px.p3d-friends .p3d-friends__section{font-size:11px;letter-spacing:.08em}
 .px.p3d-friends .p3d-friends__invite{flex-direction:column;align-items:stretch;
  padding:12px 14px;gap:8px}
 .px.p3d-friends .p3d-friends__invite-words{flex:none}
@@ -401,7 +401,7 @@ const CSS = `
 .px.p3d-friends .p3d-friends__invite-link{flex:1 1 0;min-width:0} /* Step431C: SHARE clipped in 300px L column */
 .px.p3d-friends .p3d-friends__invite-link{flex:1 1 0;min-width:0;height:42px; /* Step431C: basis auto clipped SHARE */
  padding:0 12px;border-radius:11px;border:1px solid var(--ln);
- background:#070907;color:var(--tx);font-size:13px}
+ background:#070a07;color:var(--tx);font-size:13px}
 /* Step432C FinalFriends art: crossed cues top-right */
 .px.p3d-friends .p3d-friends__invite{position:relative}
 .px.p3d-friends .p3d-friends__invite-art{position:absolute;top:10px;right:12px;line-height:0;pointer-events:none}
@@ -528,14 +528,14 @@ const CSS = `
  .px.p3d-friends .pbd{gap:4px;padding-top:0}
  .px.p3d-friends .ptitle{min-height:30px}
  .px.p3d-friends .p3d-friends__col{gap:3px}
- .px.p3d-friends .p3d-friends__section{font-size:10px;line-height:1.1}
+ .px.p3d-friends .p3d-friends__section{font-size:11px;line-height:1.1}
  .px.p3d-friends .p3d-friends__row{min-height:36px;padding:2px 10px}
  .px.p3d-friends .p3d-friends__ava{width:26px;height:26px}
  .px.p3d-friends .p3d-friends__split-btn{min-height:32px}
  .px.p3d-friends .p3d-friends__act{min-height:34px;height:34px;max-height:34px;padding-top:0;padding-bottom:0;line-height:1}
  .px.p3d-friends .p3d-friends__quiet{margin-bottom:0}
  .px.p3d-friends .p3d-friends__quiet button{min-height:30px;padding:6px}
- .px.p3d-friends .p3d-friends__split-btn small{font-size:9.5px}
+ .px.p3d-friends .p3d-friends__split-btn small{font-size:11px}
  .px.p3d-friends .p3d-friends__name{line-height:1.15}
  .px.p3d-friends .p3d-friends__sub{line-height:1.1}
 }

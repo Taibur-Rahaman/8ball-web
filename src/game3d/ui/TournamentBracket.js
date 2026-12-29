@@ -97,7 +97,7 @@ const CSS = `
 }
 .p3d-tdet__stop--now .p3d-tdet__stop-name { color: #fff; }
 .p3d-tdet__stop--out .p3d-tdet__stop-dot {
-    border-color: rgba(255, 122, 117, 0.65); color: #FF7A75;
+    border-color: rgba(255, 122, 117, 0.65); color: #ff7a7a;
 }
 .p3d-tdet__stop--cup .p3d-tdet__stop-dot {
     border-color: rgba(233, 200, 119, 0.6); color: #e9c877;
@@ -266,8 +266,8 @@ const CSS = `
     border:1px solid rgba(237,239,232,.09); }
 .px.p3d-tdet__rounds .p3d-tdet__stop { min-width:42px; gap:3px; }
 .px.p3d-tdet__rounds .p3d-tdet__stop-dot { width:20px; height:20px;
-    font-size:10px; }
-.px.p3d-tdet__rounds .p3d-tdet__stop-name { font-size:9px; }
+    font-size:11px; }
+.px.p3d-tdet__rounds .p3d-tdet__stop-name { font-size:11px; }
 .px.p3d-tdet__rounds .p3d-tdet__tree { gap:10px; padding:0;
     min-height:0; overflow:visible; align-items:start; }
 .px.p3d-tdet__rounds .p3d-tdet__round { flex:1 1 0; width:auto;
@@ -277,20 +277,20 @@ const CSS = `
 .px.p3d-tdet__rounds .p3d-tdet__cells { gap:7px;
     justify-content:flex-start; }
 .px.p3d-tdet__rounds .p3d-tdet__node { border-radius:12px;
-    clip-path:none; background:#141b11;
+    clip-path:none; background:#161f16;
     border:1px solid rgba(237,239,232,.1); overflow:hidden; }
 .px.p3d-tdet__rounds .p3d-tdet__node::before { display:none; }
 .px.p3d-tdet__rounds .p3d-tdet__node--mine {
-    border-color:rgba(198,255,90,.65); background:#18220f; }
+    border-color:rgba(198,255,90,.65); background:#161f16; }
 .px.p3d-tdet__rounds .p3d-tdet__slot { padding:6px 9px;
     font-size:13px; gap:7px; min-height:38px; }
 .px.p3d-tdet__rounds .p3d-tdet__slot .avw { width:26px;
     height:26px; padding:0; font-size:12px; display:grid;
     place-items:center; border-radius:50%; clip-path:none;
     background:#20291a; }
-.px.p3d-tdet__rounds .p3d-tdet__seed { font-size:10.5px; }
+.px.p3d-tdet__rounds .p3d-tdet__seed { font-size:11px; }
 .px.p3d-tdet__rounds .p3d-tdet__cup { padding:10px 8px;
-    border-radius:12px; clip-path:none; background:#141b11;
+    border-radius:12px; clip-path:none; background:#161f16;
     border:1px dashed rgba(247,210,80,.45); gap:3px; }
 .px.p3d-tdet__rounds .p3d-tdet__cup::before { display:none; }
 .px.p3d-tdet__rounds .p3d-tdet__cup-icon { font-size:19px; }

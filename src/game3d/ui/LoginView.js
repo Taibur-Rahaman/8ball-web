@@ -160,7 +160,7 @@ const CSS = `
     font-size: clamp(10px, 0.9vw, 13px);
     letter-spacing: 0.03em;
 }
-.p3d-login__msg--error { color: #ff8a72; }
+.p3d-login__msg--error { color: #ff7a7a; }
 .p3d-login__msg--busy  { color: #ecd9a8; }
 .p3d-login__msg--ok    { color: #C6FF5A; }
 .p3d-login__msg--info  { color: rgba(237, 239, 232, 0.72); }
@@ -178,8 +178,8 @@ const CSS = `
     padding: 0 64px;
     border-radius: var(--arena-radius-2, 12px);
     border: 1px solid rgba(255, 255, 255, 0.16);
-    background: var(--arena-card-1, #0B0E0A);
-    color: var(--arena-text, #EDEFE8);
+    background: var(--arena-card-1, #070a07);
+    color: var(--arena-text, #eef1e8);
     font: 700 15px/1 var(--arena-font-body, system-ui, sans-serif);
     letter-spacing: 0.01em;
     cursor: pointer;
@@ -286,13 +286,13 @@ const CSS = `
 .p3d-field__error {
     font-size: 12px;
     line-height: 1.3;
-    color: #ff8a72;
+    color: #ff7a7a;
 }
 .p3d-field__error:empty {
     display: none;
 }
 .p3d-field--invalid .p3d-login__input {
-    border-color: #ff8a72;
+    border-color: #ff7a7a;
 }
 /* Step421F1 FormErrors: red outline + ring, and it wins
    over the lime focus ring so a focused invalid box never
@@ -312,7 +312,7 @@ const CSS = `
     min-height: 44px;
     cursor: pointer;
     font: 600 14px/1.3 var(--arena-font-body, system-ui, sans-serif);
-    color: var(--arena-text, #EDEFE8);
+    color: var(--arena-text, #eef1e8);
 }
 .p3d-check__box {
     pointer-events: auto;
@@ -324,7 +324,7 @@ const CSS = `
     cursor: pointer;
 }
 .p3d-field--invalid .p3d-check__box {
-    outline: 2px solid #ff8a72;
+    outline: 2px solid #ff7a7a;
     outline-offset: 2px;
 }
 
@@ -342,7 +342,7 @@ const CSS = `
    Facebook SOON badge. Type is never italic here. */
 .px.ly.pg.p3d-login {
     box-sizing: border-box;
-    font-size: 10px !important;
+    font-size: 11px !important;
     height: 100%;
     max-height: 100%;
     min-height: 0;
@@ -484,7 +484,7 @@ const CSS = `
     padding: 0 12px;
     border-radius: 14px;
     border: 1px solid #283528;
-    background: #0f150f;
+    background: #161f16;
     color: #eef1e8;
     font: 600 16px/1.15 var(--fb, system-ui, sans-serif);
     font-style: normal;
@@ -585,7 +585,7 @@ const CSS = `
     padding: 0 14px;
     border-radius: 14px;
     border: 1px solid #283528;
-    background: #0f150f;
+    background: #161f16;
     color: #eef1e8;
     font: 400 15px/1.2 var(--fb, system-ui, sans-serif);
     box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.55);
@@ -648,7 +648,7 @@ const CSS = `
     border-radius: 14px;
     background: linear-gradient(180deg,
         #d9ff8c 0%, #c6ff5a 45%, #a6e23a 100%);
-    color: #0a1205;
+    color: #070a07;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6),
         0 4px 0 #5e8a1c, 0 12px 20px rgba(198, 255, 90, 0.14);
     font: 800 18px/1 var(--fc, sans-serif);

@@ -307,7 +307,7 @@ const CSS = `
 /* Step353 batch6 (audit E): History split, Report 2-col
    (SEND unstick in L), Help grouped card + split, Stats
    polish, Install sheet. 120s/masking/honest-absent kept. */
-.px .p3d-trust-page .lb{font-size:10.5px;letter-spacing:.14em;
+.px .p3d-trust-page .lb{font-size:11px;letter-spacing:.14em;
  color:#a9b2a2;font-style:normal}
 /* History */
 .p3d-trust__history-split{display:flex;flex-direction:column;gap:14px;

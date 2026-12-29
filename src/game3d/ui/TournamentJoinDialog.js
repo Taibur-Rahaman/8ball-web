@@ -141,7 +141,7 @@ const CSS = `
 .p3d-tjoin__warn-title {
     font: 800 clamp(11px, 1.1vw, 13px)/1.3 system-ui, sans-serif;
     letter-spacing: 0.1em;
-    color: #ff8a72;
+    color: #ff7a7a;
 }
 .p3d-tjoin__warn-line {
     margin-top: 4px;
@@ -233,7 +233,7 @@ const CSS = `
 /* Step 328 Batch C: rounded green-black sheet, lime confirm;
    capped width at every size (never full-bleed/stretched). */
 .p3d-tjoin__card { width:min(440px, 94vw); border-radius:18px;
-    background:linear-gradient(180deg,#141b11,#0d120d);
+    background:linear-gradient(180deg,#161f16,#0d120d);
     border:1px solid rgba(198,255,90,.28);
     padding:18px; max-height:calc(100dvh - 32px); }
 .p3d-tjoin__name { color:#eef1e8; }

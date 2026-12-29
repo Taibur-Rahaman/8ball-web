@@ -207,7 +207,7 @@ export const TYPOGRAPHY_CSS = `
    disc is a number. */
 #app .p3d-install__title{font-family:var(--type-body)!important;
  font-style:normal!important;font-weight:700!important;
- font-size:10px!important;letter-spacing:.18em!important}
+ font-size:11px!important;letter-spacing:.18em!important}
 #app .px .p3d-trust__not-now.b{font-family:var(--type-body)!important;
  font-style:normal!important;font-weight:600!important;
  font-size:14px!important;letter-spacing:0!important;

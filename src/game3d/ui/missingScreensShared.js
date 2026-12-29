@@ -273,7 +273,7 @@ const CSS = `
  .ms-label{font-size:13px}
  .ms-screen-loss .ms-btn{font-size:14px;padding:4px 8px;
   min-height:40px}
- .ms-screen-loss .ms-btn small{font-size:10px}
+ .ms-screen-loss .ms-btn small{font-size:11px}
  .ms-card{padding:8px 10px;gap:3px}
  .ms-day{max-height:30px}
  .ms-big{font-size:28px}
@@ -335,11 +335,11 @@ const CSS = `
 .ms-screen-goals .ms-card .ms-sub{font-size:12.5px;line-height:1.3}
 .ms-days{gap:15px;padding:0 1px}
 .ms-day{flex:none;width:34px;height:34px;aspect-ratio:auto;
- max-height:none;border-radius:50%;font-size:10.5px;
+ max-height:none;border-radius:50%;font-size:11px;
  position:relative}
 .ms-day--today{outline:2px solid #C6FF5A}
 .ms-screen-goals .ms-note{font-size:11.5px;line-height:1.35}
-.ms-screen-goals .ms-kicker{font-size:10.5px;color:#A9B2A2}
+.ms-screen-goals .ms-kicker{font-size:11px;color:#A9B2A2}
 .ms-goal{gap:8px;padding:10px 0}
 .ms-goal .ms-row{justify-content:space-between;width:100%}
 .ms-goal+.ms-goal{border-top:1px solid #1C261C}
@@ -433,9 +433,9 @@ button.ms-bal,button.ms-bell{cursor:pointer}
 .ms-lounge-rule{display:flex;gap:8px;margin:0;font-size:13px;line-height:1.4;color:#d8dcd2}
 .ms-check{color:#c6ff5a;font-weight:800;flex:none}
 .ms-lounge-hello{display:flex;flex-direction:column;gap:8px}
-.ms-lounge-hello .ms-kicker{font-size:10.5px}
+.ms-lounge-hello .ms-kicker{font-size:11px}
 .ms-lounge-chips{display:flex;gap:8px;flex-wrap:wrap}
-.ms-lounge-chip{min-height:36px;padding:0 14px;border-radius:999px;border:1px solid #283528;background:#141b11;color:#eef1e8;font-size:13px;cursor:pointer}
+.ms-lounge-chip{min-height:36px;padding:0 14px;border-radius:999px;border:1px solid #283528;background:#161f16;color:#eef1e8;font-size:13px;cursor:pointer}
 .ms-lounge-chip.on{background:#c6ff5a;color:#0b0f05;border-color:#c6ff5a}
 .ms-screen-lounge .ms-actions{position:sticky;bottom:14px;z-index:3}
 .ms-screen-lounge .ms-actions .ms-btn{min-height:52px}
@@ -588,7 +588,7 @@ button.ms-bal,button.ms-bell{cursor:pointer}
 .ms-screen-loss .ms-loss-next{display:grid;
  grid-template-columns:1fr 1fr;gap:10px}
 .ms-screen-loss .ms-loss-next .ms-btn{min-height:44px;font-size:14px;
- background:#141b11}
+ background:#161f16}
 .ms-loss-foot{display:flex;align-items:center;gap:10px;
  border:1px solid #283528;border-radius:14px;padding:10px 12px;
  background:linear-gradient(180deg,#161f16,#0d120d)}
@@ -670,13 +670,13 @@ button.ms-bal,button.ms-bell{cursor:pointer}
 .ms-screen-lounge .ms-back{font-size:0!important}
 .ms-screen-lounge .ms-back::before{content:"‹";font-size:28px;line-height:1}
 .ms-screen-lounge .ms-grid>.ms-card--lime{margin-top:26px}
-.ms-screen-lounge .ms-vs{width:54px;height:54px;flex:none;border-radius:50%;background:radial-gradient(circle at 35% 30%,#3a3f3a,#050605 72%);border:1px solid #3a4a33;display:grid;place-items:center;color:#eef1e8;font-size:20px}
+.ms-screen-lounge .ms-vs{width:54px;height:54px;flex:none;border-radius:50%;background:radial-gradient(circle at 35% 30%,#3a3f3a,#070a07 72%);border:1px solid #3a4a33;display:grid;place-items:center;color:#eef1e8;font-size:20px}
 .ms-screen-lounge .ms-lounge-waiting{order:3;background:linear-gradient(180deg,#161f16,#0d120d);border:1px solid #283528;border-radius:16px;padding:13px 15px;text-align:left}
 .ms-screen-lounge .ms-lounge-waiting .ms-row{padding:0}
 .ms-screen-lounge .ms-lounge-waiting .ms-note{margin:4px 0 0}
 .ms-screen-lounge .ms-lounge-waiting:empty{display:none}
 .ms-screen-lounge .ms-lounge-hello .ms-kicker{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-.ms-screen-lounge .ms-actions .ms-btn--lime{order:-1;background:#141b11;border:1px solid #283528;color:#eef1e8}
+.ms-screen-lounge .ms-actions .ms-btn--lime{order:-1;background:#161f16;border:1px solid #283528;color:#eef1e8}
 .ms-screen-lounge .ms-actions .ms-btn--danger{background:rgba(255,122,122,.08);border:1px solid rgba(255,122,122,.5);color:#ff9a9a}
 @media (orientation:landscape) and (max-height:560px){
  .ms-screen-lounge .ms-grid>.ms-card--lime{margin-top:0}
@@ -806,12 +806,12 @@ body.p3d-placing .p3d-fineaim{display:none!important}
 .ms-day-cell{display:flex;flex-direction:column;align-items:center;
  gap:4px;flex:1}
 .ms-days{gap:6px}
-.ms-day{width:38px;height:38px;font-size:16px;color:#0A1205}
+.ms-day{width:38px;height:38px;font-size:16px;color:#070a07}
 .ms-day--played{background:#C6FF5A;border-color:#C6FF5A;
- color:#0A1205;font-weight:800}
+ color:#070a07;font-weight:800}
 .ms-day--today{outline:none;border:2px dashed #C6FF5A;
  background:transparent;color:#C6FF5A}
-.ms-day--today.ms-day--played{background:#C6FF5A;color:#0A1205}
+.ms-day--today.ms-day--played{background:#C6FF5A;color:#070a07}
 .ms-day-lab{font:700 10px "Barlow",sans-serif;color:#A9B2A2;
  letter-spacing:.06em}
 .ms-day-lab--today{color:#C6FF5A;font-weight:800}
@@ -826,10 +826,10 @@ body.p3d-placing .p3d-fineaim{display:none!important}
 .ms-shield-words b{font-size:14.5px;color:#EEF1E8}
 .ms-goal{flex-direction:row;align-items:center;gap:12px;
  border:1px solid #222E22;border-radius:14px;padding:11px 13px;
- background:#0F150F}
+ background:#161f16}
 .ms-goal+.ms-goal{border-top:1px solid #222E22}
 .ms-goal-ic{flex:none;width:44px;height:44px;border-radius:12px;
- border:1px solid #283528;background:#141B11;color:#C6FF5A;
+ border:1px solid #283528;background:#161f16;color:#C6FF5A;
  display:grid;place-items:center}
 .ms-goal-mid{flex:1;min-width:0;display:flex;
  flex-direction:column;gap:7px}

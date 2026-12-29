@@ -136,7 +136,7 @@ export const VENUE_SWIPE_CSS = `
 .px .vs-hint{align-self:center;display:inline-flex;align-items:center;gap:.55em;
   padding:.5em 1.15em;border-radius:999px;border:1px solid #C6FF5A;
   background:linear-gradient(180deg,#E2FFA6,#C6FF5A 55%,#9BE22D);
-  color:#0A1205;font:800 1.3em/1 var(--fc);letter-spacing:.09em;
+  color:#070a07;font:800 1.3em/1 var(--fc);letter-spacing:.09em;
   text-transform:uppercase;box-shadow:0 0 1.6em rgba(198,255,90,.45);
   white-space:nowrap}
 .px .vs-hint-chev{font-size:1.25em;line-height:.7;letter-spacing:-.18em}
@@ -148,7 +148,7 @@ export const VENUE_SWIPE_CSS = `
   50%{transform:translateX(.22em)}}
 .px .vs-viewport{position:relative;overflow:hidden;border-radius:1em;
   touch-action:pan-y;cursor:grab;outline:none;min-width:0;
-  background:radial-gradient(90% 120% at 50% 0%,#141b11,#070A07 70%)}
+  background:radial-gradient(90% 120% at 50% 0%,#161f16,#070A07 70%)}
 .px .vs-viewport:focus-visible{outline:2px solid #C6FF5A;outline-offset:2px}
 .px .vs-track{display:flex;gap:.8em;transform:${VENUE_TRACK_TRANSFORM};
   transition:transform .3s cubic-bezier(.2,.8,.2,1);will-change:transform}
@@ -210,12 +210,12 @@ export const VENUE_SWIPE_CSS = `
   gap:.05em;cursor:pointer;box-shadow:0 0 1.4em rgba(198,255,90,.35);
   transition:background .15s,color .15s}
 .px .vs-arrow:hover,.px .vs-arrow:focus-visible{
-  background:#C6FF5A;color:#0A1205;outline:none}
+  background:#C6FF5A;color:#070a07;outline:none}
 .px .vs-arrow--prev{left:.45em}
 .px .vs-arrow--next{right:.45em}
 .px .vs-arrow-chev{font-size:2.6em;line-height:.75;color:#C6FF5A}
 .px .vs-arrow:hover .vs-arrow-chev,
-.px .vs-arrow:focus-visible .vs-arrow-chev{color:#0A1205}
+.px .vs-arrow:focus-visible .vs-arrow-chev{color:#070a07}
 .px .vs-arrow-word{font:800 1em/1 var(--fc);letter-spacing:.14em;
   text-transform:uppercase}
 .px .vs-dots{display:flex;align-items:center;justify-content:center;
@@ -448,7 +448,7 @@ export const VENUE_SWIPE_CSS = `
 .px .p3d-table-stats{gap:7px!important}
 .px .p3d-table-stat{padding:8px 10px;gap:2px!important;
  border-radius:14px;min-height:52px}
-.px .p3d-table-stat .lb{font-size:10.5px}
+.px .p3d-table-stat .lb{font-size:11px}
 .px .p3d-table-stat .h{font-size:20px!important}
 .px .p3d-table-cue{font-size:11.5px}
 .px .px-layer[data-go="play-setup"] .df{padding:8px 16px 12px;
@@ -527,7 +527,7 @@ export const VENUE_SWIPE_CSS = `
  .px .px-layer[data-go="play-setup"] .vs-dots{margin-top:8px}
  .px .px-layer[data-go="play-setup"] .vs-dot{height:24px}
  .px .p3d-table-selected{padding:12px 13px;min-height:176px}
- .px .p3d-table-money .lb{font-size:10.5px}
+ .px .p3d-table-money .lb{font-size:11px}
  .px .p3d-table-money .h{font-size:24px!important}
  .px .p3d-table-stat{min-height:48px}
  .px .px-layer[data-go="play-setup"] .df{position:absolute;
@@ -673,11 +673,11 @@ export const VENUE_SWIPE_CSS = `
  background:#C6FF5A;border-color:#C6FF5A}
 /* Design scrollbar for the Choose-a-table scroller. */
 .px .px-layer[data-go="play-setup"] .db{
- scrollbar-width:thin;scrollbar-color:#5E8A1C #10160f}
+ scrollbar-width:thin;scrollbar-color:#5E8A1C #161f16}
 .px .px-layer[data-go="play-setup"] .db::-webkit-scrollbar{
  width:6px;height:6px}
 .px .px-layer[data-go="play-setup"] .db::-webkit-scrollbar-track{
- background:#10160f;border-radius:999px}
+ background:#161f16;border-radius:999px}
 .px .px-layer[data-go="play-setup"] .db::-webkit-scrollbar-thumb{
  background:linear-gradient(180deg,#9BE22D,#5E8A1C);
  border-radius:999px}

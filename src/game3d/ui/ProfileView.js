@@ -105,7 +105,7 @@ const CSS = `
 .p3d-avatars__message { min-height: 18px; margin-top: 8px; font-size: 13px; opacity: 0.8; }
 .p3d-avatars__cell { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .p3d-avatars__choice--locked { filter: grayscale(1); opacity: 0.45; cursor: default; }
-.p3d-avatars__how { font-size: 10px; line-height: 1.25; text-align: center; opacity: 0.72; }
+.p3d-avatars__how { font-size: 11px; line-height: 1.25; text-align: center; opacity: 0.72; }
 /* Step396: featured shelf is a 3-card row at every width.
    The gd2 auto-fill min (9.5em at the proto fit font) made
    each empty slot a full row in the wide 560 column. */
@@ -143,7 +143,7 @@ const CSS = `
 }
 .p3d-badges__cell--featured { border-color: #C6FF5A; box-shadow: 0 0 0 2px rgba(198, 255, 90, 0.25); }
 .p3d-badges__art { width: 40px; height: 40px; }
-.p3d-badges__name { font-size: 10px; line-height: 1.25; text-align: center; }
+.p3d-badges__name { font-size: 11px; line-height: 1.25; text-align: center; }
 
 .p3d-badges__message { min-height: 18px; margin-top: 8px; font-size: 13px; opacity: 0.8; }
 .p3d-avatar {
@@ -274,7 +274,7 @@ const CSS = `
     flex: 0 0 clamp(42px, 5vw, 56px);
 }
 .p3d-history__result--win { color: #8fe3a8; }
-.p3d-history__result--loss { color: #ff8a72; }
+.p3d-history__result--loss { color: #ff7a7a; }
 .p3d-history__opponent { flex: 1 1 auto; min-width: 0; }
 .p3d-history__stake { opacity: 0.75; }
 
@@ -584,7 +584,7 @@ const CSS = `
  .px.p3d-profile .h.p3d-profile__name{font-size:25px!important}
  .px.p3d-profile .t.p3d-profile__meta{font-size:11.5px;
   white-space:nowrap}
- .px .p3d-profile__uid{font-size:10px;flex-wrap:nowrap}
+ .px .p3d-profile__uid{font-size:11px;flex-wrap:nowrap}
  .px .p3d-profile__uid-text{white-space:nowrap;
   overflow:hidden;text-overflow:ellipsis;max-width:150px}
  .px.p3d-profile .p3d-profile__season .h{font-size:24px;
@@ -598,7 +598,7 @@ const CSS = `
  .px .p3d-profile__action{min-height:52px!important;
   height:52px}
  .px.p3d-profile .p3d-profile__action .h{font-size:14px}
- .px.p3d-profile .p3d-profile__action .t{font-size:10.5px}
+ .px.p3d-profile .p3d-profile__action .t{font-size:11px}
  .px .p3d-history__row{min-height:30px;padding:4px 10px}
 }
 @media (min-width:1000px){
@@ -760,7 +760,7 @@ const CSS = `
  .px .p3d-profile__action-fallback svg{width:20px;height:20px}
  .px .p3d-profile__action[data-nav="founding-table"] .h{
   font-size:12.5px;letter-spacing:0}
- .px .p3d-profile__action .t{font-size:10.5px}
+ .px .p3d-profile__action .t{font-size:11px}
 }
 /* Step443C cycle14 (FinalProfileL): 2nd LAST MATCHES
    row sat half under the PLAY dock (design: both rows
@@ -817,7 +817,7 @@ const CSS = `
  .px.p3d-profile .p3d-profile__action[data-nav="founding-table"] .h{
   font-size:11.5px}
  .px.p3d-profile .p3d-profile__action .t{
-  font-size:10px;white-space:normal;line-height:1.1}
+  font-size:11px;white-space:normal;line-height:1.1}
 }
 /* Step459B small portrait (360px): OWN YOUR TA... ellipsised
    and WALLET sub broke mid-phrase. Slimmer icon/padding +
@@ -828,8 +828,8 @@ const CSS = `
   column-gap:4px;padding:7px 5px}
  .px.p3d-profile .p3d-profile__action .h{font-size:12px}
  .px.p3d-profile .p3d-profile__action[data-nav="founding-table"] .h{
-  font-size:10.5px;letter-spacing:0}
- .px.p3d-profile .p3d-profile__action .t{font-size:9.5px}
+  font-size:11px;letter-spacing:0}
+ .px.p3d-profile .p3d-profile__action .t{font-size:11px}
 }
 
 /* Step460G FINAL ratio rule: PC/desktop-site Profile is

@@ -184,7 +184,7 @@ const CSS = `
    in landscape; CONFIRM is the big lime button and
    GO BACK the outlined one. SOON stays disabled. */
 .p3d-sheet{position:fixed;inset:0;z-index:220;display:flex;align-items:center;justify-content:center;background:rgba(2,3,2,.72);padding:14px 12px calc(14px + env(safe-area-inset-bottom,0px));box-sizing:border-box}
-.p3d-sheet__card{width:min(430px,100%);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:20px 18px calc(16px + env(safe-area-inset-bottom,0px));border-radius:20px;border:1px solid #283528;background:linear-gradient(180deg,#141b11,#0d120d);color:#EEF1E8;box-sizing:border-box}
+.p3d-sheet__card{width:min(430px,100%);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:20px 18px calc(16px + env(safe-area-inset-bottom,0px));border-radius:20px;border:1px solid #283528;background:linear-gradient(180deg,#161f16,#0d120d);color:#EEF1E8;box-sizing:border-box}
 .p3d-sheet__title{margin:0;font:italic 800 24px/1.1 "Barlow Condensed",sans-serif;letter-spacing:.02em;text-transform:uppercase}
 .p3d-sheet__sub{margin:0;font-size:13px;color:#A9B2A2}
 .p3d-sheet__row{display:flex;justify-content:space-between;gap:14px;min-height:32px;align-items:center;font-size:14px;border-bottom:1px solid #222e22}
@@ -201,7 +201,7 @@ const CSS = `
 .p3d-withdraw__sheet .p3d-sheet__row:last-child{border-bottom:0}
 .px .p3d-withdraw__sheet .p3d-sheet__confirm,.p3d-withdraw__sheet .p3d-sheet__confirm{min-height:56px;width:100%;border-radius:14px;border:0;background:linear-gradient(180deg,#D8FF8A,#C6FF5A 45%,#9BE22D);color:#0B0F05;font:800 19px/1 "Barlow Condensed",sans-serif;letter-spacing:.05em;text-transform:uppercase;text-align:center;box-shadow:0 4px 0 #5E8A1C}
 .px .p3d-withdraw__sheet .p3d-sheet__confirm[disabled],.p3d-withdraw__sheet .p3d-sheet__confirm[disabled]{opacity:.62;filter:saturate(.55);cursor:not-allowed}
-.px .p3d-withdraw__sheet .p3d-sheet__back,.p3d-withdraw__sheet .p3d-sheet__back{min-height:52px;width:100%;border-radius:14px;border:1px solid #3a4a3a;background:#141b11;color:#EEF1E8;font:800 17px/1 "Barlow Condensed",sans-serif;letter-spacing:.05em;text-transform:uppercase;text-align:center;cursor:pointer}
+.px .p3d-withdraw__sheet .p3d-sheet__back,.p3d-withdraw__sheet .p3d-sheet__back{min-height:52px;width:100%;border-radius:14px;border:1px solid #3a4a3a;background:#161f16;color:#EEF1E8;font:800 17px/1 "Barlow Condensed",sans-serif;letter-spacing:.05em;text-transform:uppercase;text-align:center;cursor:pointer}
 @media (orientation:landscape) and (max-height:560px){
 .p3d-withdraw__sheet{padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px))}
 .p3d-withdraw__sheet .p3d-sheet__card{width:min(860px,100%);display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);column-gap:20px;align-items:start;padding:16px 20px}

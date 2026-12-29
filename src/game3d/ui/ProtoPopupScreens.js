@@ -457,7 +457,7 @@ export const protoPopupScreens = {
             ], {
                 style: {
                     "--f": "radial-gradient(circle at 50% 50%," +
-                        "#1d2a14,#0B0E0A 75%)",
+                        "#1d2a14,#070a07 75%)",
                     padding: "3.4em 2em"
                 }
             }),
@@ -1941,7 +1941,7 @@ export const protoPopupScreens = {
                 style: {
                     "--g": ".5em",
                     "--f": "radial-gradient(circle at 50% 40%," +
-                        "#1f2e15,#0B0E0A 75%)"
+                        "#1f2e15,#070a07 75%)"
                 }
             }),
             this.el("div", "cut pad c", [
@@ -2446,7 +2446,7 @@ export const protoPopupScreens = {
                 style: {
                     "--g": ".8em",
                     "--f": "radial-gradient(circle at 50% 30%," +
-                        "#22331a,#0B0E0A 75%)",
+                        "#22331a,#070a07 75%)",
                     padding: "2em"
                 }
             }),

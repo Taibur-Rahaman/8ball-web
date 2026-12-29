@@ -66,20 +66,20 @@ const CSS = `
   display:none; pointer-events:auto; }
 .p3d-emote--on { display:block; }
 .p3d-emote__button { width:44px; height:44px; border-radius:50%; display:grid; place-items:center; padding:0;
-  border:1px solid rgba(255,255,255,.14); background:rgba(7,9,6,.85); color:var(--arena-text,#EDEFE8); cursor:pointer; }
+  border:1px solid rgba(255,255,255,.14); background:rgba(7,9,6,.85); color:var(--arena-text,#eef1e8); cursor:pointer; }
 .p3d-emote__button svg { width:21px; height:21px; }
 .p3d-emote__button[disabled] { opacity:.45; cursor:default; }
 .p3d-emote__list { position:absolute; top:0; right:calc(100% + 8px); width:168px; display:none; flex-direction:column; gap:6px;
   padding:8px; border-radius:14px; border:1px solid #2a3a26; background:rgba(10,13,9,.96); box-shadow:0 12px 28px rgba(0,0,0,.55); }
 .p3d-emote--open .p3d-emote__list { display:flex; }
 .p3d-emote__phrase { min-height:40px; padding:0 10px; border-radius:10px; border:1px solid rgba(237,239,232,.16);
-  background:rgba(0,0,0,.3); color:var(--arena-text,#EDEFE8); text-align:left; cursor:pointer;
+  background:rgba(0,0,0,.3); color:var(--arena-text,#eef1e8); text-align:left; cursor:pointer;
   font:600 13px/1 var(--arena-font-body,system-ui,sans-serif); }
 .p3d-emote__mute { min-height:40px; padding:0 10px; border:0; background:none; color:rgba(237,239,232,.6); text-align:left;
   cursor:pointer; font:500 12px/1 var(--arena-font-body,system-ui,sans-serif); text-decoration:underline; }
 .p3d-emote__bubble { position:absolute; z-index:6; left:50%; top:calc(var(--pad, 12px) + 118px); transform:translateX(-50%);
   max-width:min(78vw, 320px); padding:8px 14px; border-radius:999px; pointer-events:none; white-space:nowrap; overflow:hidden;
-  text-overflow:ellipsis; border:1px solid rgba(198,255,90,.35); background:rgba(10,13,9,.94); color:var(--arena-text,#EDEFE8);
+  text-overflow:ellipsis; border:1px solid rgba(198,255,90,.35); background:rgba(10,13,9,.94); color:var(--arena-text,#eef1e8);
   font:600 13px/1.2 var(--arena-font-body,system-ui,sans-serif); box-shadow:0 8px 22px rgba(0,0,0,.5); display:none; }
 .p3d-emote__bubble--on { display:block; }
 .p3d-emote__bubble b { color:var(--arena-lime,#C6FF5A); font-weight:800; }
@@ -111,7 +111,7 @@ const CSS = `
     border: 0; border-radius: 0;
     clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px),
         calc(100% - 8px) 100%, 0 100%, 0 8px);
-    background: linear-gradient(180deg, #11160F, #0B0E0A);
+    background: linear-gradient(180deg, #161f16, #070a07);
     box-shadow: inset 0 0 0 1px rgba(237,239,232,0.16);
 }
 .p3d-emote.px .p3d-emote__list {
@@ -119,16 +119,16 @@ const CSS = `
     border: 0; border-radius: 0;
     clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px),
         calc(100% - 12px) 100%, 0 100%, 0 12px);
-    background: linear-gradient(180deg, #11160F, #0B0E0A);
+    background: linear-gradient(180deg, #161f16, #070a07);
     box-shadow: inset 0 0 0 1px rgba(198,255,90,0.42),
         0 12px 28px rgba(0,0,0,0.55);
 }
 .p3d-emote__head { display: flex; align-items: center;
   justify-content: space-between; gap: 8px; }
 .p3d-emote__title { font: 800 20px/1 "Barlow Condensed", sans-serif;
-  letter-spacing: 0.03em; text-transform: uppercase; color: #EDEFE8; }
+  letter-spacing: 0.03em; text-transform: uppercase; color: #eef1e8; }
 .p3d-emote__close { width: 40px; height: 40px; display: grid;
-  place-items: center; color: #A3AC9C; border: 1px solid rgba(237,239,232,0.16);
+  place-items: center; color: #a9b2a2; border: 1px solid rgba(237,239,232,0.16);
   border-radius: 2px; background: none; cursor: pointer; font-size: 16px; }
 .p3d-emote__phr { display: grid; gap: 6px;
   grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
@@ -136,21 +136,21 @@ const CSS = `
     border: 0; border-radius: 0; text-align: center; min-height: 40px;
     clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px),
         calc(100% - 6px) 100%, 0 100%, 0 6px);
-    background: rgba(237,239,232,0.05); color: #EDEFE8;
+    background: rgba(237,239,232,0.05); color: #eef1e8;
     box-shadow: inset 0 0 0 1px rgba(237,239,232,0.16);
     font: 800 15px/1 "Barlow Condensed", sans-serif;
     letter-spacing: 0.04em; text-transform: uppercase;
 }
 .p3d-emote.px .p3d-emote__phrase:hover { color: #C6FF5A; }
 .p3d-emote__cap { font: 700 11px/1 "Barlow Condensed", sans-serif;
-  letter-spacing: 0.08em; text-transform: uppercase; color: #A3AC9C; }
+  letter-spacing: 0.08em; text-transform: uppercase; color: #a9b2a2; }
 .p3d-emote__emos { display: flex; gap: 4px; flex-wrap: wrap; }
 .p3d-emote.px .p3d-emote__phrase--emoji {
     flex: 1 1 0; min-width: 0; font-size: 22px; min-height: 46px;
     text-transform: none;
 }
 .p3d-emote__note { font: 600 12px/1.4 "Barlow", system-ui, sans-serif;
-  color: #A3AC9C; }
+  color: #a9b2a2; }
 .p3d-emote__bubble.px {
     border: 0; border-radius: 0;
     clip-path: polygon(0 0, 100% 0, 100% calc(100% - 6px),
@@ -297,12 +297,12 @@ const CSS = `
  background:rgba(0,0,0,.45);color:#EEF1E8;pointer-events:auto;
  font:400 16px/1.2 "Barlow",system-ui,sans-serif}
 .p3d-emote__send{flex:0 0 56px;width:56px;padding:0;min-width:56px;text-align:center;height:44px;border:0;
- border-radius:10px;background:#C6FF5A;color:#0A1205;cursor:pointer;
+ border-radius:10px;background:#C6FF5A;color:#070a07;cursor:pointer;
  pointer-events:auto;font:800 14px/1 "Barlow Condensed",system-ui,sans-serif;
  letter-spacing:.05em;text-transform:uppercase}
 #app .p3d-emote--open .p3d-emote__list{pointer-events:auto!important}
 #app .p3d-emote__phrase,#app .p3d-emote__close,#app .p3d-emote__mute{min-height:44px}
-#app .p3d-emote__send{background:#C6FF5A!important;color:#0A1205!important}
+#app .p3d-emote__send{background:#C6FF5A!important;color:#070a07!important}
 /* Step453B: on short phones (568px portrait, 320px landscape)
    the panel content is taller than its max-height and the
    keyboard row sat below the scroll fold - Sir tapped chat

@@ -223,12 +223,12 @@ export function rewardCollectState(me) {
 // Wave-25 home CSS, adapted from the Claude file and scoped
 // under .p3d-lobby so it cannot leak into other screens.
 // Skin tokens read the site --arena-* vars with the staging
-// fallbacks (#050605 / #0B0E0A / #EDEFE8, lime actions).
+// fallbacks (#070a07 / #070a07 / #eef1e8, lime actions).
 // Landscape-first three columns; portrait stacks.
 // ------------------------------------------------------------
 export const HOME_CSS = `
 .p3d-lobby__card { width: min(1280px, 98vw); max-height: 96dvh;
-    background: var(--arena-bg, #050605); color: var(--arena-text, #EDEFE8);
+    background: var(--arena-bg, #070a07); color: var(--arena-text, #eef1e8);
     font-family: var(--arena-font-body, "Barlow", system-ui, sans-serif);
     border: 1px solid rgba(198,255,90,.22); border-radius: 18px;
     overflow-y: auto; }
@@ -243,7 +243,7 @@ export const HOME_CSS = `
     background: radial-gradient(circle at 38% 32%, #fff 0 34%, #1c1f1d 36% 100%);
     border: 1.5px solid var(--arena-lime, #C6FF5A); }
 .p3d-lobby__identity { display: inline-flex; align-items: center; gap: 10px;
-    background: var(--arena-card-1, #0B0E0A); color: inherit; cursor: pointer;
+    background: var(--arena-card-1, #070a07); color: inherit; cursor: pointer;
     border: 1px solid rgba(237,239,232,.16); padding: 6px 12px 6px 6px;
     clip-path: polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px); }
 .p3d-lobby__avatar { width: 42px; height: 42px; display: grid;
@@ -290,7 +290,7 @@ export const HOME_CSS = `
 .p3d-lobby--venue-step .p3d-lobby__special,
 .p3d-lobby--venue-step .p3d-lobby__rules,
 .p3d-lobby--venue-step .p3d-lobby__social { display: none; }
-.p3d-home-panel { background: var(--arena-card-1, #0B0E0A);
+.p3d-home-panel { background: var(--arena-card-1, #070a07);
     border: 1px solid rgba(198,255,90,.2); padding: 14px;
     clip-path: polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px); }
 .p3d-home-panel__kicker { font: 700 11px/1 var(--arena-font-body, sans-serif);
@@ -325,7 +325,7 @@ export const HOME_CSS = `
 .p3d-home-tile__sub { display: block; font-size: 12px; opacity: .72;
     margin-top: 2px; }
 .p3d-lobby__season { display: block; width: 100%; text-align: left;
-    background: linear-gradient(120deg, rgba(198,255,90,.16), var(--arena-card-1, #0B0E0A));
+    background: linear-gradient(120deg, rgba(198,255,90,.16), var(--arena-card-1, #070a07));
     color: inherit; cursor: pointer; border: 1px solid rgba(198,255,90,.4);
     padding: 13px;
     clip-path: polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px); }
@@ -335,7 +335,7 @@ export const HOME_CSS = `
 .p3d-home-venues__track { display: flex; gap: 9px; overflow-x: auto;
     padding-bottom: 8px; scroll-snap-type: x proximity; }
 .p3d-home-venue { flex: 0 0 148px; scroll-snap-align: start; text-align: left;
-    background: var(--arena-card-1, #0B0E0A); color: inherit; cursor: pointer;
+    background: var(--arena-card-1, #070a07); color: inherit; cursor: pointer;
     border: 1px solid rgba(198,255,90,.22); padding: 11px 12px;
     clip-path: polygon(11px 0,100% 0,100% calc(100% - 11px),calc(100% - 11px) 100%,0 100%,0 11px); }
 .p3d-home-venue__name { display: block; min-height: 34px;
@@ -344,10 +344,10 @@ export const HOME_CSS = `
 .p3d-home-venue__row { display: flex; justify-content: space-between;
     font-size: 11px; opacity: .85; margin-top: 5px; }
 .p3d-home-venue__row b { color: var(--arena-gold, #F7D250); }
-.p3d-home-venue__rules { display: block; font-size: 10px; opacity: .6;
+.p3d-home-venue__rules { display: block; font-size: 11px; opacity: .6;
     margin-top: 7px; letter-spacing: .06em; text-transform: uppercase; }
 .p3d-home-dock { display: flex; gap: 10px; align-items: stretch;
-    flex-wrap: wrap; background: var(--arena-card-1, #0B0E0A);
+    flex-wrap: wrap; background: var(--arena-card-1, #070a07);
     border: 1px solid rgba(237,239,232,.14); padding: 10px;
     clip-path: polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px); }
 .p3d-lobby__chatbar-slot { flex: 1 1 260px; min-width: 220px;
@@ -448,7 +448,7 @@ const PROTO_EXTRA_CSS = `
 .px .pill .px-ic{color:var(--go)}
 .px .avw .px-av{display:grid;place-items:center;width:100%;height:100%;
   font:800 1.9em/1 var(--fc);color:var(--li)}
-.px .vn{overflow:hidden;background:#0B0E0A}
+.px .vn{overflow:hidden;background:#070a07}
 .px .vn svg{width:100%;height:100%;display:block}
 .px .px-cue{display:block;width:100%;height:.9em;border-radius:.45em;
   background:linear-gradient(90deg,#3a2a18,#c9a44a 55%,var(--li));
@@ -942,7 +942,7 @@ ${DOCK_CSS_VARS}
 .fh .fh-ic{display:inline-flex;flex:none}
 .fh .fh-ic svg{width:100%;height:100%;display:block}
 .fh .fh-primary{background:linear-gradient(180deg,#D9FF8C,#C6FF5A 45%,#A6E23A);
- color:#0A1205;box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 calc(var(--u)*.4) 0 #5E8A1C,0 calc(var(--u)*1.2) calc(var(--u)*2) rgba(198,255,90,.14);
+ color:#070a07;box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 calc(var(--u)*.4) 0 #5E8A1C,0 calc(var(--u)*1.2) calc(var(--u)*2) rgba(198,255,90,.14);
  font-family:'Barlow Condensed',sans-serif;font-weight:800;letter-spacing:calc(var(--u)*.06);
  display:flex;align-items:center;justify-content:center}
 .fh .fh-secondary{background:linear-gradient(180deg,#182118,#0E140E);
@@ -993,7 +993,7 @@ ${DOCK_CSS_VARS}
 .fh .fh-hero-in{position:absolute;inset:calc(var(--u)*1.4);display:flex;
  flex-direction:column;align-items:flex-start}
 .fh .fh-tag{display:inline-flex;align-items:center;gap:calc(var(--u)*.5);
- padding:calc(var(--u)*.55) calc(var(--u)*1.4) calc(var(--u)*.55) calc(var(--u)*.9);background:#C6FF5A;color:#0A1205;
+ padding:calc(var(--u)*.55) calc(var(--u)*1.4) calc(var(--u)*.55) calc(var(--u)*.9);background:#C6FF5A;color:#070a07;
  font-family:'Barlow Condensed',sans-serif;font-style:normal;/* Step447A: label straight */
  font-weight:800;font-size:calc(var(--u)*1.4);letter-spacing:calc(var(--u)*.03);line-height:1;
  clip-path:polygon(calc(var(--u)*.7) 0,100% 0,calc(100% - calc(var(--u)*.7)) 100%,0 100%)}
@@ -1058,7 +1058,7 @@ ${DOCK_CSS_VARS}
 .fh .fh-caption{font-size:calc(var(--u)*1.15);color:#A9B2A2}
 .fh .fh-goals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:calc(var(--u)*.6)}/* Step421A1 equal chips */
 .fh .fh-goal{min-width:0;display:flex;flex-direction:column;gap:calc(var(--u)*.4);
- padding:calc(var(--u)*.7) calc(var(--u)*.8);border-radius:calc(var(--u)*1);background:#0F150F;border:1px solid #222E22}
+ padding:calc(var(--u)*.7) calc(var(--u)*.8);border-radius:calc(var(--u)*1);background:#161f16;border:1px solid #222E22}
 .fh .fh-goal-n{font-size:calc(var(--u)*1.08);font-weight:700;line-height:1.15;
  overflow-wrap:break-word}
 .fh .fh-goal-v{font-size:calc(var(--u)*1.1);color:#A9B2A2;font-variant-numeric:tabular-nums}
@@ -1091,12 +1091,12 @@ ${DOCK_CSS_VARS}
 .fh .fh-live-rail::-webkit-scrollbar{display:none}
 .fh .fh-match{flex:0 0 calc(var(--u)*23.2);scroll-snap-align:start;display:flex;
  flex-direction:column;gap:calc(var(--u)*.6);padding:calc(var(--u)*.9) calc(var(--u)*1);border-radius:calc(var(--u)*1.4);
- background:#0F150F;border:1px solid #222E22;color:inherit;min-width:0}
+ background:#161f16;border:1px solid #222E22;color:inherit;min-width:0}
 .fh .fh-match-top{display:flex;align-items:center;gap:calc(var(--u)*.8)}
 .fh .fh-avas{display:flex;flex:none}
 .fh .fh-ava{flex:none;width:calc(var(--u)*2.8);height:calc(var(--u)*2.8);border-radius:50%;
  box-shadow:0 0 0 2px #0D120D;display:flex;align-items:center;
- justify-content:center;color:#0A1205;font-weight:800;font-size:calc(var(--u)*1.3)}
+ justify-content:center;color:#070a07;font-weight:800;font-size:calc(var(--u)*1.3)}
 .fh .fh-ava+.fh-ava{margin-left:calc(var(--u)*-.62)}
 .fh .fh-match-names{flex:1;min-width:0;font-weight:700;font-size:calc(var(--u)*1.3);
  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1204,7 +1204,7 @@ ${DOCK_CSS_VARS}
  box-shadow:0 0 5px #F7D250}
 .fh .fh-tab-play{position:relative;z-index:2;align-self:end;margin-top:-20px;
  height:70px;border-radius:16px 16px 12px 12px;
- background:linear-gradient(180deg,#E6FFA0,#C6FF5A 40%,#9BE22D);color:#0A1205;
+ background:linear-gradient(180deg,#E6FFA0,#C6FF5A 40%,#9BE22D);color:#070a07;
  box-shadow:0 0 22px rgba(198,255,90,.5),inset 0 1px 0 rgba(255,255,255,.6),0 4px 0 #5E8A1C;
  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
  font-family:var(--dock-font);font-style:italic;
@@ -1437,7 +1437,7 @@ function ensureFhCss(doc) {
     doc.head.appendChild(style);
 }
 
-const FH_AVA_FILLS = ["#B9A3E8", "#8CCBFF", "#FF9B8C", "#9BE22D"];
+const FH_AVA_FILLS = ["#B9A3E8", "#c6ff5a", "#FF9B8C", "#9BE22D"];
 
 export function buildProtoHome(doc, { icons = {}, actions = {},
     venues = [], chatBarSlot = null } = {}) {

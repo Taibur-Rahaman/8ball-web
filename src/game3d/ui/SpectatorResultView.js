@@ -41,7 +41,7 @@ const STYLE_ID = "pool3d-watchresult-style";
 const CSS = `
 .p3d-watchresult {
     --wr-lime: var(--arena-lime, #C6FF5A);
-    --wr-text: var(--arena-text, #EDEFE8);
+    --wr-text: var(--arena-text, #eef1e8);
     --wr-dim: rgba(237, 239, 232, 0.55);
     --wr-display: var(--arena-font-display, system-ui, sans-serif);
     --wr-body: var(--arena-font-body, system-ui, sans-serif);
@@ -60,7 +60,7 @@ const CSS = `
 .p3d-watchresult__eyebrow {
     font: 700 11px/1 var(--wr-body);
     letter-spacing: 0.22em;
-    color: #ff8a7a;
+    color: #ff7a7a;
     margin-bottom: 8px;
 }
 .p3d-watchresult__title {
@@ -105,12 +105,12 @@ const CSS = `
     clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 16px),
         calc(100% - 16px) 100%, 0 100%, 0 16px);
     background: radial-gradient(70% 90% at 50% -30%,
-        rgba(198,255,90,0.15), rgba(5,6,5,0) 62%), #050605;
+        rgba(198,255,90,0.15), rgba(5,6,5,0) 62%), #070a07;
     box-shadow: inset 0 0 0 1px rgba(198,255,90,0.42);
 }
 .px.p3d-watchresult .p3d-watchresult__eyebrow {
     font: 700 12px/1 "Barlow Condensed", sans-serif;
-    letter-spacing: 0.08em; color: #A3AC9C;
+    letter-spacing: 0.08em; color: #a9b2a2;
 }
 .px.p3d-watchresult .p3d-watchresult__title {
     font: 800 clamp(36px, 6vw, 56px)/0.95
@@ -118,7 +118,7 @@ const CSS = `
     font-style: normal; text-transform: uppercase;
     text-shadow: 0 1px 0 #9BE22D, 0 2px 0 #78B81C, 0 3px 0 #4F7D12;
 }
-.px.p3d-watchresult .p3d-watchresult__note { color: #A3AC9C; }
+.px.p3d-watchresult .p3d-watchresult__note { color: #a9b2a2; }
 .px.p3d-watchresult .p3d-watchresult__back {
     border: 0; border-radius: 0; min-height: 52px;
     clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px),

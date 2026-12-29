@@ -40,10 +40,10 @@
 const STYLE_ID = "pool3d-admin-reports-style";
 
 const CSS = `
-.p3d-admin-reports { color: #EDEFE8; padding: 18px;
+.p3d-admin-reports { color: #eef1e8; padding: 18px;
     font-family: "Barlow", system-ui, sans-serif;
     background: radial-gradient(70% 60% at 50% -20%,
-        rgba(198,255,90,0.15), rgba(5,6,5,0) 62%), #050605;
+        rgba(198,255,90,0.15), rgba(5,6,5,0) 62%), #070a07;
     min-height: 100%; box-sizing: border-box;
     overflow-y: auto; }
 .p3d-admin-reports__title {
@@ -52,18 +52,18 @@ const CSS = `
 .p3d-admin-reports__head { display: flex; gap: 12px;
     align-items: center; justify-content: space-between;
     flex-wrap: wrap; }
-.p3d-admin-reports__note { color: #A3AC9C; margin: 10px 0; }
+.p3d-admin-reports__note { color: #a9b2a2; margin: 10px 0; }
 .p3d-admin-reports__row { border: 1px solid
     rgba(237,239,232,0.16); border-radius: 10px;
     padding: 12px; margin: 10px 0; }
-.p3d-admin-reports__meta { color: #A3AC9C; font-size: 13px;
+.p3d-admin-reports__meta { color: #a9b2a2; font-size: 13px;
     display: flex; gap: 10px; flex-wrap: wrap; }
 .p3d-admin-reports__body { margin: 8px 0; white-space:
     pre-wrap; overflow-wrap: anywhere; }
-.p3d-admin-reports__reason { color: #A3AC9C; font-size: 13px;
+.p3d-admin-reports__reason { color: #a9b2a2; font-size: 13px;
     margin: 2px 0 2px 14px; overflow-wrap: anywhere; }
 .p3d-admin-reports__hidden { color: #FF7A7A; }
-.p3d-admin-reports__state { margin: 18px 0; color: #A3AC9C; }
+.p3d-admin-reports__state { margin: 18px 0; color: #a9b2a2; }
 .p3d-admin-reports__state--bad { color: #FF7A7A; }
 .p3d-admin-reports__filters { display: flex; gap: 8px;
     flex-wrap: wrap; margin: 10px 0; }
@@ -76,7 +76,7 @@ const CSS = `
     flex: 1 1 240px; }
 .p3d-admin-reports__club-picker { min-width: 200px;
     flex: 1 1 200px; }
-.p3d-admin-reports__club-empty { color: #A3AC9C;
+.p3d-admin-reports__club-empty { color: #a9b2a2;
     font-size: 13px; }
 /* Step 223E: this view borrows proto classes (b q, in)
    without the .px scope, so its controls rendered as
@@ -87,7 +87,7 @@ const CSS = `
 .p3d-admin-reports select {
     min-height: 40px; padding: 8px 14px;
     font: 600 14px/1.2 "Barlow", system-ui, sans-serif;
-    color: #EDEFE8; background: rgba(237,239,232,0.06);
+    color: #eef1e8; background: rgba(237,239,232,0.06);
     border: 1px solid rgba(237,239,232,0.22);
     border-radius: 8px; cursor: pointer; }
 .p3d-admin-reports input,

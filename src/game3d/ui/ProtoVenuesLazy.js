@@ -172,7 +172,7 @@ const VENUE_CSS = `
 .px .p3d-vcard__money{font-size:12px;line-height:1.2;
  margin-top:4px;align-items:center}
 .px .p3d-vcard .b.s.p3d-vcard__play{min-height:19px;
- height:19px;font-size:10.5px;padding:0 8px;
+ height:19px;font-size:11px;padding:0 8px;
  border-radius:6px}
 @media (orientation:landscape) and (max-height:560px){
  .px.p3d-venues-page .ptitle{padding:0 14px 8px;
@@ -199,23 +199,23 @@ const VENUE_CSS = `
  .p3d-vcard__wlab,.p3d-vcard__unit{display:none}
  /* Step420A: counts stay visible in landscape too. */
  .px .p3d-vcard__crowd{display:inline-flex;flex:none;
-  font-size:10.5px;white-space:nowrap;
+  font-size:11px;white-space:nowrap;
   background:rgba(5,8,5,.72);border-radius:999px;
   padding:2px 5px}
- .px .p3d-vcard__crowd span{font-size:10px}
+ .px .p3d-vcard__crowd span{font-size:11px}
  .px .p3d-vcard__room{flex-wrap:nowrap}
  .px .p3d-vcard__room>span:first-child{
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
  /* Step385B: locked state must read in L too (DEPOSIT
     SOON was hidden with PLAY). */
  .px .p3d-vcard .b.s.p3d-vcard__play{display:inline-flex;
-  min-height:18px;height:18px;font-size:9.5px;padding:0 6px;
+  min-height:18px;height:18px;font-size:11px;padding:0 6px;
   border-radius:6px;flex:none;white-space:nowrap}
- .px .p3d-vcard__money{flex-wrap:nowrap;font-size:10px}
+ .px .p3d-vcard__money{flex-wrap:nowrap;font-size:11px}
  .px .p3d-vcard__money>span{white-space:nowrap;overflow-wrap:normal}
  .px .p3d-vcard .h{font-size:21px}
  .px .p3d-vcard__room{font-size:11px}
- .px .p3d-vcard__money{font-size:10.5px;margin-top:2px}
+ .px .p3d-vcard__money{font-size:11px;margin-top:2px}
  .p3d-vcard__wamt::before{content:"· win ";
   color:#D8DECF;font-weight:400}
 }
@@ -231,25 +231,25 @@ const VENUE_CSS = `
    win amount and room names ellipsised beside the crowd
    pill at 912x420. */
 .px .p3d-venues-refresh{flex:none;width:44px;height:44px;min-width:44px;/* Step443A tap */
- border-radius:12px;border:1px solid #283528;background:#10160f;
+ border-radius:12px;border:1px solid #283528;background:#161f16;
  color:#C6FF5A;font-size:19px;line-height:1;cursor:pointer;
  display:grid;place-items:center}
 .p3d-venues-refresh[disabled],.p3d-venues-refresh[aria-busy="true"]{opacity:.45;cursor:wait}
 @media (orientation:landscape) and (max-height:560px){
  .p3d-venues-refresh{width:36px;height:36px;min-width:36px}
  .px .p3d-vcard{padding:10px}
- .px .p3d-vcard__room{font-size:10.5px;gap:4px}
- .px .p3d-vcard__crowd{font-size:9.5px;padding:2px 4px;gap:3px}
- .px .p3d-vcard__crowd span{font-size:9.5px}
+ .px .p3d-vcard__room{font-size:11px;gap:4px}
+ .px .p3d-vcard__crowd{font-size:11px;padding:2px 4px;gap:3px}
+ .px .p3d-vcard__crowd span{font-size:11px}
  /* Step436A: room name computed 14px (proto .t.sm beat
     the row rule) so Harbour/Lakeshore/Bosphorus
     ellipsised, and 11px money squeezed the gap out of
     "Entry4,096" beside DEPOSIT SOON. Size the spans
     directly so name + counts + money all fit 912 L. */
- .px .p3d-vcard__room>span:first-child{font-size:10px}
- .px .p3d-vcard__crowd,.px .p3d-vcard__crowd span{font-size:9px}
- .px .p3d-vcard__money{font-size:9.5px;gap:2px;flex-wrap:nowrap}
- .px .p3d-vcard__money>span{font-size:9.5px}
+ .px .p3d-vcard__room>span:first-child{font-size:11px}
+ .px .p3d-vcard__crowd,.px .p3d-vcard__crowd span{font-size:11px}
+ .px .p3d-vcard__money{font-size:11px;gap:2px;flex-wrap:nowrap}
+ .px .p3d-vcard__money>span{font-size:11px}
  .px .p3d-vcard .b.s.p3d-vcard__play{font-size:8px;
   padding:0 3px;min-height:17px;height:17px}
 }
@@ -257,9 +257,9 @@ const VENUE_CSS = `
    SOON 8, crowd 9, money 9.5) unreadable vs design;
    raise within card width, back/refresh tap up. */
 @media (orientation:landscape) and (max-height:560px){
- .px .p3d-vcard__crowd,.px .p3d-vcard__crowd span{font-size:10px}
- .px .p3d-vcard__money,.px .p3d-vcard__money>span{font-size:10.5px}
- .px .p3d-vcard .b.s.p3d-vcard__play{font-size:9.5px;
+ .px .p3d-vcard__crowd,.px .p3d-vcard__crowd span{font-size:11px}
+ .px .p3d-vcard__money,.px .p3d-vcard__money>span{font-size:11px}
+ .px .p3d-vcard .b.s.p3d-vcard__play{font-size:11px;
   padding:0 5px;min-height:19px;height:19px}
  .px.p3d-venues-page .ptitle .bk{width:44px;height:44px;
   min-width:44px;min-height:44px}
@@ -268,7 +268,7 @@ const VENUE_CSS = `
 @media (min-width:1000px){
  /* Step385B: DEPOSIT SOON chip wrapped under money line on
     high-entry cards, misaligning rows. */
- .px .p3d-vcard__money{flex-wrap:nowrap;font-size:10px;
+ .px .p3d-vcard__money{flex-wrap:nowrap;font-size:11px;
   column-gap:4px}
  .px .p3d-vcard__money>span{white-space:nowrap;overflow-wrap:normal}
  .px .p3d-vcard .b.s.p3d-vcard__play{flex:none;

@@ -329,7 +329,7 @@ const CSS = `
     grid-template-columns:auto minmax(0,1fr);
     grid-template-areas:"i w" "s s"; align-items:center;
     padding:11px 13px; border-radius:16px; clip-path:none;
-    background:#141b11; border:1px solid rgba(247,210,80,.35); }
+    background:#161f16; border:1px solid rgba(247,210,80,.35); }
 .px.p3d-tdet .pbd > .cut.gd::before { display:none; }
 .px.p3d-tdet .pbd > .cut.gd > .h.go { grid-area:i; font-size:22px; }
 .px.p3d-tdet .pbd > .cut.gd > .c.f1 { grid-area:w; gap:2px;
@@ -343,12 +343,12 @@ const CSS = `
     grid-template-columns:repeat(4, minmax(0,1fr)); gap:8px; }
 .px.p3d-tdet .p3d-tdet__stat { padding:0; background:none;
     border:0; gap:2px; }
-.px.p3d-tdet .p3d-tdet__label { font-size:10.5px; }
+.px.p3d-tdet .p3d-tdet__label { font-size:11px; }
 .px.p3d-tdet .p3d-tdet__value { font-size:16px; white-space:nowrap; }
 .px.p3d-tdet .p3d-tdet__you { padding:11px 13px; border-radius:14px;
-    background:#18220f; border:1px solid rgba(198,255,90,.45);
+    background:#161f16; border:1px solid rgba(198,255,90,.45);
     font-size:13.5px; line-height:1.4; gap:5px; }
-.px.p3d-tdet .p3d-tdet__you--out { background:#141b11;
+.px.p3d-tdet .p3d-tdet__you--out { background:#161f16;
     border-color:rgba(237,239,232,.14); }
 .px.p3d-tdet .p3d-tdet__prematch-title { font-size:11px; }
 .px.p3d-tdet .p3d-tdet__prematch-round { font-size:18px; }
@@ -360,13 +360,13 @@ const CSS = `
     background:#c6ff5a; color:#0b0f05; margin-top:4px; }
 .px.p3d-tdet .p3d-tdet__you .b::before { display:none; }
 .px.p3d-tdet .p3d-tdet__champion { padding:11px 13px;
-    border-radius:14px; clip-path:none; background:#141b11;
+    border-radius:14px; clip-path:none; background:#161f16;
     border:1px solid rgba(247,210,80,.45); gap:3px; }
 .px.p3d-tdet .p3d-tdet__champion::before { display:none; }
 .px.p3d-tdet .p3d-tdet__champion-name { font-size:19px; }
 .px.p3d-tdet .sec .h { font-size:14px; letter-spacing:.09em; }
 .px.p3d-tdet .pbd > .cut.pad.c { padding:8px 13px;
-    border-radius:14px; clip-path:none; background:#141b11;
+    border-radius:14px; clip-path:none; background:#161f16;
     border:1px solid rgba(237,239,232,.1); gap:0; }
 .px.p3d-tdet .pbd > .cut.pad.c::before { display:none; }
 .px.p3d-tdet .kv { padding:7px 0; }
@@ -380,13 +380,13 @@ const CSS = `
 .px.p3d-tdet .p3d-tdet__list .sec .h { font-size:13px; }
 .px.p3d-tdet .p3d-tdet__list .lst { gap:5px; }
 .px.p3d-tdet .p3d-tdet__list-row { min-height:42px;
-    padding:7px 12px; border-radius:12px; background:#141b11;
+    padding:7px 12px; border-radius:12px; background:#161f16;
     border:1px solid rgba(237,239,232,.09); gap:10px; }
-.px.p3d-tdet .p3d-tdet__list-row.me { background:#18220f;
+.px.p3d-tdet .p3d-tdet__list-row.me { background:#161f16;
     border-color:rgba(198,255,90,.55); box-shadow:none; }
 .px.p3d-tdet .p3d-tdet__list-row .nm { font-size:14px; }
 .px.p3d-tdet .p3d-tdet__list-row .tg { height:22px; padding:0 8px;
-    border-radius:999px; font-size:10.5px; }
+    border-radius:999px; font-size:11px; }
 /* Next-match block: lines share rows instead of stacking tall. */
 .px.p3d-tdet .p3d-tdet__prematch { display:flex; flex-wrap:wrap;
     align-items:baseline; gap:2px 10px; }
@@ -453,7 +453,7 @@ const CSS = `
   border-bottom:1px solid rgba(237,239,232,.07);
   background:transparent;padding:8px 13px}
 .px.p3d-tdet .p3d-tdet__list .lst{border-radius:16px;
-  background:#10160f;border:1px solid rgba(237,239,232,.1);
+  background:#161f16;border:1px solid rgba(237,239,232,.1);
   overflow:hidden;gap:0}
 .px.p3d-tdet .p3d-tdet__list-row:last-child{border-bottom:0}
 .px.p3d-tdet .p3d-tdet__list-row .tg{height:22px;
@@ -479,7 +479,7 @@ const CSS = `
 .px.p3d-tdet .p3d-tdet__subtitle{font-size:13px;color:#a9b2a2}
 .px.p3d-tdet .p3d-tdet__prematch{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .px.p3d-tdet .p3d-tdet__play{margin-left:auto;min-width:58px;min-height:44px}
-.px.p3d-tdet .p3d-tdet__label{font-size:10.5px;letter-spacing:.08em}
+.px.p3d-tdet .p3d-tdet__label{font-size:11px;letter-spacing:.08em}
 .px.p3d-tdet .sec .h{font-size:11px;letter-spacing:.1em}
 
 /* Step355A playflow round2 (FinalBracketP/L): reserve
@@ -602,7 +602,7 @@ const CSS = `
    r999), PLAY 14/800 ls.84 r14 lime token (was r12
    flat), ready title 15/700. Prize row kept. */
 .px.p3d-tdet .tg.k{border-radius:8px;font-size:11.5px;letter-spacing:.46px;color:#EEF1E8;background:#161F16}
-.px.p3d-tdet .p3d-tdet__play{font-size:14px;letter-spacing:.84px;border-radius:14px;background:linear-gradient(180deg,#D9FF8C 0%,#C6FF5A 45%,#A6E23A 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 4px 0 #5E8A1C,0 12px 20px rgba(198,255,90,.14);color:#0A1205;transition:transform .16s cubic-bezier(.3,1.6,.5,1)}
+.px.p3d-tdet .p3d-tdet__play{font-size:14px;letter-spacing:.84px;border-radius:14px;background:linear-gradient(180deg,#D9FF8C 0%,#C6FF5A 45%,#A6E23A 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 4px 0 #5E8A1C,0 12px 20px rgba(198,255,90,.14);color:#070a07;transition:transform .16s cubic-bezier(.3,1.6,.5,1)}
 .px.p3d-tdet .p3d-tdet__play:active{transform:scale(.96);transition-duration:.06s}
 .px.p3d-tdet .p3d-tdet__ready-title{font-size:15px}
 

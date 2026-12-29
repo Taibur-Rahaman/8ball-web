@@ -86,7 +86,7 @@ const CSS = `
 .p3d-replays {
     --rp-lime: var(--arena-lime, #C6FF5A);
     --rp-gold: var(--arena-gold, #F7D250);
-    --rp-text: var(--arena-text, #EDEFE8);
+    --rp-text: var(--arena-text, #eef1e8);
     --rp-dim: rgba(237, 239, 232, 0.52);
     --rp-line: rgba(237, 239, 232, 0.08);
     --rp-display: var(--arena-font-display, system-ui, sans-serif);
@@ -207,7 +207,7 @@ const CSS = `
     background: var(--rp-gold);
     color: #141414;
     font-family: var(--rp-body);
-    font-size: 9px;
+    font-size: 11px;
     font-weight: 700;
     line-height: 14px;
     text-align: center;
@@ -235,17 +235,17 @@ const CSS = `
     color: var(--rp-dim);
     margin: 8px 0;
 }
-.p3d-replays__status--bad { color: #FF8A7A; }
+.p3d-replays__status--bad { color: #ff7a7a; }
 .p3d-replays__status--good { color: var(--rp-lime); }
 /* ===== Wave 26 B19: prototype Replays page. ===== */
-.px.p3d-replays { background: rgba(2,3,2,0.74); color: #EDEFE8;
+.px.p3d-replays { background: rgba(2,3,2,0.74); color: #eef1e8;
     font-family: "Barlow", system-ui, sans-serif; }
 .px.p3d-replays .p3d-replays__card {
     width: min(980px, 97vw); border: 0; border-radius: 0;
     clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 16px),
         calc(100% - 16px) 100%, 0 100%, 0 16px);
     background: radial-gradient(70% 90% at 50% -30%,
-        rgba(198,255,90,0.15), rgba(5,6,5,0) 62%), #050605;
+        rgba(198,255,90,0.15), rgba(5,6,5,0) 62%), #070a07;
     box-shadow: inset 0 0 0 1px rgba(198,255,90,0.42);
 }
 .px.p3d-replays .p3d-replays__title {
@@ -289,8 +289,8 @@ const CSS = `
     color: #C6FF5A;
 }
 .px.p3d-replays .p3d-replays__input {
-    border-radius: 2px; background: #070907;
-    border-color: rgba(237,239,232,0.16); color: #EDEFE8;
+    border-radius: 2px; background: #070a07;
+    border-color: rgba(237,239,232,0.16); color: #eef1e8;
 }
 .p3d-replays__timeline { margin: 12px 0; }
 .p3d-replays__timeline .tl2 { width: 100%; }
@@ -347,14 +347,14 @@ const CSS = `
 /* Step353 batch7 (FinalReplayP/L): player chrome - close,
    shot counter, called chip, scrubber, rebuilt note. */
 .px.p3d-replays .p3d-replays__playerbar{display:flex;align-items:center;gap:10px;min-height:46px}
-.px.p3d-replays .p3d-replays__close{min-height:40px;padding:0 14px;border-radius:12px;border:1px solid #283528;background:#141b11;color:#EEF1E8;font:800 13px/1 Barlow,sans-serif;letter-spacing:.06em;cursor:pointer}
+.px.p3d-replays .p3d-replays__close{min-height:40px;padding:0 14px;border-radius:12px;border:1px solid #283528;background:#161f16;color:#EEF1E8;font:800 13px/1 Barlow,sans-serif;letter-spacing:.06em;cursor:pointer}
 .px.p3d-replays .p3d-replays__shotcount{font:italic 800 20px/1 "Barlow Condensed",sans-serif;letter-spacing:.04em}
 .px.p3d-replays .p3d-replays__called{margin-left:auto;padding:6px 10px;border-radius:999px;border:1px solid rgba(247,210,80,.5);color:#F7D250;font:800 11px/1 Barlow,sans-serif;letter-spacing:.08em}
 .px.p3d-replays .p3d-replays__scrub{height:6px;border-radius:3px;background:#222e22;overflow:hidden;margin:10px 0 4px}
 .px.p3d-replays .p3d-replays__scrub i{display:block;height:100%;background:#C6FF5A;border-radius:3px}
 .px.p3d-replays .p3d-replays__rebuilt{font-size:12.5px;color:#A9B2A2;margin-top:8px}
 .px.p3d-replays .p3d-replays__empty{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;padding:28px 18px;border:1px solid #283528;border-radius:16px;background:#0d120d}
-.px.p3d-replays .p3d-replays__empty-disc{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:#141b11;border:1px solid #283528;color:#C6FF5A;font:italic 800 22px/1 "Barlow Condensed",sans-serif}
+.px.p3d-replays .p3d-replays__empty-disc{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:#161f16;border:1px solid #283528;color:#C6FF5A;font:italic 800 22px/1 "Barlow Condensed",sans-serif}
 /* Step355C (FinalReplayP/L + list): back left, eyebrow
    one line, arena generic __row paint overridden (it
    drew a wide dark bar around WATCH/PREV/NEXT), list
@@ -363,7 +363,7 @@ const CSS = `
    clock/speed/sound: payload does not carry them. */
 .px.p3d-replays .p3d-replays__head{justify-content:flex-start}
 .px.p3d-replays .p3d-replays__eyebrow{white-space:nowrap;
- font-size:10px;letter-spacing:.12em}
+ font-size:11px;letter-spacing:.12em}
 .px.p3d-replays .p3d-replays__title{font-size:30px}
 .px.p3d-replays .p3d-replays__row{background:none;
  background-image:none;border:0;border-radius:0;
@@ -402,7 +402,7 @@ const CSS = `
  gap:10px;margin-top:10px;padding:10px 12px;border:1px solid #283528;
  border-radius:16px;background:#0d120d}
 .px.p3d-replays .p3d-replays__tbtn{flex:none;width:48px;height:48px;
- border-radius:12px;border:1px solid #283528;background:#141b11;
+ border-radius:12px;border:1px solid #283528;background:#161f16;
  color:#EEF1E8;font:800 15px/1 Barlow,sans-serif;cursor:pointer}
 .px.p3d-replays .p3d-replays__tbtn--play{width:56px;height:56px;
  border-radius:50%;background:#C6FF5A;color:#0B0F05;border:0;font-size:17px}

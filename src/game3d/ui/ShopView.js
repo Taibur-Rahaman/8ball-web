@@ -84,7 +84,7 @@ const CSS = `
     white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
     max-width:100%; }
 .px.b328-shop .pn > .gd2 .tg { height:19px; padding:0 6px;
-    border-radius:999px; font-size:9.5px; }
+    border-radius:999px; font-size:11px; }
 .px.b328-shop .pn > .gd2 .i { width:42px; height:42px; }
 /* Step441D: skins USE was 34px tall */
 .px.b328-shop .pn > .gd2 .b.s { min-height:40px; padding:0 10px;
@@ -393,7 +393,7 @@ const CSS = `
 .px.b328-shop .pn>.gd2>.cut.p3d-shop__tile--featured::after{
  content:"\\2713";position:absolute;top:6px;right:6px;
  width:20px;height:20px;border-radius:50%;display:grid;
- place-items:center;font-size:12px;font-weight:900;
+ place-items:center;font-size:12px;font-weight:800;
  color:#0b0f05;background:#c6ff5a;z-index:2;
  box-shadow:0 2px 8px rgba(0,0,0,.5)}
 .px.b328-shop .pn>.gd2>.cut.p3d-shop__tile--locked{
@@ -404,7 +404,7 @@ const CSS = `
  filter:grayscale(.75);opacity:.55}
 .px.b328-shop .p3d-shop__state{display:inline-grid;
  place-items:center;min-height:22px;padding:0 9px;
- border-radius:999px;font-size:10.5px;font-weight:900;
+ border-radius:999px;font-size:11px;font-weight:800;
  letter-spacing:.07em;white-space:nowrap}
 .px.b328-shop .p3d-shop__state--inuse{color:#0b0f05;
  background:#c6ff5a}
@@ -442,7 +442,7 @@ const CSS = `
  background:linear-gradient(180deg,#161f16,#0d120d);
  border-color:rgba(198,255,90,.55)}
 .px.b328-shop .p3d-shop__preview-action{min-height:48px;
- border-radius:12px;font-size:15px;font-weight:900;
+ border-radius:12px;font-size:15px;font-weight:800;
  letter-spacing:.05em;display:grid;place-items:center;
  text-align:center;padding:0 14px;cursor:pointer;
  color:#0b0f05;background:linear-gradient(180deg,#dcff8f,#c6ff5a);
@@ -574,7 +574,7 @@ const CSS = `
 .s475-slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px}
 .s475-slot{position:relative;border-radius:14px;padding:10px;background:linear-gradient(180deg,#161f16,#0d120d);border:1px solid rgba(237,239,232,.16);color:#eef1e8;cursor:pointer;text-align:center;min-height:132px}
 .s475-slot.on{border-color:#c6ff5a;box-shadow:0 0 0 1px #c6ff5a,0 8px 18px rgba(0,0,0,.4)}
-.s475-slot .eq{position:absolute;top:8px;right:8px;background:#c6ff5a;color:#0b0f05;font-size:10px;font-weight:800;border-radius:999px;padding:2px 7px}
+.s475-slot .eq{position:absolute;top:8px;right:8px;background:#c6ff5a;color:#0b0f05;font-size:11px;font-weight:800;border-radius:999px;padding:2px 7px}
 .s475-slot .nm{display:block;margin-top:8px;font-weight:700;font-size:14px}
 .s475-detail{border-radius:16px;padding:14px;background:linear-gradient(180deg,#20291a,#0d120d);border:1px solid rgba(198,255,90,.35);color:#eef1e8}
 .s475-detail h3{margin:8px 0 4px;font:italic 800 26px "Barlow Condensed",sans-serif}

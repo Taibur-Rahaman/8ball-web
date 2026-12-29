@@ -245,7 +245,7 @@ const CSS = `
     letter-spacing: 0.05em; text-transform: uppercase;
 }
 .p3d-english.px .p3d-english__preset:active {
-    background: rgba(198,255,90,0.28); color: #EDEFE8;
+    background: rgba(198,255,90,0.28); color: #eef1e8;
 }
 @media (orientation: landscape) and (max-height: 520px) {
     .p3d-english__presets { left: 0; right: auto; justify-content: flex-start; }

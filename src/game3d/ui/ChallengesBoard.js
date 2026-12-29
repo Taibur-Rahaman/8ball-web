@@ -71,7 +71,7 @@ const CSS = `
 .px .p3d-chal__meta { font:600 1.15em/1.35 var(--fb); color:var(--mu); opacity:1; margin:0; }
 .px .p3d-chal__row { display:flex; gap:.8em; margin:0; flex-wrap:wrap; align-items:center; justify-content:space-between; }
 .px .p3d-chal__form { display:flex; gap:.6em; margin:0; flex-wrap:wrap; align-items:center; }
-.px .p3d-chal__form select, .px .p3d-chal__form input { height:4em; padding:0 1.1em; background:#070907; border:1px solid var(--ln); border-radius:2px; font:600 1.4em var(--fb); color:var(--tx); }
+.px .p3d-chal__form select, .px .p3d-chal__form input { height:4em; padding:0 1.1em; background:#070a07; border:1px solid var(--ln); border-radius:2px; font:600 1.4em var(--fb); color:var(--tx); }
 .px .p3d-chal__section { font:700 1.15em/1 var(--fc); letter-spacing:.08em; text-transform:uppercase; color:var(--mu); margin:0; }
 .px .p3d-tour__status { font:600 1.2em/1.4 var(--fb); color:var(--mu); margin:0; min-height:0; }
 .px .p3d-btn { min-height:max(41px,3.2em); padding:0 1em; font:800 1.35em/1 var(--fc); letter-spacing:.05em; text-transform:uppercase; border-radius:0; clip-path:polygon(.5em 0,100% 0,100% calc(100% - .5em),calc(100% - .5em) 100%,0 100%,0 .5em); }
@@ -114,7 +114,7 @@ const CSS = `
 .px.b328-chal .pbd { gap:10px; padding:12px 14px 30px; }
 .px.b328-chal .p3d-chal__flow { gap:8px; }
 .px.b328-chal .p3d-chal__flowcard { gap:8px; padding:12px;
-    border-radius:16px; clip-path:none; background:#141b11;
+    border-radius:16px; clip-path:none; background:#161f16;
     border:1px solid rgba(198,255,90,.45); }
 .px.b328-chal .p3d-chal__flowcard::before { display:none; }
 .px.b328-chal .p3d-chal__flowcard .c.f1 { gap:2px; }
@@ -131,7 +131,7 @@ const CSS = `
     display:none; }
 .px.b328-chal .p3d-chal__flowcard .kv { flex-direction:column;
     align-items:flex-start; gap:2px; padding:0; border:0; }
-.px.b328-chal .p3d-chal__flowcard .kv .t { font-size:10.5px;
+.px.b328-chal .p3d-chal__flowcard .kv .t { font-size:11px;
     line-height:1.2; }
 .px.b328-chal .p3d-chal__flowcard .kv .h { font-size:15px;
     color:#f7d250; white-space:nowrap; }
@@ -198,7 +198,7 @@ const CSS = `
     grid-template-columns:minmax(0,1fr) auto;
     grid-template-areas:"t b" "m b";
     padding:10px 12px; border-radius:14px; clip-path:none;
-    background:#141b11; border:1px solid rgba(237,239,232,.09);
+    background:#161f16; border:1px solid rgba(237,239,232,.09);
     min-height:62px; }
 .px.b328-chal .p3d-chal__card::before { display:none; }
 .px.b328-chal .p3d-chal__title { grid-area:t; font-size:16px; }
@@ -220,7 +220,7 @@ const CSS = `
 .px.b328-chal .p3d-chal__form select,
 .px.b328-chal .p3d-chal__form input { height:42px; flex:1 1 104px;
     min-width:0; padding:0 10px; border-radius:10px;
-    font-size:13px; background:#141b11; }
+    font-size:13px; background:#161f16; }
 /* Step436A: keyboard focus was invisible on the new-
    challenge select/input (outline none, no shadow). */
 .px.b328-chal .p3d-chal__form select:focus-visible,
@@ -234,7 +234,7 @@ const CSS = `
 .px.b328-chal .p3d-chal__form .b::before { display:none; }
 .px.b328-chal .p3d-chal__summary { font-size:12px; line-height:1.35; }
 .px.b328-chal .pn > .cut.gd { padding:10px 12px; border-radius:14px;
-    clip-path:none; background:#141b11;
+    clip-path:none; background:#161f16;
     border:1px solid rgba(247,210,80,.35); gap:10px;
     align-items:center; }
 .px.b328-chal .pn > .cut.gd::before { display:none; }
@@ -246,13 +246,13 @@ const CSS = `
 .px.b328-chal .pn > .cut.gd .b::before { display:none; }
 .px.b328-chal .gd2 { gap:7px; }
 .px.b328-chal .gd2 .st { padding:8px 10px; border-radius:12px;
-    background:#141b11; gap:8px; align-items:center; }
-.px.b328-chal .gd2 .st .lb { font-size:10.5px; }
+    background:#161f16; gap:8px; align-items:center; }
+.px.b328-chal .gd2 .st .lb { font-size:11px; }
 .px.b328-chal .gd2 .st .am { font-size:15px; }
 .px.b328-chal .sg { gap:5px; }
 .px.b328-chal .sg button { min-height:38px; padding:0 11px;
     font-size:12.5px; border-radius:999px; clip-path:none;
-    background:#141b11; border:1px solid rgba(237,239,232,.14);
+    background:#161f16; border:1px solid rgba(237,239,232,.14);
     color:#a9b2a2; }
 .px.b328-chal .sg button::before { display:none; }
 .px.b328-chal .sg button.on { background:#c6ff5a; color:#0b0f05;
@@ -334,7 +334,7 @@ const CSS = `
 .px.b328-chal .p3d-chal__flowcard .h{font-size:15px;
  text-transform:none;font-family:var(--fb);font-weight:700}
 .px.b328-chal .p3d-chal__countdown{font-size:14px}
-.px.b328-chal .p3d-chal__flowcard .r .lb{font-size:10px}
+.px.b328-chal .p3d-chal__flowcard .r .lb{font-size:11px}
 .px.b328-chal [data-flow-state="waiting"]>.r.sb{min-height:0}
 .px.b328-chal [data-flow-state="waiting"]> .r.wr{margin-top:0}
 .px.b328-chal .p3d-chal__card{min-height:60px;padding:8px 12px}
@@ -381,7 +381,7 @@ const CSS = `
 .px.b328-chal .p3d-chal__money b{font:800 14px var(--fb);color:#f7d250;white-space:nowrap}
 .px.b328-chal .p3d-chal__money span{font:600 11.5px var(--fb);color:#a9b2a2;white-space:nowrap}
 .px.b328-chal .p3d-chal__card .p3d-chal__row{grid-area:b}
-.px.b328-chal .p3d-chal__card .p3d-chal__row .b.l{background:#141b11;border:1px solid #3a4a33;color:#eef1e8;clip-path:none;border-radius:12px;min-width:58px;min-height:44px}
+.px.b328-chal .p3d-chal__card .p3d-chal__row .b.l{background:#161f16;border:1px solid #3a4a33;color:#eef1e8;clip-path:none;border-radius:12px;min-width:58px;min-height:44px}
 .px.b328-chal .p3d-chal__card .p3d-chal__row .b.l::before{display:none}
 .px.b328-chal .p3d-chal__form{padding:10px 12px}
 .px.b328-chal .p3d-chal__card>.r.sb:not(.p3d-chal__row){display:none}
@@ -419,7 +419,7 @@ const CSS = `
 .px.b328-chal .p3d-chal__flowlabel{font:700 11px Barlow,sans-serif;letter-spacing:1.76px;color:#C6FF5A}
 .px.b328-chal .p3d-btn{font-size:18px;font-weight:800;letter-spacing:1.08px;border-radius:14px;transition:transform .16s cubic-bezier(.3,1.6,.5,1)}
 .px.b328-chal .p3d-btn:active{transform:scale(.96);transition-duration:.06s}
-.px.b328-chal .p3d-btn.l{background:linear-gradient(180deg,#D9FF8C 0%,#C6FF5A 45%,#A6E23A 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 4px 0 #5E8A1C,0 12px 20px rgba(198,255,90,.14);color:#0A1205}
+.px.b328-chal .p3d-btn.l{background:linear-gradient(180deg,#D9FF8C 0%,#C6FF5A 45%,#A6E23A 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 4px 0 #5E8A1C,0 12px 20px rgba(198,255,90,.14);color:#070a07}
 .px.b328-chal .p3d-btn.q,.px.b328-chal .p3d-btn.s.l{background:linear-gradient(180deg,#182118 0%,#0E140E 100%);border:1px solid #2F3F2F;box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 3px 0 #040604;color:#EEF1E8}
 .px.b328-chal .p3d-btn.s{font-size:15px;letter-spacing:.9px}
 .px.b328-chal .p3d-chal__new{font-weight:800;background:linear-gradient(180deg,#D9FF8C 0%,#C6FF5A 45%,#A6E23A 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 4px 0 #5E8A1C,0 12px 20px rgba(198,255,90,.14);border-radius:14px}
@@ -500,7 +500,7 @@ const CSS = `
    whole above the tab bar; scroll reserve kept. */
 @media (orientation:landscape) and (max-height:560px){
  .px.b328-chal .p3d-chal__topbar{min-height:42px}
- .px.b328-chal .p3d-chal__section{font-size:10px}
+ .px.b328-chal .p3d-chal__section{font-size:11px}
  .px.b328-chal .p3d-chal__card{min-height:44px;
   padding:3px 10px}
  .px.b328-chal .p3d-chal__disc{width:30px;height:30px;
@@ -531,20 +531,20 @@ const CSS = `
  .px.b328-chal .p3d-chal__card{
   grid-template-columns:32px minmax(0,1fr) auto auto;
   column-gap:6px}
- .px.b328-chal .p3d-chal__meta{font-size:10.5px}
+ .px.b328-chal .p3d-chal__meta{font-size:11px}
  .px.b328-chal .p3d-chal__card .p3d-chal__row .b.l{
   min-width:50px;padding:0 8px}
  .px.b328-chal .p3d-chal__form{padding:6px 10px;gap:6px}
  .px.b328-chal .p3d-chal__form select,
  .px.b328-chal .p3d-chal__form input{height:36px}
  .px.b328-chal .p3d-chal__form .b{min-height:36px}
- .px.b328-chal .p3d-chal__summary{font-size:10.5px}
+ .px.b328-chal .p3d-chal__summary{font-size:11px}
 }
 @media (orientation:landscape) and (max-height:560px){
- .px.b328-chal .p3d-chal__meta{font-size:10px}
+ .px.b328-chal .p3d-chal__meta{font-size:11px}
  .px.b328-chal .p3d-chal__card{padding:3px 8px}
  .px.b328-chal .p3d-chal__money b{font-size:13px}
- .px.b328-chal .p3d-chal__money span{font-size:10.5px}
+ .px.b328-chal .p3d-chal__money span{font-size:11px}
  .px.b328-chal .p3d-chal__summary{white-space:normal;
   overflow:visible;text-overflow:clip;line-height:1.25}
  .px.b328-chal .p3d-chal__form select,

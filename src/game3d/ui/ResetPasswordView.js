@@ -137,7 +137,7 @@ ${S} .p3d-acct__label { gap:6px; flex:none; }
 ${S} .p3d-acct__field { margin:0; }
 ${S} .p3d-acct__label-text { font:600 13px/1.25 ${BODY}; letter-spacing:0; color:#A9B2A2; }
 ${S} .p3d-acct__field { height:50px; padding:0 8px 0 16px; border-radius:14px;
-    border:1px solid #283528; background:#0F150F;
+    border:1px solid #283528; background:#161f16;
     box-shadow:inset 0 2px 6px rgba(0,0,0,.55); transition:border-color .15s, box-shadow .15s; }
 ${S} .p3d-acct__field:focus-within { border-color:#C6FF5A;
     box-shadow:inset 0 2px 6px rgba(0,0,0,.55), 0 0 0 1px rgba(198,255,90,.55); }
@@ -147,7 +147,7 @@ ${S} .p3d-acct__eye { width:44px; height:44px; /* Step442A tap */ color:#A9B2A2;
 ${S} .p3d-acct__meter { margin-top:-4px; }
 ${S} .p3d-acct__rules { gap:5px; font-size:13px; margin-top:-2px; }
 ${S} .p3d-acct__primary { border:0; flex:none; height:52px; min-height:52px; border-radius:14px;
-    font:800 18px/1 ${DISPLAY}; font-style:normal; letter-spacing:.06em; color:#0A1205;
+    font:800 18px/1 ${DISPLAY}; font-style:normal; letter-spacing:.06em; color:#070a07;
     background:linear-gradient(180deg,#D9FF8C 0%,#C6FF5A 45%,#A6E23A 100%);
     box-shadow:inset 0 1px 0 rgba(255,255,255,.6), 0 4px 0 #5E8A1C,
         0 12px 20px rgba(198,255,90,.14);

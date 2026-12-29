@@ -62,7 +62,7 @@ const INSTALL_CSS = `
   border-radius:12px; min-height:44px;
   background:linear-gradient(180deg,#d8ff8a,#c6ff5a 45%,
     #9be22d);
-  color:#0a1205; border:0; padding:0 16px; cursor:pointer;
+  color:#070a07; border:0; padding:0 16px; cursor:pointer;
   font:800 13px/1 Barlow,system-ui,sans-serif;
   letter-spacing:.06em; }
 .p3d-install .p3d-install__close { flex:0 0 auto;

@@ -141,7 +141,7 @@ ${DOCK_CSS_VARS}
     min-height: 70px;
     border-radius: 16px 16px 12px 12px;
     background: linear-gradient(180deg, #E6FFA0 0%, #C6FF5A 40%, #9BE22D 100%);
-    color: #0A1205;
+    color: #070a07;
     box-shadow: 0 0 22px rgba(198,255,90,0.5), inset 0 1px 0 rgba(255,255,255,0.6), 0 4px 0 #5E8A1C;
     gap: 1px;
     font-style: italic;
@@ -153,7 +153,7 @@ ${DOCK_CSS_VARS}
 .p3d-pagenav__item--play .p3d-pagenav__icon {
     width: var(--dock-play-icon); height: var(--dock-play-icon);
     margin-top: -10px; }
-.p3d-pagenav__item--play.p3d-pagenav__item--current { color: #0A1205; }
+.p3d-pagenav__item--play.p3d-pagenav__item--current { color: #070a07; }
 .p3d-pagenav__item:focus-visible { outline: 2px solid #C6FF5A; outline-offset: -2px; border-radius: 8px; }
 /* Step 328 Batch B: landscape/wide the bar becomes a
    centred floating dock (design sub-pages carry no

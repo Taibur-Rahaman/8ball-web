@@ -332,7 +332,7 @@ ${DOCK_CSS_VARS}
 .mp-practice-nav__item--play{align-self:end;margin-top:-20px;
  height:70px;min-height:70px;border-radius:16px 16px 12px 12px;gap:1px;
  background:linear-gradient(180deg,#E6FFA0 0%,#C6FF5A 40%,#9BE22D 100%);
- color:#0A1205;box-shadow:0 0 22px rgba(198,255,90,.5),
+ color:#070a07;box-shadow:0 0 22px rgba(198,255,90,.5),
  inset 0 1px 0 rgba(255,255,255,.6),0 4px 0 #5E8A1C;
  font:italic 800 var(--dock-play-font)/1 var(--dock-font);
  letter-spacing:var(--dock-play-spacing)}

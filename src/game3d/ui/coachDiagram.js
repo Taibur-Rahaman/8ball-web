@@ -74,7 +74,7 @@ const CSS = `
     border-radius: 50%;
     background: var(--arena-gold, #F7D250);
     color: #141414;
-    font-size: 9px;
+    font-size: 11px;
     font-weight: 700;
     display: grid;
     place-items: center;
@@ -96,7 +96,7 @@ const CSS = `
 .p3d-coachdiag__legend {
     font-size: 12px;
     line-height: 1.45;
-    color: #A3AC9C;
+    color: #a9b2a2;
     text-align: center;
     margin: 2px 0 4px;
 }
@@ -372,7 +372,7 @@ export function buildCoachDiagram(doc, line) {
         svg.appendChild(node);
     };
 
-    addLine(model.cue, model.ghost, "#EDEFE8", "2 1.4");
+    addLine(model.cue, model.ghost, "#eef1e8", "2 1.4");
     addLine(model.target, model.pocketPos, "#C6FF5A", "2.4 1.2");
     table.appendChild(svg);
 
@@ -401,7 +401,7 @@ export function buildCoachDiagram(doc, line) {
                     `${colour} 28% 72%, #f2efe4 72%)`
                 : colour;
             if (ball.number === 8) {
-                node.style.color = "#EDEFE8";
+                node.style.color = "#eef1e8";
             }
         }
     }

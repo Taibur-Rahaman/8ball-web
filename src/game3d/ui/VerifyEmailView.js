@@ -80,14 +80,14 @@ ${V} .p3d-acct__form > * { flex: none; }
 ${V} .p3d-acct__otp { gap: 8px; }
 ${V} .p3d-acct__digit {
     height: 58px; border-radius: 14px;
-    border: 1px solid #283528; background: #0f150f;
+    border: 1px solid #283528; background: #161f16;
     box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.55);
     color: #eef1e8; caret-color: #c6ff5a;
     font: normal 800 26px/1 var(--fc, 'Barlow Condensed', sans-serif);
     transition: border-color 0.16s ease;
 }
 ${V} .p3d-acct__digit:focus {
-    outline: none; border: 1px solid #c6ff5a; background: #0f150f;
+    outline: none; border: 1px solid #c6ff5a; background: #161f16;
     box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.55),
         0 0 0 1px rgba(198, 255, 90, 0.35);
 }
@@ -96,7 +96,7 @@ ${V} .p3d-acct__primary {
     background: linear-gradient(180deg, #d9ff8c 0%, #c6ff5a 45%, #a6e23a 100%);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6),
         0 4px 0 #5e8a1c, 0 12px 20px rgba(198, 255, 90, 0.14);
-    color: #0a1205;
+    color: #070a07;
     font: normal 800 18px/1 var(--fc, 'Barlow Condensed', sans-serif);
     letter-spacing: 0.06em;
 }
@@ -125,7 +125,7 @@ ${V} .p3d-acct__note {
 }
 ${V} .p3d-verify__shield {
     flex: none; width: 18px; height: 18px; margin-top: 1px;
-    display: flex; color: #8ccbff;
+    display: flex; color: #c6ff5a;
 }
 ${V} .p3d-verify__shield svg { width: 18px; height: 18px; }
 ${V} .p3d-verify__why-text { flex: 1; min-width: 0; }

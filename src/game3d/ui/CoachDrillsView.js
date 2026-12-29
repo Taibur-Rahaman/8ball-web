@@ -51,7 +51,7 @@ const CSS = `
 .p3d-coach {
     --co-lime: var(--arena-lime, #C6FF5A);
     --co-gold: var(--arena-gold, #F7D250);
-    --co-text: var(--arena-text, #EDEFE8);
+    --co-text: var(--arena-text, #eef1e8);
     --co-dim: rgba(237, 239, 232, 0.52);
     --co-line: rgba(237, 239, 232, 0.08);
     --co-display: var(--arena-font-display, system-ui, sans-serif);
@@ -170,22 +170,22 @@ const CSS = `
     margin-top: 10px;
     color: var(--co-dim);
 }
-.p3d-coach__status--bad { color: #ff8a7a; }
+.p3d-coach__status--bad { color: #ff7a7a; }
 .p3d-coach__status--good { color: var(--co-lime); }
 /* ===== Wave 26 B18: prototype Coach / Drills page. ===== */
-.px.p3d-coach { background: rgba(2,3,2,0.74); color: #EDEFE8;
+.px.p3d-coach { background: rgba(2,3,2,0.74); color: #eef1e8;
     font-family: "Barlow", system-ui, sans-serif; }
 .px.p3d-coach .p3d-coach__card {
     width: min(980px, 97vw); border: 0; border-radius: 0;
     clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 16px),
         calc(100% - 16px) 100%, 0 100%, 0 16px);
     background: radial-gradient(70% 90% at 50% -30%,
-        rgba(198,255,90,0.15), rgba(5,6,5,0) 62%), #050605;
+        rgba(198,255,90,0.15), rgba(5,6,5,0) 62%), #070a07;
     box-shadow: inset 0 0 0 1px rgba(198,255,90,0.42);
 }
 .px.p3d-coach .p3d-coach__eyebrow {
     font: 700 12px/1 "Barlow Condensed", sans-serif;
-    letter-spacing: 0.08em; text-transform: uppercase; color: #A3AC9C;
+    letter-spacing: 0.08em; text-transform: uppercase; color: #a9b2a2;
 }
 .px.p3d-coach .p3d-coach__title {
     font: 800 38px/1 "Barlow Condensed", sans-serif;
@@ -220,7 +220,7 @@ const CSS = `
     border: 0; border-radius: 0;
     clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px),
         calc(100% - 10px) 100%, 0 100%, 0 10px);
-    background: linear-gradient(180deg, #11160F, #0B0E0A);
+    background: linear-gradient(180deg, #161f16, #070a07);
     box-shadow: inset 0 0 0 1px rgba(237,239,232,0.16);
     padding: 16px;
 }
@@ -232,8 +232,8 @@ const CSS = `
     text-transform: uppercase;
 }
 .px.p3d-coach .p3d-coach__input {
-    border-radius: 2px; background: #070907;
-    border-color: rgba(237,239,232,0.16); color: #EDEFE8;
+    border-radius: 2px; background: #070a07;
+    border-color: rgba(237,239,232,0.16); color: #eef1e8;
 }
 .p3d-coach__segrow { display: flex; justify-content: space-between;
     align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
@@ -273,7 +273,7 @@ const CSS = `
     padding: 16px; margin-bottom: 14px;
     clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px),
         calc(100% - 10px) 100%, 0 100%, 0 10px);
-    background: linear-gradient(180deg, #11160F, #0B0E0A);
+    background: linear-gradient(180deg, #161f16, #070a07);
     box-shadow: inset 0 0 0 1px rgba(247,210,80,0.5);
 }
 .p3d-coach__drills-grid { display: grid; gap: 12px;
@@ -853,7 +853,7 @@ export default class CoachDrillsView {
         };
 
         if (cut) {
-            line(180, 400, 560, 250, "#EDEFE8", "10 8");
+            line(180, 400, 560, 250, "#eef1e8", "10 8");
             line(560, 250, 880, 110, "#C6FF5A", "10 8");
             line(560, 250, 700, 420, "rgba(237,239,232,0.4)",
                 "4 8");
@@ -867,7 +867,7 @@ export default class CoachDrillsView {
             label(76, 74, "Contact point");
             label(85, 34, "Pocket line");
         } else {
-            line(200, 420, 520, 180, "#EDEFE8", "10 8");
+            line(200, 420, 520, 180, "#eef1e8", "10 8");
             line(560, 150, 700, 60, "#C6FF5A", "10 8");
             line(520, 520, 880, 60, "rgba(247,210,80,0.55)",
                 "4 8");

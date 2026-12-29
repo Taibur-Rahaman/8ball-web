@@ -123,7 +123,7 @@ const CSS = `
     display: none; align-items: center; gap: 8px;
     padding: 10px 14px; border-radius: 999px; cursor: pointer;
     border: 1px solid rgba(198,255,90,.35);
-    background: rgba(7,9,6,.88); color: #EDEFE8;
+    background: rgba(7,9,6,.88); color: #eef1e8;
     font: 600 13px/1.2 var(--arena-font-body, system-ui, sans-serif);
     text-align: left;
 }
@@ -141,7 +141,7 @@ const CSS = `
     height: min(72vh, 640px); display: none; flex-direction: column;
     border-radius: 16px; overflow: hidden;
     border: 1px solid rgba(237,239,232,.16);
-    background: rgba(14,12,10,.96); color: #EDEFE8;
+    background: rgba(14,12,10,.96); color: #eef1e8;
     box-shadow: 0 18px 50px rgba(0,0,0,.55);
     font-family: var(--arena-font-body, system-ui, sans-serif);
 }
@@ -157,7 +157,7 @@ const CSS = `
 .p3d-drawer__tab--on { background: rgba(198,255,90,.14); color: #C6FF5A; }
 .p3d-drawer__close {
     flex: none; width: 40px; height: 40px; border-radius: 10px; cursor: pointer;
-    border: 1px solid rgba(237,239,232,.16); background: none; color: #EDEFE8;
+    border: 1px solid rgba(237,239,232,.16); background: none; color: #eef1e8;
 }
 .p3d-drawer__pane { flex: 1; min-height: 0; display: none; flex-direction: column; }
 .p3d-drawer__pane--on { display: flex; }
@@ -166,7 +166,7 @@ const CSS = `
 .p3d-drawer__msg { font-size: 14px; line-height: 1.45; margin-bottom: 8px; overflow-wrap: anywhere; }
 .p3d-drawer__name { background: none; border: 0; padding: 0; font: inherit; font-weight: 700; color: #C6FF5A; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 .p3d-drawer__compose { display: flex; gap: 8px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); }
-.p3d-drawer__input { flex: 1; min-width: 0; min-height: 44px; border-radius: 10px; border: 1px solid rgba(237,239,232,.16); background: rgba(237,239,232,.06); color: #EDEFE8; font-size: 15px; padding: 0 12px; }
+.p3d-drawer__input { flex: 1; min-width: 0; min-height: 44px; border-radius: 10px; border: 1px solid rgba(237,239,232,.16); background: rgba(237,239,232,.06); color: #eef1e8; font-size: 15px; padding: 0 12px; }
 .p3d-drawer__status { min-height: 18px; padding: 0 12px; font-size: 13px; color: rgba(237,239,232,.6); }
 .p3d-drawer__card { border: 1px solid rgba(247,210,80,.4); border-left: 3px solid #F7D250; border-radius: 12px; padding: 12px; margin-bottom: 10px; }
 .p3d-drawer__card-title { font-weight: 800; margin-bottom: 4px; }
@@ -213,7 +213,7 @@ const CSS = `
 .px.p3d-chatbar .p3d-chatbar__preview { font:600 1.25em/1.3 var(--fb); color:var(--mu); }
 
 .px .p3d-drawer__msg { font:600 1.3em/1.35 var(--fb); }
-.px .p3d-drawer__input { height:4em; min-height:4em; border-radius:2px; border:1px solid var(--ln); background:#070907; font:600 1.4em var(--fb); padding:0 1.1em; }
+.px .p3d-drawer__input { height:4em; min-height:4em; border-radius:2px; border:1px solid var(--ln); background:#070a07; font:600 1.4em var(--fb); padding:0 1.1em; }
 .px .p3d-btn { min-height:max(41px,3.2em); padding:0 1em; font:800 1.35em/1 var(--fc); letter-spacing:.05em; text-transform:uppercase; border-radius:0; clip-path:polygon(.5em 0,100% 0,100% calc(100% - .5em),calc(100% - .5em) 100%,0 100%,0 .5em); }
 
 .px .p3d-drawer__status { font:600 1.25em/1.4 var(--fb); color:var(--mu); }
@@ -324,7 +324,7 @@ const CSS = `
 /* Step455D: UID in place under the name, tap copies. */
 .p3d-profilecard__uid{display:flex;align-items:center;gap:6px;
  min-height:44px;padding:2px 0;margin:0;border:0;background:none;
- color:var(--mu,#A3AC9C);cursor:pointer;text-align:left;
+ color:var(--mu,#a9b2a2);cursor:pointer;text-align:left;
  font:600 13px/1.2 var(--arena-font-body,system-ui,sans-serif)}
 .p3d-profilecard__uid b{color:#C6FF5A;letter-spacing:.06em}
 .p3d-profilecard__uid:focus-visible{outline:2px solid #C6FF5A;
@@ -386,7 +386,7 @@ const CSS = `
   font:700 12.5px/1 var(--fb);letter-spacing:.08em;
   text-transform:uppercase;cursor:pointer}
 .p3d-drawer__send{flex:none;width:48px;height:48px;border-radius:50%;
-  border:0;background:#C6FF5A;color:#0A1205;font-size:19px;
+  border:0;background:#C6FF5A;color:#070a07;font-size:19px;
   cursor:pointer;display:grid;place-items:center}
 .p3d-drawer__send:disabled{opacity:.45;cursor:default}
 .p3d-drawer__send-sr{position:absolute;width:1px;height:1px;
@@ -438,7 +438,7 @@ const CSS = `
 /* Step385C (FinalChatP): drawer pane pad was ~25px
    (avatar x41 vs design x16, name x83 vs x58); design
    inset 16, tabs 44 tall, names coloured (sky token
-   #8CCBFF; per-user gold/lilac needs payload colour). */
+   #c6ff5a; per-user gold/lilac needs payload colour). */
 /* Step436C cycle10: club/DM send was invisible - the
    bare .p3d-drawer__send lime lost to .px button
    {background:none} on specificity, leaving a lone
@@ -447,7 +447,7 @@ const CSS = `
    proto cut-corner clip. Same chip/round language as
    the rest of the drawer. */
 .px.p3d-drawer .p3d-drawer__send{background:#C6FF5A;
- color:#0A1205;clip-path:none}
+ color:#070a07;clip-path:none}
 .px.p3d-drawer .p3d-drawer__send:disabled{opacity:.45}
 .px.p3d-drawer .dh .bk{clip-path:none;border:1px solid var(--ln);
  border-radius:12px;background:rgba(237,239,232,.04);
@@ -464,7 +464,7 @@ const CSS = `
 .px.p3d-drawer .dh{padding-left:16px;padding-right:16px}
 .px.p3d-drawer .tb{padding:0 16px}
 .px.p3d-drawer .tb button{min-height:44px}
-.px.p3d-drawer .p3d-chat__name{color:#8CCBFF}
+.px.p3d-drawer .p3d-chat__name{color:#c6ff5a}
 .px.p3d-drawer .p3d-drawer__dm-act{border-radius:12px}
 /* PlayerCard sheet/panel */
 .px.p3d-drawer .p3d-profilecard{padding:16px 16px 0}
@@ -511,7 +511,7 @@ const CSS = `
  color:var(--mu)}
 .px.p3d-drawer .p3d-drawer__accept{flex:none;min-height:44px;
  padding:0 18px;border:0;border-radius:12px;cursor:pointer;
- background:#C6FF5A;color:#0A1205;
+ background:#C6FF5A;color:#070a07;
  font:italic 800 14px/1 var(--fc);letter-spacing:.05em}
 .px.p3d-drawer .p3d-drawer__accept:disabled{opacity:.5;
  cursor:default;background:rgba(247,210,80,.25);

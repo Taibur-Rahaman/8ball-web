@@ -80,7 +80,7 @@ const CSS = `
     --lb-gold: var(--arena-gold, #F7D250);
     --lb-silver: #cfd6dd;
     --lb-bronze: #d58f58;
-    --lb-text: var(--arena-text, #EDEFE8);
+    --lb-text: var(--arena-text, #eef1e8);
     --lb-dim: rgba(237, 239, 232, 0.52);
     --lb-line: rgba(237, 239, 232, 0.08);
     --lb-display: var(--arena-font-display, system-ui, sans-serif);
@@ -139,7 +139,7 @@ const CSS = `
     font: 800 13px/1 var(--lb-display);
     letter-spacing: 0.02em;
     color: #fff;
-    background: radial-gradient(circle at 35% 30%, #2b3227, #0b0e0a 72%);
+    background: radial-gradient(circle at 35% 30%, #2b3227, #070a07 72%);
     border: 2px solid rgba(237, 239, 232, 0.25);
 }
 
@@ -347,7 +347,7 @@ const CSS = `
     bottom: 0;
     z-index: 2;
     padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
-    background: var(--arena-bg, #050605);
+    background: var(--arena-bg, #070a07);
 }
 .p3d-board__you {
     min-height: 62px;
@@ -469,20 +469,20 @@ const CSS = `
 
 /* Step 340 Ranks (FinalRanksP/L): root page - no back row
    (chrome.json back:false, tabBar:true); segmented tabs with
-   sky selected pill (#8ccbff), week note card, ONE grouped
+   sky selected pill (#c6ff5a), week note card, ONE grouped
    list card (49px rows, dividers, 30px round discs, gold
    1-3, lime points), pinned You clear of the 70/50px dock.
    Third tab stays Total won (real server order; design
    Friends has no endpoint - escalated, not faked). */
 .px.p3d-board .pt .bk{display:none}
 .px.p3d-board .tb{display:flex;gap:5px;padding:5px;
-  background:#10160f;border:1px solid rgba(237,239,232,.1);
+  background:#161f16;border:1px solid rgba(237,239,232,.1);
   border-radius:14px;overflow:visible}
 .px.p3d-board .tb button{flex:1 1 0;min-height:44px;
   border-radius:10px;border-bottom:0;color:#a9b2a2;
   font:700 14px/1 var(--fb);text-transform:none;
   letter-spacing:0}
-.px.p3d-board .tb button.on{background:#8ccbff;color:#06131c}
+.px.p3d-board .tb button.on{background:#c6ff5a;color:#0b0f05}
 .px.p3d-board .p3d-board__body{gap:12px}
 .px.p3d-board .p3d-board__league{border-radius:16px;
   clip-path:none;background:linear-gradient(180deg,#161f16,#0d120d);
@@ -538,10 +538,10 @@ const CSS = `
 .px.p3d-board .p3d-board__list .p3d-board__row{min-height:49px;padding:6px 14px}
 .px.p3d-board .p3d-board__player{font-size:14.5px}
 .px.p3d-board .p3d-board__week-rating{font-size:12.5px}
-.px.p3d-board .p3d-board__sub{font-size:10.5px;letter-spacing:.06em}
+.px.p3d-board .p3d-board__sub{font-size:11px;letter-spacing:.06em}
 .px.p3d-board .p3d-board__rating{text-align:right;font-size:15px}
 .px.p3d-board .p3d-board__league{padding:12px 16px}
-.px.p3d-board .p3d-board__league .lb{font-size:10.5px}
+.px.p3d-board .p3d-board__league .lb{font-size:11px}
 
 /* Step355A playflow round2 (FinalRanksP/L): tabs at
    design y134, week card design height (title 14.5px,
@@ -591,10 +591,10 @@ const CSS = `
    You below list clear of last row (was overlapping it),
    L tabs under title in left column. Total won kept. */
 .px.p3d-board .pt button.bk.cut{display:none}
-.px.p3d-board .pst{--li:#8ccbff}
-.px.p3d-board .pst .sg button.on{--k:#8ccbff;--f:#8ccbff;background:#8ccbff;color:#06131c;border-color:#8ccbff}
+.px.p3d-board .pst{--li:#c6ff5a}
+.px.p3d-board .pst .sg button.on{--k:#c6ff5a;--f:#c6ff5a;background:#c6ff5a;color:#0b0f05;border-color:#c6ff5a}
 .px.p3d-board .ptitle{padding-left:16px}
-.px.p3d-board .ptitle .tb button.on.p3d-board__tab--current{background:#8ccbff;color:#06131c;border-color:#8ccbff}
+.px.p3d-board .ptitle .tb button.on.p3d-board__tab--current{background:#c6ff5a;color:#0b0f05;border-color:#c6ff5a}
 .px.p3d-board .p3d-board__list{gap:0}
 .px.p3d-board .p3d-board__ava,.px.p3d-board .p3d-board__ava .avw{width:30px;height:30px}
 .px.p3d-board .p3d-board__rating{text-align:right}
@@ -837,7 +837,7 @@ const CSS = `
  .px.p3d-board .p3d-board__rankmean,
  .px.p3d-board .p3d-board__modenote{font-size:12.5px;line-height:1.35}
  .px.p3d-board .p3d-board__colhead{padding:7px 14px 5px;
-  font-size:10.5px}
+  font-size:11px}
  .px.p3d-board .p3d-board__list .p3d-board__row{height:46px;
   min-height:46px;padding:5px 14px}
  .px.p3d-board .p3d-board__ava,
@@ -955,7 +955,7 @@ const CSS = `
  text-overflow:ellipsis}
 @media (orientation:portrait) and (max-width:600px){
  .px.p3d-board .p3d-board__ladder{display:none}
- .px.p3d-board .p3d-board__colhead{font-size:10px;
+ .px.p3d-board .p3d-board__colhead{font-size:11px;
   letter-spacing:.04em;gap:8px}
  .px.p3d-board .p3d-board__list .p3d-board__row,
  .px.p3d-board .p3d-board__you{gap:8px}
@@ -1077,7 +1077,7 @@ const CSS = `
  .px.p3d-board .p3d-board__body--week .p3d-board__colhead{
   grid-template-columns:34px minmax(0,1fr) 62px 108px;
   padding-right:16px}
- .px.p3d-board .p3d-board__colhead{font-size:10px;letter-spacing:.01em}
+ .px.p3d-board .p3d-board__colhead{font-size:11px;letter-spacing:.01em}
 }
 @media (min-width:900px){
  .px.p3d-board .pbd{width:min(1440px,100%);

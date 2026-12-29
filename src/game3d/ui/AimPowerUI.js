@@ -238,7 +238,7 @@ const CSS = `
     border: 0; border-radius: 0;
     clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px),
         calc(100% - 8px) 100%, 0 100%, 0 8px);
-    background: linear-gradient(180deg, #11160F, #0B0E0A);
+    background: linear-gradient(180deg, #161f16, #070a07);
     box-shadow: inset 0 0 0 1px rgba(237,239,232,0.16);
 }
 .p3d-power.px .p3d-power__fill {
@@ -252,10 +252,10 @@ const CSS = `
 .p3d-power__label.px .p3d-power__cap {
     font: 700 11px/1 "Barlow Condensed", sans-serif;
     letter-spacing: 0.08em; text-transform: uppercase;
-    color: #A3AC9C;
+    color: #a9b2a2;
 }
 .p3d-power__label.px .p3d-power__pct {
-    font: 800 24px/1 "Barlow Condensed", sans-serif; color: #EDEFE8;
+    font: 800 24px/1 "Barlow Condensed", sans-serif; color: #eef1e8;
 }
 
 /* ---- FINAL MATCH RAILS (Batch F, Sir 22 Dec) ----

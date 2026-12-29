@@ -99,7 +99,7 @@ const CSS = `
 }
 .p3d-tres__verdict--win { color: #f0d79a;
     text-shadow: 0 2px 18px rgba(240,215,154,.35); }
-.p3d-tres__verdict--loss { color: #ff8a72; }
+.p3d-tres__verdict--loss { color: #ff7a7a; }
 .p3d-tres__verdict--champion { color: #f0d79a; }
 
 .p3d-tres__vs {
@@ -146,7 +146,7 @@ const CSS = `
     border-color: rgba(255, 138, 114, 0.3);
 }
 .p3d-tres__next--eliminated .p3d-tres__next-title {
-    color: #ff8a72;
+    color: #ff7a7a;
 }
 .p3d-tres__next--champion {
     background: rgba(233, 200, 119, 0.12);
@@ -195,7 +195,7 @@ const CSS = `
     overflow-wrap: anywhere;
 }
 .p3d-tres__value--up { color: #7ee0a0; }
-.p3d-tres__value--down { color: #ff8a72; }
+.p3d-tres__value--down { color: #ff7a7a; }
 
 .p3d-tres__rating {
     margin-top: 12px;
@@ -287,7 +287,7 @@ const CSS = `
 /* Step 328 Batch C: rounded green-black sheet, lime primary;
    capped width at every size. */
 .p3d-tres__card { width:min(460px, 94vw); border-radius:18px;
-    background:linear-gradient(180deg,#141b11,#0d120d);
+    background:linear-gradient(180deg,#161f16,#0d120d);
     border:1px solid rgba(198,255,90,.28); padding:18px;
     max-height:calc(100dvh - 32px); }
 .p3d-tres__btn { min-height:48px; border-radius:12px;

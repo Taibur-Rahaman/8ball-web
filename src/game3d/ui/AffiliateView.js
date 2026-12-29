@@ -99,13 +99,13 @@ const CSS = `
     margin: 8px 0;
 }
 /* ===== Wave 26 B20: prototype Invite page. ===== */
-.px.p3d-affiliate { color: #EDEFE8;
+.px.p3d-affiliate { color: #eef1e8;
     font-family: "Barlow", system-ui, sans-serif; }
 .px.p3d-affiliate .p3d-affiliate__title {
     font: 800 38px/1 "Barlow Condensed", sans-serif;
     text-transform: uppercase; letter-spacing: 0.03em; margin: 0 0 6px;
 }
-.px.p3d-affiliate .p3d-affiliate__note { color: #A3AC9C; opacity: 1; }
+.px.p3d-affiliate .p3d-affiliate__note { color: #a9b2a2; opacity: 1; }
 /* Step430E cycle4: invite-link card had no padding, so
    its label sat on the cut corner and clipped. */
 .px.p3d-affiliate .cut.on{padding:14px}
@@ -125,8 +125,8 @@ const CSS = `
     display: flex; gap: 10px; align-items: stretch; margin: 8px 0;
 }
 .px.p3d-affiliate .p3d-affiliate__linkinput {
-    flex: 1; min-width: 0; border-radius: 2px; background: #070907;
-    border: 1px solid rgba(237,239,232,0.16); color: #EDEFE8;
+    flex: 1; min-width: 0; border-radius: 2px; background: #070a07;
+    border: 1px solid rgba(237,239,232,0.16); color: #eef1e8;
     padding: 0 12px; min-height: 44px;
 }
 .px.p3d-affiliate .p3d-btn {
@@ -149,7 +149,7 @@ const CSS = `
 .px.p3d-affiliate .p3d-affiliate__card strong {
     font: 800 30px/1 "Barlow Condensed", sans-serif;
 }
-.px.p3d-affiliate .p3d-affiliate__card span { color: #A3AC9C; opacity: 1; }
+.px.p3d-affiliate .p3d-affiliate__card span { color: #a9b2a2; opacity: 1; }
 .px.p3d-affiliate .p3d-affiliate__row {
     border-bottom: 1px solid rgba(237,239,232,0.16);
 }
@@ -166,7 +166,7 @@ const CSS = `
 .px.p3d-affiliate .p3d-affiliate__back { flex:0 0 auto;
     width:44px; height:44px; min-width:44px; min-height:44px;
     border-radius:12px; border:1px solid rgba(237,239,232,0.28);
-    background:rgba(237,239,232,0.08); color:#EDEFE8;
+    background:rgba(237,239,232,0.08); color:#eef1e8;
     font:700 26px/1 "Barlow", sans-serif; cursor:pointer;
     display:grid; place-items:center; padding:0 0 3px; }
 `;

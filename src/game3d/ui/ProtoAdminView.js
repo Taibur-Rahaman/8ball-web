@@ -170,10 +170,10 @@ async function defaultAdminClient() {
 }
 
 const CSS = `
-.px.p3d-admin { color: #EDEFE8; padding: 18px;
+.px.p3d-admin { color: #eef1e8; padding: 18px;
     font-family: "Barlow", system-ui, sans-serif;
     background: radial-gradient(70% 60% at 50% -20%,
-        rgba(198,255,90,0.15), rgba(5,6,5,0) 62%), #050605;
+        rgba(198,255,90,0.15), rgba(5,6,5,0) 62%), #070a07;
     min-height: 100%; box-sizing: border-box; }
 .p3d-admin__title { font: 800 38px/1 "Barlow Condensed", sans-serif;
     text-transform: uppercase; letter-spacing: 0.03em; }
@@ -190,7 +190,7 @@ const CSS = `
     align-items: center; gap: 14px; padding: 12px 0;
     border-bottom: 1px solid rgba(237,239,232,0.16); }
 .p3d-admin__switchrow:last-child { border-bottom: 0; }
-.p3d-admin__status { margin: 10px 0; color: #A3AC9C; }
+.p3d-admin__status { margin: 10px 0; color: #a9b2a2; }
 .p3d-admin__status--bad { color: #FF7A7A; }
 .p3d-admin__status--good { color: #C6FF5A; }
 /* Step421F1: the proto .cut clip-path ate the card labels
@@ -234,11 +234,11 @@ const CSS = `
     grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); }
 .p3d-admin__invite-grid label { display:flex;
     flex-direction:column; gap:5px; font-size:12px;
-    color:#A3AC9C; min-width:0; }
+    color:#a9b2a2; min-width:0; }
 .p3d-admin__invite-grid input,
 .p3d-admin__invite-grid select { min-height:44px;
     border-radius:10px; padding:0 10px; min-width:0;
-    background:#070907; color:#EDEFE8;
+    background:#070a07; color:#eef1e8;
     border:1px solid rgba(237,239,232,0.22);
     font:600 14px/1.2 "Barlow",sans-serif; }
 .p3d-admin__invite-grid input[type="checkbox"] {

@@ -51,7 +51,7 @@ const CSS = `
 .p3d-chat {
     --ch-lime: var(--arena-lime, #C6FF5A);
     --ch-gold: var(--arena-gold, #F7D250);
-    --ch-text: var(--arena-text, #EDEFE8);
+    --ch-text: var(--arena-text, #eef1e8);
     --ch-dim: rgba(237, 239, 232, 0.52);
     --ch-line: rgba(237, 239, 232, 0.08);
     --ch-display: var(--arena-font-display, system-ui, sans-serif);
@@ -229,7 +229,7 @@ button.p3d-chat__name {
     color: var(--ch-dim);
     margin: 8px 0;
 }
-.p3d-chat__status--bad { color: #FF8A7A; }
+.p3d-chat__status--bad { color: #ff7a7a; }
 .p3d-chat__status--good { color: var(--ch-lime); }
 .p3d-chat__compose {
     display: flex;
@@ -276,7 +276,7 @@ button.p3d-chat__name {
 .px .p3d-chat__time { font-size:1.15em; color:var(--mu); }
 .px .p3d-chat__blocks { border:0; border-radius:0; margin:0; font:600 1.3em/1.35 var(--fb); }
 .px .p3d-chat__status { font:600 1.2em/1.4 var(--fb); color:var(--mu); margin:0; min-height:0; }
-.px .p3d-chat__input { height:4em; min-height:4em; border-radius:2px; border:1px solid var(--ln); background:#070907; font:600 1.4em var(--fb); padding:0 1.1em; }
+.px .p3d-chat__input { height:4em; min-height:4em; border-radius:2px; border:1px solid var(--ln); background:#070a07; font:600 1.4em var(--fb); padding:0 1.1em; }
 .px .p3d-chat__empty { font:600 1.3em/1.35 var(--fb); color:var(--mu); }
 .px .p3d-btn { min-height:max(41px,3.2em); padding:0 1em; font:800 1.35em/1 var(--fc); letter-spacing:.05em; text-transform:uppercase; border-radius:0; clip-path:polygon(.5em 0,100% 0,100% calc(100% - .5em),calc(100% - .5em) 100%,0 100%,0 .5em); }
 /* Footer stacking: the message list is the ONLY shrinkable
@@ -365,7 +365,7 @@ button.p3d-chat__name {
 .px.p3d-chat .p3d-chat__msg .c{gap:0}
 .px.p3d-chat .p3d-chat__who{display:flex;align-items:baseline;gap:8px;
  flex-wrap:nowrap;min-width:0}
-.px.p3d-chat .p3d-chat__name{font-size:14px;font-weight:700;color:#8CCBFF;/* Step385C sky token, design coloured names */
+.px.p3d-chat .p3d-chat__name{font-size:14px;font-weight:700;color:#c6ff5a;/* Step385C sky token, design coloured names */
  text-decoration:none;white-space:nowrap}
 .px.p3d-chat .p3d-chat__rating{font-size:11.5px;color:var(--mu)}
 .px.p3d-chat .p3d-chat__time{margin-left:auto;font-size:11.5px;color:var(--mu);
@@ -422,7 +422,7 @@ button.p3d-chat__name {
  .px.p3d-chat .bub{line-height:1.28}
  .px.p3d-chat .p3d-chat__hint{font-size:11px}
  .px.p3d-chat .p3d-chat__challenge-words{gap:0;line-height:1.15}
- .px.p3d-chat .p3d-chat__challenge-kick{font-size:10.5px}
+ .px.p3d-chat .p3d-chat__challenge-kick{font-size:11px}
  .px.p3d-chat .p3d-chat__input{height:44px;min-height:44px}
  .px.p3d-chat .p3d-chat__send{width:44px;height:44px;min-height:44px}
  .px.p3d-chat .p3d-chat__gate-text{font-size:11px;line-height:1.2}
@@ -468,7 +468,7 @@ button.p3d-chat__name {
  .px.p3d-chat .p3d-chat__input{height:40px;min-height:40px}
  .px.p3d-chat .p3d-chat__send{width:40px;height:40px;
   min-height:40px}
- .px.p3d-chat .p3d-chat__gate-text{font-size:10.5px}
+ .px.p3d-chat .p3d-chat__gate-text{font-size:11px}
 }
 
 `;

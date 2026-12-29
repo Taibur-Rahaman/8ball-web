@@ -240,8 +240,8 @@ export function renderWinningCard(canvas, model, images = {}) {
             W * 0.85, H * 0.12, 60, W * 0.85, H * 0.12, W)
         : ctx.createLinearGradient(0, 0, W, H);
     grad.addColorStop(0, "#27391a");
-    grad.addColorStop(0.55, "#0B0E0A");
-    grad.addColorStop(1, "#050605");
+    grad.addColorStop(0.55, "#070a07");
+    grad.addColorStop(1, "#070a07");
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, W, H);
     const cut = 44, inset = 36;
@@ -265,12 +265,12 @@ export function renderWinningCard(canvas, model, images = {}) {
     ctx.textAlign = "center";
     let y = 170;
 
-    ctx.fillStyle = "#EDEFE8";
+    ctx.fillStyle = "#eef1e8";
     ctx.font = "800 52px 'Barlow Condensed', sans-serif";
     ctx.fillText("8BallX", W / 2, y);
     y += 120;
 
-    ctx.fillStyle = "#EDEFE8";
+    ctx.fillStyle = "#eef1e8";
     ctx.font = "900 130px 'Barlow Condensed', sans-serif";
     ctx.shadowColor = "#4F7D12";
     ctx.shadowOffsetY = 5;
@@ -288,7 +288,7 @@ export function renderWinningCard(canvas, model, images = {}) {
     if (images.avatar) {
         ctx.drawImage(images.avatar, W / 2 - r, cy - r, r * 2, r * 2);
     } else {
-        ctx.fillStyle = "#0B0E0A";
+        ctx.fillStyle = "#070a07";
         ctx.fillRect(W / 2 - r, cy - r, r * 2, r * 2);
         ctx.fillStyle = "#C6FF5A";
         ctx.font = "900 110px 'Barlow Condensed', sans-serif";
@@ -302,7 +302,7 @@ export function renderWinningCard(canvas, model, images = {}) {
     ctx.stroke();
     y = cy + r + 90;
 
-    ctx.fillStyle = "#EDEFE8";
+    ctx.fillStyle = "#eef1e8";
     ctx.font = "800 84px 'Barlow Condensed', sans-serif";
     ctx.fillText(model.winnerName, W / 2, y, W - 160);
     y += 62;
@@ -339,7 +339,7 @@ export function renderWinningCard(canvas, model, images = {}) {
     }
 
     if (model.amountText) {
-        ctx.fillStyle = "#A3AC9C";
+        ctx.fillStyle = "#a9b2a2";
         ctx.font = "700 38px 'Barlow Condensed', sans-serif";
         ctx.fillText("AMOUNT WON", W / 2, y);
         y += 96;

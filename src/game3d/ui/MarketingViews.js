@@ -249,13 +249,13 @@ const CSS = `
 .p3d-mkt-page .p3d-over__card { max-height:100%;
     overflow-y:auto; -webkit-overflow-scrolling:touch;
     overscroll-behavior:contain; }
-.px.p3d-mkt { color:#EDEFE8;
+.px.p3d-mkt { color:#eef1e8;
     font-family:"Barlow",system-ui,sans-serif; }
 .p3d-mkt__head { display:flex; align-items:center; gap:12px; }
 .px.p3d-mkt .p3d-mkt__back { flex:0 0 auto;
     width:44px; height:44px; min-width:44px; min-height:44px;
     border-radius:12px; border:1px solid rgba(237,239,232,0.28);
-    background:rgba(237,239,232,0.08); color:#EDEFE8;
+    background:rgba(237,239,232,0.08); color:#eef1e8;
     font:700 26px/1 "Barlow",sans-serif; cursor:pointer;
     display:grid; place-items:center; padding:0 0 3px; }
 .px.p3d-mkt .p3d-mkt__title {
@@ -266,7 +266,7 @@ const CSS = `
  .px.p3d-mkt .p3d-mkt__title{font-size:24px}
  .p3d-mkt-page .p3d-over__card{width:min(880px,100vw)}
 }
-.px.p3d-mkt .p3d-mkt__note { color:#A3AC9C;
+.px.p3d-mkt .p3d-mkt__note { color:#a9b2a2;
     font:500 14px/1.4 "Barlow",sans-serif; margin:6px 0 12px; }
 .p3d-mkt__cols { display:grid; gap:18px;
     grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);
@@ -286,7 +286,7 @@ const CSS = `
     background:rgba(237,239,232,0.05);
     box-shadow:inset 0 0 0 1px rgba(237,239,232,0.16); }
 .px.p3d-mkt .p3d-mkt__card.on {
-    background:linear-gradient(180deg,#1b2812,#0B0E0A 75%);
+    background:linear-gradient(180deg,#1b2812,#070a07 75%);
     box-shadow:inset 0 0 0 1px rgba(198,255,90,0.55); }
 .px.p3d-mkt .p3d-mkt__big {
     font:italic 800 36px/0.95 "Barlow Condensed",sans-serif;
@@ -300,12 +300,12 @@ const CSS = `
 .px.p3d-mkt .p3d-mkt__field { display:block; margin:0 0 10px;
     font:700 11px/1.3 "Barlow",sans-serif;
     letter-spacing:0.12em; text-transform:uppercase;
-    color:#A3AC9C; }
+    color:#a9b2a2; }
 .px.p3d-mkt .p3d-mkt__input {
     display:block; width:100%; box-sizing:border-box;
     margin-top:6px; min-height:44px; padding:0 12px;
-    border-radius:2px; background:#070907;
-    border:1px solid rgba(237,239,232,0.22); color:#EDEFE8;
+    border-radius:2px; background:#070a07;
+    border:1px solid rgba(237,239,232,0.22); color:#eef1e8;
     font:500 15px/1.2 "Barlow",sans-serif;
     letter-spacing:normal; text-transform:none; }
 .px.p3d-mkt .p3d-mkt__input[aria-invalid="true"]{
@@ -328,7 +328,7 @@ const CSS = `
     letter-spacing:0.02em; text-transform:uppercase;
     cursor:pointer; }
 .px.p3d-mkt .p3d-btn--ghost {
-    background:rgba(237,239,232,0.08); color:#EDEFE8;
+    background:rgba(237,239,232,0.08); color:#eef1e8;
     font-style:normal; padding-bottom:0;
     box-shadow:inset 0 0 0 1px rgba(237,239,232,0.28); }
 .px.p3d-mkt .p3d-mkt__actions { display:flex; gap:10px;
@@ -350,7 +350,7 @@ const CSS = `
     opacity:0.62; }
 .px.p3d-mkt .p3d-mkt__stamp.earned {
     opacity:1;
-    background:linear-gradient(180deg,#1b2812,#0B0E0A 80%);
+    background:linear-gradient(180deg,#1b2812,#070a07 80%);
     box-shadow:inset 0 0 0 1px rgba(198,255,90,0.6); }
 .px.p3d-mkt .p3d-mkt__stamp-label {
     display:block; font:800 17px/1.1 "Barlow Condensed",sans-serif;
@@ -359,13 +359,13 @@ const CSS = `
 .px.p3d-mkt .p3d-mkt__stamp.earned .p3d-mkt__stamp-label{
     color:#C6FF5A; }
 .px.p3d-mkt .p3d-mkt__stamp-detail {
-    display:block; margin-top:4px; color:#A3AC9C;
+    display:block; margin-top:4px; color:#a9b2a2;
     font:500 12.5px/1.35 "Barlow",sans-serif; }
 .px.p3d-mkt .p3d-mkt__stamp-state {
     display:block; margin-top:6px;
     font:700 11px/1 "Barlow",sans-serif;
     letter-spacing:0.14em; text-transform:uppercase;
-    color:#A3AC9C; }
+    color:#a9b2a2; }
 .px.p3d-mkt .p3d-mkt__stamp.earned .p3d-mkt__stamp-state{
     color:#C6FF5A; }
 /* Step455D: clip-path clips the global focus outline and
@@ -383,12 +383,12 @@ const CSS = `
     display:flex; align-items:center; gap:8px; width:100%;
     min-height:44px; padding:6px 2px; margin:0; border:0;
     border-bottom:1px solid rgba(237,239,232,0.12);
-    background:none; color:#EDEFE8; cursor:pointer;
+    background:none; color:#eef1e8; cursor:pointer;
     font:500 14px/1.35 "Barlow",sans-serif; text-align:left; }
 .px.p3d-mkt .p3d-mkt__uid b { color:#C6FF5A; font-weight:700;
     letter-spacing:0.06em; }
 .px.p3d-mkt .p3d-mkt__uid span:last-child { margin-left:auto;
-    color:#A3AC9C; }
+    color:#a9b2a2; }
 /* Step455D landscape: compact pitch so the reserve form /
    share actions clear the dock at rest (was scroll-only). */
 @media (orientation:landscape) and (max-height:500px){

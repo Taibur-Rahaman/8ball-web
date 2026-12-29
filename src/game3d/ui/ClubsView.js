@@ -107,7 +107,7 @@ const CSS = `
 .p3d-clubs {
     --cl-lime: var(--arena-lime, #C6FF5A);
     --cl-gold: var(--arena-gold, #F7D250);
-    --cl-text: var(--arena-text, #EDEFE8);
+    --cl-text: var(--arena-text, #eef1e8);
     --cl-dim: rgba(237, 239, 232, 0.52);
     --cl-line: rgba(237, 239, 232, 0.08);
     --cl-display: var(--arena-font-display, system-ui, sans-serif);
@@ -211,7 +211,7 @@ const CSS = `
     color: var(--cl-dim);
     margin: 8px 0;
 }
-.p3d-clubs__status--bad { color: #FF8A7A; }
+.p3d-clubs__status--bad { color: #ff7a7a; }
 .p3d-clubs__status--good { color: var(--cl-lime); }
 .p3d-clubs__tabs { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 6px; margin-bottom: 12px; }
 .p3d-clubs__tab { min-height: 44px; padding: 6px 1px; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; border-radius: 10px; border: 1px solid var(--cl-line); background: rgba(237,239,232,0.05); color: var(--cl-dim); font: 800 11px/1.15 system-ui, sans-serif; letter-spacing: 0.05em; cursor: pointer; }
@@ -243,7 +243,7 @@ const CSS = `
 .px .p3d-clubs__dim { color:var(--mu); }
 
 .px .p3d-clubs__row { display:flex; gap:.6em; margin:0; flex-wrap:wrap; align-items:center; }
-.px .p3d-clubs__input, .px .p3d-clubs__select { height:4em; min-height:4em; border-radius:2px; border:1px solid var(--ln); background:#070907; color:var(--tx); font:600 1.4em var(--fb); padding:0 1.1em; }
+.px .p3d-clubs__input, .px .p3d-clubs__select { height:4em; min-height:4em; border-radius:2px; border:1px solid var(--ln); background:#070a07; color:var(--tx); font:600 1.4em var(--fb); padding:0 1.1em; }
 .px .p3d-clubs__item { border:0; border-radius:0; padding:.7em 1em; margin:0; background:rgba(237,239,232,.05); font:600 1.3em/1.35 var(--fb); }
 .px .p3d-clubs__item--mine { background:linear-gradient(90deg,rgba(198,255,90,.24),rgba(198,255,90,.04)); box-shadow:inset 2px 0 0 var(--li); }
 .px .p3d-clubs__msg { font:600 1.3em/1.35 var(--fb); }
@@ -278,7 +278,7 @@ const CSS = `
 @media (orientation:landscape) {
     .px .p3d-clubs__home-grid { display:grid; grid-template-columns:1fr 1.25fr 1fr; align-items:start; }
 }
-.px .p3d-clubs__compose { position:sticky; bottom:0; z-index:2; flex:none; flex-wrap:nowrap; background:#0B0E0A; border-top:1px solid var(--ln); padding:.6em 0 calc(.6em + env(safe-area-inset-bottom, 0px)); }
+.px .p3d-clubs__compose { position:sticky; bottom:0; z-index:2; flex:none; flex-wrap:nowrap; background:#070a07; border-top:1px solid var(--ln); padding:.6em 0 calc(.6em + env(safe-area-inset-bottom, 0px)); }
 .px .p3d-clubs__compose .p3d-clubs__input { flex:1 1 auto; min-width:0; }
 .px .p3d-clubs__compose .p3d-btn { flex:none; }
 
@@ -307,7 +307,7 @@ const CSS = `
             rgba(198, 255, 90, .15), rgba(5, 6, 5, 0) 62%),
         radial-gradient(50% 50% at 50% 118%,
             rgba(198, 255, 90, .12), rgba(5, 6, 5, 0) 70%),
-        var(--bg, #050605);
+        var(--bg, #070a07);
 }
 .px.p3d-clubs .p3d-clubs__card {
     width: 100%;
@@ -447,7 +447,7 @@ const CSS = `
 .px .tb.p3d-clubs__tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;overflow:visible}
 .px .tb.p3d-clubs__tabs button{min-width:0;padding:0 2px;font-size:13px;justify-content:center;letter-spacing:.02em}
 /* Lane4: Leaderboard (sw72>cw66 at 390px) clipped under Find clubs; 11px fits. */
-@media (max-width:700px){.px .tb.p3d-clubs__tabs button{font-size:9.5px!important;letter-spacing:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+@media (max-width:700px){.px .tb.p3d-clubs__tabs button{font-size:11px!important;letter-spacing:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
 
 /* Step385C (FinalClubMembers/Find): em scale blew names
    to 20.6px and manage buttons to 107x47/19.8px; design
@@ -555,7 +555,7 @@ const CSS = `
  .px.p3d-clubs .p3d-clubs__member-manage{gap:6px}
  .px.p3d-clubs .p3d-clubs__member-manage .b,
  .px.p3d-clubs .p3d-clubs__member-act{min-height:30px;
-  font-size:10.5px;padding:0 8px}
+  font-size:11px;padding:0 8px}
  .px.p3d-clubs .p3d-clubs__msg-btn{width:30px;height:30px}
 }
 
@@ -804,7 +804,7 @@ const CSS = `
  border:1px solid var(--ln);
  background:radial-gradient(90% 60% at 50% -10%,
   rgba(198,255,90,.07),rgba(0,0,0,0) 60%),
-  linear-gradient(180deg,#10160F,#090C08);
+  linear-gradient(180deg,#161f16,#090C08);
  box-shadow:inset 0 1px 0 rgba(255,255,255,.06),
   0 12px 26px rgba(0,0,0,.45)}
 @media (min-width:1000px){

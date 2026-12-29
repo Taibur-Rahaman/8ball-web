@@ -32,7 +32,7 @@ const CSS = `
 .p3d-reality { position:fixed; inset:0; z-index:9000; display:grid; place-items:center; padding:16px;
   background:rgba(3,4,3,.78); backdrop-filter:blur(4px); }
 .p3d-reality__card { width:min(380px,100%); box-sizing:border-box; display:flex; flex-direction:column; gap:14px;
-  padding:20px 18px; border-radius:20px; border:1px solid #2a3a26; color:var(--arena-text,#EDEFE8);
+  padding:20px 18px; border-radius:20px; border:1px solid #2a3a26; color:var(--arena-text,#eef1e8);
   background:linear-gradient(180deg,#141b12 0%,#0a0d09 100%); box-shadow:0 18px 40px rgba(0,0,0,.6); }
 .p3d-reality__kicker { font:700 12px/1 var(--arena-font-body,system-ui,sans-serif); letter-spacing:.2em;
   color:var(--arena-lime,#C6FF5A); }

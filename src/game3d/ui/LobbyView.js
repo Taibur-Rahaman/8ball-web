@@ -1103,7 +1103,7 @@ ${VENUE_RULE_LABEL_CSS}
     border: 1px solid rgba(198, 255, 90, 0.18);
     background: linear-gradient(90deg, rgba(198, 255, 90, 0.08), rgba(198, 255, 90, 0.015));
     font: 700 12px/1 var(--arena-font-body, system-ui, sans-serif);
-    color: var(--arena-text, #EDEFE8);
+    color: var(--arena-text, #eef1e8);
     align-self: center;
     max-width: 100%;
 }
@@ -1214,7 +1214,7 @@ ${VENUE_RULE_LABEL_CSS}
     place-items: center;
     font: 800 15px/1 var(--arena-font-display, system-ui, sans-serif);
     color: #fff;
-    background: radial-gradient(circle at 35% 30%, #2b3227, #0b0e0a 72%);
+    background: radial-gradient(circle at 35% 30%, #2b3227, #070a07 72%);
     border: 2px solid rgba(237, 239, 232, 0.22);
 }
 .p3d-lobby__friend--on .p3d-lobby__friend-ava {
@@ -1228,7 +1228,7 @@ ${VENUE_RULE_LABEL_CSS}
     width: 11px;
     height: 11px;
     border-radius: 50%;
-    border: 2px solid #050605;
+    border: 2px solid #070a07;
     background: #59605a;
 }
 .p3d-lobby__friend--on .p3d-lobby__friend-dot {
@@ -1396,7 +1396,7 @@ ${VENUE_RULE_LABEL_CSS}
 .p3d-lobby__identity-level { font: 700 10px/1 system-ui, sans-serif; opacity: 0.75; }
 .p3d-lobby__hud-btn { position: relative; width: 44px; height: 44px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.06); color: rgba(255,255,255,0.92); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
 .p3d-lobby__hud-btn .p3d-lobby__nav-icon { width: 21px; height: 21px; }
-.p3d-lobby__mail-badge { position: absolute; top: -4px; right: -4px; min-width: 18px; padding: 1px 5px; border-radius: 999px; background: #d93b3b; color: #fff; font-size: 10px; font-weight: 800; text-align: center; }
+.p3d-lobby__mail-badge { position: absolute; top: -4px; right: -4px; min-width: 18px; padding: 1px 5px; border-radius: 999px; background: #d93b3b; color: #fff; font-size: 11px; font-weight: 800; text-align: center; }
 .p3d-lobby__coins-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 4px 11px; border-radius: 999px; border: 1px solid rgba(243,198,73,0.6); background: rgba(243,198,73,0.08); color: var(--p3d-gold, #e9c877); font: 800 12px/1 system-ui, sans-serif; cursor: pointer; }
 
 .p3d-lobby__season { display: none; width: 100%; margin-bottom: clamp(12px,2.4vw,18px); padding: 11px 14px; border-radius: 14px; border: 1px solid rgba(243,198,73,0.45); background: linear-gradient(90deg, rgba(90,50,163,0.35), rgba(20,15,12,0.4)); color: inherit; cursor: pointer; text-align: left; }
@@ -1448,7 +1448,7 @@ ${VENUE_RULE_LABEL_CSS}
     overflow: hidden;
     border: 0;
     border-radius: 0;
-    background: #050605;
+    background: #070a07;
     position: relative;
 }
 .p3d-lobby__card--proto > .p3d-lobby__header,

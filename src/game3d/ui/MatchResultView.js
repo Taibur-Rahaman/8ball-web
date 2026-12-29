@@ -110,7 +110,7 @@ const CSS = `
     letter-spacing: 0.08em;
 }
 .p3d-result__verdict--win { color: #8fe3a8; }
-.p3d-result__verdict--loss { color: #ff8a72; }
+.p3d-result__verdict--loss { color: #ff7a7a; }
 .p3d-result__vs {
     margin-top: 8px;
     font-size: clamp(11px, 1vw, 14px);
@@ -139,7 +139,7 @@ const CSS = `
     color: #f0d79a;
 }
 .p3d-result__value--up { color: #8fe3a8; }
-.p3d-result__value--down { color: #ff8a72; }
+.p3d-result__value--down { color: #ff7a7a; }
 .p3d-result__rating {
     margin-top: clamp(12px, 1.6vw, 18px);
     font-size: clamp(12px, 1.15vw, 15px);
@@ -205,7 +205,7 @@ const CSS = `
     font-size: 13px;
     opacity: 0.75;
 }
-.p3d-result__challenge-status--bad { color: #FF8A7A; opacity: 1; }
+.p3d-result__challenge-status--bad { color: #ff7a7a; opacity: 1; }
 .p3d-result__challenge-status--good { color: #C6FF5A; opacity: 1; }
 /* §6 winning card share: winner-only, settled-only. */
 .p3d-result__share { margin-top: 14px; }
@@ -241,14 +241,14 @@ const CSS = `
 }
 /* ===== Wave 26 B5: prototype result page - Win/Lose/Share
    tabs, cut verdict card, settlement rows, share card. ===== */
-.px.p3d-result { color: #EDEFE8; font-family: "Barlow", system-ui, sans-serif; }
+.px.p3d-result { color: #eef1e8; font-family: "Barlow", system-ui, sans-serif; }
 .px.p3d-result .p3d-over__card {
     width: min(860px, 96vw); text-align: left; border: 0;
     border-radius: 0;
     clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 16px),
         calc(100% - 16px) 100%, 0 100%, 0 16px);
     background: radial-gradient(70% 90% at 50% -30%,
-        rgba(198,255,90,0.15), rgba(5,6,5,0) 62%), #050605;
+        rgba(198,255,90,0.15), rgba(5,6,5,0) 62%), #070a07;
     box-shadow: inset 0 0 0 1px rgba(198,255,90,0.42),
         0 18px 50px rgba(0,0,0,0.6);
 }
@@ -257,7 +257,7 @@ const CSS = `
 .px.p3d-result .tb button[disabled] { color: #6f786a; cursor: not-allowed; }
 .px.p3d-result .p3d-result__eyebrow {
     font: 700 12px/1 "Barlow Condensed", sans-serif;
-    letter-spacing: 0.08em; text-transform: uppercase; color: #A3AC9C;
+    letter-spacing: 0.08em; text-transform: uppercase; color: #a9b2a2;
     opacity: 1; text-align: center;
 }
 .px.p3d-result .p3d-result__verdict {
@@ -266,14 +266,14 @@ const CSS = `
     letter-spacing: 0.02em; text-transform: uppercase;
 }
 .px.p3d-result .p3d-result__verdict--win {
-    color: #EDEFE8;
+    color: #eef1e8;
     text-shadow: 0 1px 0 #9BE22D, 0 2px 0 #78B81C, 0 3px 0 #4F7D12,
         0 18px 30px rgba(0,0,0,0.7);
 }
 .px.p3d-result .p3d-result__verdict--loss {
-    color: #A3AC9C; text-shadow: none;
+    color: #a9b2a2; text-shadow: none;
 }
-.px.p3d-result .p3d-result__vs { text-align: center; color: #A3AC9C; }
+.px.p3d-result .p3d-result__vs { text-align: center; color: #a9b2a2; }
 .p3d-result__amount {
     text-align: center; margin-top: 10px;
     font: 800 clamp(30px, 4.5vw, 48px)/1 "Barlow Condensed", sans-serif;
@@ -293,10 +293,10 @@ const CSS = `
 .px.p3d-result .p3d-result__label {
     font: 700 11px/1 "Barlow Condensed", sans-serif;
     letter-spacing: 0.08em; text-transform: uppercase;
-    color: #A3AC9C; opacity: 1;
+    color: #a9b2a2; opacity: 1;
 }
 .px.p3d-result .p3d-result__value {
-    font: 800 26px/1.1 "Barlow Condensed", sans-serif; color: #EDEFE8;
+    font: 800 26px/1.1 "Barlow Condensed", sans-serif; color: #eef1e8;
 }
 .px.p3d-result .p3d-result__value--up { color: #C6FF5A; }
 .px.p3d-result .p3d-result__value--down { color: #FF7A7A; }
@@ -328,14 +328,14 @@ const CSS = `
     color: #0B0F05; box-shadow: none; padding-bottom: 6px;
 }
 .px.p3d-result .p3d-btn--ghost {
-    background: rgba(237,239,232,0.05); color: #EDEFE8;
+    background: rgba(237,239,232,0.05); color: #eef1e8;
     box-shadow: inset 0 0 0 1px rgba(237,239,232,0.16);
 }
 .px.p3d-result .p3d-result__share-row .p3d-btn {
     min-height: 44px; font-size: 16px; padding: 0 16px;
 }
 .px.p3d-result .p3d-result__pending { color: #F7D250; text-align: center; }
-.px.p3d-result .p3d-result__pendingnote { color: #A3AC9C; }
+.px.p3d-result .p3d-result__pendingnote { color: #a9b2a2; }
 /* Share pane: prototype .share card + switch rows. */
 .p3d-result__sharecard {
     position: relative; width: min(100%, 640px); aspect-ratio: 1.91;
@@ -346,22 +346,22 @@ const CSS = `
     background: linear-gradient(100deg, rgba(5,6,5,0.94),
         rgba(5,6,5,0.55) 55%, rgba(5,6,5,0.15)),
         radial-gradient(80% 120% at 85% 20%,
-            rgba(198,255,90,0.35), rgba(5,6,5,0) 60%), #0B0E0A;
+            rgba(198,255,90,0.35), rgba(5,6,5,0) 60%), #070a07;
     box-shadow: inset 0 0 0 1px #C6FF5A;
 }
 .p3d-result__sharecard-top {
     display: flex; justify-content: space-between; align-items: center;
 }
 .p3d-result__sharecard-brand {
-    font: 800 28px/1 "Barlow Condensed", sans-serif; color: #EDEFE8;
+    font: 800 28px/1 "Barlow Condensed", sans-serif; color: #eef1e8;
 }
 .p3d-result__sharecard-name {
-    font: 800 30px/1.1 "Barlow Condensed", sans-serif; color: #EDEFE8;
+    font: 800 30px/1.1 "Barlow Condensed", sans-serif; color: #eef1e8;
 }
-.p3d-result__sharecard-venue { color: #A3AC9C; font-size: 13px; }
+.p3d-result__sharecard-venue { color: #a9b2a2; font-size: 13px; }
 .p3d-result__sharecard-amount {
     font: 800 clamp(36px, 6vw, 64px)/0.9 "Barlow Condensed", sans-serif;
-    text-transform: uppercase; color: #EDEFE8;
+    text-transform: uppercase; color: #eef1e8;
     text-shadow: 0 1px 0 #9BE22D, 0 2px 0 #78B81C, 0 3px 0 #4F7D12;
 }
 .p3d-result__switchrow {
@@ -371,8 +371,8 @@ const CSS = `
 }
 .p3d-result__switchrow:last-of-type { border-bottom: 0; }
 .p3d-result__swlabel { display: flex; flex-direction: column; gap: 2px; }
-.p3d-result__swname { font-weight: 700; color: #EDEFE8; }
-.p3d-result__swsub { font-size: 12px; color: #A3AC9C; }
+.p3d-result__swname { font-weight: 700; color: #eef1e8; }
+.p3d-result__swsub { font-size: 12px; color: #a9b2a2; }
 .px.p3d-result .p3d-result__share { margin-top: 0; }
 .px.p3d-result .p3d-result__share-toggle { justify-content: flex-start; }
 @media (max-width: 900px) {
@@ -510,7 +510,7 @@ const CSS = `
   radial-gradient(90% 34% at 50% -4%, rgba(255,214,140,.11),
     rgba(255,214,140,0) 70%),
   radial-gradient(140% 60% at 50% 112%, rgba(18,70,46,.38),
-    rgba(18,70,46,0) 70%), #050605; }
+    rgba(18,70,46,0) 70%), #070a07; }
 .px.p3d-result .p3d-over__card { width:min(560px,100vw);
   max-height:100dvh; height:100dvh; border:0; border-radius:0;
   background:transparent; box-shadow:none; padding:14px 16px 20px;
@@ -524,7 +524,7 @@ const CSS = `
 .p3d-result__sr { position:absolute; width:1px; height:1px;
   overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
 .px.p3d-result .p3d-result__venue { align-self:center;
-  background:#c6ff5a; color:#0a1205; transform:skewX(-12deg);
+  background:#c6ff5a; color:#070a07; transform:skewX(-12deg);
   padding:3px 12px; font:800 13px/1.25 "Barlow Condensed",sans-serif;
   letter-spacing:.03em; text-transform:uppercase; }
 /* Step427B V1: Sir's mode token is 1v1 (small v); the
@@ -662,7 +662,7 @@ const CSS = `
  .px.p3d-result .p3d-result__again{min-height:38px;font-size:18px}
  .px.p3d-result .p3d-result__backhome .p3d-btn{min-height:32px}
  .p3d-result__today{padding:5px 12px}
- .p3d-result__consent{font-size:10.5px}
+ .p3d-result__consent{font-size:11px}
 }
 /* Step421E1 (Batch E P1): confetti (win only, decorative),
    BEST SHOT card from real replay data, loss heading size,
@@ -689,7 +689,7 @@ const CSS = `
 .p3d-result__bestshot .p3d-btn{min-height:40px;padding:0 14px;
  font-size:14px;flex:none}
 .px.p3d-result--loss .p3d-result__again{
- background:#141b11;color:#eef1e8;border:1px solid #283528;
+ background:#161f16;color:#eef1e8;border:1px solid #283528;
  box-shadow:none}
 .p3d-result__today{position:sticky;bottom:0;z-index:3;
  box-shadow:0 -10px 24px rgba(0,0,0,.55)}

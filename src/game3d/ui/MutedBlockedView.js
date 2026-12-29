@@ -33,7 +33,7 @@ const CSS = `
   background:rgba(3,4,3,.82); backdrop-filter:blur(4px); }
 .p3d-mb--open { display:grid; }
 .p3d-mb__card { width:min(560px,100%); max-height:100%; box-sizing:border-box; display:flex; flex-direction:column;
-  color:var(--arena-text,#EDEFE8); background:linear-gradient(180deg,#0F130E,#050605 75%);
+  color:var(--arena-text,#eef1e8); background:linear-gradient(180deg,#0F130E,#070a07 75%);
   border:1px solid #2a3a26; box-shadow:0 18px 40px rgba(0,0,0,.6); overflow:hidden;
   clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px); }
 .p3d-mb__head { display:flex; align-items:center; gap:12px; padding:16px 18px 12px;
@@ -52,7 +52,7 @@ const CSS = `
 .p3d-mb__count { font:700 11px/1 var(--arena-font-body,system-ui,sans-serif);
   letter-spacing:.18em; text-transform:uppercase; color:rgba(237,239,232,.55); }
 .p3d-mb__row { display:flex; align-items:center; gap:12px; padding:12px;
-  border:1px solid rgba(255,255,255,.09); background:linear-gradient(180deg,#11160F,#0B0E0A);
+  border:1px solid rgba(255,255,255,.09); background:linear-gradient(180deg,#161f16,#070a07);
   clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px); }
 .p3d-mb__avatar { flex:0 0 auto; width:44px; height:44px; display:grid; place-items:center;
   border:1px solid rgba(198,255,90,.35); color:var(--arena-lime,#C6FF5A);

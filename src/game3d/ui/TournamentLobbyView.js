@@ -236,7 +236,7 @@ const CSS = `
 .px.b328-ko .p3d-tour__status { font-size:13px; }
 .px.b328-ko .b328-ko__tabs { display:flex; gap:7px; align-items:center; }
 .px.b328-ko .b328-ko__tab { flex:1 1 0; min-height:40px;
-    border-radius:10px; background:#141b11; color:#a9b2a2;
+    border-radius:10px; background:#161f16; color:#a9b2a2;
     border:1px solid rgba(237,239,232,.14);
     font:800 14px/1 var(--fc); letter-spacing:.06em; }
 .px.b328-ko .b328-ko__tab.on { background:#c6ff5a; color:#0b0f05;
@@ -250,7 +250,7 @@ const CSS = `
 .px.b328-ko .p3d-tour__card--featured { display:flex;
     flex-direction:column; gap:9px; padding:0 0 12px;
     border-radius:18px; clip-path:none; overflow:hidden;
-    background:#141b11; border:1px solid rgba(237,239,232,.12);
+    background:#161f16; border:1px solid rgba(237,239,232,.12);
     align-items:stretch; }
 .px.b328-ko .p3d-tour__card--featured::before { display:none; }
 .px.b328-ko .b328-ko__art { position:relative; height:168px;
@@ -270,7 +270,7 @@ const CSS = `
     grid-template-columns:repeat(4, minmax(0,1fr));
     padding:0 14px; }
 .px.b328-ko .p3d-tour__cell { gap:2px; }
-.px.b328-ko .p3d-tour__label { font-size:10.5px; }
+.px.b328-ko .p3d-tour__label { font-size:11px; }
 .px.b328-ko .p3d-tour__value { font-size:16px; white-space:nowrap; }
 .px.b328-ko .b328-ko__seated { margin:0 14px; height:7px;
     border-radius:999px; background:rgba(237,239,232,.14);
@@ -289,7 +289,7 @@ const CSS = `
 .px.b328-ko .b328-ko__nav { display:flex; align-items:center;
     gap:10px; }
 .px.b328-ko .b328-ko__arrow { width:44px; height:44px; flex:none;
-    border-radius:12px; background:#141b11; color:#c6ff5a;
+    border-radius:12px; background:#161f16; color:#c6ff5a;
     border:1px solid rgba(198,255,90,.4); font-size:20px; }
 .px.b328-ko .b328-ko__arrow[disabled] { opacity:.35; }
 .px.b328-ko .b328-ko__dots { flex:1; display:flex; gap:6px;
@@ -303,7 +303,7 @@ const CSS = `
 .px.b328-ko .p3d-tour__grid .p3d-tour__card { display:grid;
     grid-template-columns:minmax(0,1fr) auto; column-gap:12px;
     row-gap:3px; align-items:center; padding:10px 12px;
-    border-radius:14px; background:#141b11;
+    border-radius:14px; background:#161f16;
     border:1px solid rgba(237,239,232,.09); }
 .px.b328-ko .p3d-tour__grid .p3d-tour__name { font-size:16px; }
 .px.b328-ko .p3d-tour__grid .p3d-tour__badge { margin:0;
@@ -385,11 +385,11 @@ const CSS = `
 .px.b328-ko .b328-ko__carrow>.p3d-tour__card--featured{flex:1 1 auto;min-width:0}
 .px.b328-ko .b328-ko__peek{flex:0 0 44px;border-radius:18px;border:1px solid #283528;background:linear-gradient(180deg,#1a2417,#0d120d);color:#a9b2a2;font:800 11px var(--fc);writing-mode:vertical-rl;cursor:pointer;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .px.b328-ko .b328-ko__nav{display:flex;align-items:center;gap:12px;justify-content:center;padding:8px 0}
-.px.b328-ko .b328-ko__arrow{width:44px;height:44px;border-radius:50%;border:1px solid #283528;background:#141b11;color:#eef1e8;font-size:22px;cursor:pointer}
+.px.b328-ko .b328-ko__arrow{width:44px;height:44px;border-radius:50%;border:1px solid #283528;background:#161f16;color:#eef1e8;font-size:22px;cursor:pointer}
 .px.b328-ko .b328-ko__dots{display:flex;gap:6px}
 .px.b328-ko .b328-ko__dots i{width:22px;height:4px;border-radius:2px;background:rgba(237,239,232,.18)}
 .px.b328-ko .b328-ko__dots i.on{background:#c6ff5a}
-.px.b328-ko .p3d-tour__label{font-size:10.5px;letter-spacing:.08em}
+.px.b328-ko .p3d-tour__label{font-size:11px;letter-spacing:.08em}
 .px.b328-ko .p3d-tour__actions{position:sticky;bottom:12px}
 .px.b328-ko .p3d-tour__join{min-height:52px;flex:1 1 auto}
 
@@ -456,7 +456,7 @@ const CSS = `
    panel; L head/tabs/intro in right column, art left at
    design slot, panel right, JOIN in frame. Server prize
    pool kept, no winner-gets invented. */
-.px.b328-ko .b328-ko__tabs{background:#10160f;border:1px solid rgba(237,239,232,.1);border-radius:14px;padding:5px}
+.px.b328-ko .b328-ko__tabs{background:#161f16;border:1px solid rgba(237,239,232,.1);border-radius:14px;padding:5px}
 .px.b328-ko .b328-ko__tab{border:0;background:transparent}
 .px.b328-ko .b328-ko__tab.on{background:#c6ff5a}
 .px.b328-ko .b328-ko__intro{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -505,7 +505,7 @@ const CSS = `
    tabs Barlow 13.5/700 ls normal (was condensed
    800 ls.81), entry/prize values 28/800 (was 24).
    Server prize pool / coming-up list kept. */
-.px.b328-ko .p3d-tour__join{font-size:18px;font-weight:800;letter-spacing:1.08px;background:linear-gradient(180deg,#D9FF8C 0%,#C6FF5A 45%,#A6E23A 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 4px 0 #5E8A1C,0 12px 20px rgba(198,255,90,.14);border-radius:14px;color:#0A1205;transition:transform .16s cubic-bezier(.3,1.6,.5,1)}
+.px.b328-ko .p3d-tour__join{font-size:18px;font-weight:800;letter-spacing:1.08px;background:linear-gradient(180deg,#D9FF8C 0%,#C6FF5A 45%,#A6E23A 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 4px 0 #5E8A1C,0 12px 20px rgba(198,255,90,.14);border-radius:14px;color:#070a07;transition:transform .16s cubic-bezier(.3,1.6,.5,1)}
 .px.b328-ko .p3d-tour__join:active{transform:scale(.96);transition-duration:.06s}
 /* Step425D: JOIN SOON muted while deposits off. */
 .px.b328-ko .p3d-tour__join--soon{background:linear-gradient(180deg,#8fae6b,#6f8f4e);box-shadow:none;filter:saturate(.55)}
@@ -592,7 +592,7 @@ const CSS = `
 /* Step426D item15: 4/8/16 tabs exact Claude geometry -
    tray r14 pad5, equal thirds, pill h42 r12 lime, inactive
    centred muted, 14px/700 Barlow (FinalKnockoutsP/L). */
-.px.b328-ko .b328-ko__tabs{display:flex;gap:0;background:#10160f;border:1px solid rgba(237,239,232,.12);border-radius:14px;padding:5px;box-sizing:border-box}
+.px.b328-ko .b328-ko__tabs{display:flex;gap:0;background:#161f16;border:1px solid rgba(237,239,232,.12);border-radius:14px;padding:5px;box-sizing:border-box}
 .px.b328-ko .b328-ko__tab{flex:1 1 0;min-width:0;height:42px;min-height:42px;padding:0;border:0;border-radius:12px;background:transparent;color:#A9B2A2;font:700 14px/1 Barlow,sans-serif;letter-spacing:normal;text-align:center;cursor:pointer}
 .px.b328-ko .b328-ko__tab.on{background:#C6FF5A;color:#0B0F05}
 @media (orientation:landscape) and (max-height:560px){.px.b328-ko .b328-ko__tabs,.px.b328-ko .b328-ko__intro{width:min(390px,100%)}}
@@ -645,7 +645,7 @@ const CSS = `
   font:600 11.5px var(--fb);color:var(--mu);padding-top:2px}
 @media (orientation:landscape) and (max-height:560px){
  .px.b328-ko .b328-ko__tabs,.px.b328-ko .b328-ko__intro{width:min(430px,100%)}
- .px.b328-ko .pbd>.b328-ko__intro{font-size:10.5px;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
+ .px.b328-ko .pbd>.b328-ko__intro{font-size:11px;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
  .px.b328-ko .p3d-tour__card--featured{display:block}
  .px.b328-ko .b328-ko__art{float:left;width:252px;height:190px;min-height:190px}
  .px.b328-ko .b328-ko__nav{float:left;clear:left;width:252px;padding:4px 0 0;box-sizing:border-box}
@@ -660,7 +660,7 @@ const CSS = `
  .px.b328-ko .p3d-tour__card--featured .p3d-tour__value{font-size:18px}
  .px.b328-ko .p3d-tour__card--featured .p3d-tour__actions{position:static;padding:2px 15px 5px}
  .px.b328-ko .b328-ko__artsub{font-size:11.5px;white-space:nowrap}
- .px.b328-ko .b328-ko__winnersub{font-size:10.5px}
+ .px.b328-ko .b328-ko__winnersub{font-size:11px}
  .px.b328-ko .p3d-tour__card--featured .p3d-tour__meta .p3d-tour__cell:nth-child(3){flex-direction:row;align-items:center;margin-top:2px}
  .px.b328-ko .p3d-tour__card--featured .p3d-tour__meta .p3d-tour__cell:nth-child(3) .p3d-tour__value{font-size:15px;line-height:1}
  .px.b328-ko .b328-ko__seated{margin-top:2px}

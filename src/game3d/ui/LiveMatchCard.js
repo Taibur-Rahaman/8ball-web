@@ -77,7 +77,7 @@ export const LIVE_MATCH_TICK_MS = 250;
 const CSS = `
 .p3d-live-match { box-sizing:border-box; display:none; align-items:center; gap:14px;
   width:100%; padding:14px 16px; border-radius:16px;
-  border:1px solid rgba(198,255,90,.45); color:var(--arena-text,#EDEFE8);
+  border:1px solid rgba(198,255,90,.45); color:var(--arena-text,#eef1e8);
   background:linear-gradient(180deg,#18230f 0%,#0d1209 100%);
   box-shadow:0 10px 28px rgba(0,0,0,.45); }
 .p3d-live-match--show { display:flex; }
@@ -101,27 +101,27 @@ const CSS = `
   clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),
     calc(100% - 12px) 100%,0 100%,0 12px);
   background:radial-gradient(70% 120% at 50% -40%,
-    rgba(198,255,90,.18),rgba(5,6,5,0) 62%),#050605;
+    rgba(198,255,90,.18),rgba(5,6,5,0) 62%),#070a07;
   box-shadow:inset 0 0 0 1px rgba(198,255,90,.42);
   font-family:"Barlow",system-ui,sans-serif; }
 .px.p3d-live-match .p3d-live-match__kicker {
   font:700 12px/1 "Barlow Condensed",sans-serif;
-  letter-spacing:.08em; color:#A3AC9C; }
+  letter-spacing:.08em; color:#a9b2a2; }
 .px.p3d-live-match .p3d-live-match__title {
   font:800 28px/1.05 "Barlow Condensed",sans-serif;
   text-transform:uppercase; }
-.px.p3d-live-match .p3d-live-match__sub { color:#A3AC9C; }
+.px.p3d-live-match .p3d-live-match__sub { color:#a9b2a2; }
 .px.p3d-live-match .p3d-live-match__clock {
   width:76px; height:76px; border-radius:50%;
   display:grid; place-items:center;
-  font:800 24px/1 "Barlow Condensed",sans-serif; color:#EDEFE8;
-  background:radial-gradient(closest-side,#050605 78%,
+  font:800 24px/1 "Barlow Condensed",sans-serif; color:#eef1e8;
+  background:radial-gradient(closest-side,#070a07 78%,
       transparent 79%),
     conic-gradient(#C6FF5A calc(var(--left,1) * 1turn),
       rgba(237,239,232,.16) 0); }
 .px.p3d-live-match .p3d-live-match__clock--urgent {
   color:#FF7A7A;
-  background:radial-gradient(closest-side,#050605 78%,
+  background:radial-gradient(closest-side,#070a07 78%,
       transparent 79%),
     conic-gradient(#FF7A7A calc(var(--left,1) * 1turn),
       rgba(237,239,232,.16) 0); }

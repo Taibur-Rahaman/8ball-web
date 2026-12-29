@@ -43,7 +43,7 @@ const CSS = `
 .p3d-seasons {
     --se-lime: var(--arena-lime, #C6FF5A);
     --se-gold: var(--arena-gold, #F7D250);
-    --se-text: var(--arena-text, #EDEFE8);
+    --se-text: var(--arena-text, #eef1e8);
     --se-dim: rgba(237, 239, 232, 0.52);
     --se-line: rgba(237, 239, 232, 0.08);
     --se-display: var(--arena-font-display, system-ui, sans-serif);
@@ -102,7 +102,7 @@ const CSS = `
     color: var(--se-dim);
     margin: 8px 0;
 }
-.p3d-seasons__status--bad { color: #FF8A7A; }
+.p3d-seasons__status--bad { color: #ff7a7a; }
 @media (max-width: 560px) {
     .p3d-seasons__card {
         height: 100vh;
@@ -354,7 +354,7 @@ const CSS = `
  display:grid;place-items:center;
  font:800 12px/1 var(--fb,Barlow,sans-serif);
  color:#A9B2A2;background:#141C14;border:1px solid #283528}
-.px.p3d-seasons .sp-node.is-done{color:#0A1205;background:#C6FF5A;
+.px.p3d-seasons .sp-node.is-done{color:#070a07;background:#C6FF5A;
  border-color:#C6FF5A}
 .px.p3d-seasons .sp-node.is-current{color:#1A1404;background:#F7D250;
  border-color:#FBE69F;width:30px;height:30px;font-size:13px;
@@ -388,7 +388,7 @@ const CSS = `
 .px.p3d-seasons .tier.done .no.sp-state{background:#3d6310;
  color:#EEF1E8;border-color:#3d6310}
 .px.p3d-seasons .tier.cur .no.sp-state{background:#C6FF5A;
- color:#0A1205;border-color:#C6FF5A}
+ color:#070a07;border-color:#C6FF5A}
 .px.p3d-seasons .tier .rw{min-height:0;padding:14px 12px;
  gap:6px;border-radius:0 0 18px 18px;
  background:linear-gradient(180deg,#161F16,#0D120D);
@@ -422,7 +422,7 @@ const CSS = `
  transform:scale(.96)}
 .px.p3d-seasons .p3d-seasons__frame-equip{
  background:linear-gradient(180deg,#D9FF8C,#C6FF5A 45%,#A6E23A);
- color:#0A1205;border:1px solid #C6FF5A;
+ color:#070a07;border:1px solid #C6FF5A;
  box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 3px 0 #5E8A1C}
 .px.p3d-seasons .p3d-seasons__frame-remove{
  background:transparent;color:#EEF1E8;border:1px solid #3A4A3A}
@@ -1366,7 +1366,7 @@ export default class SeasonsView {
                     disc.style.background =
                         "radial-gradient(circle at 35% 30%," +
                         "#2e4a3a,#0a1a12)";
-                    disc.style.color = "#edeFE8";
+                    disc.style.color = "#eef1e8";
                     disc.style.fontWeight = "800";
                     const art = el("span",
                         "p3d-seasons__frame-art");

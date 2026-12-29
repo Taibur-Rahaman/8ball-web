@@ -127,7 +127,7 @@ const SUPPLEMENT_CSS = `
 .px .cut.on { border-color:var(--li); }
 .px .b { border-radius:1.2em; font-style:italic; }
 .px .b.l { --f:linear-gradient(180deg,#D8FF8A,#C6FF5A 45%,#9BE22D);
-    border-color:#C6FF5A; color:#0A1205; padding-bottom:0;
+    border-color:#C6FF5A; color:#070a07; padding-bottom:0;
     box-shadow:inset 0 1px 0 rgba(255,255,255,.6),
         0 .35em 0 #5E8A1C, 0 1em 1.8em rgba(198,255,90,.14); }
 .px .b.off { box-shadow:none; }
@@ -136,7 +136,7 @@ const SUPPLEMENT_CSS = `
 .px .sg button { border-radius:1em; font-style:italic;
     flex:1 1 0; padding:0 .5em; }
 .px .sg button.on { background:#C6FF5A; border-color:#C6FF5A;
-    color:#0A1205; }
+    color:#070a07; }
 .px .h { font-style:italic; }
 .px .x { border-radius:1.2em; }
 .px .bk { border-radius:1.2em; }
@@ -242,7 +242,7 @@ const SUPPLEMENT_CSS = `
     white-space: nowrap; overflow: hidden;
     text-overflow: ellipsis; cursor: pointer; }
 .px .pst .tb button.on { background: var(--li);
-    color: #0A1205; }
+    color: #070a07; }
 @media (orientation: landscape) and (max-height: 560px) {
     .px .pst { display: none; }
     .px .ptitle .tb { display: flex; gap: 4px; padding: 4px;
@@ -254,7 +254,7 @@ const SUPPLEMENT_CSS = `
         font: 700 13px/1 var(--fb); text-transform: none;
         white-space: nowrap; cursor: pointer; }
     .px .ptitle .tb button.on { background: var(--li);
-        color: #0A1205; }
+        color: #070a07; }
 }
 @media (orientation: portrait) {
     .px .pt--social .ptitle .tb { display: none; }
@@ -342,7 +342,7 @@ const SUPPLEMENT_CSS = `
         color: var(--mu); font: 700 13.5px/1 var(--fb);
         letter-spacing: .01em; text-transform: none; }
     .px:not(.P) .ptitle .tb button.on { background: var(--li);
-        color: #0A1205; }
+        color: #070a07; }
 }
 /* Step455F native tabs/sheets: sliding tab indicator
    (transform only), tab pane swap, sheet scale-fade.
@@ -486,12 +486,12 @@ const ICON_SVG = Object.freeze({
         'stroke="#0B0F05" stroke-width="1.4" opacity=".45"/></svg>',
     ball8: '<svg viewBox="0 0 24 24" aria-hidden="true">' +
         '<circle cx="12" cy="12" r="10" fill="#101410"/>' +
-        '<circle cx="12" cy="10.6" r="5" fill="#EDEFE8"/>' +
+        '<circle cx="12" cy="10.6" r="5" fill="#eef1e8"/>' +
         '<text x="12" y="13.4" text-anchor="middle" ' +
         'font-family="\'Barlow Condensed\',sans-serif" font-style="normal" font-size="7.5" font-weight="800" fill="#0B0F05">8</text>' +
         '</svg>',
     cueball: '<svg viewBox="0 0 24 24" aria-hidden="true">' +
-        '<circle cx="12" cy="12" r="10" fill="#EDEFE8"/>' +
+        '<circle cx="12" cy="12" r="10" fill="#eef1e8"/>' +
         '<circle cx="9" cy="8.6" r="2.6" fill="#fff"/></svg>',
     trophy: '<svg viewBox="0 0 24 24" aria-hidden="true" ' +
         'fill="none" stroke="#F7D250" stroke-width="1.8" ' +

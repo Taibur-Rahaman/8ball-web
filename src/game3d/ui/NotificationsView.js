@@ -44,7 +44,7 @@ const CSS = `
 .p3d-notifications {
     --nt-lime: var(--arena-lime, #C6FF5A);
     --nt-gold: var(--arena-gold, #F7D250);
-    --nt-text: var(--arena-text, #EDEFE8);
+    --nt-text: var(--arena-text, #eef1e8);
     --nt-dim: rgba(237, 239, 232, 0.52);
     --nt-line: rgba(237, 239, 232, 0.08);
     --nt-display: var(--arena-font-display, system-ui, sans-serif);
@@ -133,7 +133,7 @@ const CSS = `
     color: var(--nt-dim);
     margin: 8px 0;
 }
-.p3d-notifications__status--bad { color: #FF8A7A; }
+.p3d-notifications__status--bad { color: #ff7a7a; }
 @media (max-width: 560px) {
     .p3d-notifications__card {
         height: 100vh;
@@ -185,11 +185,11 @@ const CSS = `
 .px.p3d-notifications .p3d-notifications__list { gap:8px; }
 .px.p3d-notifications .p3d-notifications__item { display:flex;
     align-items:center; gap:12px; min-height:84px; padding:8px 12px;
-    border-radius:14px; background:#141b11;
+    border-radius:14px; background:#161f16;
     border:1px solid rgba(237,239,232,.08); font-size:14px; }
 .px.p3d-notifications .p3d-notifications__item--unread {
     border-color:rgba(198,255,90,.45); box-shadow:none;
-    background:#18220f; }
+    background:#161f16; }
 .px.p3d-notifications .p3d-notifications__item > .h.go {
     flex:none; width:40px; height:40px; display:grid;
     place-items:center; border-radius:50%; background:#20291a;
@@ -201,7 +201,7 @@ const CSS = `
 .px.p3d-notifications .p3d-notifications__body { font-size:13px;
     line-height:1.3; display:-webkit-box; -webkit-line-clamp:3;
     -webkit-box-orient:vertical; overflow:hidden; }
-.px.p3d-notifications .p3d-notifications__kind { font-size:10px;
+.px.p3d-notifications .p3d-notifications__kind { font-size:11px;
     letter-spacing:.12em; }
 .px.p3d-notifications .p3d-notifications__item > .c:last-child {
     gap:6px; align-items:flex-end; flex:none; }
@@ -240,7 +240,7 @@ const CSS = `
 .px.p3d-notifications .p3d-notifications__item > .h.go{position:relative}
 .p3d-notifications__unread-dot{position:absolute;top:2px;right:2px;
  width:9px;height:9px;border-radius:50%;background:#f7d250;
- box-shadow:0 0 0 2px #141b11}
+ box-shadow:0 0 0 2px #161f16}
 .px.p3d-notifications .tb button{flex:1 1 0;min-width:0}
 /* Step355B (FinalNotificationsP/L): segmented bar in .pst
    (P) / title row (L), Mark all read beside the title,
@@ -286,7 +286,7 @@ const CSS = `
 .px.p3d-notifications .p3d-notifications__action{
   align-self:flex-start;height:38px;padding:0 16px;
   display:inline-grid;place-items:center;border-radius:999px;
-  background:var(--li);color:#0A1205;font:800 12.5px/1 var(--fc);
+  background:var(--li);color:#070a07;font:800 12.5px/1 var(--fc);
   letter-spacing:.05em;margin-top:8px}
 @media (min-width:700px){
  .px.p3d-notifications .pbd{max-width:none;

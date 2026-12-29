@@ -139,7 +139,7 @@ const CSS = `
 }
 /* Step 328 Batch C: rounded green-black, capped width. */
 .p3d-tover__card { width:min(920px, 94vw); border-radius:18px;
-    background:linear-gradient(180deg,#141b11,#0d120d);
+    background:linear-gradient(180deg,#161f16,#0d120d);
     border:1px solid rgba(198,255,90,.25); padding:16px;
     max-height:calc(100dvh - 32px); }
 .p3d-tover__close { border-radius:11px; background:#20291a;

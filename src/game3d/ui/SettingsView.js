@@ -146,7 +146,7 @@ const CSS = `
 .px .p3d-settings__note { font:600 1.3em/1.35 var(--fb); color:var(--mu); opacity:1; margin:0; }
 .px .p3d-settings__status { font:600 1.2em/1.4 var(--fb); color:var(--mu); opacity:1; }
 .px .p3d-settings__segment { border:0; border-radius:0; overflow:visible; gap:.5em; }
-.px .p3d-settings__segment button { --c:.5em; --k:var(--ln); --f:linear-gradient(180deg,#11160F,#0B0E0A); position:relative; isolation:isolate; clip-path:polygon(var(--c) 0,100% 0,100% calc(100% - var(--c)),calc(100% - var(--c)) 100%,0 100%,0 var(--c)); background:var(--k); min-height:3.6em; padding:0 1.2em; font:800 1.45em/1 var(--fc); letter-spacing:.05em; text-transform:uppercase; color:var(--mu); opacity:1; }
+.px .p3d-settings__segment button { --c:.5em; --k:var(--ln); --f:linear-gradient(180deg,#161f16,#070a07); position:relative; isolation:isolate; clip-path:polygon(var(--c) 0,100% 0,100% calc(100% - var(--c)),calc(100% - var(--c)) 100%,0 100%,0 var(--c)); background:var(--k); min-height:3.6em; padding:0 1.2em; font:800 1.45em/1 var(--fc); letter-spacing:.05em; text-transform:uppercase; color:var(--mu); opacity:1; }
 .px .p3d-settings__segment button::before { content:""; position:absolute; inset:1px; z-index:-1; clip-path:inherit; background:var(--f); }
 .px .p3d-settings__segment button[aria-checked="true"] { --k:var(--li); --f:linear-gradient(180deg,#263a18,#10160c); color:var(--li); background:var(--k); }
 .px .p3d-settings__switch { width:max(48px,4.8em); height:max(41px,2.6em); min-height:max(41px,2.6em); border-radius:1.3em; background:#1a2017; border:1px solid var(--ln); }
@@ -192,13 +192,13 @@ const CSS = `
 .px .p3d-settings__switch[aria-checked="true"] {
   background:#c6ff5a; border-color:#c6ff5a; }
 .px .p3d-settings__switch[aria-checked="true"]::after {
-  left:24px; background:#0a1205; }
+  left:24px; background:#070a07; }
 .px .p3d-settings__segment button { clip-path:none;
   border-radius:12px; min-height:44px; padding:0 14px;
   background:#0d120d; border:1px solid #283528; }
 .px .p3d-settings__segment button::before { display:none; }
 .px .p3d-settings__segment button[aria-checked="true"] {
-  background:#c6ff5a; border-color:#c6ff5a; color:#0a1205; }
+  background:#c6ff5a; border-color:#c6ff5a; color:#070a07; }
 .px.p3d-settings .cut { border-radius:16px;
   background:linear-gradient(180deg,#161f16,#0d120d); }
 .px.p3d-settings .pbd { width:100%; max-width:none;
@@ -305,7 +305,7 @@ const CSS = `
  letter-spacing:0;color:#d8dcd2}
 .px .p3d-settings__segment button[aria-checked="true"],
 .px .p3d-settings__segment button.on{
- background:#c6ff5a;color:#0a1205}
+ background:#c6ff5a;color:#070a07}
 .p3d-settings__value{color:#a9b2a2;font-size:13px;flex:none;
  white-space:nowrap}
 .px .p3d-settings__alerts-note{font-size:12.5px;color:#a9b2a2;
@@ -413,7 +413,7 @@ const CSS = `
   .p3d-settings__segment button{padding:0 8px;
   font-size:12px;min-height:32px}
  .px.p3d-settings .p3d-settings__row--stack
-  .p3d-settings__hint{font-size:10.5px}
+  .p3d-settings__hint{font-size:11px}
  .px.p3d-settings .p3d-settings__row{padding:5px 0}
  /* Step435E cycle9: orientation hint line 2 was cut by
     the scroll fold at 912x420 - reclaim 10px in the

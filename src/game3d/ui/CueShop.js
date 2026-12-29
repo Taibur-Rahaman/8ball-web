@@ -149,7 +149,7 @@ const CSS = `
 .px .p3d-cues .p3d-cues__note { margin:0; font-size:12.5px; }
 .px .p3d-cues > .cut.on { display:flex; align-items:center; gap:14px;
     padding:10px 14px; border-radius:16px; clip-path:none;
-    background-color:#141b11; border:1px solid rgba(198,255,90,.4);
+    background-color:#161f16; border:1px solid rgba(198,255,90,.4);
     min-height:72px; }
 .px .p3d-cues > .cut.on::before { display:none; }
 .px .p3d-cues > .cut.on .f1 { min-width:0 !important; }
@@ -161,11 +161,11 @@ const CSS = `
 .px .p3d-cues .p3d-cue { display:grid; align-items:center; column-gap:12px;
     grid-template-columns:118px minmax(0,1fr) auto;
     min-height:52px; padding:6px 10px; border-radius:12px;
-    clip-path:none; background:#141b11;
+    clip-path:none; background:#161f16;
     border:1px solid rgba(237,239,232,.08); }
 .px .p3d-cues .p3d-cue::before { display:none; }
 .px .p3d-cues .p3d-cue--equipped { border-color:rgba(198,255,90,.55);
-    background:#18220f; }
+    background:#161f16; }
 .px .p3d-cues .p3d-cue__picture { padding:5px 8px; gap:0; border-radius:9px;
     background:linear-gradient(180deg,#20291a,#0d120d); }
 .px .p3d-cues .p3d-cue__picture--tier { padding-top:5px; }
@@ -177,7 +177,7 @@ const CSS = `
     overflow:hidden; text-overflow:ellipsis; }
 .px .p3d-cues .p3d-cue > .r.sb .tg { display:none; }
 .px .p3d-cues .p3d-cue .tg { height:20px; padding:0 7px; border-radius:999px;
-    font-size:10px; }
+    font-size:11px; }
 .px .p3d-cues .p3d-cue__row { gap:10px; flex-wrap:nowrap; }
 .px .p3d-cues .p3d-cue__price { margin:0; font-size:13px; white-space:nowrap; }
 .px .p3d-cues .p3d-cue__price .am { font-size:15px; color:#f7d250; }
@@ -264,7 +264,7 @@ const CSS = `
 .px .p3d-cues .b353-cue-hero-top { display:flex;
     justify-content:space-between; align-items:flex-start;
     gap:10px; }
-.px .p3d-cues .b353-cue-preview { font-size:10.5px;
+.px .p3d-cues .b353-cue-preview { font-size:11px;
     letter-spacing:.14em; font-weight:800; opacity:.75; }
 .px .p3d-cues .b353-cue-hero-name { font-size:26px;
     font-weight:800; font-style:italic; line-height:1.05;
@@ -403,7 +403,7 @@ const CSS = `
     padding:0 16px; }
 .px .p3d-cues .b355c-cuebuy-cancel { min-height:46px;
     border-radius:14px; border:1px solid #283528;
-    background:#141b11; color:#eef1e8;
+    background:#161f16; color:#eef1e8;
     font:800 16px/1 "Barlow Condensed",sans-serif;
     letter-spacing:.04em; cursor:pointer; padding:0 16px;
     display:grid; place-items:center; text-align:center; }
