@@ -26,6 +26,7 @@
 // server.js.
 
 import { formatUsdt } from "../../shared/money.js";
+import { humanIdLabel } from "./resourceArt.js";
 import { ensureProtoTheme } from "./protoTheme.js";
 // Headless DOM stubs may lack dataset; the theme is decoration.
 const ensureProto = (doc) => {
@@ -207,7 +208,8 @@ export function inviteRewardText(reward) {
             .toLocaleString("en-US")} Coins ` +
             "(demo, non-withdrawable)";
     }
-    const item = reward.itemName || reward.itemId || "item";
+    const item = reward.itemName ||
+        humanIdLabel(reward.itemId, "Item");
     if (reward.type === "SKIN") return `${item} cue skin`;
     if (reward.type === "AVATAR") return `${item} avatar`;
     if (reward.type === "FRAME") return `${item}`;

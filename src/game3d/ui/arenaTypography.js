@@ -347,5 +347,66 @@ body .px.p3d-acct .p3d-acct__lead{
   width:min(1440px,100%)!important;max-width:1440px!important;
   grid-template-columns:minmax(300px,560px) minmax(330px,560px)!important}
 }
+/* Step465 cycle33 audit top: clipped Coach/Skins/Friends/
+   Daily, empty modals. Names/subs wrap instead of cutting;
+   flex children may shrink (min-width:0); modal empty state
+   gets real height + centred art, never a blank sheet. */
+#app .px.p3d-coach .p3d-coach__drill-name,
+#app .px.p3d-coach .p3d-coach__line,
+#app .px .p3d-shop__name,#app .px .p3d-friends__name,
+#app .px .p3d-friends__sub,#app .mp-bonus-title,
+#app .mp-spin-headline,#app .mp-spin-sub{
+ white-space:normal!important;overflow:visible!important;
+ text-overflow:clip!important;overflow-wrap:anywhere;
+ min-width:0!important}
+#app .px.p3d-coach .p3d-coach__drill,
+#app .px .p3d-shop__card,#app .px .p3d-friends__row,
+#app .mp-bonus,#app .mp-bonus-words{min-width:0!important}
+#app .mp-bonus{flex-wrap:wrap!important}
+#app .mp-bonus-words{flex:1 1 160px!important}
+#app .mp-wheel{max-width:min(72vw,340px)!important;
+ max-height:min(72vw,340px)!important;margin-inline:auto!important}
+#app .px .emp{display:flex!important;flex-direction:column!important;
+ align-items:center!important;justify-content:center!important;
+ gap:10px!important;text-align:center!important;
+ min-height:180px!important;padding:24px 18px!important}
+#app .px.ly.ov .dlg .emp{min-height:220px!important}
+#app .px .emp .h{line-height:1.1!important}
+#app .px .emp .t{max-width:36em!important;line-height:1.45!important}
+
+/* Step465b clipping audit: Shop skin tile fixed height cut
+   the USE/BUY button off on every viewport (content ~153px
+   in 118-150px tile); Coach lesson card text sat in the
+   chamfered corner; Friends rows squeezed name/sub in
+   landscape; Daily Spin landscape rows overlapped head. */
+#app .px.b328-shop .pn>.gd2>.cut{height:auto!important;
+ min-height:176px!important}
+@media (orientation:landscape) and (max-height:560px){
+ #app .px.b328-shop .pn>.gd2>.cut{min-height:164px!important}
+ #app .mp-wrap:has(.mp-grid--spin){
+  grid-template-rows:54px 40px auto auto auto!important}
+ #app .px .p3d-friends__row{flex-wrap:wrap!important}
+}
+#app .p3d-shop__state,#app .px.b328-shop .pn>.gd2 .tg{
+ max-width:100%!important;white-space:normal!important;
+ text-align:center!important}
+#app .px.b328-shop .pn>.gd2 .b.s{white-space:normal!important;
+ line-height:1.05!important;padding:0 6px!important}
+#app .px.p3d-coach .cut.on{padding:16px 20px!important;
+ clip-path:none!important;border-radius:16px!important}
+#app .px.p3d-coach .sg button{min-height:42px!important;
+ padding:0 8px!important;white-space:normal!important}
+#app .px .p3d-friends__sub{font-size:12.5px!important;
+ line-height:1.3!important}
+@media (max-width:480px){
+ #app .px .p3d-friends__row{flex-wrap:wrap!important}
+ #app .mp-bonus-title{white-space:normal!important}
+}
+#app .p3d-rewards__bal{min-width:0!important;max-width:42%!important;
+ overflow:hidden!important;text-overflow:ellipsis!important;
+ white-space:nowrap!important}
+#app .p3d-rewards__chip{max-width:100%!important;
+ white-space:normal!important}
+
 `;
 export default TYPOGRAPHY_CSS;

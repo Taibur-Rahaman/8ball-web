@@ -25,6 +25,7 @@ import { wireTabPanel } from "./tablist.js";
 import { swapIn } from "./motion.js";
 import { AVATARS, AVATAR_IDS, isAvatar } from "./avatars.js";
 import { paintBadgeTemplate } from "./badges.js";
+import { humanIdLabel } from "./resourceArt.js";
 import {
     BADGES, BADGE_IDS
 } from "../../../shared/badges/badgeCatalogue.js";
@@ -859,9 +860,9 @@ export default class ShopView {
             }
             previewAction.setAttribute("aria-label",
                 previewInUse
-                    ? `${previewBoard.name || previewBoard.id} is in use`
+                    ? `${previewBoard.name || humanIdLabel(previewBoard.id, "Board skin")} is in use`
                     : previewBoard.owned
-                        ? `Use ${previewBoard.name || previewBoard.id} board skin`
+                        ? `Use ${previewBoard.name || humanIdLabel(previewBoard.id, "Board skin")} board skin`
                         : "Buying is not open yet - demo preview, nothing charged");
             if (previewBoard.owned && !previewInUse) {
                 previewAction.addEventListener("click",
@@ -896,7 +897,7 @@ export default class ShopView {
             card.setAttribute("role", "group");
             card.setAttribute("tabindex", "0");
             card.setAttribute("aria-label",
-                `Preview ${design.name || design.id}`);
+                `Preview ${design.name || humanIdLabel(design.id, "Board skin")}`);
             card.addEventListener("click", (event) => {
                 if (event && event.target &&
                         typeof event.target.closest === "function" &&
@@ -919,7 +920,7 @@ export default class ShopView {
                     const again = this.panes[1] &&
                         this.panes[1].querySelector(
                             `[aria-label="Preview ${
-                                design.name || design.id}"]`);
+                                design.name || humanIdLabel(design.id, "Board skin")}"]`);
                     if (again && again.focus) again.focus();
                 }
             });
@@ -937,7 +938,8 @@ export default class ShopView {
                 : "linear-gradient(135deg,#1e7a3c,#0d4d24)";
             cloth.appendChild(protoIcon(this.doc, "ball8", 3));
             card.appendChild(cloth);
-            const name = el("span", "h p3d-shop__name", design.name || design.id);
+            const name = el("span", "h p3d-shop__name",
+                design.name || humanIdLabel(design.id, "Board skin"));
             setVar(name, "--z", "1.5em");
             card.appendChild(name);
             if (design.featured) {
@@ -963,8 +965,8 @@ export default class ShopView {
                 use.type = "button";
                 use.disabled = this.busy || inUse;
                 use.setAttribute("aria-label", inUse
-                    ? `${design.name || design.id} is in use`
-                    : `Use ${design.name || design.id} board skin`);
+                    ? `${design.name || humanIdLabel(design.id, "Board skin")} is in use`
+                    : `Use ${design.name || humanIdLabel(design.id, "Board skin")} board skin`);
                 use.setAttribute("aria-pressed",
                     inUse ? "true" : "false");
                 use.addEventListener("click",
@@ -1010,7 +1012,7 @@ export default class ShopView {
                     : "";
                 const row = el("div", "li");
                 row.append(protoIcon(this.doc, "star", 3.2),
-                    el("span", "f1 nm", skin.skinId),
+                    el("span", "f1 nm", humanIdLabel(skin.skinId, "Cue skin")),
                     el("span", "t sm m", left));
                 list.appendChild(row);
             }
@@ -1036,7 +1038,7 @@ export default class ShopView {
         } catch { result = null; }
         this.busy = false;
         if (result && result.ok) {
-            this._say(`${design.name || design.id} is now ` +
+            this._say(`${design.name || humanIdLabel(design.id, "Board skin")} is now ` +
                 "your board skin.");
             if (typeof this.onBoardEquipped === "function") {
                 this.onBoardEquipped(

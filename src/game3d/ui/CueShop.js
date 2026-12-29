@@ -1,5 +1,6 @@
 import { slotUrl } from "./branding.js";
 import { formatUsdt } from "../../shared/money.js";
+import { humanIdLabel } from "./resourceArt.js";
 import { paintCuePreview } from "./cuePainting.js";
 import { cuePalette } from "./cuePalettes.js";
 import {
@@ -826,7 +827,9 @@ export default class CueShop {
             .filter((skin) => skin && typeof skin.id === "string")
             .map((skin) => ({
                 id: skin.id,
-                name: typeof skin.name === "string" ? skin.name : skin.id,
+                name: typeof skin.name === "string" && skin.name.trim()
+                    ? skin.name
+                    : humanIdLabel(skin.id, "Cue skin"),
                 priceUnits: Number.isSafeInteger(skin.priceUnits) ? skin.priceUnits : null,
                 owned: skin.owned === true,
                 equipped: skin.equipped === true,

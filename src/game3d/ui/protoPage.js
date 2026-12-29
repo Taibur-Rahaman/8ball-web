@@ -28,6 +28,8 @@ import { paintAvatar, isAvatar } from "./avatars.js";
 import { slotUrl, guardBrandImage } from "./branding.js";
 import { initialsFor } from "./initials.js";
 import { tabUid, paintTab, wireTabKeys } from "./tablist.js";
+import { tabIconName, paintGlyphIcon, emptyArtEl }
+    from "./resourceArt.js";
 import { canAnimate, slideIndicator, watchIndicator }
     from "./motion.js";
 
@@ -354,6 +356,14 @@ const SUPPLEMENT_CSS = `
     transform-origin: left center; opacity: 0;
     pointer-events: none; }
 .px .tb button { position: relative; z-index: 1; }
+/* Step465 native tabs: drawn icon + label, never text-only */
+.px .tb button{display:inline-flex;align-items:center;
+ justify-content:center;gap:6px;min-width:0}
+.px .tb__icon{display:inline-flex;flex:none;width:16px;height:16px}
+.px .tb__icon svg{width:16px;height:16px;display:block}
+.px .tb__label{min-width:0;overflow:hidden;text-overflow:ellipsis;
+ white-space:nowrap}
+@media (max-width:380px){.px .tb__icon{display:none}}
 @keyframes p3d-pane-in {
     from { opacity: 0; transform: translateY(8px); }
     to { opacity: 1; transform: translateY(0); }
@@ -563,9 +573,18 @@ export function protoRow(doc, lead, title, sub, right, cls = "") {
 }
 
 /** EMP(icon, title, sub, button): the prototype empty state. */
+const EMPTY_KIND = Object.freeze({
+    mail: "notifications", bell: "notifications",
+    friends: "friends", chat: "messages", crest: "club",
+    trophy: "matches", crown: "matches", star: "matches",
+    coin: "matches", chip: "matches", ball8: "matches",
+    cueball: "matches", lock: "matches"
+});
 export function protoEmpty(doc, icon, title, sub, button = null) {
     const emp = pel(doc, "div", "emp");
-    emp.appendChild(protoIcon(doc, icon));
+    emp.appendChild(emptyArtEl(doc,
+        EMPTY_KIND[icon] || "matches", 76) ||
+        protoIcon(doc, icon));
     const h = pel(doc, "div", "h", title);
     setVar(h, "--z", "2em");
     emp.appendChild(h);
@@ -832,8 +851,14 @@ export function protoPage(doc, options = {}) {
         tb.setAttribute("role", "tablist");
         const buttons = [];
         tabs.forEach((label, i) => {
-            const b = pel(doc, "button", i === activeTab ? "on" : "",
-                label);
+            const b = pel(doc, "button", i === activeTab ? "on" : "");
+            const iconName = tabIconName(label);
+            if (iconName) {
+                const ic = pel(doc, "span", "tb__icon");
+                paintGlyphIcon(ic, iconName, 16);
+                b.appendChild(ic);
+            }
+            b.appendChild(pel(doc, "span", "tb__label", label));
             b.type = "button";
             b.id = `${uid}-tab-${copy}-${i}`;
             b.setAttribute("role", "tab");

@@ -9,7 +9,7 @@ import {
 import { paintFrame, frameRank } from "./frames.js";
 import {
     SEASON_ICONS, SEASON_COLLECTION, SEASON_TOKEN_SRC,
-    tierBadgeSrc, seasonTierState
+    tierBadgeSrc, seasonTierState, seasonLabel
 } from "./seasonAssets.js";
 
 // ============================================================
@@ -714,7 +714,7 @@ export function ownedFrameText(frame) {
     const label = FRAME_LABELS[frame.frameId] ||
         humaniseId(frame.frameId);
     return label
-        ? `${label} profile frame · Season ${frame.seasonId}`
+        ? `${label} profile frame · ${seasonLabel(frame.seasonId)}`
         : "";
 }
 
@@ -1129,7 +1129,7 @@ export default class SeasonsView {
         const titleRow = el("span", "sp-title-row");
         const title = el("span",
             "p3d-seasons__line--big p3d-seasons__straight sp-title",
-            `Season ${this.season.seasonId || ""}`);
+            seasonLabel(this.season.seasonId));
         setVar(title, "--z", "2.2em");
         titleRow.append(title, protoTag(this.doc,
             myTier ? `${tierName(myTier)} tier` : "This season", "g"));
@@ -1297,7 +1297,7 @@ export default class SeasonsView {
             setVar(rewardLine, "--z", "1.7em");
             mine.appendChild(rewardLine);
             mine.appendChild(el("span", "t sm m",
-                `Season ${me.seasonId || this.season.seasonId || ""}`));
+                seasonLabel(me.seasonId || this.season.seasonId)));
             right.appendChild(mine);
 
             right.appendChild(protoSec(this.doc, "YOUR FRAMES"));
@@ -1331,7 +1331,7 @@ export default class SeasonsView {
                         frame: group.frame,
                         line: seasons.length > 1
                             ? base.replace(
-                                `Season ${seasons[0]}`,
+                                seasonLabel(seasons[0]),
                                 `Seasons ${seasons.join(", ")}`)
                             : base
                     };

@@ -56,9 +56,11 @@ import TournamentClient
 import PreferencesClient
     from "../../network/PreferencesClient.js";
 import { slotUrl, guardBrandImage } from "./branding.js";
+import { humanIdLabel } from "./resourceArt.js";
+import { resolveBadge } from "./badges.js";
 import {
     SEASON_TOKEN_SRC, TIER_ORDER, tierBadgeSrc,
-    seasonTierState, seasonRewardText
+    seasonTierState, seasonRewardText, seasonLabel
 } from "./seasonAssets.js";
 import {
     wrapVenueIndex, venueDragStep, venueWheelStep,
@@ -297,7 +299,9 @@ export const protoPopupScreens = {
                 ? this.el("div", "gd2", badges.map((badge) =>
                     this.el("div", "cut pad c ce", [
                         this.ic("crest", 4.6),
-                        this.el("span", "h", String(badge),
+                        this.el("span", "h",
+                            resolveBadge(badge)?.name ||
+                                humanIdLabel(String(badge), "Badge"),
                             { style: { "--z": "1.35em" } })
                     ], { style: { "--g": ".5em" } })),
                     { style: { "--m": "10em", "--g": ".6em" } })
@@ -342,7 +346,7 @@ export const protoPopupScreens = {
             "cut pad c" + (skin.equipped ? " on" : ""), [
                 this.el("span", "px-cue"),
                 this.el("span", "r sb", [
-                    this.el("span", "h", skin.name || skin.id,
+                    this.el("span", "h", skin.name || humanIdLabel(skin.id, "Cue skin"),
                         { style: { "--z": "1.6em" } }),
                     skin.equipped
                         ? protoTag(doc, "Equipped", "l")
@@ -754,7 +758,12 @@ export const protoPopupScreens = {
             (n) => !rewards.includes(n));
         const pane = (list, emptyTitle) =>
             this.el("div", "pn", [
-                list.length
+                !entry.data
+                    ? protoEmpty(doc, this.icons, "mail",
+                        "Loading mail…",
+                        "Rewards, friend requests and club " +
+                        "news will land here.")
+                    : list.length
                     ? this.el("div", "lst",
                         list.map((n) => this._mailRow(n)))
                     : protoEmpty(doc, this.icons, "mail",
@@ -771,8 +780,6 @@ export const protoPopupScreens = {
             ["All", "Rewards", "System"], panes, 0);
         const body = this.el("div", "db", [
             this.el("div", "r sb wr", [tabsEl]),
-            entry.data ? null
-                : this.el("p", "t m", "Loading mail…"),
             ...panes
         ], { style: { paddingTop: "0" } });
         // Step435C cycle9: no unread (empty / all read /
@@ -2241,7 +2248,7 @@ export const protoPopupScreens = {
                     this.el("span", "r wr", [
                         this.el("span", "h",
                             season?.seasonId
-                                ? `Season ${season.seasonId}`
+                                ? seasonLabel(season.seasonId)
                                 : "Season pass",
                             { style: { "--z": "2.2em" } }),
                         protoTag(this.doc,
@@ -2397,10 +2404,12 @@ export const protoPopupScreens = {
             ], { style: { "--m": "10em", "--g": ".6em" } })
         ], { style: { "--g": "1.1em" } });
         const foot = [
-            this.btn("Join tournament",
-                () => this.navigate("tournament"), "l w"),
+            this.btn(t ? "Join tournament" : "No event listed",
+                () => this.navigate("tournament"), "l w",
+                t ? {} : { disabled: true }),
             this.btn("View bracket",
-                () => this.navigate("tournament"), "q")
+                () => this.navigate("tournament"), "q",
+                t ? {} : { disabled: true })
         ];
         return { body, foot };
     },

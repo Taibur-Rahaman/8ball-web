@@ -32,6 +32,8 @@ import {
 } from "./tablist.js";
 import { glossyIconEl, SETTINGS_GEAR_SVG }
     from "./glossyIcons.js";
+import { tabIconName, paintGlyphIcon, emptyArtEl }
+    from "./resourceArt.js";
 import { paintAvatar, isAvatar } from "./avatars.js";
 import { DOCK_CSS_VARS } from "./PageNav.js";
 import { displayUid }
@@ -427,7 +429,7 @@ export const PROTO_ICON_ALIAS = Object.freeze({
     cue: "cues", podium: "leaderboard", mail: "mail",
     bell: "notifications",
     bolt: "challenges", ball8: "play", cueball: "play",
-    star: "special", crown: "special", lock: "wallet",
+    star: "special", crown: "special", lock: "clubs",
     menu: "more"
 });
 
@@ -716,10 +718,20 @@ export function protoMeter(doc, label, value) {
     ]);
 }
 
+const EMPTY_KIND = Object.freeze({
+    mail: "notifications", bell: "notifications",
+    friends: "friends", chat: "messages",
+    crest: "matches", crestB: "matches", crestS: "matches",
+    crestD: "matches", trophy: "matches", podium: "matches",
+    lock: "matches", ball8: "matches", cueball: "matches",
+    cue: "matches", shield: "club", gift: "matches",
+    wheel: "matches", coin: "matches", chip: "matches"
+});
 export function protoEmpty(doc, icons, icon, title, sub,
     action = null) {
     return protoEl(doc, "div", "emp", [
-        protoIcon(doc, icons, icon, 6),
+        emptyArtEl(doc, EMPTY_KIND[icon] || "matches", 76) ||
+            protoIcon(doc, icons, icon, 6),
         protoEl(doc, "div", "h", title,
             { style: { "--z": "2em" } }),
         protoEl(doc, "div", "t m", sub,
@@ -793,11 +805,19 @@ export function protoTabs(doc, labels, panes, current = 0) {
     };
     labels.forEach((label, i) => {
         const button = protoEl(doc, "button",
-            i === current ? "on" : "", label, {
+            i === current ? "on" : "", null, {
                 type: "button",
                 attrs: { role: "tab" },
                 on: { click: () => show(i) }
             });
+        const iconName = tabIconName(label);
+        if (iconName) {
+            const ic = protoEl(doc, "span", "tb__icon");
+            paintGlyphIcon(ic, iconName, 16);
+            button.appendChild(ic);
+        }
+        button.appendChild(
+            protoEl(doc, "span", "tb__label", label));
         button.id = `${uid}-tab-${i}`;
         paintTab(button, i === current);
         tabButtons.push(button);

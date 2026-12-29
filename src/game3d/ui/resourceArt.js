@@ -83,6 +83,44 @@ export function emptyArtEl(doc, kind, sizePx = 64) {
     return s;
 }
 
+const KNOWN_LABELS = Object.freeze({
+    classic: "Arena Classic", "royal-gold": "Royal Gold",
+    neon: "Neon Pulse", "streak-7": "Seven Day",
+    "streak-30": "Thirty Day", "league-medal": "League Medal",
+    "royal-gold-board": "Royal Gold"
+});
+/** Raw ids never reach the screen: "royal-gold" -> "Royal Gold". */
+export function humanIdLabel(id, fallback = "Item") {
+    if (typeof id !== "string" || !id.trim()) return fallback;
+    if (KNOWN_LABELS[id]) return KNOWN_LABELS[id];
+    return id.split(/[-_]+/).filter(Boolean)
+        .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+        .join(" ") || fallback;
+}
+const TAB_ICONS = Object.freeze({
+    cues: "cue", cue: "cue", skins: "layers", skin: "layers",
+    badges: "badge", badge: "badge", avatars: "avatar",
+    avatar: "avatar", friends: "users", requests: "mail",
+    find: "search", recent: "clock", world: "chat",
+    club: "shield", clubs: "shield", messages: "chat",
+    challenges: "target", challenge: "target",
+    weekly: "trophy", "this week": "trophy",
+    "all time": "trophy", league: "trophy", all: "list",
+    system: "shield", demo: "gift", deposit: "shield",
+    withdraw: "shield", global: "chat", members: "users",
+    leaderboard: "trophy", "shot coach": "target",
+    ranks: "trophy", rewards: "gift", daily: "gift",
+    drills: "target", coach: "target", cut: "target",
+    bank: "target", matches: "list", history: "clock",
+    notifications: "mail", wallet: "gift", shop: "gift"
+});
+export function tabIconName(label) {
+    if (typeof label !== "string") return null;
+    const key = label.trim().toLowerCase()
+        .replace(/\s+\d+$/, "");
+    return TAB_ICONS[key] || TAB_ICONS[key.split(" ")[0]] || null;
+}
+
 const GLYPHS = {
     shield: `<path d="M12 3l7 3v6c0 5-3 8-7 9-4-1-7-4-7-9V6z"/><path d="m9 12 2 2 4-4"/>`,
     mail: `<rect x="3" y="6" width="18" height="12" rx="2"/><path d="m4 7 8 6 8-6"/>`,
@@ -93,7 +131,17 @@ const GLYPHS = {
     pause: `<path d="M8 5v14M16 5v14" stroke-width="3"/>`,
     check: `<path d="m4 12.5 5 5L20 6.5"/>`,
     cross: `<path d="M6 6l12 12M18 6L6 18"/>`,
-    scale: `<path d="M12 4v16M6 20h12M12 6H5m7 0h7"/><path d="m5 6-2.5 6a3.5 3.5 0 0 0 5 0zM19 6l-2.5 6a3.5 3.5 0 0 0 5 0z"/>`
+    scale: `<path d="M12 4v16M6 20h12M12 6H5m7 0h7"/><path d="m5 6-2.5 6a3.5 3.5 0 0 0 5 0zM19 6l-2.5 6a3.5 3.5 0 0 0 5 0z"/>`,
+    cue: `<path d="M4 20L17 7"/><path d="m15 5 4-1-1 4"/><circle cx="7" cy="17" r="2.4"/>`,
+    layers: `<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>`,
+    badge: `<circle cx="12" cy="9" r="5.5"/><path d="m8.5 13.5-2 7 5.5-3 5.5 3-2-7"/><path d="m9.5 9 1.8 1.8L15 7"/>`,
+    avatar: `<circle cx="12" cy="8" r="4"/><path d="M4.5 20c1.2-4 4-6 7.5-6s6.3 2 7.5 6"/>`,
+    users: `<circle cx="9" cy="8.5" r="3.5"/><path d="M2.5 19c.8-3.6 3.2-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9.5" r="2.8"/><path d="M16.5 13.7c2.6.2 4.3 1.9 5 4.8"/>`,
+    search: `<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/>`,
+    clock: `<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/>`,
+    trophy: `<path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 5H4a3 3 0 0 0 3.5 4M17 5h3a3 3 0 0 1-3.5 4M12 14v3M8.5 20h7M10 17h4l.7 3H9.3z"/>`,
+    gift: `<rect x="4" y="10" width="16" height="10" rx="1.5"/><path d="M12 10v10M4 14h16"/><path d="M12 10a3 3 0 1 1 3-3c0 2-3 3-3 3zm0 0a3 3 0 1 0-3-3c0 2 3 3 3 3z"/>`,
+    target: `<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/>`
 };
 export function glyphIconSvg(name, size = 20) {
     const art = GLYPHS[name] || GLYPHS.shield;

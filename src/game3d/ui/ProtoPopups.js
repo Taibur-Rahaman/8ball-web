@@ -944,7 +944,7 @@ export default class ProtoPopups {
         if (entry.id === "event") {
             return entry.data?.tournament?.name || "Event";
         }
-        return TITLES[entry.id] || entry.id;
+        return TITLES[entry.id] || "Menu";
     }
 
     _layer(entry) {

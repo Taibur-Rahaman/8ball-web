@@ -207,7 +207,7 @@ const CSS = `
 .px.p3d-trust-reconnect:not(.p3d-trust-reconnect--opponent)
   .p3d-trust__spinner { display:block; }
 @keyframes p3d-trust-spin { to { transform:rotate(360deg); } }
-.px .p3d-trust__reconnect-line::before { content:"\u2713  ";
+.px .p3d-trust__reconnect-line::before { content:"✓  ";
   color:#c6ff5a; font-weight:800; }
 .px.p3d-trust-reconnect .p3d-trust__retry.b {
   --f:#0d120d; --k:#3a4a3a; background:#0d120d;

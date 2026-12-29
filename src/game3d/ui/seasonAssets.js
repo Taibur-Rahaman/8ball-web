@@ -29,6 +29,17 @@
 
 const DESIGN = "/assets/design";
 
+const MONTHS = ["January","February","March","April","May",
+    "June","July","August","September","October","November",
+    "December"];
+/** "2026-12" / "season-2026-12" -> "December 2026". */
+export function seasonLabel(seasonId) {
+    const m = /(\d{4})-(0[1-9]|1[0-2])/.exec(
+        String(seasonId || ""));
+    return m ? `${MONTHS[Number(m[2]) - 1]} ${m[1]}`
+        : "This season";
+}
+
 /** Season Pass icon art (15 of 16; weapon crate rejected). */
 export const SEASON_ICONS = Object.freeze([
     ["gold-coins", "Gold coins"],
@@ -125,8 +136,15 @@ export function seasonTierState(tier, rating) {
             ? Math.max(0, nextAt - value) : null
     });
 }
-const CUE_LABEL = Object.freeze({ midnight: "Midnight",
-    "royal-gold": "Royal Gold", neon: "Neon Pulse" });
+const CUE_LABEL = Object.freeze({ classic: "Arena Classic",
+    midnight: "Midnight", crimson: "Crimson", ocean: "Ocean",
+    "royal-gold": "Royal Gold", neon: "Neon Pulse",
+    "streak-7": "Seven Day", "streak-30": "Thirty Day",
+    "league-medal": "League Medal" });
+const human = (id) => String(id).split(/[-_]+/)
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(" ");
 /** Real reward words for modal/page (never generic "Reward",
  * never a Coins denomination - coins stay hidden, Step353). */
 export function seasonRewardText(reward) {
@@ -136,12 +154,11 @@ export function seasonRewardText(reward) {
     const parts = [];
     if (typeof reward.cueSkin === "string" && reward.cueSkin) {
         parts.push(`${CUE_LABEL[reward.cueSkin] ||
-            reward.cueSkin.replace(/[-_]+/g, " ")} cue skin`);
+            human(reward.cueSkin)} cue skin`);
     }
     if (typeof reward.frame === "string" && reward.frame) {
-        const name = reward.frame.replace(/^frame-/, "");
-        parts.push(`${name.charAt(0).toUpperCase() +
-            name.slice(1)} profile frame`);
+        parts.push(`${human(
+            reward.frame.replace(/^frame-/, ""))} profile frame`);
     }
     return parts.length ? parts.join(" · ")
         : "Tier reward at season end";

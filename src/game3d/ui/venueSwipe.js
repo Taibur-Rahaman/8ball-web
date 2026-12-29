@@ -647,7 +647,7 @@ export const VENUE_SWIPE_CSS = `
    tokens. */
 .px .px-layer[data-go="play-setup"]:has(.p3d-table-players:not([data-format-size="2"]))
  .df .b.l.xl.vs-soon::after{
- content:"JOIN KNOCKOUT \u00b7 SOON"}
+ content:"JOIN KNOCKOUT · SOON"}
 /* Step452G (Sir: refresh OFF first): no fade/slide-in on
    the mode row or panel. A venue/size change paints the
    same nodes in place; the only motion left is the

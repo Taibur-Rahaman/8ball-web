@@ -4,6 +4,7 @@ import {
     buildCoachDiagram, coachLineText
 } from "./coachDiagram.js";
 import { ensureProtoTheme } from "./protoTheme.js";
+import { ensureProtoSupplement } from "./protoPage.js";
 // Headless DOM stubs may lack dataset; the theme is decoration.
 const ensureProto = (doc) => {
     try {
@@ -11,6 +12,7 @@ const ensureProto = (doc) => {
             ? document : null);
         if (d && d.createElement("style").dataset) {
             ensureProtoTheme();
+            ensureProtoSupplement(d);
         }
     } catch { /* theme only */ }
 };
