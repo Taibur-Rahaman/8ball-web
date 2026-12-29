@@ -111,9 +111,10 @@ section("A. the rack");
 {
     const { rack } = setup();
 
-    check("A1 it lies along the foot of the table, the balls' line just " +
-        "outside its edge - a little of every ball under the timber",
-        Math.abs(rack.z + FRAME_Z + C.EDGE) < 1e-9 && C.EDGE > 0 && C.EDGE < R);
+    check("A1 Step468: trough ON the foot/top rail inside the fitted " +
+        "extent (was outside edge z=-5.6, cropped phone+PC)",
+        Math.abs(rack.z + 4.8 + C.RAIL_INSET) < 1e-9 &&
+        Math.abs(rack.z) + R < FRAME_Z && Math.abs(rack.z) - R > 4.8);
 
     check("A2 room for every object ball: the first inside the far end, " +
         "the fifteenth on the straight, clear of the curve out",
@@ -123,19 +124,17 @@ section("A. the rack");
 
     const floor = rack.group.getObjectByName("BallReturnFloor");
     const shade = rack.group.getObjectByName("BallReturnShade");
-    check("A3 under the table: the trough's floor and the ledge are below " +
-        "the cloth, the balls lie down in the trough, and the table's " +
-        "shade falls over them",
-        floor.position.y === C.FLOOR_Y && C.FLOOR_Y < 0 && C.LEDGE_TOP < 0 &&
-        C.FLOOR_Y + 2 * R < C.LEDGE_TOP &&
-        shade.position.y > C.FLOOR_Y + 2 * R && shade.position.y < 0 &&
-        shade.material.transparent === true);
+    check("A3 Step468: trough sunk in rail top, collected ball top " +
+        "half above rail surface, no shade over it",
+        floor.position.y === C.FLOOR_Y && C.FLOOR_Y > 0 &&
+        C.LEDGE_TOP > 0.33 && C.FLOOR_Y + 2 * R > C.LEDGE_TOP &&
+        C.SHADE_ALPHA === 0);
 
     const start = rack.pathAt(0);
     const joined = rack.pathAt(rack.arcLength);
     check("A4 a ball starts its way out wholly under the table's edge, and " +
         "joins the trough's line at the end of the curve",
-        start.w - R > C.EDGE && Math.abs(joined.w) < 1e-9 &&
+        start.w > 0 && start.w - R < C.CHANNEL_HALF && Math.abs(joined.w) < 1e-9 &&
         Math.abs(joined.s - rack.straightS) < 1e-9);
 
     const ends = [rack.worldX(-rack.ledgeHalfLength), rack.worldX(rack.ledgeHalfLength)];
@@ -183,7 +182,7 @@ section("B. one pot");
     const roll = t.calls.find((c) => c.k === "roll");
     check("B2 it starts out under the table's edge, and the roll starts as it does",
         entry.state === "rolling" && entry.mesh.visible &&
-        entry.mesh.position.z - t.rack.z - R > C.EDGE - 1e-9 &&
+        entry.mesh.position.z - t.rack.z > 0 &&
         roll && roll.a[2] === entry.rollId);
 
     const q0 = entry.mesh.quaternion.clone();

@@ -2078,6 +2078,9 @@ export const protoPopupScreens = {
             MODEL_EASY: "Misses often, leaves you easy shots",
             MODEL_MEDIUM: "Plays the obvious ball well",
             MODEL_HARD: "Plans two shots ahead, rarely misses",
+            ADAPTIVE_40: "One USDT · adaptive computer · target You 40 : Computer 60, adjusts after every match",
+            ADAPTIVE_30: "Two USDT · adaptive computer · target You 30 : Computer 70, adjusts after every match",
+            ADAPTIVE_10: "Higher USDT · adaptive computer · target You 10 : Computer 90, adjusts after every match",
             PRO: "Practice vs the computer, strongest: human-like cue and timing, run-out play"
         };
         const hero = this.el("div", "cut on pad r", [

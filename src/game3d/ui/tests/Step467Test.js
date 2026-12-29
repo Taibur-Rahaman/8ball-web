@@ -13,5 +13,5 @@ const pool=read("../../core/Pool3D.js");
 c("phone coarse starts balanced",pool.includes('pointer: coarse')&&pool.includes("rung: coarse ? 1 : 0"));
 c("emergency draw skip >50ms",pool.includes("delta > 0.05")&&pool.includes("_emergencySkip"));
 c("pocket return visual on",read("../../main3d.js").includes("visual: true"));
-c("return rail raised visible",BALL_RETURN.FLOOR_Y>=-0.22&&BALL_RETURN.LEDGE_TOP>0&&BALL_RETURN.SHADE_ALPHA<=0.16);
+c("return rail on top rail (Step468 supersede)",BALL_RETURN.FLOOR_Y>0&&BALL_RETURN.LEDGE_TOP>0.33&&BALL_RETURN.SHADE_ALPHA===0);
 console.log(`Step467: ${p} passed, ${f} failed`);process.exit(f?1:0);

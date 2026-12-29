@@ -36,7 +36,13 @@ export const PRACTICE_LEVEL = Object.freeze({
     // Internal ids of the three visible computer levels.
     MODEL_EASY: "MODEL_EASY",
     MODEL_MEDIUM: "MODEL_MEDIUM",
-    MODEL_HARD: "MODEL_HARD"
+    MODEL_HARD: "MODEL_HARD",
+    // Step468 adaptive models (Sir 29 Dec): total You:Computer
+    // ratio targets 40:60 / 30:70 / 10:90, re-evaluated after
+    // every match (adaptivePractice.js). Disclosed computer.
+    ADAPTIVE_40: "ADAPTIVE_40",
+    ADAPTIVE_30: "ADAPTIVE_30",
+    ADAPTIVE_10: "ADAPTIVE_10"
 });
 
 /**
@@ -70,6 +76,24 @@ export const ALL_PRACTICE_LEVELS = Object.freeze([
     // Step455G: visible strongest level. No win-rate claim
     // is printed (winTarget null); measured rates live in
     // the Step455G summary, not in the picker.
+    Object.freeze({ id: PRACTICE_LEVEL.ADAPTIVE_40, label: "One USDT 40/60",
+        hidden: false, winTarget: 0.60, adaptive: true, humanTarget: 0.40,
+        description: "Adaptive computer: total target You 40 : Computer 60. " +
+            "After every match the total ratio is re-checked and the " +
+            "computer gets stronger or easier for the next match. " +
+            "Free practice only." }),
+    Object.freeze({ id: PRACTICE_LEVEL.ADAPTIVE_30, label: "Two USDT 30/70",
+        hidden: false, winTarget: 0.70, adaptive: true, humanTarget: 0.30,
+        description: "Adaptive computer: total target You 30 : Computer 70. " +
+            "After every match the total ratio is re-checked and the " +
+            "computer gets stronger or easier for the next match. " +
+            "Free practice only." }),
+    Object.freeze({ id: PRACTICE_LEVEL.ADAPTIVE_10, label: "Higher USDT 10/90",
+        hidden: false, winTarget: 0.90, adaptive: true, humanTarget: 0.10,
+        description: "Adaptive computer: total target You 10 : Computer 90, " +
+            "near its strongest. After every match the total ratio is " +
+            "re-checked and the computer adjusts for the next match. " +
+            "Free practice only." }),
     Object.freeze({ id: PRACTICE_LEVEL.PRO, label: "Human Model",
         hidden: false, winTarget: null,
         description: "Practice vs the computer at its " +

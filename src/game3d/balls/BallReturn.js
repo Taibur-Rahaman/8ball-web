@@ -80,18 +80,23 @@ export const BALL_RETURN = Object.freeze({
     // The trough's wall, seen from above, on its open side.
     WALL: 0.075,
 
-    // The line the balls lie on, out from the table's edge. Less
-    // than a ball's radius: a little of every ball is under the
-    // timber.
-    EDGE: 0.20, // Step467 inside frame, full ball visible
+    // Step468 (Sir: board correction - old design side rail where
+    // pocketed balls come up and collect on top): the trough is
+    // ON the foot-end rail itself (top rail in portrait, left
+    // end rail in landscape/PC), inside the camera's fitted
+    // extent. Step467 put it outside the table edge
+    // (centre z=-5.6 vs fitted half-extent 5.4) so it was
+    // cropped by the HUD safe area on phone and PC alike.
+    // Ball line inset from the cushion nose, into the rail:
+    RAIL_INSET: 0.32,
+    // Channel half-width across the rail (wall each side).
+    CHANNEL_HALF: 0.24,
 
-    // Heights: the trough's floor and the ledge's top, both under the
-    // cloth (y = 0) and well under the rails.
-    // Step452F: raised from -0.42/-0.12 - rack balls sat so
-    // deep the top rail clipped them on Sir's phone. Still
-    // below the cloth, ball top below the ledge top.
-    FLOOR_Y: -0.22, // Step467 raised: pocketed ball rolls back visible at side
-    LEDGE_TOP: 0.05, // Step467 cabinet lip above cloth edge
+    // Heights: trough floor sunk into the rail top, channel lip
+    // at the rail surface (0.338). Ball centre FLOOR_Y+R, top
+    // half of every collected ball glossy above the rail.
+    FLOOR_Y: 0.17,
+    LEDGE_TOP: 0.345,
 
     // How far the ledge reaches in under the timber past its edge,
     // and past the trough at each end.
@@ -100,12 +105,12 @@ export const BALL_RETURN = Object.freeze({
 
     // The curve a ball comes out along, from under the table into the
     // trough: its radius.
-    TURN: 0.3,
+    TURN: 0.16, // Step468 emerge beside corner pocket, clear of cushion
 
     // The table's shade across the ledge: how far it reaches out
     // from the edge, and how dark it is at the edge.
     SHADE: 0.34,
-    SHADE_ALPHA: 0.16, // Step467 lighter, balls readable
+    SHADE_ALPHA: 0, // Step468 on top rail: no shade over collected balls
 
     // The rack sits this far off centre toward its way in, so its
     // far end - where the balls stand - keeps clear of the spin
@@ -305,11 +310,11 @@ export default class BallReturn {
         this.straightS = this.startS - C.TURN;
         this.farS = -this.innerHalf + R + C.END_GAP;
 
-        // The table's edge, in w.
-        this.edgeW = C.EDGE;
-
-        const frameZ = TABLE.PLAY_LENGTH / 2 + TABLE.RAIL_WIDTH + TABLE_VISUAL.FRAME_WIDTH;
-        this.z = -(frameZ + C.EDGE);
+        // Ball line on the foot rail, inside the fitted extent
+        // (outer edge PLAY_LENGTH/2+RAIL_WIDTH+FRAME_WIDTH=5.4;
+        // ball spans z -4.98..-5.26, clear of cushion and edge).
+        this.edgeW = C.CHANNEL_HALF;
+        this.z = -(TABLE.PLAY_LENGTH / 2 + C.RAIL_INSET);
         this.y = C.FLOOR_Y + R;
 
         this.group = this._build(Object.assign(fallbackMaterials(), materials || {}));
@@ -369,8 +374,8 @@ export default class BallReturn {
 
         // The ledge: from the trough's open side to in under the
         // timber, a little past the trough at each end.
-        const outW = -(this.innerHalfDepth + C.WALL);
-        const inW = C.EDGE + C.LEDGE_UNDER;
+        const outW = -C.CHANNEL_HALF;
+        const inW = C.CHANNEL_HALF;
         const midW = (inW + outW) / 2;
         const halfDepth = (inW - outW) / 2;
         const halfLength = this.innerHalf + C.WALL + C.LEDGE_PAST;
@@ -412,7 +417,7 @@ export default class BallReturn {
         }));
         // Its darkest edge (v = 0, the plane's +w side) on the
         // table's edge.
-        shade.position.set(0, C.LEDGE_TOP + 0.012, C.EDGE - C.SHADE / 2);
+        shade.position.set(0, C.LEDGE_TOP + 0.012, C.CHANNEL_HALF - C.SHADE / 2);
         shade.name = "BallReturnShade";
         group.add(shade);
 

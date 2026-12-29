@@ -8,6 +8,9 @@ import {
 import {
     computerName, practiceLevel, practiceTag, PRACTICE_LEVELS
 } from "./practiceLevels.js";
+import {
+    adaptiveStore, isAdaptiveLevel
+} from "./adaptivePractice.js";
 
 // ============================================================
 // A PRACTICE GAME AGAINST THE COMPUTER (2026-12-07)
@@ -236,6 +239,8 @@ export default class PracticeMatch {
 
         this.active = false;
         this.level = null;
+        this.adaptiveSkill = null;
+        this._adaptiveRecorded = false;
 
         this._timers = new Set();
         this._turnToken = 0;
@@ -284,6 +289,11 @@ export default class PracticeMatch {
 
         this.active = true;
         this.level = level;
+        // Step468: adaptive skill for THIS match, from the
+        // total-ratio state; re-evaluated after it finishes.
+        this.adaptiveSkill = isAdaptiveLevel(level)
+            ? adaptiveStore().load(level).skill : null;
+        this._adaptiveRecorded = false;
         this._busy = false;
         this._streak = 0;
         this._pendingOwnRemaining = null;
@@ -571,6 +581,15 @@ export default class PracticeMatch {
 
         const g = this.gameplay;
 
+        // Step468: finished adaptive match -> re-evaluate the
+        // total You:Computer ratio once, adjust next match.
+        if (g.rules.gameOver && isAdaptiveLevel(this.level) &&
+            !this._adaptiveRecorded && !g.isNetworkMatch) {
+            this._adaptiveRecorded = true;
+            this.lastAdaptive = adaptiveStore().record(
+                this.level, g.rules.winner === PLAYER_SEAT);
+        }
+
         if (this._busy || g.isNetworkMatch || g.rules.gameOver) {
             return;
         }
@@ -588,7 +607,7 @@ export default class PracticeMatch {
         this._turnToken += 1;
 
         const token = this._turnToken;
-        const [low, high] = tuningFor(this.level).thinkMs;
+        const [low, high] = tuningFor(this.level, this.adaptiveSkill).thinkMs;
         // Human Model (Step456A): a short first look here;
         // the difficulty-scaled think/approach runs in _aim
         // from plan.human, so routine balls are brisk and
@@ -677,9 +696,11 @@ export default class PracticeMatch {
             level: this.level,
             random: this.random,
             strongest: this.level === "PRO",
-            sentimentContext: { streak: this._streak }
+            sentimentContext: { streak: this._streak },
+            adaptiveSkill: this.adaptiveSkill
         });
-        const shot = execute(plan, { level: this.level, random: this.random });
+        const shot = execute(plan, { level: this.level,
+            random: this.random, adaptiveSkill: this.adaptiveSkill });
 
         this.lastPlan = { plan, shot };
 

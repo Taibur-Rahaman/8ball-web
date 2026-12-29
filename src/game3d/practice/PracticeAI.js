@@ -210,7 +210,52 @@ export const LEVEL_TUNING = Object.freeze({
     })
 });
 
-export function tuningFor(level) {
+export function tuningFor(level, adaptiveSkill = null) {
+    if (typeof level === "string" && level.startsWith("ADAPTIVE_")) {
+        // Step468: skill 0=Easy hand, 0.5=Medium, 1=Hard,
+        // 1.3 extrapolates toward (never to) exact. Planning
+        // turns pro at 0.75. Whole-match value, set between
+        // matches by adaptivePractice re-evaluation.
+        const skill = Number.isFinite(adaptiveSkill)
+            ? Math.max(0, Math.min(1.3, adaptiveSkill)) : 0.68;
+        const stops = [
+            [0, LEVEL_TUNING[PRACTICE_LEVEL.MODEL_EASY]],
+            [0.5, LEVEL_TUNING[PRACTICE_LEVEL.MODEL_MEDIUM]],
+            [1, LEVEL_TUNING[PRACTICE_LEVEL.MODEL_HARD]],
+            [1.3, { aimSigmaDeg: 0.14, powerSigma: 0.015,
+                rankSigmaDeg: 0.16, breakSigmaDeg: 0.1,
+                breakPowerSigma: 0.008, breakPower: 0.97,
+                proSamples: 72, proShortlist: 12 }]
+        ];
+        let a = stops[0], b = stops[stops.length - 1];
+        for (let i = 0; i < stops.length - 1; i += 1) {
+            if (skill >= stops[i][0] && skill <= stops[i + 1][0]) {
+                a = stops[i]; b = stops[i + 1]; break;
+            }
+        }
+        const t = (skill - a[0]) / Math.max(1e-9, b[0] - a[0]);
+        const mix = (k, d) => {
+            const va = Number.isFinite(a[1][k]) ? a[1][k] : d;
+            const vb = Number.isFinite(b[1][k]) ? b[1][k] : va;
+            return va + (vb - va) * t;
+        };
+        const hard = LEVEL_TUNING[PRACTICE_LEVEL.MODEL_HARD];
+        return Object.freeze({
+            planning: skill >= 0.75 ? "pro" : "plain",
+            aimSigmaDeg: mix("aimSigmaDeg", 0.9),
+            powerSigma: mix("powerSigma", 0.1),
+            throw: skill >= 0.25, scratch: skill >= 0.25,
+            position: skill >= 0.75,
+            rankSigmaDeg: mix("rankSigmaDeg", 0.8),
+            pick: skill < 0.25 ? "loose" : "best",
+            thinkMs: hard.thinkMs,
+            breakPower: mix("breakPower", 0.9),
+            breakSigmaDeg: mix("breakSigmaDeg", 0.6),
+            breakPowerSigma: mix("breakPowerSigma", 0.03),
+            proSamples: Math.round(mix("proSamples", 48)),
+            proShortlist: Math.round(mix("proShortlist", 10))
+        });
+    }
     return LEVEL_TUNING[level] || LEVEL_TUNING[PRACTICE_LEVEL.MEDIUM];
 }
 
@@ -2932,7 +2977,8 @@ export function planShot(table, {
     // Match context for sentiment-driven style (MODEL tiers
     // only): scoreDiff, streak, balls remaining. Defaults to
     // the table snapshot's own score fields.
-    sentimentContext = null
+    sentimentContext = null,
+    adaptiveSkill = null
 } = {}) {
 
     const styleContext = {
@@ -2943,7 +2989,7 @@ export function planShot(table, {
         ...(sentimentContext || {})
     };
 
-    const tuning = tuningFor(level);
+    const tuning = tuningFor(level, adaptiveSkill);
     const { cue } = table;
     const strongestOn = strongest && level === PRACTICE_LEVEL.PRO;
 
@@ -3117,9 +3163,9 @@ export function planShot(table, {
  * from this level's bell curves. Easy now and then plays a much
  * looser stroke.
  */
-export function execute(plan, { level = PRACTICE_LEVEL.MEDIUM, random = Math.random } = {}) {
+export function execute(plan, { level = PRACTICE_LEVEL.MEDIUM, random = Math.random, adaptiveSkill = null } = {}) {
 
-    const tuning = tuningFor(level);
+    const tuning = tuningFor(level, adaptiveSkill);
 
     let sigma = tuning.aimSigmaDeg;
     let powerSigma = tuning.powerSigma;
