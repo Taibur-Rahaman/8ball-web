@@ -1055,6 +1055,40 @@ const CSS = `
   grid-template-columns:32px minmax(0,1fr) 48px 64px 52px}
 }
 
+/* Step461 cycle29 live defect: Weekly column truncated
+   at the panel right edge. Landscape week column was
+   92px for a 102px "POINTS THIS WEEK" header; widened
+   to 114px with tighter header tracking and a clear
+   right inset. PC panel capped/centred with the same
+   right inset so the weekly header/value never hug
+   the screen edge at 1915px. */
+.px.p3d-board .p3d-board__colhead{letter-spacing:.03em}
+.px.p3d-board .ptitle .tb button{flex:1 1 auto;min-width:max-content}
+@media (orientation:landscape) and (max-height:560px),
+ (orientation:portrait) and (max-width:600px){
+ .px.p3d-board .p3d-board__uid{display:none}
+}
+.px.p3d-board .p3d-board__colhead .num:last-child,
+.px.p3d-board .p3d-board__row>*:last-child,
+.px.p3d-board .p3d-board__you>*:last-child{padding-right:2px}
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-board .p3d-board__body--week .p3d-board__list .p3d-board__row,
+ .px.p3d-board .p3d-board__youslot--week .p3d-board__you,
+ .px.p3d-board .p3d-board__body--week .p3d-board__colhead{
+  grid-template-columns:34px minmax(0,1fr) 62px 108px;
+  padding-right:16px}
+ .px.p3d-board .p3d-board__colhead{font-size:10px;letter-spacing:.01em}
+}
+@media (min-width:900px){
+ .px.p3d-board .pbd{width:min(1440px,100%);
+  margin-left:auto;margin-right:auto;box-sizing:border-box;
+  padding-left:32px;padding-right:32px}
+ .px.p3d-board .p3d-board__body--week .p3d-board__list .p3d-board__row,
+ .px.p3d-board .p3d-board__youslot--week .p3d-board__you,
+ .px.p3d-board .p3d-board__body--week .p3d-board__colhead{
+  padding-right:18px}
+}
+
 `;
 
 function ensureStyle(doc) {

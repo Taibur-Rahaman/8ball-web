@@ -451,7 +451,9 @@ const CSS = `
 .px.p3d-drawer .p3d-drawer__send:disabled{opacity:.45}
 .px.p3d-drawer .dh .bk{clip-path:none;border:1px solid var(--ln);
  border-radius:12px;background:rgba(237,239,232,.04);
- color:var(--tx);height:40px}
+ color:var(--tx);height:40px;min-height:40px;width:auto;
+ min-width:84px;padding:0 14px;white-space:nowrap;
+ display:inline-flex;align-items:center;justify-content:center}
 .px.p3d-drawer .dh .bk::before{display:none}
 .px.p3d-drawer .p3d-drawer__dm-act{clip-path:none;
  border-radius:11px}

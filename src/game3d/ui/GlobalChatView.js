@@ -83,6 +83,10 @@ const CSS = `
     margin-bottom: 12px;
 }
 
+/* Step461: supplement .pt column rule stacked/flushed
+   this header; keep one row with safe inset. */
+.px.p3d-chat .p3d-chat__head{flex-direction:row;
+ align-items:center;gap:12px;padding:14px 16px 10px}
 .p3d-chat__title {
     font-family: var(--ch-display);
     font-size: 32px;

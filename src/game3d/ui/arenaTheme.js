@@ -2730,6 +2730,47 @@ html,body{background:radial-gradient(90% 34% at 50% -4%,rgba(255,214,140,.11),rg
 #app.p3d-board--phone-landscape .px.px.p3d-hud .p3d-chip{width:14px!important;height:14px!important;flex-basis:14px!important}
 #app.p3d-board--pc-landscape .px.px.p3d-hud .p3d-player__chips{flex:0 1 auto!important}
 
+/* ============================================================
+   Step461 cycle29 live defects (Sir Chrome 1915x1080):
+   1. Chat BACK chevron read clipped: the text glyph in
+      Barlow Condensed renders tiny and left-of-centre in
+      the 46px box. Drawn border chevron, centred, full
+      size on every .pt back button; header keeps a safe
+      left inset so the box never hugs the screen edge.
+   2. Practice HUD: OPEN TABLE (group row) collided with
+      the OPEN - n IN count pill. Count pill now sits in
+      its own clear slot: portrait keeps it at the group
+      row end but the group word shrinks/ellipsises before
+      it; PC chip row wraps below the group row with the
+      count pushed to the card end, never over the word.
+   ============================================================ */
+.px .pt{padding-left:max(16px,env(safe-area-inset-left,0px));
+ padding-right:max(16px,env(safe-area-inset-right,0px))}
+.px .pt .bk::before,.px .pt button.bk.cut::before{
+ content:"";width:11px;height:11px;flex:none;
+ border-left:3px solid #EEF1E8;border-bottom:3px solid #EEF1E8;
+ border-radius:1px;transform:rotate(45deg) translate(1px,-1px);
+ justify-self:center;align-self:center}
+.px .pt .bk:has(svg)::before{content:none}
+#app.p3d-board--phone-portrait .px.px.p3d-hud .p3d-player__row{
+ min-width:0}
+#app.p3d-board--phone-portrait .px.px.p3d-hud .p3d-player__group{
+ min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#app.p3d-board--pc-landscape .px.px.p3d-hud .p3d-player__row{
+ min-width:0}
+#app.p3d-board--pc-landscape .px.px.p3d-hud .p3d-player__group{
+ min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#app.p3d-board--pc-landscape .px.px.p3d-hud .p3d-player__chips{
+ flex-wrap:nowrap;min-width:0;justify-content:flex-end}
+#app.p3d-board--pc-landscape .px.px.p3d-hud .p3d-player:last-child .p3d-player__chips{
+ justify-content:flex-start}
+#app.p3d-board--pc-landscape .px.px.p3d-hud .p3d-player__row{
+ justify-content:flex-start!important}
+#app.p3d-board--pc-landscape .px.px.p3d-hud .p3d-player:last-child .p3d-player__row{
+ justify-content:flex-end!important}
+#app.p3d-board--pc-landscape .px.px.p3d-hud .p3d-player__count{
+ margin-left:2px}
+
 ${TYPOGRAPHY_CSS}
 `;
 

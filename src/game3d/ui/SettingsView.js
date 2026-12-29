@@ -352,8 +352,10 @@ const CSS = `
 .px.p3d-settings .p3d-settings__backbtn{display:grid;
  place-items:center;background:#0d120d;border:1px solid #283528;
  border-radius:14px;clip-path:none;color:#eef1e8;padding:0}
-.px.p3d-settings .p3d-settings__backbtn::before{content:"‹";
- font:600 30px/1 "Barlow",sans-serif;padding-right:3px}
+.px.p3d-settings .p3d-settings__backbtn::before{content:"";
+ width:11px;height:11px;flex:none;
+ border-left:3px solid #eef1e8;border-bottom:3px solid #eef1e8;
+ border-radius:1px;transform:rotate(45deg) translate(1px,-1px)}
 .px.p3d-settings .p3d-settings__backbtn::after{display:none}
 .px.p3d-settings .cut{clip-path:none;
  background:linear-gradient(180deg,#161f16,#0d120d);
@@ -499,6 +501,34 @@ const CSS = `
  .px.p3d-settings .p3d-settings__status{grid-column:1/-1}
  .px.p3d-settings .p3d-settings__orientation-portrait{
   display:none!important}
+}
+
+/* Step461 cycle29 live defect: PC Settings stretched
+   edge-to-edge at 1915px and toggles read clipped at
+   the right edge (knob flush with the track end, Shot
+   celebrations segment squeezed). Two columns stay,
+   capped and centred; switch track widened with a
+   clear knob inset both ways; segments keep a real
+   minimum so Full/Small/Off never squeeze. */
+.px.p3d-settings .p3d-settings__switch{width:58px;height:32px;
+ min-height:32px;flex:none}
+.px.p3d-settings .p3d-settings__switch::after{left:6px;top:50%;
+ width:22px;height:22px;transform:translateY(-50%)}
+.px.p3d-settings .p3d-settings__switch[aria-checked="true"]::after{
+ left:28px;transform:translateY(-50%)}
+.px.p3d-settings .p3d-settings__row{padding-right:2px}
+.px.p3d-settings .p3d-settings__segment{flex:none;min-width:min(216px,100%)}
+.px.p3d-settings .p3d-settings__segment button{
+ min-width:64px;padding:0 14px;white-space:nowrap}
+.px.p3d-settings .p3d-settings__row--stack .p3d-settings__segment{
+ width:100%}
+@media (min-width:900px){
+ .px.p3d-settings .p3d-settings__head,
+ .px.p3d-settings .pbd{width:min(1280px,100%);
+  margin-left:auto;margin-right:auto;box-sizing:border-box}
+ .px.p3d-settings .pbd{padding-left:32px;padding-right:32px}
+ .px.p3d-settings .p3d-settings__head{
+  padding-left:32px;padding-right:32px}
 }
 
 `;

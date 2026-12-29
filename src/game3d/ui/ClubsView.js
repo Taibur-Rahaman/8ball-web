@@ -460,8 +460,11 @@ const CSS = `
 .px.p3d-clubs .p3d-clubs__manage-btn{min-height:36px;height:36px;
  font-size:13px;border-radius:10px;padding:0 8px}
 .px.p3d-clubs .p3d-clubs__member-card{padding:8px 12px;gap:6px}
-.px.p3d-clubs .ptitle .bk::before{content:"‹";
-  font:800 28px/1 system-ui,sans-serif;color:#EEF1E8}
+.px.p3d-clubs .ptitle .bk::before{content:"";
+  width:11px;height:11px;flex:none;
+  border-left:3px solid #EEF1E8;border-bottom:3px solid #EEF1E8;
+  border-radius:1px;transform:rotate(45deg) translate(1px,-1px);
+  justify-self:center;align-self:center}
 /* Step421C1 (Batch C): presence dot, message icon button,
    members/find two-column landscape with right card/search
    column, sticky FIND ANOTHER/LEAVE footer, compact rows
