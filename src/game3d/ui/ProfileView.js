@@ -1,6 +1,6 @@
 import { buildSkeleton } from "./skeleton.js";
 import { formatUsdt } from "../../shared/money.js";
-import RankManager, { RANKS }
+import RankManager
     from "../../ranking/RankManager.js";
 import XpSystem from "../../ranking/XpSystem.js";
 import CueShop from "./CueShop.js";
@@ -20,6 +20,12 @@ import {
     setVar, protoPage, protoSec, protoTag, protoEmpty,
     svgIcon, protoIcon
 } from "./protoPage.js";
+// Step466: Season Pass card uses the SEASON tier truth
+// (seasonTierState, same as Season page/modal), never the
+// 8-rank ladder - rating 1000 is Rank SILVER but Season
+// BRONZE, and mixing them read as a contradiction.
+import { seasonTierState, TIER_ORDER }
+    from "./seasonAssets.js";
 
 // ============================================================
 // PROFILE VIEW
@@ -2273,23 +2279,32 @@ export default class ProfileView {
 
         section.appendChild(label);
 
+        // Step466: rank ladder (8) and season tier (4) are
+        // different ladders on the same rating - say so, so
+        // SILVER rank beside BRONZE season tier is not read
+        // as one of them being wrong.
+        section.appendChild(el("div", "t sm m",
+            "Rank ladder — your season tier is on " +
+            "the Season Pass card."));
+
         return section;
 
     }
 
 
-    /** Season Pass card (Final Profile): real rank/rating
-     *  progress only - tier rewards live on Seasons. */
+    /** Season Pass card (Final Profile): SEASON tier
+     *  progress only - tier rewards live on Seasons.
+     *  Step466: derived by seasonTierState (rating wins,
+     *  same truth as Season page/modal/home). The old code
+     *  painted the 8-rank ladder here, so rating 1000 read
+     *  "SILVER · TIER 2 / 8 · 200 to GOLD" on Profile while
+     *  Season read "BRONZE · 200 to Silver". */
     _buildSeasonPass(p) {
         const el = (t, c, x) => this._el(t, c, x);
-        const rank = (p.rank && p.rank.rank)
-            ? p.rank.rank
-            : RankManager.rankFor(p.rating);
-        const next = p.rank && p.rank.next;
-        const progress = p.rank &&
-            Number.isFinite(p.rank.progress)
-            ? Math.max(0, Math.min(1, p.rank.progress))
-            : null;
+        const seasonTier = seasonTierState(
+            p.season && p.season.tier, p.rating);
+        const progress = Number.isFinite(p.rating)
+            ? seasonTier.fraction : null;
         const card = el(
             typeof this.onNavigate === "function"
                 ? "button" : "div",
@@ -2327,16 +2342,11 @@ export default class ProfileView {
         card.appendChild(head);
         const tierRow = el("span", "r");
         tierRow.style.gap = ".6em";
-        const ladder0 = RANKS || [];
-        const band0 = ladder0.findIndex(
-            (band) => band.id === rank.id);
         tierRow.append(
-            el("span", "tg g", String(rank.name || "—")
-                .toUpperCase()),
+            el("span", "tg g", seasonTier.tier),
             el("span", "t m p3d-profile__season-tier",
-                band0 >= 0
-                    ? `TIER ${band0 + 1} / ${ladder0.length}`
-                    : `Rating ${p.rating ?? "—"}`));
+                `SEASON TIER ${seasonTier.index + 1} / ` +
+                `${TIER_ORDER.length}`));
         card.appendChild(tierRow);
         if (progress !== null) {
             const bar = el("span", "br flat p3d-bar");
@@ -2349,18 +2359,17 @@ export default class ProfileView {
         }
         card.appendChild(el("span", "t m p3d-profile__earn",
             "Earn XP from matches and the daily spin." +
-            (next && Number.isFinite(p.rank?.pointsToNext)
-                ? ` ${p.rank.pointsToNext} rating to ` +
-                    `${next.name}.`
-                : "")));
-        // Step 328: FinalProfile tier chips, restored from
-        // the real rank ladder (RANKS): the
-        // band below is GOT (rating passed it), the current
-        // band is NOW, the band above is NEXT. No invented
-        // pass tiers - where the ladder ends, chips stop.
-        const ladder = RANKS || [];
-        const bandIndex = ladder.findIndex(
-            (band) => band.id === rank.id);
+            (seasonTier.nextTier &&
+                Number.isFinite(seasonTier.toNext)
+                ? ` ${seasonTier.toNext} rating to ` +
+                    `${seasonTier.nextTier}.`
+                : seasonTier.nextTier ? ""
+                : " Top season tier.")));
+        // Step466: chips are the 4 SEASON tiers
+        // (TIER_ORDER), GOT/NOW/NEXT around the derived
+        // season tier - not the 8-rank ladder.
+        const ladder = TIER_ORDER;
+        const bandIndex = seasonTier.index;
         if (bandIndex >= 0 && ladder.length > 1) {
             const chips = el("span",
                 "p3d-profile__tier-chips");
@@ -2373,7 +2382,7 @@ export default class ProfileView {
                         `${String(index + 1).padStart(2, "0")} · ` +
                         `${state.toUpperCase()} `),
                     el("span", "p3d-profile__chip-name",
-                        String(band.name).toUpperCase()));
+                        String(band).toUpperCase()));
                 chips.appendChild(node);
             };
             if (bandIndex > 0) {

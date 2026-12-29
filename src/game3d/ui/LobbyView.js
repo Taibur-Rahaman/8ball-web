@@ -1,4 +1,6 @@
 import { modeArtSvg } from "./modeArt.js";
+// Step466: season tier derived from rating (one truth).
+import { seasonTierState } from "./seasonAssets.js";
 import { SETTINGS_GEAR_SVG } from "./glossyIcons.js";
 import { formatUsdt } from "../../shared/money.js";
 
@@ -2135,10 +2137,9 @@ export default class LobbyView {
                     : "League unavailable right now"
             },
             season: {
-                tierLabel: this._season &&
-                    typeof this._season.tier === "string" &&
-                    this._season.tier
-                    ? this._season.tier.toUpperCase() : "—",
+                tierLabel: this._season
+                    ? seasonTierState(this._season.tier,
+                        this._season.rating).tier : "—",
                 fraction: state.season
                     ? state.season.fraction : null
             },
@@ -5183,8 +5184,8 @@ export default class LobbyView {
             }
             return;
         }
-        const tier = typeof season.tier === "string" && season.tier
-            ? season.tier.toUpperCase() : "SEASON";
+        const tier = seasonTierState(
+            season.tier, season.rating).tier;
         const { fraction, nextAt } = seasonProgress(season.rating);
         this.seasonLabelEl.textContent =
             `SEASON PASS · ${tier}`;
