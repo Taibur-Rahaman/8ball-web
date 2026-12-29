@@ -248,7 +248,7 @@ const CSS = `
 .px.p3d-settings .p3d-settings__title{font:800 30px/1.1
  "Barlow Condensed",sans-serif;font-style:italic;margin:0;
  text-transform:uppercase}
-.p3d-settings__new{font:800 9.5px "Barlow Condensed",sans-serif;
+.p3d-settings__new{font:800 11px "Barlow Condensed",sans-serif;
  letter-spacing:.1em;color:#0b0f05;background:#c6ff5a;
  border-radius:999px;padding:2px 8px;margin-left:8px;
  vertical-align:2px}
@@ -263,7 +263,7 @@ const CSS = `
  padding:10px 16px 118px;scroll-padding-bottom:118px;
  width:min(560px,100%);margin:0 auto;box-sizing:border-box}
 .p3d-settings__seclabel{margin:0 0 8px}
-.px.p3d-settings .p3d-settings__seclabel .h{font:800 10.5px/1
+.px.p3d-settings .p3d-settings__seclabel .h{font:800 11px/1
  "Barlow Condensed",sans-serif;letter-spacing:.14em;
  text-transform:uppercase;color:#a9b2a2}
 .px.p3d-settings .cut{padding:4px 14px;border-radius:16px}

@@ -646,9 +646,9 @@ const CSS = `
 .mp-first-callout--power{right:76px;top:34%;background:#C6FF5A;color:#0B0F05}
 .mp-first-callout--aim{left:12px;bottom:13%;background:rgba(5,8,5,.88);color:#EEF1E8}
 .mp-first-rail{position:absolute;z-index:2;right:8px;top:10px;bottom:10px;width:58px;display:flex;flex-direction:column;align-items:center;gap:7px}
-.mp-first-rail-pill{padding:5px 6px;border:1px solid #283528;border-radius:9px;background:rgba(13,18,13,.9);color:#C6FF5A;font:800 10px/1.25 Barlow,sans-serif;text-align:center;letter-spacing:.06em}
+.mp-first-rail-pill{padding:5px 2px;border:1px solid #283528;border-radius:9px;background:rgba(13,18,13,.9);color:#C6FF5A;font:800 11px/1.25 Barlow,sans-serif;text-align:center;letter-spacing:0}
 .mp-first-spinball{width:44px;height:44px;border-radius:50%;background:radial-gradient(circle at 50% 50%,#D8412F 0 4px,#F5F2EA 5px);flex:none}
-.mp-first-rail-lab{font:800 10px/1 Barlow,sans-serif;letter-spacing:.1em;color:#EEF1E8}
+.mp-first-rail-lab{font:800 11px/1 Barlow,sans-serif;letter-spacing:.1em;color:#EEF1E8}
 .mp-first-rail-lab--lime{color:#C6FF5A}
 .mp-first-power{flex:1;width:22px;border:2px solid #C6FF5A;border-radius:12px;background:linear-gradient(180deg,rgba(198,255,90,.28),rgba(198,255,90,.04));position:relative}
 .mp-first-power::before{content:"";position:absolute;top:8px;left:2px;right:2px;height:8px;border-radius:5px;background:#EEF1E8}

@@ -411,7 +411,7 @@ const CSS = `
 }
 .p3d-lobby__tagline {
     margin-top: 6px;
-    font: 700 clamp(9px, 2.6vw, 13px)/1.2 system-ui, sans-serif;
+    font: 700 clamp(11px,2.6vw,13px)/1.2 system-ui, sans-serif;
     letter-spacing: 0.34em;
 
     /* The mock's green. Reused as the product's "crypto" accent,
@@ -483,7 +483,7 @@ const CSS = `
     white-space: nowrap;
 }
 .p3d-lobby__mode-sub {
-    font: 700 clamp(9px, 2.8vw, 12px)/1.2 system-ui, sans-serif;
+    font: 700 clamp(11px,2.8vw,12px)/1.2 system-ui, sans-serif;
     letter-spacing: 0.1em;
     color: var(--p3d-gold, #e9c877);
 }
@@ -617,7 +617,7 @@ ${VENUE_RULE_LABEL_CSS}
 .p3d-lobby__label {
     opacity: 0.66;
     letter-spacing: 0.08em;
-    font-size: clamp(9px, 0.8vw, 11px);
+    font-size: clamp(11px,0.8vw,11px);
     display: block;
 }
 .p3d-lobby__value {
@@ -699,12 +699,12 @@ ${VENUE_RULE_LABEL_CSS}
     color: var(--p3d-gold-bright, #f0d79a);
 }
 .p3d-room__subtitle {
-    font-size: clamp(10px, 0.9vw, 12px);
+    font-size: clamp(11px,0.9vw,12px);
     opacity: 0.68;
     margin-bottom: 6px;
 }
 .p3d-room__prize-label {
-    font-size: clamp(9px, 0.8vw, 11px);
+    font-size: clamp(11px,0.8vw,11px);
     letter-spacing: 0.08em;
     opacity: 0.6;
 }
@@ -717,7 +717,7 @@ ${VENUE_RULE_LABEL_CSS}
 .p3d-room__play { width: 100%; }
 .p3d-room__lock {
     margin-top: 8px;
-    font-size: clamp(9px, 0.85vw, 11px);
+    font-size: clamp(11px,0.85vw,11px);
     line-height: 1.35;
     color: #ff9c86;
 }
@@ -743,7 +743,7 @@ ${VENUE_RULE_LABEL_CSS}
 .p3d-lobby__status {
     min-height: 1.2em;
     margin-top: 10px;
-    font-size: clamp(10px, 0.85vw, 12px);
+    font-size: clamp(11px,0.85vw,12px);
     opacity: 0.78;
 }
 
@@ -863,7 +863,7 @@ ${VENUE_RULE_LABEL_CSS}
     min-width: 0;
 }
 .p3d-lobby__again-label {
-    font: 700 10px/1 system-ui, sans-serif;
+    font: 700 11px/1 system-ui, sans-serif;
     letter-spacing: 0.16em;
     opacity: 0.6;
 }
@@ -1167,7 +1167,7 @@ ${VENUE_RULE_LABEL_CSS}
 }
 .p3d-lobby__friends-meta {
     flex: 1 1 auto;
-    font: 800 10px/1 var(--arena-font-body, system-ui, sans-serif);
+    font: 800 11px/1 var(--arena-font-body, system-ui, sans-serif);
     letter-spacing: 0.16em;
     color: var(--arena-lime, #C6FF5A);
 }
@@ -1252,14 +1252,14 @@ ${VENUE_RULE_LABEL_CSS}
     border-radius: 999px;
     border: 1px solid rgba(255, 176, 66, 0.65);
     color: #ffb042;
-    font: 800 9px/1.4 var(--arena-font-body, system-ui, sans-serif);
+    font: 800 11px/1.4 var(--arena-font-body, system-ui, sans-serif);
     letter-spacing: 0.08em;
     text-transform: uppercase;
     vertical-align: 2px;
 }
 .p3d-lobby__friend-name {
     max-width: 58px;
-    font: 700 10px/1.1 var(--arena-font-body, system-ui, sans-serif);
+    font: 700 11px/1.1 var(--arena-font-body, system-ui, sans-serif);
     color: rgba(237, 239, 232, 0.8);
     white-space: nowrap;
     overflow: hidden;
@@ -1313,7 +1313,7 @@ ${VENUE_RULE_LABEL_CSS}
     animation: p3d-lobby-live 1.6s ease-out infinite;
 }
 .p3d-lobby__watch-meta {
-    font: 800 10px/1 var(--arena-font-body, system-ui, sans-serif);
+    font: 800 11px/1 var(--arena-font-body, system-ui, sans-serif);
     letter-spacing: 0.16em;
     color: rgba(237, 239, 232, 0.55);
 }
@@ -1349,7 +1349,7 @@ ${VENUE_RULE_LABEL_CSS}
 }
 .p3d-lobby__watch-sub {
     margin-top: 3px;
-    font: 700 10px/1 var(--arena-font-body, system-ui, sans-serif);
+    font: 700 11px/1 var(--arena-font-body, system-ui, sans-serif);
     letter-spacing: 0.08em;
     color: rgba(237, 239, 232, 0.55);
     white-space: nowrap;
@@ -1393,7 +1393,7 @@ ${VENUE_RULE_LABEL_CSS}
 .p3d-lobby__avatar { width: 34px; height: 34px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: radial-gradient(circle at 35% 30%, #3a3a3a, #101010); border: 2px solid rgba(243,198,73,0.65); color: #fff; font: 800 15px/1 system-ui, sans-serif; }
 .p3d-lobby__identity-text { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
 .p3d-lobby__identity-name { font: 800 12px/1 system-ui, sans-serif; letter-spacing: 0.04em; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.p3d-lobby__identity-level { font: 700 10px/1 system-ui, sans-serif; opacity: 0.75; }
+.p3d-lobby__identity-level { font: 700 11px/1 system-ui, sans-serif; opacity: 0.75; }
 .p3d-lobby__hud-btn { position: relative; width: 44px; height: 44px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.06); color: rgba(255,255,255,0.92); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
 .p3d-lobby__hud-btn .p3d-lobby__nav-icon { width: 21px; height: 21px; }
 .p3d-lobby__mail-badge { position: absolute; top: -4px; right: -4px; min-width: 18px; padding: 1px 5px; border-radius: 999px; background: #d93b3b; color: #fff; font-size: 11px; font-weight: 800; text-align: center; }

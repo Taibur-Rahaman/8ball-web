@@ -88,7 +88,7 @@ const CSS = `
 }
 
 .p3d-tres__eyebrow {
-    font: 700 9px/1.4 system-ui, sans-serif;
+    font: 700 11px/1.4 system-ui, sans-serif;
     letter-spacing: 0.16em;
     color: rgba(255, 255, 255, 0.45);
 }
@@ -123,7 +123,7 @@ const CSS = `
 }
 .p3d-tres__next-round {
     margin-top: 4px;
-    font: 700 9px/1.4 system-ui, sans-serif;
+    font: 700 11px/1.4 system-ui, sans-serif;
     letter-spacing: 0.14em;
     color: rgba(255, 255, 255, 0.5);
 }
@@ -161,7 +161,7 @@ const CSS = `
     border: 1px solid rgba(233, 200, 119, 0.35);
 }
 .p3d-tres__prize-label {
-    font: 700 9px/1.4 system-ui, sans-serif;
+    font: 700 11px/1.4 system-ui, sans-serif;
     letter-spacing: 0.14em;
     color: rgba(255, 255, 255, 0.55);
 }
@@ -184,7 +184,7 @@ const CSS = `
     min-width: 0;
 }
 .p3d-tres__label {
-    font: 700 8px/1.4 system-ui, sans-serif;
+    font: 700 11px/1.4 system-ui, sans-serif;
     letter-spacing: 0.12em;
     color: rgba(255, 255, 255, 0.45);
 }
@@ -219,7 +219,7 @@ const CSS = `
     margin-top: 5px;
     display: flex;
     justify-content: space-between;
-    font: 600 9px/1.4 system-ui, sans-serif;
+    font: 600 11px/1.4 system-ui, sans-serif;
     letter-spacing: 0.08em;
     color: rgba(255, 255, 255, 0.5);
 }
@@ -237,7 +237,7 @@ const CSS = `
     min-height: 44px;
     padding: 8px 18px;
     border-radius: 8px;
-    font: 700 clamp(10px, 0.85vw, 12.5px)/1 system-ui, sans-serif;
+    font: 700 clamp(11px,0.85vw,12.5px)/1 system-ui, sans-serif;
     letter-spacing: 0.09em;
     color: #f2ece0;
     background: rgba(92, 64, 38, 0.85);

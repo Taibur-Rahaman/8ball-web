@@ -54,7 +54,7 @@ const INSTALL_CSS = `
 .p3d-install__text { flex:1 1 auto; min-width:0;
   display:flex; flex-direction:column; gap:2px; }
 .p3d-install__title { color:#c6ff5a;
-  font:700 10px/1.1 Barlow,system-ui,sans-serif;
+  font:700 11px/1.1 Barlow,system-ui,sans-serif;
   letter-spacing:.18em; }
 .p3d-install__sub { color:#eef1e8;
   font:500 13px/1.3 Barlow,system-ui,sans-serif; }

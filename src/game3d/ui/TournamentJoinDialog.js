@@ -87,7 +87,7 @@ const CSS = `
 }
 
 .p3d-tjoin__eyebrow {
-    font: 700 9px/1.4 system-ui, sans-serif;
+    font: 700 11px/1.4 system-ui, sans-serif;
     letter-spacing: 0.16em;
     color: rgba(255, 255, 255, 0.45);
     text-align: center;
@@ -145,7 +145,7 @@ const CSS = `
 }
 .p3d-tjoin__warn-line {
     margin-top: 4px;
-    font: 600 clamp(10px, 0.95vw, 12px)/1.5 system-ui, sans-serif;
+    font: 600 clamp(11px,0.95vw,12px)/1.5 system-ui, sans-serif;
     color: rgba(255, 255, 255, 0.78);
 }
 
@@ -161,7 +161,7 @@ const CSS = `
 
 .p3d-tjoin__error {
     margin-top: 12px;
-    font: 600 clamp(10px, 0.95vw, 12px)/1.5 system-ui, sans-serif;
+    font: 600 clamp(11px,0.95vw,12px)/1.5 system-ui, sans-serif;
     color: #ff9c9c;
     text-align: center;
     overflow-wrap: anywhere;
@@ -180,7 +180,7 @@ const CSS = `
     min-height: 44px;
     padding: 8px 16px;
     border-radius: 8px;
-    font: 700 clamp(10px, 0.85vw, 12.5px)/1 system-ui, sans-serif;
+    font: 700 clamp(11px,0.85vw,12.5px)/1 system-ui, sans-serif;
     letter-spacing: 0.09em;
     color: #f2ece0;
     background: rgba(92, 64, 38, 0.85);

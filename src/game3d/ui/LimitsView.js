@@ -102,7 +102,7 @@ const CSS = `
 .p3d-limits__stat-value { font:800 22px/1 var(--arena-font-display,system-ui,sans-serif); }
 .p3d-limits__stat-value--neg { color:#FF8A85; }
 .p3d-limits__soon { opacity:.62; }
-.p3d-limits__tag { font:800 10px/1 var(--arena-font-body,system-ui,sans-serif); letter-spacing:.14em;
+.p3d-limits__tag { font:800 11px/1 var(--arena-font-body,system-ui,sans-serif); letter-spacing:.14em;
   text-transform:uppercase; color:var(--arena-gold,#F7D250); border:1px solid rgba(247,210,80,.45);
   padding:4px 7px; }
 

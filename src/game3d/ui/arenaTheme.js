@@ -259,11 +259,11 @@ textarea:focus-visible, [role="button"]:focus-visible,
     display: inline-flex; align-items: baseline; gap: 4px; margin: 6px 0 2px;
     font: 800 clamp(18px, 1.6vw, 22px)/1 ${DISPLAY}; color: ${GOLD};
 }
-.p3d-room__fee::before { content: "ENTRY"; font: 700 9px/1 ${BODY}; letter-spacing: 0.16em; color: rgba(238,241,232,0.45); margin-right: 4px; }
-.p3d-room__prize-label { font: 700 9px/1 ${BODY}; letter-spacing: 0.16em; color: rgba(238,241,232,0.45); margin-top: 6px; }
+.p3d-room__fee::before { content: "ENTRY"; font: 700 11px/1 ${BODY}; letter-spacing: 0.16em; color: rgba(238,241,232,0.45); margin-right: 4px; }
+.p3d-room__prize-label { font: 700 11px/1 ${BODY}; letter-spacing: 0.16em; color: rgba(238,241,232,0.45); margin-top: 6px; }
 .p3d-room__prize { color: ${LIME}; font: 800 clamp(14px, 1.2vw, 16px)/1.2 ${DISPLAY}; }
 .p3d-room__play { margin-top: 10px; }
-.p3d-room__lock { color: ${GOLD2}; font: 600 10px/1.3 ${BODY}; }
+.p3d-room__lock { color: ${GOLD2}; font: 600 11px/1.3 ${BODY}; }
 /* "ADD 3 USDT": the balance does not cover this entry, so the same
    live button is drawn as the deposit action it leads to. */
 .p3d-room__play--add {
@@ -284,7 +284,7 @@ textarea:focus-visible, [role="button"]:focus-visible,
     background: ${CARD1}; border: 1px solid rgba(198, 255, 90, 0.3); border-radius: 16px;
     box-shadow: inset 0 0 0 1px rgba(0,0,0,0.4), 0 0 24px rgba(155,226,45,0.06);
 }
-.p3d-lobby__again-label { color: ${LIME}; font: 700 10px/1 ${BODY}; letter-spacing: 0.2em; opacity: 1; }
+.p3d-lobby__again-label { color: ${LIME}; font: 700 11px/1 ${BODY}; letter-spacing: 0.2em; opacity: 1; }
 .p3d-lobby__again-table { color: ${TEXT}; font: 800 18px/1.1 ${DISPLAY}; letter-spacing: 0.05em; }
 .p3d-lobby__again-prize { color: rgba(238,241,232,0.6); font: 500 12px/1.3 ${BODY}; opacity: 1; }
 .p3d-lobby__again-play { min-height: 46px; padding: 0 16px; font-size: 15px; }
@@ -302,7 +302,7 @@ textarea:focus-visible, [role="button"]:focus-visible,
 .p3d-install__row { display: flex; align-items: center; gap: 10px; }
 .p3d-install__icon { width: 40px; height: 40px; border-radius: 10px; flex: 0 0 auto; }
 .p3d-install__text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.p3d-install__title { color: ${LIME}; font: 700 10px/1.1 ${BODY}; letter-spacing: 0.18em; }
+.p3d-install__title { color: ${LIME}; font: 700 11px/1.1 ${BODY}; letter-spacing: 0.18em; }
 .p3d-install__sub { color: ${TEXT}; font: 500 13px/1.3 ${BODY}; }
 .p3d-lobby .p3d-install__go { flex: 0 0 auto; min-height: 44px; padding: 0 14px; font-size: 13px; }
 .p3d-install__close {
@@ -324,7 +324,7 @@ textarea:focus-visible, [role="button"]:focus-visible,
     background: rgba(255,255,255,0.03); border: 1px dashed rgba(238,241,232,0.22);
 }
 .p3d-lobby__practice-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.p3d-lobby__practice-label { color: ${LIME}; font: 700 10px/1 ${BODY}; letter-spacing: 0.2em; }
+.p3d-lobby__practice-label { color: ${LIME}; font: 700 11px/1 ${BODY}; letter-spacing: 0.2em; }
 .p3d-lobby__practice-title { color: ${TEXT}; font: 800 16px/1.1 ${DISPLAY}; letter-spacing: 0.04em; }
 .p3d-lobby__practice-sub { color: rgba(238,241,232,0.6); font: 500 12px/1.3 ${BODY}; }
 .p3d-lobby__practice-levels { display: flex; flex-wrap: wrap; gap: 6px; flex: 0 0 auto; }
@@ -392,7 +392,7 @@ textarea:focus-visible, [role="button"]:focus-visible,
 }
 .p3d-lobby__arrow:hover:not(:disabled) { border-color: ${LIME}; color: ${LIME}; }
 .p3d-lobby__dot { --p3d-dot: rgba(238,241,232,0.22); --p3d-dot-on: ${LIME}; }
-.p3d-lobby__swipe-hint { color: rgba(238,241,232,0.45); font: 600 10px/1 ${BODY}; letter-spacing: 0.2em; text-transform: uppercase; }
+.p3d-lobby__swipe-hint { color: rgba(238,241,232,0.45); font: 600 11px/1 ${BODY}; letter-spacing: 0.2em; text-transform: uppercase; }
 
 /* nav: a bottom tab bar on phones, a side rail on wide screens */
 
@@ -566,7 +566,7 @@ textarea:focus-visible, [role="button"]:focus-visible,
 .p3d-result__verdict--loss { color: #FF7A7A; }
 .p3d-result__vs { font: 700 13px/1.3 ${BODY}; color: rgba(238,241,232,0.7); }
 .p3d-result__cell { background: ${CARD2}; border: 1px solid rgba(255,255,255,0.06); border-radius: 14px; }
-.p3d-result__label { font: 600 10px/1 ${BODY}; letter-spacing: 0.14em; color: rgba(238,241,232,0.5); }
+.p3d-result__label { font: 600 11px/1 ${BODY}; letter-spacing: 0.14em; color: rgba(238,241,232,0.5); }
 .p3d-result__value { font: 800 20px/1.2 ${DISPLAY}; color: ${GOLD}; }
 .p3d-result__value--up { color: ${LIME}; }
 .p3d-result__value--down { color: #FF7A7A; }
@@ -1341,7 +1341,7 @@ textarea:focus-visible, [role="button"]:focus-visible,
 }
 .p3d-lobby__track .p3d-room__fee::before,
 .p3d-lobby__track .p3d-room__prize::before {
-    font: 700 10px/1 ${BODY}; letter-spacing: 0.16em; margin: 0;
+    font: 700 11px/1 ${BODY}; letter-spacing: 0.16em; margin: 0;
 }
 .p3d-lobby__track .p3d-room__prize::before { content: "WINNER GETS"; color: rgba(198,255,90,0.8); }
 /* the label now rides inside the prize tile */
@@ -1359,7 +1359,7 @@ textarea:focus-visible, [role="button"]:focus-visible,
 .p3d-lobby__dots::-webkit-scrollbar { display: none; }
 .p3d-lobby__dots::before {
     content: "ENTRY"; flex: 0 0 auto; align-self: center; margin-right: 2px;
-    font: 700 10px/1 ${BODY}; letter-spacing: 0.16em; color: rgba(238,241,232,0.5);
+    font: 700 11px/1 ${BODY}; letter-spacing: 0.16em; color: rgba(238,241,232,0.5);
 }
 .p3d-lobby__dot {
     width: auto; min-width: 44px; height: 36px; padding: 0 10px; border-radius: 999px;
@@ -1539,7 +1539,7 @@ textarea:focus-visible, [role="button"]:focus-visible,
 }
 .p3d-result__report-note { text-align: center; font: 500 12.5px/1.4 ${BODY}; color: rgba(238, 241, 232, 0.66); }
 .p3d-result__report-note--ok { color: ${LIME}; }
-.p3d-result__cell-note { margin-top: 4px; font: 500 10.5px/1.2 ${BODY}; color: rgba(238, 241, 232, 0.55); letter-spacing: 0.02em; }
+.p3d-result__cell-note { margin-top: 4px; font: 500 11px/1.2 ${BODY}; color: rgba(238, 241, 232, 0.55); letter-spacing: 0.02em; }
 .p3d-result__report-list { margin-bottom: 2px; }
 
 /* ---- THE LEAGUE TAB AND THE STREAK CHIP (2026-12-08) ---- */
@@ -1551,7 +1551,7 @@ button.p3d-board__tab.p3d-board__tab--current { cursor: default; }
 /* Four tabs on a phone: tighter letters, and the SOON badge under its label. */
 @media (max-width: 480px) {
     
-    .p3d-board__tab { padding: 0 4px; font-size: 10.5px; letter-spacing: 0.06em; flex-direction: column; gap: 2px; }
+    .p3d-board__tab { padding: 0 4px; font-size: 11px; letter-spacing: 0.06em; flex-direction: column; gap: 2px; }
 }
 .p3d-board__league {
     display: flex; flex-direction: column; gap: 4px; margin: 0 0 10px; padding: 10px 12px;

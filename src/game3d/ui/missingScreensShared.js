@@ -561,7 +561,7 @@ button.ms-bal,button.ms-bell{cursor:pointer}
  sans-serif;letter-spacing:0;color:#eef1e8}
 .ms-screen-loss .ms-loss-facts .ms-value--red{color:#ff9b8c}
 .ms-loss-care{padding:14px 13px;gap:10px}
-.ms-loss-care-label{font:800 10.5px "Barlow Condensed",sans-serif;
+.ms-loss-care-label{font:800 11px "Barlow Condensed",sans-serif;
  letter-spacing:.14em;text-transform:uppercase;color:#c6ff5a}
 .ms-screen-loss .ms-loss-care .ms-sub{font-size:13px;line-height:1.4}
 .ms-loss-options{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -812,7 +812,7 @@ body.p3d-placing .p3d-fineaim{display:none!important}
 .ms-day--today{outline:none;border:2px dashed #C6FF5A;
  background:transparent;color:#C6FF5A}
 .ms-day--today.ms-day--played{background:#C6FF5A;color:#070a07}
-.ms-day-lab{font:700 10px "Barlow",sans-serif;color:#A9B2A2;
+.ms-day-lab{font:700 11px "Barlow",sans-serif;color:#A9B2A2;
  letter-spacing:.06em}
 .ms-day-lab--today{color:#C6FF5A;font-weight:800}
 .ms-shield{display:flex;gap:12px;align-items:flex-start;
@@ -845,7 +845,7 @@ body.p3d-placing .p3d-fineaim{display:none!important}
  .ms-screen-goals .ms-card{padding:9px 12px;gap:5px}
  .ms-screen-goals .ms-big{font-size:30px}
  .ms-day{width:29px;height:29px;font-size:13px}
- .ms-day-lab{font-size:8.5px}
+ .ms-day-lab{font-size:11px}
  .ms-shield{padding:7px 10px}
  .ms-shield-ic{width:30px;height:30px}
  .ms-goal{padding:7px 11px}

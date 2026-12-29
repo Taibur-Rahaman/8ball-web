@@ -169,7 +169,7 @@ const CSS = `
 }
 .p3d-friends__sub {
     margin-top: 3px;
-    font: 700 10px/1 var(--fr-body);
+    font: 700 11px/1 var(--fr-body);
     letter-spacing: 0.08em;
     color: var(--fr-dim);
     white-space: nowrap;
@@ -411,7 +411,7 @@ const CSS = `
 .px.p3d-friends .p3d-friends__split-btn{min-height:46px;border-radius:11px;
  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
  cursor:pointer;font:800 13px/1.15 var(--fc);letter-spacing:.05em}
-.px.p3d-friends .p3d-friends__split-btn small{font:600 10.5px/1 var(--fb);
+.px.p3d-friends .p3d-friends__split-btn small{font:600 11px/1 var(--fb);
  letter-spacing:0;text-transform:none;opacity:.75}
 .px.p3d-friends .p3d-friends__split-friendly{background:rgba(198,255,90,.12);
  border:1px solid rgba(198,255,90,.45);color:var(--li)}

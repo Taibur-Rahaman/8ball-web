@@ -97,7 +97,7 @@ const CSS = `
 }
 .p3d-tover__state {
     margin-top: 4px;
-    font: 600 clamp(10px, 0.95vw, 12px)/1.5 system-ui, sans-serif;
+    font: 600 clamp(11px,0.95vw,12px)/1.5 system-ui, sans-serif;
     color: rgba(255, 255, 255, 0.72);
     overflow-wrap: anywhere;
 }
@@ -113,7 +113,7 @@ const CSS = `
     min-width: 44px;
     padding: 8px 18px;
     border-radius: 8px;
-    font: 700 clamp(10px, 0.85vw, 12.5px)/1 system-ui, sans-serif;
+    font: 700 clamp(11px,0.85vw,12.5px)/1 system-ui, sans-serif;
     letter-spacing: 0.09em;
     color: #f2ece0;
     background: rgba(92, 64, 38, 0.85);

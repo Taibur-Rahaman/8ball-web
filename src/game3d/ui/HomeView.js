@@ -268,7 +268,7 @@ export const HOME_CSS = `
     font: 800 19px/1 var(--arena-font-display, "Barlow Condensed", sans-serif);
     letter-spacing: .08em;
     clip-path: polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px); }
-.p3d-home-demo { display: none; font: 700 9px/1 var(--arena-font-body, sans-serif);
+.p3d-home-demo { display: none; font: 700 11px/1 var(--arena-font-body, sans-serif);
     letter-spacing: .12em; color: #F2C14E; border: 1px solid rgba(242,193,78,.6);
     border-radius: 4px; padding: 2px 4px; margin-left: 6px; vertical-align: middle; }
 .p3d-home-demo--show { display: inline-block; }
@@ -373,7 +373,7 @@ export const HOME_CSS = `
 .p3d-home-collect { min-width: 104px; border-color: rgba(247,210,80,.65);
     background: radial-gradient(circle at 50% 0%, rgba(247,210,80,.28), var(--arena-card-2, #0F130E) 72%); }
 
-.p3d-home-collect__sub { font: 600 10px/1 var(--arena-font-body, sans-serif);
+.p3d-home-collect__sub { font: 600 11px/1 var(--arena-font-body, sans-serif);
     letter-spacing: .04em; opacity: .75; text-transform: none; }
 .p3d-home-invite { border-color: rgba(198,255,90,.55); }
 .p3d-lobby__mode--big { min-height: clamp(120px, 17vw, 168px); }
@@ -935,7 +935,7 @@ ${DOCK_CSS_VARS}
 .fh .fh-card{background:linear-gradient(180deg,#161F16,#0D120D);
  border:1px solid #283528;border-radius:calc(var(--u)*1.8);
  box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 calc(var(--u)*1) calc(var(--u)*2.2) rgba(0,0,0,.42)}
-.fh .fh-kick{font-size:calc(var(--u)*1.05);font-weight:800;letter-spacing:calc(var(--u)*.16);color:#A9B2A2}
+.fh .fh-kick{font-size:max(11px,calc(var(--u)*1.05));font-weight:800;letter-spacing:calc(var(--u)*.16);color:#A9B2A2}
 
 .fh .fh-chev{display:inline-flex;flex:none}
 .fh .fh-chev svg{width:100%;height:100%;display:block}
@@ -1006,7 +1006,7 @@ ${DOCK_CSS_VARS}
  text-shadow:0 1px 0 #9BE22D,0 2px 0 #78B81C,0 3px 0 #4F7D12,0 calc(var(--u)*1) calc(var(--u)*1.8) rgba(0,0,0,.7)}
 .fh .fh-entry{display:flex;align-items:baseline;gap:calc(var(--u)*.6);
  font-size:calc(var(--u)*1.3);color:#A9B2A2}
-.fh .fh-entry .fh-elab{font-weight:700;letter-spacing:calc(var(--u)*.16);font-size:calc(var(--u)*1.05)}
+.fh .fh-entry .fh-elab{font-weight:700;letter-spacing:calc(var(--u)*.16);font-size:max(11px,calc(var(--u)*1.05))}
 .fh .fh-entry .fh-eamt{font-family:'Barlow Condensed',sans-serif;
  font-weight:800;font-size:calc(var(--u)*2);color:#F7D250;font-variant-numeric:tabular-nums}
 .fh .fh-hero-sub{margin-top:calc(var(--u)*.8);font-size:calc(var(--u)*1.25);line-height:1.35;
@@ -1059,9 +1059,9 @@ ${DOCK_CSS_VARS}
 .fh .fh-goals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:calc(var(--u)*.6)}/* Step421A1 equal chips */
 .fh .fh-goal{min-width:0;display:flex;flex-direction:column;gap:calc(var(--u)*.4);
  padding:calc(var(--u)*.7) calc(var(--u)*.8);border-radius:calc(var(--u)*1);background:#161f16;border:1px solid #222E22}
-.fh .fh-goal-n{font-size:calc(var(--u)*1.08);font-weight:700;line-height:1.15;
+.fh .fh-goal-n{font-size:max(11px,calc(var(--u)*1.08));font-weight:700;line-height:1.15;
  overflow-wrap:break-word}
-.fh .fh-goal-v{font-size:calc(var(--u)*1.1);color:#A9B2A2;font-variant-numeric:tabular-nums}
+.fh .fh-goal-v{font-size:max(11px,calc(var(--u)*1.1));color:#A9B2A2;font-variant-numeric:tabular-nums}
 /* promo */
 .fh .fh-promo{position:relative;flex:none;display:flex;align-items:center;
  gap:calc(var(--u)*1.2);min-height:calc(var(--u)*8.4);padding:0 calc(var(--u)*1.2);width:100%;
@@ -1075,7 +1075,7 @@ ${DOCK_CSS_VARS}
 .fh .fh-promo-mid{position:relative;z-index:1;flex:1;min-width:0;display:flex;
  flex-direction:column;gap:calc(var(--u)*.2);align-items:flex-start}
 .fh .fh-promo-badge{padding:calc(var(--u)*.2) calc(var(--u)*.7);border-radius:calc(var(--u)*.6);background:#FF6A1A;
- color:#1A0700;font-size:calc(var(--u)*1);font-weight:800;letter-spacing:calc(var(--u)*.12)}
+ color:#1A0700;font-size:max(11px,calc(var(--u)*1));font-weight:800;letter-spacing:calc(var(--u)*.12)}
 .fh .fh-promo-t{font-family:'Barlow Condensed',sans-serif;font-style:italic;text-transform:uppercase;
  font-weight:800;font-size:calc(var(--u)*2.3);line-height:1;text-shadow:0 calc(var(--u)*.2) calc(var(--u)*.8) rgba(0,0,0,.6)}
 .fh .fh-promo-s{font-size:calc(var(--u)*1.2);color:#E5C9B8}
@@ -1254,7 +1254,7 @@ ${DOCK_CSS_VARS}
 .fh .fh-fava .fh-fini{width:calc(var(--u)*3.2);height:calc(var(--u)*3.2);box-shadow:0 0 0 1.5px #C6FF5A;font-size:calc(var(--u)*1.3)}
 .fh .fh-fava .fh-pres{width:calc(var(--u)*.9);height:calc(var(--u)*.9)}
 .fh .fh-fname{font-size:calc(var(--u)*1.35)}
-.fh .fh-fstatus{font-size:calc(var(--u)*1.1)}
+.fh .fh-fstatus{font-size:max(11px,calc(var(--u)*1.1))}
 .fh .fh-fact{min-height:max(44px,calc(var(--u)*3.6));/* Step442A: L tap 38.8->44px */padding:0 calc(var(--u)*.9);border-radius:calc(var(--u)*1);
  font-size:calc(var(--u)*1.25);letter-spacing:calc(var(--u)*.04);gap:calc(var(--u)*.4)}
 .fh .fh-allfriends{display:flex;margin-top:auto;
@@ -1268,7 +1268,7 @@ ${DOCK_CSS_VARS}
 .fh .fh-entry{font-size:calc(var(--u)*1.2);gap:calc(var(--u)*.5)}
 /* Step432A: landscape ENTRY FROM computed 8.9px, below
    the 10.5-11px label token; 1.0u lands ~10.8px. */
-.fh .fh-entry .fh-elab{font-size:calc(var(--u)*1.0)}
+.fh .fh-entry .fh-elab{font-size:max(11px,calc(var(--u)*1.0))}
 .fh .fh-entry .fh-eamt{font-size:calc(var(--u)*1.5)}
 .fh .fh-hero-sub{margin-top:calc(var(--u)*.2);font-size:calc(var(--u)*1.15);max-width:calc(var(--u)*13.9)}
 .fh .fh-playnow{width:calc(var(--u)*19.6);align-self:flex-start;min-height:calc(var(--u)*4.4);
@@ -1297,7 +1297,7 @@ ${DOCK_CSS_VARS}
 .fh .fh-season-t{display:block;font-family:'Barlow Condensed',sans-serif;
  font-style:italic;font-weight:800;font-size:calc(var(--u)*1.45);line-height:1.05}
 .fh .fh-season-row{display:flex;align-items:center;gap:calc(var(--u)*.5);
- font-size:calc(var(--u)*1.05);color:#F7D250;white-space:nowrap}
+ font-size:max(11px,calc(var(--u)*1.05));color:#F7D250;white-space:nowrap}
 .fh .fh-season-row .fh-bar{flex:1;height:calc(var(--u)*.5);border-radius:calc(var(--u)*.3);background:#283528}
 .fh .fh-modes{grid-column:2/4;grid-row:2;grid-template-columns:repeat(4,minmax(0,1fr))}
 .fh .fh-tile{border-radius:calc(var(--u)*1.4);padding:calc(var(--u)*.4) calc(var(--u)*.8) calc(var(--u)*.4) calc(var(--u)*.4);
@@ -1306,9 +1306,9 @@ ${DOCK_CSS_VARS}
 .fh .fh-tile-art .fh-ic{width:calc(var(--u)*3.8);height:calc(var(--u)*3.8)}
 .fh .fh-tile-mid{min-width:0}
 .fh .fh-tile-t{display:block;font-size:calc(var(--u)*1.42);line-height:1.05;white-space:nowrap;letter-spacing:calc(var(--u)*-.02)}
-.fh .fh-tile-s{display:block;font-size:calc(var(--u)*1.05);overflow:hidden;text-overflow:ellipsis}
+.fh .fh-tile-s{display:block;font-size:max(11px,calc(var(--u)*1.05));overflow:hidden;text-overflow:ellipsis}
 .fh .fh-tile-chat{display:flex}
-.fh .fh-tile-chat .fh-tile-t{font-size:calc(var(--u)*1.05);letter-spacing:calc(var(--u)*-.03)}
+.fh .fh-tile-chat .fh-tile-t{font-size:max(11px,calc(var(--u)*1.05));letter-spacing:calc(var(--u)*-.03)}
 .fh .fh-tile-chat .fh-tile-art{width:calc(var(--u)*3.3)}
 .fh .fh-tile-chat .fh-tile-art .fh-img{width:calc(var(--u)*3.3);height:calc(var(--u)*3.3)}
 .fh .fh-bottom{grid-column:1/4;grid-row:3;display:grid;
@@ -1407,7 +1407,7 @@ ${DOCK_CSS_VARS}
    landscape artboard keeps hero+modes only). */
 .fh .fh-hero--zero .fh-playnow{background:linear-gradient(180deg,#FFE59A,#F7D250 45%,#D9A91E);color:#241A02;box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 calc(var(--u)*.4) 0 #8A6A10}
 .fh .fh-free{flex:none;padding:calc(var(--u)*1.1) calc(var(--u)*1.3);display:flex;flex-direction:column;gap:calc(var(--u)*.7)}
-.fh .fh-free-kick{font-size:calc(var(--u)*1.05);font-weight:800;letter-spacing:calc(var(--u)*.16);color:#A9B2A2}
+.fh .fh-free-kick{font-size:max(11px,calc(var(--u)*1.05));font-weight:800;letter-spacing:calc(var(--u)*.16);color:#A9B2A2}
 .fh .fh-free-row{display:flex;align-items:center;gap:calc(var(--u)*1);width:100%;min-height:44px;text-align:left;color:#EEF1E8}
 .fh .fh-free-mid{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .fh .fh-free-t{font-size:calc(var(--u)*1.45);font-weight:700}

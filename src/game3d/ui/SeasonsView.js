@@ -558,7 +558,7 @@ const CSS = `
 .px.p3d-seasons .sp-tier-badge{position:absolute;inset:6%;
  width:88%;height:88%;object-fit:contain;display:block;
  filter:drop-shadow(0 4px 8px rgba(0,0,0,.55))}
-.px.p3d-seasons .sp-icon-name{font:600 10.5px/1.2
+.px.p3d-seasons .sp-icon-name{font:600 11px/1.2
  Barlow,system-ui,sans-serif;color:#A9B2A2}
 @media (min-width:1000px){
  .px.p3d-seasons .sp-themes{

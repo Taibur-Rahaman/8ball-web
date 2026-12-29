@@ -446,7 +446,7 @@ button.p3d-chat__name {
 .px.p3d-chat .p3d-chat__ai-badge{display:inline-flex;
  align-items:center;height:18px;padding:0 7px;
  border-radius:999px;background:var(--li);color:#101408;
- font:800 10px/1 var(--fb);letter-spacing:.07em;
+ font:800 11px/1 var(--fb);letter-spacing:.07em;
  white-space:nowrap}
 @media (orientation:landscape) and (max-height:560px){
  .px.p3d-chat .p3d-chat__msg--ai-host{padding:7px 10px}

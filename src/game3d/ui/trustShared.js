@@ -483,7 +483,7 @@ const CSS = `
  border-color:#c6ff5a;background:rgba(198,255,90,.06)}
 .px .p3d-trust-page .sec::after{display:none}
 .px .p3d-trust-your-game .sec .h,
-.px .p3d-trust__form-head .sec .h{font:800 10.5px/1
+.px .p3d-trust__form-head .sec .h{font:800 11px/1
  "Barlow Condensed",sans-serif;letter-spacing:.14em;
  text-transform:uppercase;color:#a9b2a2;font-style:normal}
 .px .p3d-trust__all-matches{justify-content:flex-start}

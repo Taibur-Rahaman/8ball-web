@@ -84,7 +84,7 @@ const CSS = `
     border: 1.5px solid rgba(255, 255, 255, 0.22);
 }
 .p3d-tdet__stop-name {
-    font: 800 8px/1 system-ui, sans-serif; letter-spacing: 0.1em;
+    font: 800 11px/1 system-ui, sans-serif; letter-spacing: 0.1em;
     color: rgba(255, 255, 255, 0.45); white-space: nowrap;
 }
 .p3d-tdet__stop--won .p3d-tdet__stop-dot {
@@ -124,7 +124,7 @@ const CSS = `
     scroll-snap-align: center;
 }
 .p3d-tdet__round-name {
-    font: 800 9px/1.4 system-ui, sans-serif;
+    font: 800 11px/1.4 system-ui, sans-serif;
     letter-spacing: 0.12em;
     color: rgba(255, 255, 255, 0.45);
     padding: 0 14px 8px 0; text-align: center;
@@ -202,7 +202,7 @@ const CSS = `
 }
 .p3d-tdet__seed {
     flex: 0 0 auto;
-    font: 700 8px/1 system-ui, sans-serif;
+    font: 700 11px/1 system-ui, sans-serif;
     letter-spacing: 0.08em;
     color: rgba(255, 255, 255, 0.35);
 }
@@ -231,7 +231,7 @@ const CSS = `
 .p3d-tdet__empty {
     padding: clamp(18px, 3vw, 34px) 8px;
     text-align: center;
-    font: 600 clamp(10px, 1vw, 12px)/1.6 system-ui, sans-serif;
+    font: 600 clamp(11px,1vw,12px)/1.6 system-ui, sans-serif;
     color: rgba(255, 255, 255, 0.55);
 }
 

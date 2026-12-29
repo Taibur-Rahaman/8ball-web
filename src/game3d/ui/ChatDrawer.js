@@ -243,9 +243,9 @@ const CSS = `
 /* Step214: cap drawer type at PC (fitProto inline font
    is 23px at 1920 wide; tabs/name clipped). Portrait
    keeps proto portrait scale. */
-.px.p3d-drawer { font-size:min(16px,1.25vw,2.33dvh) !important; }
+.px.p3d-drawer { font-size:max(11px,min(16px,1.25vw,2.33dvh)) !important; }
 @media (orientation:portrait) {
-  .px.p3d-drawer { font-size:min(16px,2.9vw) !important; }
+  .px.p3d-drawer { font-size:max(11px,min(16px,2.9vw)) !important; }
 }
 .px.p3d-drawer .tb button { flex:1 1 0; min-width:0;
     padding:0 .3em; justify-content:center;

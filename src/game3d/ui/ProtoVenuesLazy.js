@@ -250,8 +250,8 @@ const VENUE_CSS = `
  .px .p3d-vcard__crowd,.px .p3d-vcard__crowd span{font-size:11px}
  .px .p3d-vcard__money{font-size:11px;gap:2px;flex-wrap:nowrap}
  .px .p3d-vcard__money>span{font-size:11px}
- .px .p3d-vcard .b.s.p3d-vcard__play{font-size:8px;
-  padding:0 3px;min-height:17px;height:17px}
+ .px .p3d-vcard .b.s.p3d-vcard__play{font-size:11px;
+  padding:0 5px;min-height:19px;height:19px}
 }
 /* Step443A cycle14: L card text under 10px (PLAY/DEPOSIT
    SOON 8, crowd 9, money 9.5) unreadable vs design;

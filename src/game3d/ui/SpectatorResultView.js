@@ -81,7 +81,7 @@ const CSS = `
     border-radius: 999px;
     border: 1px solid rgba(255, 176, 66, 0.65);
     color: #ffb042;
-    font: 800 9px/1.4 var(--wr-body);
+    font: 800 11px/1.4 var(--wr-body);
     letter-spacing: 0.08em;
     text-transform: uppercase;
     vertical-align: 2px;

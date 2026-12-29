@@ -139,7 +139,7 @@ const CSS = `
     align-self: flex-start;
     padding: 4px 10px;
     border-radius: 999px;
-    font: 800 9px/1.4 system-ui, sans-serif;
+    font: 800 11px/1.4 system-ui, sans-serif;
     letter-spacing: 0.1em;
     background: rgba(255, 255, 255, 0.09);
     color: rgba(255, 255, 255, 0.75);
@@ -161,7 +161,7 @@ const CSS = `
 .p3d-tour__cell { min-width: 0; }
 .p3d-tour__label {
     display: block;
-    font: 700 8px/1.4 system-ui, sans-serif;
+    font: 700 11px/1.4 system-ui, sans-serif;
     letter-spacing: 0.12em;
     color: rgba(255, 255, 255, 0.42);
 }
@@ -182,7 +182,7 @@ const CSS = `
 .p3d-tour__status {
     padding: clamp(18px, 3vw, 34px) 8px;
     text-align: center;
-    font: 600 clamp(10px, 1vw, 12px)/1.6 system-ui, sans-serif;
+    font: 600 clamp(11px,1vw,12px)/1.6 system-ui, sans-serif;
     color: rgba(255, 255, 255, 0.55);
 }
 .p3d-tour__error { color: #ff9c9c; }

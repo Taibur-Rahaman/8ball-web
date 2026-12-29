@@ -100,7 +100,7 @@ const CSS = `
     margin-top: 6px;
     padding: 4px 10px;
     border-radius: 999px;
-    font: 800 9px/1.4 system-ui, sans-serif;
+    font: 800 11px/1.4 system-ui, sans-serif;
     letter-spacing: 0.1em;
     background: rgba(255, 255, 255, 0.09);
     color: rgba(255, 255, 255, 0.75);
@@ -120,7 +120,7 @@ const CSS = `
 }
 .p3d-tdet__label {
     display: block;
-    font: 700 8px/1.4 system-ui, sans-serif;
+    font: 700 11px/1.4 system-ui, sans-serif;
     letter-spacing: 0.12em;
     color: rgba(255, 255, 255, 0.42);
 }
@@ -136,7 +136,7 @@ const CSS = `
     border-radius: 10px;
     border: 1px solid rgba(233, 200, 119, 0.4);
     background: rgba(233, 200, 119, 0.08);
-    font: 700 clamp(10px, 1vw, 12px)/1.6 system-ui, sans-serif;
+    font: 700 clamp(11px,1vw,12px)/1.6 system-ui, sans-serif;
     color: var(--p3d-gold);
     margin-bottom: clamp(12px, 1.6vw, 18px);
 }
@@ -159,7 +159,7 @@ const CSS = `
     overflow-wrap: anywhere;
 }
 .p3d-tdet__payout {
-    font: 600 clamp(10px, 0.95vw, 12px)/1.7 system-ui, sans-serif;
+    font: 600 clamp(11px,0.95vw,12px)/1.7 system-ui, sans-serif;
     color: rgba(255, 255, 255, 0.78);
 }
 /* The board's own rules - .p3d-tdet__rounds and everything
@@ -171,7 +171,7 @@ const CSS = `
 .p3d-tdet__empty {
     padding: clamp(18px, 3vw, 34px) 8px;
     text-align: center;
-    font: 600 clamp(10px, 1vw, 12px)/1.6 system-ui, sans-serif;
+    font: 600 clamp(11px,1vw,12px)/1.6 system-ui, sans-serif;
     color: rgba(255, 255, 255, 0.55);
 }
 .p3d-tdet__error { color: #ff9c9c; }
@@ -192,7 +192,7 @@ const CSS = `
 }
 .p3d-tdet__prematch-round {
     margin-top: 4px;
-    font: 700 9px/1.4 system-ui, sans-serif;
+    font: 700 11px/1.4 system-ui, sans-serif;
     letter-spacing: 0.14em;
     color: rgba(255, 255, 255, 0.5);
 }
@@ -204,7 +204,7 @@ const CSS = `
 }
 .p3d-tdet__prematch-wait {
     margin-top: 6px;
-    font: 600 clamp(10px, 0.95vw, 12px)/1.5 system-ui, sans-serif;
+    font: 600 clamp(11px,0.95vw,12px)/1.5 system-ui, sans-serif;
     color: rgba(255, 255, 255, 0.6);
 }
 

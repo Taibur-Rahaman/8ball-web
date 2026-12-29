@@ -147,7 +147,7 @@ export const TOKENS_CSS = `
     --p3d-type-heading: 800 clamp(13px, 1.4vw, 18px)/1 var(--p3d-font);
     --p3d-type-value: 800 clamp(17px, 2vw, 26px)/1.1 var(--p3d-font);
     --p3d-type-body: 500 clamp(11px, 1vw, 14px)/1.35 var(--p3d-font);
-    --p3d-type-label: 700 clamp(9px, 0.8vw, 11px)/1 var(--p3d-font);
+    --p3d-type-label: 700 clamp(11px,0.8vw,11px)/1 var(--p3d-font);
     --p3d-track: 0.08em;
 
     /* ---- space and shape ---- */

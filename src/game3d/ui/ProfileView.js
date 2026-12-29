@@ -174,7 +174,7 @@ const CSS = `
     margin-top: 6px;
     padding: 3px 10px;
     border-radius: 999px;
-    font: 700 clamp(9px, 0.85vw, 11px)/1.6 system-ui, sans-serif;
+    font: 700 clamp(11px,0.85vw,11px)/1.6 system-ui, sans-serif;
     letter-spacing: 0.1em;
     border: 1px solid currentColor;
 }
@@ -184,7 +184,7 @@ const CSS = `
     margin-left: 6px;
     padding: 3px 10px;
     border-radius: 999px;
-    font: 800 clamp(9px, 0.85vw, 11px)/1.6 system-ui, sans-serif;
+    font: 800 clamp(11px,0.85vw,11px)/1.6 system-ui, sans-serif;
     letter-spacing: 0.1em;
     text-transform: uppercase;
     color: #ffb042;
@@ -192,7 +192,7 @@ const CSS = `
 }
 .p3d-profile__meta {
     margin-top: 6px;
-    font-size: clamp(10px, 0.95vw, 13px);
+    font-size: clamp(11px,0.95vw,13px);
     opacity: 0.78;
 }
 /* The player's own UID, shown on their own profile (owner order
@@ -201,7 +201,7 @@ const CSS = `
    useless. */
 .p3d-profile__uid {
     margin-top: 4px;
-    font: 500 clamp(10px, 0.95vw, 12px)/1.4 ui-monospace, monospace;
+    font: 500 clamp(11px,0.95vw,12px)/1.4 ui-monospace, monospace;
     letter-spacing: 0.04em;
     opacity: 0.62;
     overflow-wrap: anywhere;
@@ -223,7 +223,7 @@ const CSS = `
     display: flex;
     justify-content: space-between;
     gap: 8px;
-    font-size: clamp(9px, 0.82vw, 11px);
+    font-size: clamp(11px,0.82vw,11px);
     opacity: 0.7;
     margin-top: 5px;
 }
@@ -253,7 +253,7 @@ const CSS = `
 }
 .p3d-stat__label {
     margin-top: 3px;
-    font-size: clamp(8px, 0.78vw, 10px);
+    font-size: clamp(11px,0.78vw,11px);
     letter-spacing: 0.09em;
     opacity: 0.62;
 }
@@ -266,7 +266,7 @@ const CSS = `
     background: rgba(255, 255, 255, 0.035);
     border: 1px solid rgba(255, 255, 255, 0.07);
     margin-bottom: 7px;
-    font-size: clamp(10px, 0.95vw, 13px);
+    font-size: clamp(11px,0.95vw,13px);
 }
 .p3d-history__result {
     font-weight: 800;

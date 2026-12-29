@@ -100,7 +100,7 @@ const CSS = `
     padding: clamp(16px, 2.2vw, 30px);
 }
 .p3d-result__eyebrow {
-    font-size: clamp(9px, 0.85vw, 11px);
+    font-size: clamp(11px,0.85vw,11px);
     letter-spacing: 0.16em;
     opacity: 0.6;
 }
@@ -129,7 +129,7 @@ const CSS = `
     border: 1px solid rgba(255, 255, 255, 0.09);
 }
 .p3d-result__label {
-    font-size: clamp(8px, 0.78vw, 10px);
+    font-size: clamp(11px,0.78vw,11px);
     letter-spacing: 0.1em;
     opacity: 0.6;
 }
@@ -162,7 +162,7 @@ const CSS = `
 .p3d-result__xpline {
     display: flex;
     justify-content: space-between;
-    font-size: clamp(9px, 0.82vw, 11px);
+    font-size: clamp(11px,0.82vw,11px);
     opacity: 0.7;
     margin-top: 5px;
 }
@@ -192,7 +192,7 @@ const CSS = `
 /* The table PLAY AGAIN replays, named above the buttons. */
 .p3d-result__table {
     margin-top: clamp(14px, 1.8vw, 20px);
-    font-size: clamp(10px, 0.9vw, 12px);
+    font-size: clamp(11px,0.9vw,12px);
     letter-spacing: 0.14em;
     opacity: 0.62;
 }
@@ -682,7 +682,7 @@ const CSS = `
  font:800 18px "Barlow Condensed",sans-serif;color:#eef1e8}
 .p3d-result__bestshot-words{flex:1;min-width:0;display:flex;
  flex-direction:column;gap:1px}
-.p3d-result__bestshot-label{font:800 10.5px "Barlow Condensed",sans-serif;
+.p3d-result__bestshot-label{font:800 11px "Barlow Condensed",sans-serif;
  letter-spacing:.14em;color:#a9b2a2}
 .p3d-result__bestshot-title{font:800 17px/1.15 "Barlow Condensed",sans-serif;
  font-style:italic;color:#eef1e8;text-transform:uppercase}

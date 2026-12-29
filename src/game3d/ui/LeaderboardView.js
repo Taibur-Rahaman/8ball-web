@@ -190,7 +190,7 @@ const CSS = `
 }
 .p3d-board__step-sub {
     margin-top: 4px;
-    font: 700 10px/1 var(--lb-body);
+    font: 700 11px/1 var(--lb-body);
     letter-spacing: 0.12em;
     color: var(--lb-dim);
     white-space: nowrap;
@@ -289,7 +289,7 @@ const CSS = `
     border-radius: 999px;
     border: 1px solid rgba(255, 176, 66, 0.65);
     color: #ffb042;
-    font: 800 9px/1.4 var(--lb-body);
+    font: 800 11px/1.4 var(--lb-body);
     letter-spacing: 0.08em;
     text-transform: uppercase;
 }
@@ -302,7 +302,7 @@ const CSS = `
 }
 .p3d-board__sub {
     margin-top: 3px;
-    font: 700 10px/1 var(--lb-body);
+    font: 700 11px/1 var(--lb-body);
     letter-spacing: 0.08em;
     color: var(--lb-dim);
     white-space: nowrap;
@@ -330,7 +330,7 @@ const CSS = `
 }
 .p3d-board__step-won {
     margin-top: 3px;
-    font: 700 10px/1 var(--lb-body);
+    font: 700 11px/1 var(--lb-body);
     letter-spacing: 0.06em;
     color: var(--lb-gold);
     white-space: nowrap;
@@ -636,7 +636,7 @@ const CSS = `
 .px.p3d-board .p3d-board__youslot{position:sticky;bottom:0;z-index:5;margin-top:10px;padding:8px 0 calc(84px + env(safe-area-inset-bottom,0px));background:linear-gradient(180deg,transparent,#070a07 28%)}
 .px.p3d-board .p3d-board__you{display:grid;align-items:center;min-height:58px;height:auto;border:1.5px solid rgba(198,255,90,.75);box-shadow:0 10px 28px rgba(0,0,0,.55),0 0 0 1px rgba(198,255,90,.15)}
 .px.p3d-board .p3d-board__you .p3d-board__rating{justify-self:end}
-.px.p3d-board .p3d-board__youlabel{font:800 10px/1 Barlow,sans-serif;letter-spacing:.14em;color:#c6ff5a;margin:0 2px 6px;padding:4px 2px;background:#070a07}
+.px.p3d-board .p3d-board__youlabel{font:800 11px/1 Barlow,sans-serif;letter-spacing:.14em;color:#c6ff5a;margin:0 2px 6px;padding:4px 2px;background:#070a07}
 @media (orientation:landscape) and (max-height:560px){.px.p3d-board .p3d-board__youslot{padding-bottom:calc(58px + env(safe-area-inset-bottom,0px))}.px.p3d-board .p3d-board__you{min-height:50px}}
 
 /* Step424A: own-position bar is a page footer OUTSIDE

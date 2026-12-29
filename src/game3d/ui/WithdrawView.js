@@ -61,7 +61,7 @@ const CSS = `
 .p3d-withdraw__list { display:flex; flex-direction:column; gap:8px; }
 .p3d-withdraw__item { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 12px;
   border-radius:12px; border:1px solid rgba(255,255,255,.08); background:rgba(0,0,0,.3); font-size:13px; }
-.p3d-withdraw__status { font:700 10px/1 var(--arena-font-body,system-ui); letter-spacing:.12em; padding:4px 8px; border-radius:999px;
+.p3d-withdraw__status { font:700 11px/1 var(--arena-font-body,system-ui); letter-spacing:.12em; padding:4px 8px; border-radius:999px;
   border:1px solid rgba(255,255,255,.2); }
 .p3d-withdraw__status--PAID { color:var(--arena-lime,#C6FF5A); border-color:rgba(198,255,90,.4); }
 .p3d-withdraw__status--FAILED, .p3d-withdraw__status--CANCELLED { color:#ff8a85; border-color:rgba(255,138,133,.4); }

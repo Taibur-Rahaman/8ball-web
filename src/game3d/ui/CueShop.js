@@ -94,7 +94,7 @@ const CSS = `
     right: 8px;
     padding: 2px 7px;
     border-radius: 999px;
-    font: 800 9px/1.5 system-ui, sans-serif;
+    font: 800 11px/1.5 system-ui, sans-serif;
     letter-spacing: 0.12em;
     color: #1a1305;
     background: linear-gradient(180deg, #ffe9a6 0%, #d9b24a 100%);
@@ -171,7 +171,7 @@ const CSS = `
 .px .p3d-cues .p3d-cue__picture--tier { padding-top:5px; }
 .px .p3d-cues .p3d-cue__detail { height:26px; }
 .px .p3d-cues .p3d-cue__whole { display:none; }
-.px .p3d-cues .p3d-cue__tier { top:2px; right:4px; font-size:7px; padding:1px 5px; }
+.px .p3d-cues .p3d-cue__tier { top:2px; right:4px; font-size:11px; padding:1px 5px; }
 .px .p3d-cues .p3d-cue .r.sb { min-width:0; }
 .px .p3d-cues .p3d-cue__name { font-size:15px; white-space:nowrap;
     overflow:hidden; text-overflow:ellipsis; }

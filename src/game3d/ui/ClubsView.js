@@ -794,7 +794,7 @@ const CSS = `
 .px.p3d-clubs .p3d-clubs__body .p3d-clubs__host-badge{
  display:inline-flex;align-items:center;height:19px;
  padding:0 8px;border-radius:999px;background:var(--li);
- color:#101408;font:800 10px/1 var(--fb);
+ color:#101408;font:800 11px/1 var(--fb);
  letter-spacing:.07em;white-space:nowrap}
 .px.p3d-clubs .p3d-clubs__body .p3d-clubs__host-sub{
  font:600 var(--cl-sub)/1.4 var(--fb);color:var(--mu)}

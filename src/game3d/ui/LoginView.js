@@ -157,7 +157,7 @@ const CSS = `
 .p3d-login__msg {
     min-height: 1.2em;
     margin-top: 4px;
-    font-size: clamp(10px, 0.9vw, 13px);
+    font-size: clamp(11px,0.9vw,13px);
     letter-spacing: 0.03em;
 }
 .p3d-login__msg--error { color: #ff7a7a; }
@@ -196,7 +196,7 @@ const CSS = `
     right: 14px;
     top: 50%;
     transform: translateY(-50%);
-    font: 700 9px/1 var(--arena-font-body, system-ui, sans-serif);
+    font: 700 11px/1 var(--arena-font-body, system-ui, sans-serif);
     letter-spacing: 0.12em;
     padding: 3px 6px;
     border-radius: 4px;
@@ -522,7 +522,7 @@ const CSS = `
     height: 22px;
 }
 .px.p3d-login.p3d-login--register .p3d-login__soon {
-    font-size: 8px;
+    font-size: 11px;
     padding: 2px 4px;
 }
 .px.p3d-login .p3d-login__soon {
