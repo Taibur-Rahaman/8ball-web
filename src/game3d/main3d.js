@@ -6588,7 +6588,7 @@ async function boot() {
             if (id === "shop" || id === "shop-badges") {
                 viewState.show(VIEW.SHOP);
                 if (id === "shop-badges") {
-                    shopView.setTab(2);
+                    shopView.setTab(4);
                 }
                 shopView.refresh();
                 refreshHud();

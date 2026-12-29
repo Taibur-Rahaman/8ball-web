@@ -30,7 +30,9 @@ import {
     BADGES, BADGE_IDS
 } from "../../../shared/badges/badgeCatalogue.js";
 
-const TABS = Object.freeze(["Cues", "Skins", "Badges", "Avatars"]);
+import { shopArt, SHOP_TABS, SHOP_FEATURED, SHOP_BALLS,
+    SHOP_CUES } from "./shopAssets.js";
+const TABS = SHOP_TABS;
 
 const STYLE_ID = "pool3d-shop-style";
 
@@ -475,6 +477,62 @@ const CSS = `
  box-shadow:0 0 0 2px #c6ff5a,0 0 18px rgba(198,255,90,.35)}
 .px.b328-shop .p3d-shop__tile--locked .avw{
  filter:grayscale(.45) brightness(.82)}
+/* Step474 cycle42: ChatGPT mockup same-to-same.
+   Teal/gold panel, banner header, image tabs, rarity
+   frame cards. Money OFF demo labels baked in art. */
+.px.b328-shop.shop474{background:#04231f url(/assets/design/shop474-shop_panel_background.webp) center/cover no-repeat}
+.px.b328-shop.shop474 .pt,.px.b328-shop.shop474 .pst{display:none!important}
+.px.b328-shop.shop474 .pbd{gap:8px;padding:10px 14px 18px;max-width:1920px;margin-inline:auto;width:100%;box-sizing:border-box}
+.px.b328-shop.shop474 .pbd>.cut.gd{display:none}
+.s474-head{position:relative;display:flex;align-items:center;gap:10px;padding:8px 14px;border-radius:22px;background:url(/assets/design/shop474-shop_header_banner.webp) center/100% 100% no-repeat,linear-gradient(180deg,#0b4a44,#06332f);border:2px solid #c9a44a;box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 8px 20px rgba(0,0,0,.45);min-height:64px}
+.s474-head img{display:block}
+.s474-brand{height:52px;width:auto}
+.s474-demo{height:26px;width:auto}
+.s474-title{height:58px;width:auto;margin-inline:auto}
+.s474-cur{position:relative;width:132px;height:38px;flex:none}
+.s474-cur .bar{width:100%;height:100%}
+.s474-cur .ic{position:absolute;left:-8px;top:50%;transform:translateY(-50%);width:40px;height:40px;object-fit:contain}
+.s474-cur .amt{position:absolute;right:10px;top:50%;transform:translateY(-50%);height:24px;width:auto}
+.s474-close{flex:none;width:52px;height:52px;padding:0;border:0;background:none;cursor:pointer}
+.s474-close img{width:100%;height:100%}
+.s474-close:active{transform:scale(.94)}
+.s474-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.s474-tab{padding:0;border:0;background:none;cursor:pointer;min-height:44px}
+.s474-tab img{width:100%;height:auto;display:block}
+.s474-tab:active{transform:scale(.97)}
+.s474-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.s474-card{position:relative;aspect-ratio:420/364}
+.s474-card .frame{position:absolute;inset:0;width:100%;height:100%}
+.s474-card .nm{position:absolute;top:3.5%;left:12%;right:12%;height:11%;object-fit:contain}
+.s474-card .rar{position:absolute;top:14.5%;left:32%;right:32%;height:7%;object-fit:contain}
+.s474-card .art-ball{position:absolute;top:23%;left:50%;transform:translateX(-50%);width:42%;aspect-ratio:1;object-fit:contain}
+.s474-card .art-cue{position:absolute;top:27%;left:4%;width:92%;object-fit:contain}
+.s474-card .badge{position:absolute;top:24%;left:-2%;width:30%;object-fit:contain;z-index:2}
+.s474-card .foot{position:absolute;left:6%;right:6%;bottom:4.5%;display:flex;align-items:center;gap:6px}
+.s474-card .foot .ic{width:11%;aspect-ratio:1;object-fit:contain}
+.s474-card .foot .amt{height:26px;width:auto;max-width:34%;object-fit:contain}
+.s474-card .act{margin-left:auto;width:52%;padding:0;border:0;background:none;cursor:not-allowed}
+.s474-card .act img{width:100%;display:block}
+.s474-card .act.wide{margin-inline:auto;width:62%}
+.s474-note{color:#bfe8dd;font-size:12.5px;font-weight:500;margin:0;text-align:center}
+.px.b328-shop.shop474 .pn.on{gap:10px}
+.px.b328-shop.shop474 .pn>.cut,.px.b328-shop.shop474 .pn .gd2>.cut{background:linear-gradient(180deg,#0a3d38,#062a27);border-color:rgba(201,164,74,.5)}
+@media (max-width:700px){
+ .s474-head{flex-wrap:wrap;justify-content:center;padding:8px 10px;border-radius:16px}
+ .s474-brand{height:34px}.s474-title{height:38px;order:-1;flex-basis:100%;object-fit:contain}
+ .s474-demo{height:18px}.s474-cur{width:96px;height:30px}.s474-cur .ic{width:32px;height:32px}.s474-cur .amt{height:19px}
+ .s474-close{width:42px;height:42px;position:absolute;right:8px;top:8px}
+ .s474-tabs{display:flex;overflow-x:auto;gap:6px;padding-bottom:2px}.s474-tab{flex:0 0 118px;min-height:44px}
+ .s474-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .s474-card .foot .amt{height:18px}
+ .px.b328-shop.shop474 .pbd{padding:8px 8px 14px}
+}
+@media (orientation:landscape) and (max-height:560px){
+ .s474-head{min-height:48px;padding:4px 12px}.s474-brand{height:36px}.s474-title{height:40px}.s474-demo{height:20px}
+ .s474-cur{width:110px;height:32px}.s474-close{width:40px;height:40px}
+ .s474-grid{gap:8px}
+}
+@media (prefers-reduced-motion:reduce){.s474-tab,.s474-close{transition:none!important}}
 `;
 
 function ensureStyle(doc) {
@@ -544,7 +602,7 @@ export default class ShopView {
                 onPurchased: onCuePurchased,
                 // Step353 batch5: matching-avatar row jumps
                 // to this shop's Avatars tab (real nav).
-                onSeeAvatar: () => this.setTab(3),
+                onSeeAvatar: () => this.setTab(4),
                 purchasesEnabled: false,
                 document: doc
             })
@@ -578,13 +636,15 @@ export default class ShopView {
         if (this.element.classList &&
                 typeof this.element.classList.add === "function") {
             this.element.classList.add("b328-shop");
+            this.element.classList.add("shop474");
         } else {
-            this.element.className += " b328-shop";
+            this.element.className += " b328-shop shop474";
         }
         this.backButton = this._page.backButton;
         this.usdtEl = this._page.usdtText;
         this.coinsEl = this._page.coinsText;
         const body = this._page.body;
+        this._buildMockupChrome(body);
 
         // DEPOSIT SOON banner (Wave 24-B): honest while rails off.
         const soon = el("div", "cut gd pad r wr");
@@ -613,6 +673,11 @@ export default class ShopView {
 
         this.rows = {};
         this.setTab(0);
+        this._renderDemoGrid(0, SHOP_FEATURED,
+            "Demo preview only - money is off and " +
+            "nothing can be charged.");
+        this._renderDemoGrid(2, SHOP_BALLS,
+            "Ball skins are a demo preview - money off.");
         this._renderCues();
         this._renderSkins();
         this._renderBadges();
@@ -628,6 +693,7 @@ export default class ShopView {
         const fromTab = this.tab;
         this.tab = index;
         this._page.setTab(index);
+        this._syncMockTabs(index);
         // Step340: design titles are Cues / Avatars (task
         // pages), not a generic Shop; Skins/Badges have no
         // design screen and keep Shop. Guarded query -
@@ -638,8 +704,7 @@ export default class ShopView {
                 typeof head.querySelector === "function"
                 ? head.querySelector("h1") : null;
             if (h) {
-                h.textContent = index === 0 ? "Cues"
-                    : index === 3 ? "Avatars" : "Shop";
+h.textContent = "Shop";
             }
         } catch { /* cosmetic only */ }
         this.panes.forEach((pane, i) => {
@@ -768,12 +833,151 @@ export default class ShopView {
         pane.appendChild(protoEmpty(this.doc, icon, title, sub, btn));
     }
 
-    _renderCues() {
-        const pane = this.panes[0];
+
+    // Step474: mockup header + image tabs + demo card grid.
+    _img(name, cls, alt = "") {
+        const im = this._el("img", cls);
+        im.setAttribute("src", shopArt(name));
+        im.setAttribute("alt", alt);
+        im.setAttribute("loading", "lazy");
+        return im;
+    }
+
+    _buildMockupChrome(body) {
+        const el = (t, c, x) => this._el(t, c, x);
+        const head = el("div", "s474-head");
+        head.append(this._img("shop_title_8ballx",
+            "s474-brand", "8BallX"));
+        head.append(this._img("mode_demo", "s474-demo",
+            "Demo / money off"));
+        head.append(this._img("shop_title", "s474-title",
+            "Shop"));
+        for (const [icon, amount, label] of [
+            ["icon_coin", "amount_24800", "24,800 demo coins"],
+            ["icon_gem", "amount_360", "360 demo gems"]]) {
+            const cur = el("span", "s474-cur");
+            cur.setAttribute("role", "img");
+            cur.setAttribute("aria-label", label);
+            cur.append(this._img("currency_bar", "bar"),
+                this._img(icon, "ic"),
+                this._img(amount, "amt"));
+            head.appendChild(cur);
+        }
+        const close = el("button", "s474-close");
+        close.type = "button";
+        close.setAttribute("aria-label", "Close shop");
+        close.appendChild(this._img("btn_close", ""));
+        close.addEventListener("click", () => {
+            if (typeof this.onBack === "function") {
+                this.onBack();
+            }
+        });
+        head.appendChild(close);
+        body.appendChild(head);
+        const tabs = el("div", "s474-tabs");
+        tabs.setAttribute("role", "tablist");
+        tabs.setAttribute("aria-label", "Shop sections");
+        this._mockTabs = TABS.map((label, i) => {
+            const b = el("button", "s474-tab");
+            b.type = "button";
+            b.setAttribute("role", "tab");
+            b.setAttribute("aria-label", label);
+            b.appendChild(this._img(
+                `tab_${label.toLowerCase()}` +
+                (i === 0 ? "_active" : ""), "", label));
+            b.addEventListener("click", () => this.setTab(i));
+            tabs.appendChild(b);
+            return b;
+        });
+        body.appendChild(tabs);
+    }
+
+    _syncMockTabs(index) {
+        if (!this._mockTabs) return;
+        this._mockTabs.forEach((b, i) => {
+            const label = TABS[i];
+            b.setAttribute("aria-selected",
+                i === index ? "true" : "false");
+            const im = b.querySelector &&
+                b.querySelector("img");
+            if (im) {
+                im.setAttribute("src", shopArt(
+                    `tab_${label.toLowerCase()}` +
+                    (i === index ? "_active" : "")));
+            }
+        });
+    }
+
+    _demoCard(item) {
+        const el = (t, c, x) => this._el(t, c, x);
+        const card = el("div", "s474-card");
+        card.setAttribute("role", "group");
+        card.setAttribute("aria-label",
+            `${item.name} (${item.rarity}) demo preview`);
+        card.append(this._img(
+            `item_card_${item.rarity}`, "frame"));
+        card.append(this._img(`name_${item.slug}`, "nm",
+            item.name));
+        card.append(this._img(`rarity_${item.rarity}`,
+            "rar", item.rarity));
+        card.append(this._img(item.art,
+            item.kind === "cue" ? "art-cue" : "art-ball",
+            item.name));
+        if (item.badge) {
+            card.append(this._img(item.badge, "badge"));
+        }
+        const foot = el("div", "foot");
+        if (item.amount && item.action !== "equipped" &&
+                item.action !== "locked") {
+            foot.append(this._img(item.coin, "ic"),
+                this._img(item.amount, "amt"));
+        }
+        const actName = item.action === "buy"
+            ? "btn_buy_demo" : item.action === "claim"
+            ? "btn_claim_demo" : item.action === "locked"
+            ? "btn_locked" : "btn_equipped";
+        const act = el("button", "act" +
+            (item.amount && item.action !== "equipped" &&
+                item.action !== "locked" ? "" : " wide"));
+        act.type = "button";
+        act.disabled = true;
+        act.setAttribute("aria-disabled", "true");
+        act.setAttribute("aria-label",
+            item.action === "equipped"
+                ? `${item.name} equipped (demo)`
+                : item.action === "locked"
+                ? `${item.name} locked`
+                : `${item.name}: buying is not open yet, ` +
+                    "demo only, nothing charged");
+        act.appendChild(this._img(actName, ""));
+        foot.appendChild(act);
+        card.appendChild(foot);
+        return card;
+    }
+
+    _renderDemoGrid(paneIndex, items, note) {
+        const pane = this.panes[paneIndex];
+        if (!pane) return;
         clearNode(pane);
+        const grid = this._el("div", "s474-grid");
+        for (const item of items) {
+            grid.appendChild(this._demoCard(item));
+        }
+        pane.appendChild(grid);
+        pane.appendChild(this._el("p", "s474-note", note));
+    }
+
+    _renderCues() {
+        const pane = this.panes[1];
+        clearNode(pane);
+        const grid = this._el("div", "s474-grid");
+        for (const item of SHOP_CUES) {
+            grid.appendChild(this._demoCard(item));
+        }
+        pane.appendChild(grid);
         if (this.cueShop && this.cueShop.element) {
             pane.appendChild(this.cueShop.element);
-            this.rows.cues = this._page.tabEls[0];
+            this.rows.cues = this._page.tabEls[1];
             return;
         }
         this._fallback(pane, "cueball", "Cues live in your profile",
@@ -783,7 +987,7 @@ export default class ShopView {
     }
 
     _renderSkins() {
-        const pane = this.panes[1];
+        const pane = this.panes[3];
         if (!pane) return;
         const focusLabel = this._capturePaneFocus(pane);
         clearNode(pane);
@@ -917,8 +1121,8 @@ export default class ShopView {
                     this._renderSkins();
                     // Re-render drops the focused tile; put
                     // focus back on its replacement.
-                    const again = this.panes[1] &&
-                        this.panes[1].querySelector(
+                    const again = this.panes[3] &&
+                        this.panes[3].querySelector(
                             `[aria-label="Preview ${
                                 design.name || humanIdLabel(design.id, "Board skin")}"]`);
                     if (again && again.focus) again.focus();
@@ -1097,9 +1301,16 @@ export default class ShopView {
     }
 
     _renderBadges() {
-        const pane = this.panes[2];
-        if (!pane) return;
-        const focusLabel = this._capturePaneFocus(pane);
+        const host = this.panes[4];
+        if (!host) return;
+        const focusLabel = this._capturePaneFocus(host);
+        if (!this._badgeSection ||
+                this._badgeSection.parentNode !== host) {
+            this._badgeSection = this._el("div",
+                "p3d-shop474-section");
+            host.appendChild(this._badgeSection);
+        }
+        const pane = this._badgeSection;
         clearNode(pane);
         const el = (t, c, x) => this._el(t, c, x);
         const featuredNow = this.cosmetics &&
@@ -1212,9 +1423,16 @@ export default class ShopView {
     }
 
     _renderAvatars() {
-        const pane = this.panes[3];
-        if (!pane) return;
-        const focusLabel = this._capturePaneFocus(pane);
+        const host = this.panes[4];
+        if (!host) return;
+        const focusLabel = this._capturePaneFocus(host);
+        if (!this._avatarSection ||
+                this._avatarSection.parentNode !== host) {
+            this._avatarSection = this._el("div",
+                "p3d-shop474-section");
+            host.appendChild(this._avatarSection);
+        }
+        const pane = this._avatarSection;
         clearNode(pane);
         const el = (t, c, x) => this._el(t, c, x);
         if (!this.profileClient) {
@@ -1308,7 +1526,7 @@ export default class ShopView {
             "See the cue \u203a");
         seeCue.type = "button";
         seeCue.addEventListener("click",
-            () => this.setTab(0));
+            () => this.setTab(1));
         this.seeCueButton = seeCue;
         editionText.appendChild(seeCue);
         edition.append(tile, editionText);
