@@ -8,8 +8,10 @@ for(const portrait of[false,true])for(const z of[-4.8,0,4.8]){
  const ball={number:7,mesh:new THREE.Mesh(new THREE.SphereGeometry(.14),new THREE.MeshBasicMaterial())};
  ball.mesh.position.set(2,0,z);pockets.pocketed.add(ball); // drop missed between draws
  rack.update(0,now);ok(`missed drop animates ${portrait} ${z}`,rack.entries[0].state==="under"&&!rack.entries[0].mesh.visible);
- // one slow 2s frame: wall-clock substeps, sound starts+ends+clicks in sync
+ // Step488: one slow frame is capped (no teleport); following
+ // frames collect it, sound roll+end+click in sync
  rack.update(3,now+=3);
+ for(let i=0;i<600&&rack.entries[0].state!=="rest";i++)rack.update(1/60,now+=1/60);
  ok(`collects external trough ${portrait} ${z}`,rack.entries[0].state==="recoil"||rack.entries[0].state==="rest");
  ok(`visible in trough ${portrait} ${z}`,rack.entries[0].mesh.visible&&Math.abs(rack.entries[0].mesh.position.z-rack.z)<.2);
  ok(`sound sync ${portrait} ${z}`,sounds.map(s=>s[0]).join(",")==="roll,end,click");

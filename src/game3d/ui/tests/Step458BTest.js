@@ -44,10 +44,10 @@ check("ball texture 1280x640 aniso16, numeral 800, font redraw",
 const hud = read("../GameplayHUD.js");
 // Step460A deliberate: centre tray superseded by per-side
 // card trays (Sir 29 Dec, each player's own side).
-check("per-side tray: pocketed+remaining+count on each card",
+check("per-side tray: pocketed+remaining on each card (Step488 count pill out)",
     !hud.includes("p3d-tray") &&
     hud.includes("sideBallsFor") &&
-    hud.includes("p3d-player__count") &&
+    !hud.includes('"p3d-player__count",') &&
     hud.includes("p3d-chip--in") &&
     hud.includes("p3d-chip--left"));
 check("no WAITING inactive card, heading tag only",

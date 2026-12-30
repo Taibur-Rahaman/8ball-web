@@ -389,6 +389,15 @@ const CSS = `
 @media (orientation:landscape) and (max-height:520px){
  #app .p3d-english.p3d-english{left:22px!important;top:150px!important;width:48px!important;height:48px!important}
 }
+/* Step488 spin/fine label overlap (landscape): SPIN label
+   hung BELOW the disc (arenaTheme top:calc(100% + 5px))
+   into the FINE AIM label above its stack (spin top+61..
+   +72 vs fine label spin top+70..+81). Landscape the SPIN
+   label goes ABOVE the disc instead - clear of EXIT
+   (ends 96px; label at 134px on short landscape). */
+@media (orientation:landscape){
+ #app .px.px.p3d-english::before{top:-16px!important;bottom:auto!important}
+}
 `;
 
 function ensureStyle() {

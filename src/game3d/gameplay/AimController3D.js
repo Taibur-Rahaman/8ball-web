@@ -104,6 +104,61 @@ export const ENGLISH_AFTER_BEND = 0.5;
 /** Cap on the cue line at the "short" guide level, table units. */
 export const SHORT_GUIDE_MAX_LENGTH = 1.2;
 
+/** Step488: object-ball stub, and how far it may stretch
+ * toward a pocket it is actually heading for. The fixed
+ * 1.1 stub stopped short of a near pocket (the pot read as
+ * unconfirmed) and ran through the cushion when the object
+ * ball sat close to a rail. Now: extend to the pocket
+ * centre when the pocket is within OBJECT_STUB_MAX_LENGTH,
+ * otherwise clamp at the cushion face. */
+export const OBJECT_STUB_LENGTH = 1.1;
+export const OBJECT_STUB_MAX_LENGTH = 2.4;
+
+/** Step488: aim targets inside the cue ball are a dead
+ * zone - a fingertip resting on/near the ball must not
+ * flip the aim to whatever side of the centre it lands. */
+export const AIM_DEAD_ZONE = BALL_RADIUS;
+
+/**
+ * Step488: drawn length of a direction stub from `from`
+ * along unit `direction`: `want`, extended to
+ * `pocketDistance` when a pocket lies within the extension
+ * cap, and never past the cushion face (play boundary)
+ * unless the extension target is the pocket itself, whose
+ * centre sits on that boundary.
+ */
+export function stubLength(from, direction, want,
+    pocketDistance = Infinity) {
+
+    const extend = Number.isFinite(pocketDistance) &&
+        pocketDistance > want &&
+        pocketDistance <= OBJECT_STUB_MAX_LENGTH;
+
+    let length = extend ? pocketDistance : want;
+
+    if (!extend) {
+        // Clamp at the cushion face so the stub never draws
+        // through a rail it is not potting into.
+        const halfW = TABLE.PLAY_WIDTH / 2;
+        const halfL = TABLE.PLAY_LENGTH / 2;
+        let toCushion = Infinity;
+        if (Math.abs(direction.x) > 1e-9) {
+            toCushion = Math.min(toCushion,
+                ((direction.x > 0 ? halfW : -halfW) - from.x) /
+                direction.x);
+        }
+        if (Math.abs(direction.z) > 1e-9) {
+            toCushion = Math.min(toCushion,
+                ((direction.z > 0 ? halfL : -halfL) - from.z) /
+                direction.z);
+        }
+        length = Math.min(length, Math.max(0, toCushion));
+    }
+
+    return Math.max(0, length);
+
+}
+
 /**
  * Cue-ball departure after contact, as a pure function.
  *
@@ -427,7 +482,9 @@ export default class AimController3D {
             targetPoint.z - cueBallPosition.z
         );
 
-        if (_dir.lengthSq() < 1e-8) {
+        // Step488 dead zone: inside the cue ball the target
+        // direction is fingertip noise, not intent.
+        if (_dir.lengthSq() < AIM_DEAD_ZONE * AIM_DEAD_ZONE) {
             return this.direction;
         }
 
@@ -523,14 +580,21 @@ export default class AimController3D {
             // Projection of the target onto the aim ray.
             const b = _m.dot(_dir);
 
-            // Behind the cue ball: cannot be hit going forward.
-            if (b <= 0) {
-                continue;
-            }
-
             const c =
                 _m.lengthSq() -
                 contactRadius * contactRadius;
+
+            // Step488 touching ball: balls resting in contact
+            // settle a hair INSIDE 2r (c < 0), which made
+            // t negative and the ball invisible to predict -
+            // no ghost, guide ran through it to the cushion.
+            // A touching/overlapping ball in the forward
+            // hemisphere is contact at t = 0. Behind the cue
+            // ball (b <= 0) it still cannot be hit going
+            // forward, touching or not.
+            if (b <= 0) {
+                continue;
+            }
 
             const disc = b * b - c;
 
@@ -539,7 +603,7 @@ export default class AimController3D {
                 continue;
             }
 
-            const t = b - Math.sqrt(disc);
+            const t = c <= 0 ? 0 : b - Math.sqrt(disc);
 
             if (t < 0 || t >= bestDistance) {
                 continue;
@@ -774,7 +838,14 @@ export default class AimController3D {
 
         this.objectLine.position.copy(_mid);
         this.objectLine.quaternion.copy(_quat);
-        this.objectLine.scale.set(1, 1, 1.1);
+        // Step488: extend to a near pocket, clamp at cushion.
+        this.objectLine.scale.set(1, 1, stubLength(
+            { x: p.x, z: p.z },
+            this.prediction.objectDirection,
+            OBJECT_STUB_LENGTH,
+            this.prediction.objectPocket !== null
+                ? this.prediction.objectPocketDistance
+                : Infinity));
 
         if (hasAfter) {
 
@@ -788,8 +859,12 @@ export default class AimController3D {
 
             // Longer when the cue ball keeps more of its speed:
             // a stun stop is a dot, a thin cut runs on.
-            const afterLength = 0.25 +
-                0.75 * this.prediction.cueAfterSpeed;
+            // Step488: clamped at the cushion like the object
+            // stub - it drew through the rail near a cushion.
+            const afterLength = stubLength(
+                { x: _ghost.x, z: _ghost.z },
+                after,
+                0.25 + 0.75 * this.prediction.cueAfterSpeed);
 
             this.cueAfterLine.scale.set(1, 1, afterLength);
 

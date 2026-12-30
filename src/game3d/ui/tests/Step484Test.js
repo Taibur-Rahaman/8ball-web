@@ -23,8 +23,8 @@ for(const portrait of[true,false]){
 }
 const read=x=>fs.readFileSync(path.join(ROOT,x),"utf8");
 check("camera fits trough extent + centre shift",
- /alongTable[\s\S]*margin \+ 0\.66/.test(read("src/game3d/camera/GameplayCamera.js"))&&
- /troughShift/.test(read("src/game3d/camera/GameplayCamera.js")));
+ /alongTable[\s\S]*margin \+ 0\.90/.test(read("src/game3d/camera/GameplayCamera.js"))&&
+ /const troughShift = 0\.45;/.test(read("src/game3d/camera/GameplayCamera.js")));
 check("landscape spin+fine left, power right (Claude columns)",
  /Step484 Claude landscape: spin in left column/.test(read("src/game3d/ui/CueBallEnglishUI.js"))&&
  /Step484 Claude landscape: fine aim left column/.test(read("src/game3d/ui/FineAim.js"))&&

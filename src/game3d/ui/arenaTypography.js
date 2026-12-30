@@ -92,17 +92,28 @@ export const TYPOGRAPHY_CSS = `
  font-style:normal!important;font-weight:800!important;
  font-size:var(--type-sub-size)!important;line-height:1.1!important;
  letter-spacing:.02em}
-/* BODY: straight Barlow */
-#app .px .t,#app [class*="__sub"],#app [class*="__note"],
+/* BODY: straight Barlow. Step488 sub collision:
+   [class*="__sub"] also matches __subtitle/__subheading,
+   and this rule sits AFTER the subheading rule, so card
+   subtitles rendered in Barlow body instead of straight
+   Condensed 800. Exclude the subheading classes. */
+#app .px .t,#app [class*="__sub"]:not([class*="__subtitle"]):not([class*="__subheading"]),#app [class*="__note"],
 #app [class*="__desc"],#app [class*="__hint"],#app p{
  font-family:var(--type-body)!important;
  font-style:normal!important}
 #app .px .t{font-size:var(--type-body-size)!important;
  font-weight:500!important;line-height:1.4!important}
-/* LABEL / EYEBROW: straight Barlow 700, wide tracking */
+/* LABEL / EYEBROW: straight Barlow 700, wide tracking.
+   Step488 label floor: this rule set family/weight but no
+   size, so em-scaled proto labels shrank under 11px in
+   landscape (the enumerated 11px floors below kept having
+   to chase individual pages). The label token IS the
+   floor: max(11px, token), one size everywhere. */
 #app .px .lb,#app [class*="__label"],#app [class*="__eyebrow"]{
  font-family:var(--type-body)!important;
  font-style:normal!important;font-weight:700!important;
+ font-size:max(11px,var(--type-label-size))!important;
+ line-height:1.15!important;
  letter-spacing:.16em;text-transform:uppercase}
 /* BUTTONS: primary CTA italic, secondary/tabs straight */
 #app .px .b,#app .p3d-btn{

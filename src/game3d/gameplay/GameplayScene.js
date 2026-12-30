@@ -3488,16 +3488,49 @@ export default class GameplayScene {
             // top-down and 3D.
             if (this.ballInHand.active) {
 
-                const held = this._grabOffset;
+                // Step488: a finger drags RELATIVELY - the
+                // preview moves by what the finger moves from
+                // where it landed, starting from the (valid)
+                // seed, instead of jumping under the fingertip
+                // where it cannot be seen. A mouse is precise
+                // and follows absolutely (keeping the break
+                // grab's offset for that press).
+                if (gesture && gesture.touch) {
 
-                this.ballInHand.updatePreview({
-                    x: point.x + (held ? held.x : 0),
-                    z: point.z + (held ? held.z : 0)
-                });
+                    if (gesture.start || !this._placeTouch) {
+                        this._placeTouch = {
+                            startX: point.x,
+                            startZ: point.z,
+                            previewX:
+                                this.ballInHand.previewPosition.x,
+                            previewZ:
+                                this.ballInHand.previewPosition.z
+                        };
+                    }
+
+                    const drag = this._placeTouch;
+
+                    this.ballInHand.updatePreview({
+                        x: drag.previewX + (point.x - drag.startX),
+                        z: drag.previewZ + (point.z - drag.startZ)
+                    });
+
+                } else {
+
+                    const held = this._grabOffset;
+
+                    this.ballInHand.updatePreview({
+                        x: point.x + (held ? held.x : 0),
+                        z: point.z + (held ? held.z : 0)
+                    });
+
+                }
 
                 return;
 
             }
+
+            this._placeTouch = null;
 
             this._grabOffset = null;
 
@@ -3538,18 +3571,17 @@ export default class GameplayScene {
 
         // ---- TOUCH REVEALS THE POWER CONTROL ----
         //
-        // On touch the canvas gesture aims and never charges, so
-        // the meter stops being a readout and becomes the shot
-        // control. Latched on the first touch; desktop never
-        // reaches this and its behaviour is unchanged.
+        // Step488: the meter is interactive from construction
+        // (mouse and a first touch on the meter itself), and
+        // _syncShotControls owns its visibility every frame -
+        // forcing it visible here showed it during placement /
+        // the opponent's turn until the next frame. This latch
+        // now only brings the english widget with it.
         this.input.onTouchMode = () => {
 
-            if (!this.powerUI) {
-                return;
+            if (this.powerUI) {
+                this.powerUI.setInteractive(true);
             }
-
-            this.powerUI.setInteractive(true);
-            this.powerUI.setVisible(true);
 
             // Already interactive on desktop; this keeps the touch
             // latch honest rather than granting anything new.
@@ -3613,15 +3645,30 @@ export default class GameplayScene {
 
         }
 
-        this.input.onPowerStart = () => {
+        // Step488: returning false refuses the charge BEFORE
+        // it builds. InputController3D turns a refused mouse
+        // press into an aim/placement drag; AimPowerUI aborts
+        // its gesture. `point` is the cloth point of a canvas
+        // press (null from the power meter / keyboard).
+        this.input.onPowerStart = (point) => {
 
             if (!this._humanMayAct()) {
-                return;
+                return false;
             }
 
             // No charging a shot while the ball is in hand.
+            // A canvas press lands the preview where it was
+            // clicked; the drag that follows moves it and the
+            // release places it (onAimEnd).
             if (this.ballInHand.active) {
-                return;
+                if (point) {
+                    const held = this._grabOffset;
+                    this.ballInHand.updatePreview({
+                        x: point.x + (held ? held.x : 0),
+                        z: point.z + (held ? held.z : 0)
+                    });
+                }
+                return false;
             }
 
             // No charging a shot that cannot fire (2026-12-14):
@@ -3631,21 +3678,35 @@ export default class GameplayScene {
             // release.
             if (this.isNetworkMatch && !this._localOnTurn()) {
                 this._refuseShotVisibly();
-                return;
+                return false;
             }
 
             // With a mouse, a press ON the cue ball before the break
-            // picks it up instead of charging a shot. That same
-            // click's release must not put it straight back down
-            // (see onCancel); the next click places it.
+            // picks it up instead of charging a shot. A click's
+            // release must not put it straight back down (see
+            // onAimEnd); a drag-release places it, and so does
+            // the next click.
+            const grabPoint = point || this._lastAimPoint;
             if (!(this.input && this.input.touchMode) &&
-                this._lastAimPoint &&
-                this._grabCueBallForBreak(this._lastAimPoint)) {
+                grabPoint &&
+                this._grabCueBallForBreak(grabPoint)) {
                 this._breakGrabPress = true;
-                return;
+                return false;
+            }
+
+            // Step488: warn BEFORE the charge, not after a full
+            // drag is refused on release. The rings/bar are
+            // synced first so the warning has somewhere to land.
+            if (this._localMustCallPocket() &&
+                this.shot.calledPocket === null) {
+                this._syncPocketCallUI();
+                this._refuseUncalledEight();
+                return false;
             }
 
             this.turn.beginPowering();
+
+            return true;
 
         };
 
@@ -3693,13 +3754,29 @@ export default class GameplayScene {
         // placeCueBall() a mouse click uses; an illegal spot is
         // refused there exactly as for a click, and the player drags
         // again.
-        this.input.onAimEnd = () => {
+        this.input.onAimEnd = (info) => {
+
+            this._placeTouch = null;
 
             if (!this._humanMayAct()) {
                 return;
             }
 
             if (this.ballInHand.active) {
+
+                // Step488: the mouse click that picked the cue
+                // ball up for the break does not put it back
+                // down; dragging it and letting go does. After
+                // the click the grab offset is spent, so the
+                // preview follows the mouse absolutely.
+                if (this._breakGrabPress &&
+                    !(info && info.movedPx > 6)) {
+                    this._breakGrabPress = false;
+                    this._grabOffset = null;
+                    return;
+                }
+
+                this._breakGrabPress = false;
                 this.placeCueBall();
             }
 
@@ -4643,17 +4720,6 @@ export default class GameplayScene {
             return;
         }
 
-        if (typeof this.pocketCallUI.setChipVisible === "function") {
-            this.pocketCallUI.setChipVisible(true);
-        }
-        // Step455A: bar under the table says what the last
-        // shot did, from the authoritative record.
-        if (typeof this.pocketCallUI.setLastShot === "function") {
-            this.pocketCallUI.setLastShot(
-                this.rules ? this.rules.lastResult : null,
-                this.localSeat);
-        }
-
         const mine = this._localMustCallPocket();
 
         // The other player's call, shown for a moment and not
@@ -4668,6 +4734,18 @@ export default class GameplayScene {
         }
 
         const showing = mine || Boolean(preview);
+
+        // Step488: the call bar/chip exist only while a call
+        // must be made or the opponent's call is previewed -
+        // never as a permanent NOT CALLED / last-shot bar.
+        if (typeof this.pocketCallUI.setChipVisible === "function") {
+            this.pocketCallUI.setChipVisible(showing);
+        }
+        if (typeof this.pocketCallUI.setLastShot === "function") {
+            this.pocketCallUI.setLastShot(
+                this.rules ? this.rules.lastResult : null,
+                this.localSeat);
+        }
 
         const placing = Boolean(
             this.ballInHand && this.ballInHand.active);
@@ -4809,15 +4887,11 @@ export default class GameplayScene {
             return;
         }
 
-        if (this.input && this.input.touchMode) {
-
-            this.powerUI.update(0, null);
-
-            return;
-
-        }
-
-        this.powerUI.setVisible(false);
+        // Step488: the meter is the shot control for mouse and
+        // touch alike and _syncShotControls owns visibility;
+        // releasing a charge only zeroes it, never hides it
+        // out from under the next press.
+        this.powerUI.update(0, null);
 
     }
 

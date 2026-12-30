@@ -30,11 +30,11 @@ check("B2 CueShop narrow landscape no clipped column",
     cue.includes("max-width:860px") &&
     cue.includes("grid-template-columns:84px minmax(0,1fr) auto"));
 // Step460A deliberate: centre tray superseded by per-side
-// card trays with visible IN/LEFT count on each card.
-check("C1 per-card visible IN/LEFT count, no centre tray",
+// card trays on each card (Step488: count pill out, chips flex:none).
+check("C1 per-card chips, no count pill, no centre tray",
     !hud.includes("p3d-tray") &&
-    hud.includes("p3d-player__count") &&
-    hud.includes("IN · "));
+    !hud.includes('"p3d-player__count",') &&
+    hud.includes(".p3d-chip{flex:none!important}"));
 check("C2 pocketed glossy ring, remaining dim numbered",
     hud.includes("p3d-chip--in") &&
     hud.includes("p3d-chip--left"));

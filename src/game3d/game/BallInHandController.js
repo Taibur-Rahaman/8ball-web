@@ -259,6 +259,67 @@ export default class BallInHandController {
     // Session
     // --------------------------------------------------------
 
+    /**
+     * Step488: the nearest LEGAL seed to `preferred`.
+     *
+     * begin() used to seed the preview at the cue ball's own
+     * position - after a scratch that is inside a pocket or
+     * the return trough, after a break foul it can be outside
+     * the kitchen, and it can sit on another ball. The preview
+     * opened red/invalid and a relative touch drag (or a tap)
+     * started from a spot that could never be placed. The
+     * seed is now the closest spot canPlaceCueBall() accepts:
+     * the preferred spot itself when it is legal (a break
+     * grab is unchanged), else the nearest legal grid point
+     * in the zone. Deterministic: candidates are ordered by
+     * distance, then z, then x. Only a table with no legal
+     * spot at all falls back to the clamped preferred spot.
+     */
+    findValidSeed(preferred) {
+
+        const halfWidth = TABLE.PLAY_WIDTH / 2;
+        const halfLength = TABLE.PLAY_LENGTH / 2;
+        const minX = -halfWidth + BALL_RADIUS;
+        const maxX = halfWidth - BALL_RADIUS;
+        const minZ = this.zone === ZONE.BEHIND_HEAD_STRING
+            ? HEAD_STRING_Z : -halfLength + BALL_RADIUS;
+        const maxZ = halfLength - BALL_RADIUS;
+        const clamp = (v, lo, hi) =>
+            Math.max(lo, Math.min(hi, Number.isFinite(v) ? v : 0));
+        const near = {
+            x: clamp(preferred && preferred.x, minX, maxX),
+            z: clamp(preferred && preferred.z, minZ, maxZ)
+        };
+
+        if (this.canPlaceCueBall(near).valid &&
+            preferred &&
+            Math.abs(preferred.x - near.x) < 1e-9 &&
+            Math.abs(preferred.z - near.z) < 1e-9) {
+            return { x: preferred.x, z: preferred.z };
+        }
+
+        const step = BALL_RADIUS * 0.75;
+        const candidates = [near];
+        for (let z = minZ; z <= maxZ + 1e-9; z += step) {
+            for (let x = minX; x <= maxX + 1e-9; x += step) {
+                candidates.push({ x, z });
+            }
+        }
+        candidates.sort((a, b) =>
+            (Math.hypot(a.x - near.x, a.z - near.z) -
+                Math.hypot(b.x - near.x, b.z - near.z)) ||
+            (a.z - b.z) || (a.x - b.x));
+
+        for (const candidate of candidates) {
+            if (this.canPlaceCueBall(candidate).valid) {
+                return candidate;
+            }
+        }
+
+        return near;
+
+    }
+
     begin(zone = ZONE.ANYWHERE) {
 
         this.active = true;
@@ -266,11 +327,12 @@ export default class BallInHandController {
             ? ZONE.BEHIND_HEAD_STRING
             : ZONE.ANYWHERE;
 
-        // Start the preview where the ball already is, so it
-        // does not flash at the origin before the first move.
+        // Start the preview at the nearest legal spot to where
+        // the ball already is (Step488 valid seed, above), so
+        // it neither flashes at the origin nor opens invalid.
         const p = this.rack.cueBall.getPosition();
 
-        this.updatePreview({ x: p.x, z: p.z });
+        this.updatePreview(this.findValidSeed({ x: p.x, z: p.z }));
 
         if (this.preview) {
             this.preview.visible = true;

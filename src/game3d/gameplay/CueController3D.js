@@ -91,8 +91,54 @@ export const CUE = Object.freeze({
     // Shortest drawn cue, when the ball hugs a cushion and the
     // player aims straight in: still a readable stub behind
     // the tip rather than a vanishing stick.
-    MIN_VISIBLE_LENGTH: 0.62 // Step452B readable stub at rail
+    MIN_VISIBLE_LENGTH: 0.62, // Step452B readable stub at rail
+
+    // Step488: the floor above is a WISH, the rail cap is
+    // hard. At a cushion the rail only leaves ~0.48 behind
+    // the tip, so flooring at 0.62 pushed the butt centre to
+    // x 3.04 - past the outer rail (3.0) and off the fitted
+    // table on screen (Step424C 2e/2k, Step427A 8a). The cap
+    // wins whenever it leaves at least this much stub; only
+    // a full pullback with the tip already at/past the rail
+    // (rail length < stub) draws this minimum so the cue
+    // never vanishes mid-charge, with bounded overshoot.
+    MIN_STUB_LENGTH: 0.30
 });
+
+/**
+ * Step488: lathe profile radius at fraction v of the cue
+ * (0 = butt, 1 = tip), interpolated between the _build()
+ * profile points. The clip cap disc must match the shaft
+ * cross-section at the cut: the old bucket radii understated
+ * the taper (v 0.31 drew a 0.037 cap over a 0.049 shaft),
+ * leaving a visible hole ring around the cap.
+ */
+export function cueProfileRadius(v) {
+
+    const profile = [
+        [0, CUE.BUTT_RADIUS],
+        [0.02, CUE.BUTT_RADIUS],
+        [0.06, CUE.GRIP_RADIUS],
+        [0.30, CUE.GRIP_RADIUS],
+        [0.46, CUE.SHAFT_RADIUS * 1.22],
+        [0.74, CUE.SHAFT_RADIUS],
+        [0.96, CUE.FERRULE_RADIUS],
+        [1, CUE.TIP_RADIUS]
+    ];
+
+    const t = Math.max(0, Math.min(1, v));
+
+    for (let i = 1; i < profile.length; i += 1) {
+        if (t <= profile[i][0]) {
+            const [v0, r0] = profile[i - 1];
+            const [v1, r1] = profile[i];
+            return r0 + (r1 - r0) * (t - v0) / (v1 - v0);
+        }
+    }
+
+    return CUE.TIP_RADIUS;
+
+}
 
 /**
  * Step424C: the longest cue that can be DRAWN from `tip` back
@@ -144,8 +190,16 @@ export function cueRailLength(tip, aimDir) {
 
     }
 
-    return Math.max(CUE.MIN_VISIBLE_LENGTH,
-        Math.min(CUE.LENGTH, length));
+    // Step488 floor/cap: the rail cap is hard - the visible
+    // butt (centre at the limit, plus its cap radius, inside
+    // the 0.1 inset) never leaves the rail rectangle. The
+    // 0.62 floor only applies where the rail leaves room
+    // for it; below MIN_STUB_LENGTH (tip drawn back to the
+    // rail on a full charge) the stub floor keeps a short
+    // cue drawn instead of none.
+    return length >= CUE.MIN_STUB_LENGTH
+        ? Math.min(CUE.LENGTH, length)
+        : CUE.MIN_STUB_LENGTH;
 
 }
 
@@ -588,10 +642,10 @@ export default class CueController3D {
             this._capWanted = cut > 1e-9;
             this._cap.visible = this.visible && this._capWanted;
             const v = cut / CUE.LENGTH;
-            const r = (v < 0.3 ? CUE.GRIP_RADIUS
-                : v < 0.54 ? CUE.SHAFT_RADIUS * 1.22
-                : v < 0.96 ? CUE.SHAFT_RADIUS
-                : CUE.FERRULE_RADIUS) * 1.02;
+            // Step488: true profile radius at the cut (see
+            // cueProfileRadius), a hair over so no hole ring
+            // shows between cap edge and shaft.
+            const r = cueProfileRadius(v) * 1.02;
             this._cap.scale.set(r, r, 1);
         }
 

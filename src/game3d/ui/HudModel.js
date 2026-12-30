@@ -372,6 +372,14 @@ export function buildHudModel(rules, extra = {}) {
             : false,
 
         ballInHand: rules.ballInHand,
+        // Step488: whose placement is it, from this seat? The
+        // hint must not tell the opponent to drag a ball that
+        // is not theirs to place. Unknown seat (hot-seat /
+        // spectator) keeps the instruction, as localSeat
+        // already does for the turn label.
+        placementMine: Boolean(rules.ballInHand) &&
+            (!Number.isInteger(localSeat) ||
+                rules.currentPlayerId === localSeat),
         breakPlacement: breakPlacement === true && !rules.ballInHand,
         placementValid,
         touch: Boolean(touch),

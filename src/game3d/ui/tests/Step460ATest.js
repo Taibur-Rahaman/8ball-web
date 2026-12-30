@@ -85,8 +85,9 @@ const arena = read("../arenaTheme.js");
 ok("no centre tray element/css in HUD", !hud.includes("p3d-tray") &&
     !hud.includes("_renderTray") && !hud.includes("_buildTray"));
 ok("no centre tray css in arena", !arena.includes("p3d-tray"));
-ok("per-card count IN/LEFT", hud.includes("p3d-player__count") &&
-    hud.includes("IN · ") && hud.includes("LEFT`"));
+ok("Step488 count pill out, chips flex:none (aria-label carries count)",
+    !hud.includes('"p3d-player__count",') &&
+    hud.includes(".p3d-chip{flex:none!important}"));
 ok("pocketed glossy ring + remaining dim classes",
     hud.includes("p3d-chip--in") && hud.includes("p3d-chip--left") &&
     hud.includes("box-shadow:0 0 0 1.5px #C6FF5A"));

@@ -213,13 +213,20 @@ export const LEVEL_TUNING = Object.freeze({
 export function tuningFor(level, adaptiveSkill = null) {
     if (typeof level === "string" && level.startsWith("ADAPTIVE_")) {
         // Step468: skill 0=Easy hand, 0.5=Medium, 1=Hard,
-        // 1.3 extrapolates toward (never to) exact. Planning
+        // >1 extrapolates toward (never to) exact. Planning
         // turns pro at 0.75. Whole-match value, set between
         // matches by adaptivePractice re-evaluation.
         // Step469: skill -0.5 = One USDT opening warm-up only
         // (very loose, until first human win there).
+        // Step488: ceiling/headroom to 1.45. Stops at and
+        // below 1.30 are unchanged (the audit mapping -
+        // skill 1.15 human ~23%, 1.30 ~9.5% - was measured
+        // on them); the 1.45 stop extrapolates the same
+        // decay (aim/power/rank/break sigmas roughly halved
+        // again) but every sigma stays > 0: the hand is
+        // never exact at any adaptive skill.
         const skill = Number.isFinite(adaptiveSkill)
-            ? Math.max(-0.5, Math.min(1.3, adaptiveSkill)) : 0.68;
+            ? Math.max(-0.5, Math.min(1.45, adaptiveSkill)) : 0.78;
         const stops = [
             [-0.5, { aimSigmaDeg: 2.8, powerSigma: 0.32,
                 rankSigmaDeg: 2.2, breakSigmaDeg: 2.0,
@@ -231,7 +238,12 @@ export function tuningFor(level, adaptiveSkill = null) {
             [1.3, { aimSigmaDeg: 0.14, powerSigma: 0.015,
                 rankSigmaDeg: 0.16, breakSigmaDeg: 0.1,
                 breakPowerSigma: 0.008, breakPower: 0.97,
-                proSamples: 72, proShortlist: 12 }]
+                proSamples: 72, proShortlist: 12 }],
+            // Step488 ceiling: extrapolated decay, never exact.
+            [1.45, { aimSigmaDeg: 0.07, powerSigma: 0.007,
+                rankSigmaDeg: 0.09, breakSigmaDeg: 0.05,
+                breakPowerSigma: 0.004, breakPower: 0.98,
+                proSamples: 88, proShortlist: 14 }]
         ];
         let a = stops[0], b = stops[stops.length - 1];
         for (let i = 0; i < stops.length - 1; i += 1) {

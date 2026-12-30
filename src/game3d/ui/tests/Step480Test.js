@@ -7,8 +7,9 @@
 // (z=-5.70 beyond the foot frame; landscape left vertical,
 // portrait top horizontal) and retired the apron
 // (GameplayCamera.returnApron hard 0, BallReturn apronMesh
-// hidden). The camera now fits the trough extent (+0.66u,
-// centre shift 0.33u), so the table is a little smaller in
+// hidden). The camera now fits the trough extent (Step488:
+// +0.90u, centre shift 0.45u, for the entry hood/bridge), so
+// the table is a little smaller in
 // every case below and the portrait empty side strip (~84px)
 // is back by that design. Step484Test pins the trough itself;
 // this suite keeps guarding the Safari sizing reserves and
@@ -41,32 +42,29 @@ function frame(w,h){
  return{ins,apron:gc.returnApron,left:Math.min(...xs),right:Math.max(...xs),top:Math.min(...ys),bottom:Math.max(...ys),
    w:Math.max(...xs)-Math.min(...xs),h:Math.max(...ys)-Math.min(...ys),troughRight:(tp.x+1)/2*w};
 }
-// Step486 (2026-12-30): table minima re-baselined 265/294/319
-// -> 250/279/302 (actual 251.3/280.1/303.1) for the Step484
-// trough fit; apron>0.8 + strip-filled replaced by apron===0
-// and the deliberate ~84px strip pinned both ways (76..92),
-// so a silent layout drift either way fails. Safari reserves
-// (top 136, bottom 48) unchanged and still pinned exact.
-for(const[w,h,minW]of[[390,664,250],[420,719,279],[440,763,302]]){
+// Step488 re-baseline: table minima 250/279/302 -> 245/273/295
+// (actual 246.2/274.4/296.9) for the +0.90u hood/bridge trough
+// fit; apron===0 and the deliberate side strip pinned both ways
+// (76..92), so a silent layout drift either way fails. Safari
+// reserves (top 136, bottom 48) unchanged and still pinned exact.
+for(const[w,h,minW]of[[390,664,245],[420,719,273],[440,763,295]]){
  const f=frame(w,h), empty=(w-54)-f.troughRight;
- check(`Safari ${w}x${h}: compact reserve, table >=${minW}, apron retired, ~84px strip by Step484 design`,
+ check(`Safari ${w}x${h}: compact reserve, table >=${minW}, apron retired, side strip by Step488 design`,
   f.ins.top===136&&f.ins.bottom===48&&f.w>=minW&&f.apron===0&&empty>76&&empty<92,
   JSON.stringify({...f,empty}));
 }
-// Step486 (2026-12-30): home-screen table 334 -> ~315
-// (actual 314.7) for the Step484 trough fit; apron ~0 and
-// top reserve 181 unchanged.
+// Step488: home-screen table ~315 -> ~308 (actual 308.2) for
+// the +0.90u trough fit; apron ~0 and top reserve 181 unchanged.
 {const f=frame(390,844);
- check("home screen 390x844 Step484 fit: table 315, apron ~0",
-  Math.abs(f.w-315)<1&&f.apron<0.01&&f.ins.top===181,JSON.stringify(f));}
+ check("home screen 390x844 Step488 fit: table 308, apron ~0",
+  Math.abs(f.w-308)<1&&f.apron<0.01&&f.ins.top===181,JSON.stringify(f));}
 {const a=frame(844,340),b=frame(844,342),c=frame(844,390);
  check("sideways continuous: 340->342 table does not shrink",
   b.w>=a.w-1&&a.w>520&&b.w>520,`${a.w.toFixed(1)} ${b.w.toFixed(1)}`);
- // Step486 (2026-12-30): sideways table 592 -> ~584
- // (actual 584.3) for the Step484 trough fit; design
- // columns 112/112 unchanged and still pinned exact.
- check("sideways 844x390 table 584 design columns",
-  Math.abs(c.w-584)<1&&c.ins.left===112&&c.ins.right===112,JSON.stringify(c));}
+ // Step488: sideways table ~584 -> ~572 (actual 572.3) for
+ // the +0.90u trough fit; design columns 112/112 unchanged.
+ check("sideways 844x390 table 572 design columns",
+  Math.abs(c.w-572)<1&&c.ins.left===112&&c.ins.right===112,JSON.stringify(c));}
 // trough collect: Step486 (2026-12-30) — Step484 external end
 // trough replaces the portrait side apron: ball enters at +X,
 // rolls along z=rack.z (-5.70, beyond the foot frame) and

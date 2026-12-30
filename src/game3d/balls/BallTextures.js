@@ -74,11 +74,16 @@ export const BALL_TEXTURE_HEIGHT = HEIGHT;
 export const STRIPE_TOP = 0.30;
 export const STRIPE_BOTTOM = 0.70;
 
-// Number disc radius as a fraction of texture height. 0.16
-// gives a spherical cap of ~28.8 degrees, projecting to about
-// 48% of the ball diameter, as in the reference; it also stays
-// inside the stripe band (disc top y = 0.48R < 0.588R).
-export const NUMBER_DISC_RADIUS_FRACTION = 0.16;
+// Number disc radius as a fraction of texture height.
+// Step488: 0.16 -> 0.185 (Sir: numbers bigger). Spherical
+// cap ~33.3 degrees, projecting to about 55% of the ball
+// diameter (was 48%); still inside the stripe band (disc
+// top y = 0.549R < 0.588R stripe edge).
+export const NUMBER_DISC_RADIUS_FRACTION = 0.185;
+
+/** Step488: numeral font size as a multiple of disc radius. */
+export const NUMERAL_SINGLE_FACTOR = 1.58;
+export const NUMERAL_DOUBLE_FACTOR = 1.34;
 
 // Step420B issue 11: Big ball numbers preference. ON (the
 // design default) keeps the reference disc above; OFF
@@ -117,7 +122,12 @@ function drawNumberCircle(ctx, cx, cy, number, radius) {
     ctx.fillStyle = "#101010";
     // Bold condensed numerals, as in the reference: one digit
     // fills the disc height, two digits fill its width.
-    ctx.font = `800 ${Math.round(radius * (twoDigit ? 1.18 : 1.42))}px ` +
+    // Step488 numeral bigger with the disc: 1.42 -> 1.58
+    // single, 1.18 -> 1.34 two-digit (condensed digit ~0.45em
+    // wide, so two digits span ~1.21r of the 2r disc; cap
+    // height ~0.7em keeps the glyph inside the disc).
+    ctx.font = `800 ${Math.round(radius * (twoDigit
+        ? NUMERAL_DOUBLE_FACTOR : NUMERAL_SINGLE_FACTOR))}px ` +
         `"Barlow Condensed", "Arial Narrow", Arial, sans-serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
@@ -129,10 +139,10 @@ function drawNumberCircle(ctx, cx, cy, number, radius) {
     // 6 and 9 carry an underline so they cannot be read as
     // each other when the ball has rolled half a turn.
     if (number === 6 || number === 9) {
-        const w = radius * 0.52;
+        const w = radius * 0.58;
         ctx.fillRect(
             cx - w / 2,
-            cy + radius * 0.58,
+            cy + radius * 0.68,
             w,
             Math.max(2, radius * 0.07)
         );

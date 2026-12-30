@@ -216,6 +216,34 @@ function initials(name) {
 }
 
 /**
+ * Step488: fit text by shrinking the FONT, never by
+ * fillText's maxWidth (which squashes glyphs horizontally
+ * - long names/amounts rendered condensed-to-illegible).
+ * Returns the font string at the largest size <= `size`
+ * whose measured width fits `maxWidth`. Display lines are
+ * italic 800 (typography token; was straight 900, a weight
+ * the design never uses), names/numbers straight 800.
+ */
+export function fitCardFont(ctx, text, {
+    style = "normal", weight = 800, size, family, maxWidth
+}) {
+    const font = (s) =>
+        `${style} ${weight} ${Math.round(s)}px ${family}`;
+    let fitted = size;
+    if (ctx && typeof ctx.measureText === "function") {
+        ctx.font = font(fitted);
+        const width = ctx.measureText(String(text)).width;
+        if (width > maxWidth && width > 0) {
+            fitted = Math.max(20, size * maxWidth / width);
+        }
+    }
+    return font(fitted);
+}
+
+const CONDENSED = "'Barlow Condensed', sans-serif";
+const BODY = "'Barlow', system-ui, sans-serif";
+
+/**
  * Draw the card onto a canvas (1080×1350, portrait share size).
  * `images` may carry pre-loaded {avatar, bestShot} drawables;
  * either missing degrades gracefully (initials disc / no still).
@@ -266,12 +294,14 @@ export function renderWinningCard(canvas, model, images = {}) {
     let y = 170;
 
     ctx.fillStyle = "#eef1e8";
-    ctx.font = "800 52px 'Barlow Condensed', sans-serif";
+    ctx.font = fitCardFont(ctx, "8BallX", { style: "italic",
+        size: 52, family: CONDENSED, maxWidth: W - 160 });
     ctx.fillText("8BallX", W / 2, y);
     y += 120;
 
     ctx.fillStyle = "#eef1e8";
-    ctx.font = "900 130px 'Barlow Condensed', sans-serif";
+    ctx.font = fitCardFont(ctx, "WINNER", { style: "italic",
+        size: 130, family: CONDENSED, maxWidth: W - 160 });
     ctx.shadowColor = "#4F7D12";
     ctx.shadowOffsetY = 5;
     ctx.fillText("WINNER", W / 2, y);
@@ -291,7 +321,8 @@ export function renderWinningCard(canvas, model, images = {}) {
         ctx.fillStyle = "#070a07";
         ctx.fillRect(W / 2 - r, cy - r, r * 2, r * 2);
         ctx.fillStyle = "#C6FF5A";
-        ctx.font = "900 110px 'Barlow Condensed', sans-serif";
+        ctx.font = fitCardFont(ctx, initials(model.winnerName),
+            { size: 110, family: CONDENSED, maxWidth: r * 1.6 });
         ctx.fillText(initials(model.winnerName), W / 2, cy + 40);
     }
     ctx.restore();
@@ -303,8 +334,9 @@ export function renderWinningCard(canvas, model, images = {}) {
     y = cy + r + 90;
 
     ctx.fillStyle = "#eef1e8";
-    ctx.font = "800 84px 'Barlow Condensed', sans-serif";
-    ctx.fillText(model.winnerName, W / 2, y, W - 160);
+    ctx.font = fitCardFont(ctx, model.winnerName,
+        { size: 84, family: CONDENSED, maxWidth: W - 160 });
+    ctx.fillText(model.winnerName, W / 2, y);
     y += 62;
 
     const sub = [
@@ -314,13 +346,15 @@ export function renderWinningCard(canvas, model, images = {}) {
     ].filter(Boolean).join("  ·  ");
     if (sub) {
         ctx.fillStyle = "#F7D250";
-        ctx.font = "700 42px 'Barlow Condensed', sans-serif";
-        ctx.fillText(sub, W / 2, y, W - 160);
+        ctx.font = fitCardFont(ctx, sub, { weight: 700,
+            size: 42, family: CONDENSED, maxWidth: W - 160 });
+        ctx.fillText(sub, W / 2, y);
         y += 70;
     }
 
     ctx.fillStyle = "rgba(237,239,232,0.8)";
-    ctx.font = "600 46px 'Barlow', system-ui, sans-serif";
+    ctx.font = fitCardFont(ctx, `vs ${model.opponentMasked}`,
+        { weight: 600, size: 46, family: BODY, maxWidth: W - 160 });
     ctx.fillText(`vs ${model.opponentMasked}`, W / 2, y);
     y += 64;
 
@@ -344,23 +378,27 @@ export function renderWinningCard(canvas, model, images = {}) {
         ctx.fillText("AMOUNT WON", W / 2, y);
         y += 96;
         ctx.fillStyle = "#F7D250";
-        ctx.font = "900 110px 'Barlow Condensed', sans-serif";
-        ctx.fillText(model.amountText, W / 2, y, W - 160);
+        ctx.font = fitCardFont(ctx, model.amountText,
+            { size: 110, family: CONDENSED, maxWidth: W - 160 });
+        ctx.fillText(model.amountText, W / 2, y);
         y += 70;
     }
 
     const foot = [model.venue, model.dateText].filter(Boolean).join(" · ");
     if (foot) {
         ctx.fillStyle = "rgba(237,239,232,0.75)";
-        ctx.font = "600 38px 'Barlow', system-ui, sans-serif";
-        ctx.fillText(foot, W / 2, y, W - 160);
+        ctx.font = fitCardFont(ctx, foot, { weight: 600,
+            size: 38, family: BODY, maxWidth: W - 160 });
+        ctx.fillText(foot, W / 2, y);
         y += 60;
     }
 
     if (model.inviteLink) {
         ctx.fillStyle = "#C6FF5A";
-        ctx.font = "600 34px 'Barlow', system-ui, sans-serif";
-        ctx.fillText(model.inviteLink, W / 2, H - 110, W - 160);
+        ctx.font = fitCardFont(ctx, model.inviteLink,
+            { weight: 600, size: 34, family: BODY,
+                maxWidth: W - 160 });
+        ctx.fillText(model.inviteLink, W / 2, H - 110);
     }
     return true;
 }

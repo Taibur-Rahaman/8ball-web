@@ -12,7 +12,6 @@ import { readFileSync } from "node:fs";
 
 import SoundEngine, {
     loudness,
-    ROLL_AWAY_SECONDS,
     TABLE_SPRITE_CLIPS,
     TABLE_SPRITE_LOOPS,
     TABLE_SPRITE_URL
@@ -603,7 +602,7 @@ const near = (a, b) => Math.abs(a - b) < 1e-6;
         /Object\.values\(TABLE_SPRITE_CLIPS\)/.test(align) && !/TABLE_SPRITE_LOOPS/.test(align));
 }
 
-section("F. a real ball rolling, in the rack and under the table (2026-12-07)");
+section("F. a real ball rolling in the rack - single owner (Step488)");
 
 {
     const { Ctx, made, played } = decodingAudio();
@@ -618,10 +617,16 @@ section("F. a real ball rolling, in the rack and under the table (2026-12-07)");
     const at0 = played.length;
     sound.rackRoll(1.2, 2, 1);
     sound.rackEnd(1);
+    const rackPlayed = played.slice(at0);
     later();
+    const atPocket = played.length;
     sound.pocket(8);
-    check("F1 until the recordings load, the rack's roll and the run under the table are synthesised",
-        made.oscillators > osc0 && played.slice(at0).every((x) => !x.sprite));
+    check("F1 until the recordings load, the rack's roll is synthesised " +
+        "and pocket() adds no roll loop",
+        made.oscillators > osc0 &&
+        rackPlayed.some((x) => x.loop) &&
+        played.slice(at0).every((x) => !x.sprite) &&
+        played.slice(atPocket).every((x) => !x.loop));
 
     await sound.loadSprite();
 
@@ -652,18 +657,17 @@ section("F. a real ball rolling, in the rack and under the table (2026-12-07)");
     later();
     const at2 = played.length;
     sound.pocket(8);
-    const run = played[at2];
     const drop = played[played.length - 1];
-    check("F6 a drop is followed by the same recording under the table, slower still, for the run",
-        played.length === at2 + 2 && onLoop(run) && near(run.t, drop.t + 0.28) && run.rate < 0.8 &&
-        near(run.stoppedAt, run.t + ROLL_AWAY_SECONDS + 0.05) &&
+    check("F6 Step488 a drop is the drop alone - no under-table roll " +
+        "overlapping the rack's roll",
+        played.length === at2 + 1 && !drop.loop &&
         TABLE_SPRITE_CLIPS.pocket.some(([s0]) => near(drop.offset, s0)),
-        JSON.stringify({ run, drop }));
+        JSON.stringify({ drop }));
 
     later();
     const at3 = played.length;
     sound.setMuted(true);
-    check("F7 muted: no roll, in the rack or under the table",
+    check("F7 muted: no rack roll, no drop",
         sound.rackRoll(1, 3, 3) === false && sound.pocket(8) === false && played.length === at3 && !sound._rolls.has(3));
     sound.setMuted(false);
 

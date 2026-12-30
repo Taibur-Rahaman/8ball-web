@@ -22,26 +22,62 @@
 // back. ONE USDT ONLY opens with a warm-up: the computer
 // plays very loose until your first win in that model, then
 // ratio control takes over from the next match. Two/Higher
-// are ratio-only from match one. Skill only widens/narrows
-// hand error + planning for the whole next match; shots
-// inside a match are never rigged. Practice only, free,
-// disclosed computer, never paid / ranked / money.
+// are ratio-only from match one (no Higher first-win).
+// Skill only widens/narrows hand error + planning for the
+// whole next match; shots inside a match are never rigged.
+// Practice only, free, disclosed computer, never paid /
+// ranked / money.
+//
+// Step488 calibration (audit 30 Dec): at the old Higher
+// anchor skill 1.15 the human still won ~23%, and only at
+// the old 1.30 ceiling ~9.5% - so the anchor sat far too
+// low and the ceiling saturated with no headroom left for
+// the streak guard. Anchors are now One ~0.78, Two ~1.00,
+// Higher ~1.27, with ceiling/headroom to 1.45 (PracticeAI
+// tuningFor extrapolates past 1.30 toward, never to, an
+// exact hand). The controller is cumulative and indefinite:
+// skill is an integral of every result ever recorded in
+// the model (no window, decay or reset; it persists
+// on-device), each match moving it by
+//   STEP * ((humanWon ? 1 : 0) - humanTarget)
+// so a human win strengthens the computer by
+// STEP*(1-target) and a computer win eases it by
+// STEP*target - the ratio of the two steps is exactly the
+// target ratio, expected drift is zero only at target, and
+// the step size never shrinks as the total grows (the old
+// shrunk-ratio desired value did, and clamped at 1.30).
+// Computer-streak easing is smooth, not a cliff: the old
+// rule dropped desired skill by 0.15 in one match the
+// moment the streak passed its allowance; now every
+// computer win eases by the integral step and the extra
+// streak ease grows continuously from ~0.006 past the
+// allowance toward a 0.05 cap. Human-streak boost and
+// computer-streak ease are temporary overlays on the
+// cumulative base (removed when the streak ends), so they
+// spread wins without biasing the long-run ratio. The
+// stored skill is clamped to [0, 1.45] (anti-windup: excess
+// past the ceiling is not banked, so one computer win
+// always starts easing again).
 //
 // State per model persists on-device (localStorage), so the
 // total ratio survives sessions. Storage is injectable for
 // tests; any storage failure falls back to memory.
 
+// Step488 anchors: skill the cumulative controller starts
+// from (and returns to at exactly the target ratio).
 export const ADAPTIVE_MODELS = Object.freeze({
     ADAPTIVE_40: Object.freeze({
-        id: "ADAPTIVE_40", humanTarget: 0.40, startSkill: 0.68
+        id: "ADAPTIVE_40", humanTarget: 0.40, startSkill: 0.78
     }),
     ADAPTIVE_30: Object.freeze({
-        id: "ADAPTIVE_30", humanTarget: 0.30, startSkill: 0.85
+        id: "ADAPTIVE_30", humanTarget: 0.30, startSkill: 1.00
     }),
     // Skill >1 extrapolates past Hard toward (never to) the
-    // exact Human Model hand; see PracticeAI tuningFor.
+    // exact hand; see PracticeAI tuningFor. Audit: 1.15 ->
+    // human ~23%, 1.30 -> ~9.5%, so 1.27 anchors Higher
+    // near 10% with headroom to the 1.45 ceiling.
     ADAPTIVE_10: Object.freeze({
-        id: "ADAPTIVE_10", humanTarget: 0.10, startSkill: 1.15
+        id: "ADAPTIVE_10", humanTarget: 0.10, startSkill: 1.27
     })
 });
 
@@ -51,23 +87,40 @@ export function isAdaptiveLevel(id) {
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
-// One match may move skill at most this much: the ratio is
-// chased over several matches, never flipped in one.
-export const ADAPTIVE_MAX_STEP = 0.18;
-export const ADAPTIVE_GAIN = 1.2;
-// Shrinkage: early totals are noisy, so the measured ratio is
-// pulled toward the target as if PRIOR matches at target had
-// already been played. 1-0 does not read as "100%".
-export const ADAPTIVE_PRIOR = 4;
+// Skill bounds for ratio play (the One USDT warm-up below
+// is the only skill under the floor). Ceiling 1.45 gives
+// Higher ~0.18 headroom over its anchor instead of the old
+// 1.30 ceiling that saturated (Step488 audit).
+export const ADAPTIVE_SKILL_FLOOR = 0;
+export const ADAPTIVE_SKILL_CEILING = 1.45;
+// Cumulative integral step: one match moves the base skill
+// by STEP*((humanWon?1:0)-target), indefinitely, however
+// many matches are already in the total.
+export const ADAPTIVE_INTEGRAL_STEP = 0.08;
+// Back-compat aliases (Step468/469 names): GAIN is now the
+// integral step, MAX_STEP its largest one-match move.
+export const ADAPTIVE_GAIN = ADAPTIVE_INTEGRAL_STEP;
+export const ADAPTIVE_MAX_STEP = ADAPTIVE_INTEGRAL_STEP;
 // Step469: One USDT opening warm-up skill (below Easy=0;
 // PracticeAI tuningFor extrapolates looser). Only until the
 // first human win in One USDT; other models never use it.
 export const ADAPTIVE_OPENING_SKILL = -0.5;
 export const ADAPTIVE_OPENING_MODEL = "ADAPTIVE_40";
-// Streak guard step: bigger than the normal bounded step so
-// a 2+ human streak is actually cut next match.
-export const ADAPTIVE_STREAK_STEP = 0.30;
-export const ADAPTIVE_STREAK_BOOST = 0.22;
+// Human-streak guard: temporary boost on top of the
+// cumulative base, +BOOST per streak win past the first,
+// capped. With the integral step a 2nd straight Higher win
+// drives skill to the 1.45 ceiling (harder than the old
+// 1.30 saturation), cutting the streak next match.
+export const ADAPTIVE_STREAK_BOOST = 0.05;
+export const ADAPTIVE_STREAK_BOOST_CAP = 0.14;
+// Largest one-match move a streak win can make.
+export const ADAPTIVE_STREAK_STEP =
+    ADAPTIVE_INTEGRAL_STEP + ADAPTIVE_STREAK_BOOST;
+// Computer-streak ease: temporary, smooth. Past the ratio
+// allowance it grows as MAX*(1-exp(-excess/TAU)) - first
+// excess match eases only ~0.006 extra, no cliff.
+export const ADAPTIVE_COMPUTER_EASE_MAX = 0.05;
+export const ADAPTIVE_COMPUTER_EASE_TAU = 8;
 
 export function freshAdaptiveState(id) {
     const model = ADAPTIVE_MODELS[id];
@@ -101,7 +154,7 @@ export function skillForNextMatch(state, id) {
     if (id === ADAPTIVE_OPENING_MODEL && !(s.humanWins > 0)) {
         return ADAPTIVE_OPENING_SKILL;
     }
-    return clamp(s.skill, 0, 1.3);
+    return clamp(s.skill, ADAPTIVE_SKILL_FLOOR, ADAPTIVE_SKILL_CEILING);
 }
 
 /** Computer streak the ratio itself implies (10/90 -> 9). */
@@ -110,6 +163,31 @@ export function computerStreakAllowance(id) {
     if (!model) return 0;
     return Math.max(1,
         Math.round((1 - model.humanTarget) / model.humanTarget + 1e-9));
+}
+
+/**
+ * Temporary anti-streak boost included in stored skill
+ * while a human streak of `humanStreak` is live. Zero for
+ * a single win; removed when the streak ends, so it never
+ * becomes part of the cumulative base.
+ */
+export function humanStreakBoost(humanStreak) {
+    if (!(humanStreak >= 2)) return 0;
+    return Math.min(ADAPTIVE_STREAK_BOOST_CAP,
+        ADAPTIVE_STREAK_BOOST * (humanStreak - 1));
+}
+
+/**
+ * Temporary ease subtracted from stored skill while a
+ * computer streak past the ratio allowance is live.
+ * Smooth in the streak: 0 at the allowance, ~0.006 one
+ * past it, approaching the cap - never a one-match cliff.
+ */
+export function computerStreakEase(id, computerStreak) {
+    const excess = (computerStreak || 0) - computerStreakAllowance(id);
+    if (!(excess > 0)) return 0;
+    return ADAPTIVE_COMPUTER_EASE_MAX *
+        (1 - Math.exp(-excess / ADAPTIVE_COMPUTER_EASE_TAU));
 }
 
 /**
@@ -126,51 +204,51 @@ export function recordAdaptiveMatch(state, id, humanWon) {
     const humanWins = (prev.humanWins || 0) + (humanWon ? 1 : 0);
     const humanStreak = humanWon ? (prev.humanStreak || 0) + 1 : 0;
     const computerStreak = humanWon ? 0 : (prev.computerStreak || 0) + 1;
-    // Total ratio, shrunk toward target for small samples.
-    const measured = (humanWins + model.humanTarget * ADAPTIVE_PRIOR) /
-        (matches + ADAPTIVE_PRIOR);
-    const error = measured - model.humanTarget;
-    // Absolute re-evaluation from the TOTAL ratio (not a
-    // cumulative integral, which drifts even at target):
-    // skill sits at startSkill when total = target, stronger
-    // above it, easier below. Move toward it one bounded
-    // step per match.
-    let desired = model.startSkill + ADAPTIVE_GAIN * error;
-    // Streak guard (Step469): human streak 2+ must not run
-    // on - boost desired and allow a bigger step so the
-    // next match is materially stronger. Computer streak
-    // beyond what the ratio implies (and human below
-    // target) eases back, so wins stay spread, not bunched.
-    let maxStep = ADAPTIVE_MAX_STEP;
-    let streakGuard = null;
-    if (humanStreak >= 2) {
-        desired += Math.min(0.44,
-            ADAPTIVE_STREAK_BOOST * (humanStreak - 1));
-        maxStep = ADAPTIVE_STREAK_STEP;
-        streakGuard = "human-streak";
-    } else if (computerStreak > computerStreakAllowance(id) &&
-            error < -0.01) {
-        desired -= Math.min(0.30, 0.15 *
-            (computerStreak - computerStreakAllowance(id)));
-        maxStep = ADAPTIVE_STREAK_STEP;
-        streakGuard = "computer-streak";
-    }
-    desired = clamp(desired, 0, 1.3);
+    // Cumulative integral (Step488): recover the base skill
+    // by removing the temporary streak overlay included in
+    // the stored skill, then add this match's integral
+    // step. At exactly the target ratio over any total the
+    // steps sum to zero and the base sits at the anchor;
+    // above target it keeps strengthening, below it keeps
+    // easing, indefinitely - the step never shrinks with
+    // the size of the total. One USDT warm-up matches count
+    // too: losses before the first win ease the base, the
+    // first win strengthens it, ratio control from there.
+    const baseBefore = prev.skill -
+        humanStreakBoost(prev.humanStreak || 0) +
+        computerStreakEase(id, prev.computerStreak || 0);
+    const delta = ADAPTIVE_INTEGRAL_STEP *
+        ((humanWon ? 1 : 0) - model.humanTarget);
+    const baseSkill = baseBefore + delta;
+    // Temporary streak overlays on the cumulative base:
+    // human streak 2+ plays materially stronger next match
+    // (Higher: to the 1.45 ceiling); computer streak past
+    // its allowance eases smoothly, a little more each
+    // match, never the old 0.15 one-match cliff. Both are
+    // removed when the streak ends.
+    const streakBoost = humanStreakBoost(humanStreak);
+    const streakEase = computerStreakEase(id, computerStreak);
+    const streakGuard = humanStreak >= 2 ? "human-streak"
+        : computerStreak > computerStreakAllowance(id)
+            ? "computer-streak" : null;
     // One USDT opening transition: the match you first win
     // was played at warm-up skill; ratio control starts
-    // NOW, so skill jumps straight to desired instead of
-    // crawling up from loose over several matches.
+    // NOW at the cumulative skill instead of crawling up
+    // from loose over several matches.
     const openingTransition = id === ADAPTIVE_OPENING_MODEL &&
         humanWon && !(prev.humanWins > 0);
     const skillBefore = skillForNextMatch(prev, id);
-    const skill = openingTransition ? desired
-        : clamp(prev.skill + clamp(desired - prev.skill,
-            -maxStep, maxStep), 0, 1.3);
+    // Anti-windup clamp: excess past ceiling/floor is not
+    // banked, so the next opposite result eases/strengthens
+    // immediately instead of unwinding a saturated integral.
+    const skill = clamp(baseSkill + streakBoost - streakEase,
+        ADAPTIVE_SKILL_FLOOR, ADAPTIVE_SKILL_CEILING);
     return {
         state: { matches, humanWins, humanStreak, computerStreak, skill },
         totalRatio: humanWins / matches,
         target: model.humanTarget,
         humanStreak, computerStreak, streakGuard, openingTransition,
+        delta, baseSkill, streakBoost, streakEase,
         skillBefore,
         skillAfter: skillForNextMatch(
             { matches, humanWins, skill }, id),
@@ -211,7 +289,8 @@ export function createAdaptiveStore(storage = defaultStorage()) {
                     humanWins: clamp(s.humanWins | 0, 0, s.matches | 0),
                     humanStreak: Math.max(0, s.humanStreak | 0),
                     computerStreak: Math.max(0, s.computerStreak | 0),
-                    skill: clamp(s.skill, 0, 1.3)
+                    skill: clamp(s.skill,
+                        ADAPTIVE_SKILL_FLOOR, ADAPTIVE_SKILL_CEILING)
                 };
             }
             return freshAdaptiveState(id);

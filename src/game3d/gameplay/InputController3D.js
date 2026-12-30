@@ -86,6 +86,20 @@ export default class InputController3D {
         this.isPowering = false;
         this.isOrbiting = false;
 
+        // Step488: a mouse press the scene refused as a charge
+        // (ball in hand, a call still owed, not this turn)
+        // becomes an aim drag instead: moves steer the aim /
+        // placement preview and the release ends it through
+        // onAimEnd. Before this, the press entered the power
+        // path, moves never reached onAim, and a mouse drag
+        // placed the cue ball where the preview had been left.
+        this.mouseAimDrag = false;
+        this.mouseAimPointerId = null;
+        this._aimDragOrigin = { x: 0, y: 0 };
+        this._aimDragMovedPx = 0;
+        this._touchOrigin = { x: 0, y: 0 };
+        this._touchMovedPx = 0;
+
         // A finger is down and is steering the aim line.
         this.touchAiming = false;
         this.touchPointerId = null;
@@ -247,6 +261,9 @@ export default class InputController3D {
 
             this.touchAiming = true;
             this.touchPointerId = event.pointerId;
+            this._touchOrigin.x = event.clientX;
+            this._touchOrigin.y = event.clientY;
+            this._touchMovedPx = 0;
 
             if (!this.touchMode) {
 
@@ -268,16 +285,46 @@ export default class InputController3D {
 
         }
 
-        this.isPowering = true;
-        this.power = 0;
-
         this.powerOrigin.x = event.clientX;
         this.powerOrigin.y = event.clientY;
 
-        if (this.onPowerStart) {
-            this.onPowerStart();
+        // Step488: the scene answers the press. It gets the
+        // cloth point (a placement click lands where it was
+        // clicked, hover or no hover) and may return false to
+        // refuse the charge before it builds - then this drag
+        // aims / places instead of charging.
+        const point = this._worldPoint(
+            event.clientX, event.clientY);
+        const accepted = this.onPowerStart
+            ? this.onPowerStart(point
+                ? { x: point.x, z: point.z } : null)
+            : undefined;
+
+        if (accepted === false) {
+
+            this.mouseAimDrag = true;
+            this.mouseAimPointerId = event.pointerId ?? null;
+            this._aimDragOrigin.x = event.clientX;
+            this._aimDragOrigin.y = event.clientY;
+            this._aimDragMovedPx = 0;
+            this.power = 0;
+
+            this._emitAim(event.clientX, event.clientY);
+
+            return;
+
         }
 
+        this.isPowering = true;
+        this.power = 0;
+
+    }
+
+    /** Step488: how far the aiming finger has travelled. */
+    _trackTouch(event) {
+        this._touchMovedPx = Math.max(this._touchMovedPx,
+            Math.hypot(event.clientX - this._touchOrigin.x,
+                event.clientY - this._touchOrigin.y));
     }
 
     _onPointerMove(event) {
@@ -296,9 +343,31 @@ export default class InputController3D {
         // the spin disc - and steering with it swung the cue to
         // wherever that control sits on the screen.
         if (this.touchAiming) {
-
             if (event.pointerId === this.touchPointerId) {
+                this._trackTouch(event);
                 this._emitAim(event.clientX, event.clientY, TOUCH_MOVE);
+            }
+            return;
+        }
+
+        // Step488: the refused-charge mouse drag steers the
+        // aim / placement preview, following the pointer.
+        if (this.mouseAimDrag) {
+
+            if (this.mouseAimPointerId === null ||
+                event.pointerId === undefined ||
+                event.pointerId === this.mouseAimPointerId) {
+
+                this._aimDragMovedPx = Math.max(
+                    this._aimDragMovedPx,
+                    Math.hypot(
+                        event.clientX - this._aimDragOrigin.x,
+                        event.clientY - this._aimDragOrigin.y));
+
+                if (!isTouch(event)) {
+                    this._emitAim(event.clientX, event.clientY);
+                }
+
             }
 
             return;
@@ -378,23 +447,42 @@ export default class InputController3D {
         // replaced by the next press on the table, so the flag
         // still cannot stick and block later aiming.
         if (this.touchAiming) {
-
-            if (
-                !event ||
-                !isTouch(event) ||
-                event.pointerId === this.touchPointerId
-            ) {
-
+            if (!event || !isTouch(event) ||
+                event.pointerId === this.touchPointerId) {
                 this.touchAiming = false;
                 this.touchPointerId = null;
+                if (event && event.type !== "pointercancel" &&
+                    isTouch(event) && this.onAimEnd) {
+                    this.onAimEnd({ movedPx: this._touchMovedPx,
+                        pointerType: "touch" });
+                }
+            }
+            return;
+        }
 
-                if (
-                    event &&
-                    event.type !== "pointercancel" &&
-                    isTouch(event) &&
-                    this.onAimEnd
-                ) {
-                    this.onAimEnd();
+        // Step488: releasing the refused-charge mouse drag
+        // ends the aim gesture; the scene places the cue ball
+        // there if ball in hand is active. A cancelled pointer
+        // places nothing.
+        if (this.mouseAimDrag) {
+
+            if (event && !isTouch(event) &&
+                (this.mouseAimPointerId === null ||
+                    event.pointerId === undefined ||
+                    event.pointerId === this.mouseAimPointerId)) {
+
+                const movedPx = this._aimDragMovedPx;
+
+                this.mouseAimDrag = false;
+                this.mouseAimPointerId = null;
+                this._aimDragMovedPx = 0;
+
+                if (event.type !== "pointercancel" &&
+                    this.onAimEnd) {
+                    this.onAimEnd({
+                        movedPx,
+                        pointerType: event.pointerType || "mouse"
+                    });
                 }
 
             }
@@ -450,6 +538,8 @@ export default class InputController3D {
         if (!enabled) {
             this.isPowering = false;
             this.isOrbiting = false;
+            this.mouseAimDrag = false;
+            this.mouseAimPointerId = null;
             this.touchAiming = false;
             this.touchPointerId = null;
             this.power = 0;

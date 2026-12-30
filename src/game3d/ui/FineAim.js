@@ -30,6 +30,19 @@ export const HOLD_EVERY_MS = 45;
 export const FAST_AFTER = 22;
 export const FAST_FACTOR = 3;
 
+/**
+ * Step488 hold speed: ramp 1x -> FAST_FACTOR linearly over
+ * the first FAST_AFTER repeats instead of jumping 1x -> 3x
+ * in one 45ms tick (the aim lurched past thin cuts). First
+ * repeat is exactly 1x; by repeat FAST_AFTER + 1 it is the
+ * full FAST_FACTOR, so a long hold sweeps as fast as before.
+ */
+export function holdFactor(repeats) {
+    const t = Math.max(0, Math.min(1,
+        (repeats - 1) / FAST_AFTER));
+    return 1 + (FAST_FACTOR - 1) * t;
+}
+
 const CSS = `
 /* Step 293 (2026-12-22): dead fineaim btn-down selector pruned, active kept; provably selector-only in production, no dynamic construction. */
 .p3d-fineaim {
@@ -56,8 +69,12 @@ const CSS = `
     -webkit-tap-highlight-color: transparent;
     touch-action: none;
 }
-/* an invisible margin round each, so a thumb need not be exact */
-.p3d-fineaim__btn::after { content: ""; position: absolute; inset: -5px -2px; }
+/* an invisible margin round each, so a thumb need not be exact.
+   Step488: vertical reach is 1px, not 5px - the stack gap is
+   2px, so -5px made neighbouring buttons' hit areas overlap
+   by 8px and the later button stole taps meant for the one
+   above it (left/right/zoom misfires at the seam). */
+.p3d-fineaim__btn::after { content: ""; position: absolute; inset: -1px -2px; }
 .p3d-fineaim__btn:active { background: rgba(198, 255, 90, 0.22); }
 /* WS6: the zoom button is a word, not a chevron - wider, and
    small enough to read at this size. */
@@ -267,6 +284,10 @@ export default class FineAim {
         this._timer = null;
         this._held = 0;
         this._repeats = 0;
+        // Step488: the pointer that owns the hold, so a
+        // second finger lifting cannot cancel the first
+        // finger's hold (and vice versa).
+        this._pointerId = null;
 
         this.element = null;
         this.buttons = {};
@@ -295,12 +316,35 @@ export default class FineAim {
             button.addEventListener("pointerdown", (event) => {
                 event?.preventDefault?.();
                 event?.stopPropagation?.();
-                this.press(sign);
+                // Step488 pointer capture: without it a finger
+                // sliding a few px off the 44px button fired
+                // pointerleave and killed the hold mid-sweep,
+                // and the matching pointerup landed elsewhere.
+                // Capture keeps up/cancel routed here; the
+                // pointerId guard keeps other fingers out.
+                try {
+                    button.setPointerCapture?.(event?.pointerId);
+                } catch { /* capture is best-effort */ }
+                this.press(sign, event?.pointerId ?? null);
             });
 
-            for (const name of ["pointerup", "pointercancel", "pointerleave"]) {
-                button.addEventListener(name, () => this.release());
+            for (const name of ["pointerup", "pointercancel"]) {
+                button.addEventListener(name, (event) =>
+                    this.release(event?.pointerId ?? null));
             }
+            // Capture owns the gesture until up/cancel; a
+            // leave only ends the hold when capture did not
+            // take (old engines), never mid-captured-sweep.
+            button.addEventListener("pointerleave", (event) => {
+                let captured = false;
+                try {
+                    captured = button.hasPointerCapture?.(
+                        event?.pointerId) === true;
+                } catch { captured = false; }
+                if (!captured) {
+                    this.release(event?.pointerId ?? null);
+                }
+            });
 
             // A keyboard or switch user gets one step per activation.
             button.addEventListener("click", (event) => {
@@ -412,11 +456,12 @@ export default class FineAim {
     }
 
     /** A finger went down on a button: one step now, more if it stays. */
-    press(sign) {
+    press(sign, pointerId = null) {
 
         this.release();
 
         this._held = sign;
+        this._pointerId = pointerId;
         this._repeats = 0;
 
         this._emit(sign, 1);
@@ -432,7 +477,7 @@ export default class FineAim {
             }
 
             this._repeats += 1;
-            this._emit(sign, this._repeats > FAST_AFTER ? FAST_FACTOR : 1);
+            this._emit(sign, holdFactor(this._repeats));
             this._timer = this._setTimer(again, HOLD_EVERY_MS);
 
         };
@@ -441,10 +486,20 @@ export default class FineAim {
 
     }
 
-    /** The finger lifted, slid off, or the browser took the touch. */
-    release() {
+    /** The finger lifted, slid off, or the browser took the touch.
+     * Step488: a release naming a different pointer than the
+     * one holding is ignored - a second finger's lift must
+     * not cancel the hold. release() with no id (dispose,
+     * press-switch, keyboard paths) always ends it. */
+    release(pointerId = null) {
+
+        if (pointerId !== null && this._pointerId !== null &&
+            pointerId !== this._pointerId) {
+            return;
+        }
 
         this._held = 0;
+        this._pointerId = null;
 
         if (this._timer !== null && this._clearTimer) {
             this._clearTimer(this._timer);

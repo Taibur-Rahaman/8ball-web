@@ -27,11 +27,15 @@ import BallShadows from "./BallShadows.js";
 // and collect in view, never cut off under the cards.
 //
 // A potted ball runs under the table for a moment (UNDER_NEAR..FAR,
-// longer from the far pockets), comes out from under the table's
-// edge at one end of the trough - turning out of a curve that starts
-// under the timber - rolls along it, slowing, and stops against the
-// ball before it, or the far end, with a small knock back. The first
-// ball potted rolls the whole length; the last only a ball's width.
+// longer from the far pockets), then rolls STRAIGHT out of the entry
+// hood at one end of the trough (Step488: the old quarter-turn arc
+// started at w=TURN, wider than the channel, so the copy appeared
+// suddenly and clipped the ledge wall; the hood now covers the whole
+// ball at its start point and the path never leaves w=0), slowing,
+// and stops against the ball before it, or the far end, with a small
+// knock back. A cabinet bridge joins the trough to the table frame
+// across the gap. The first ball potted rolls the whole length; the
+// last only emerges from the hood and stops clear of its mouth.
 //
 // The foot end is where there is room on every screen: the left of
 // the table on a landscape screen, the top on a phone held upright.
@@ -49,8 +53,13 @@ import BallShadows from "./BallShadows.js";
 // is potted is what the rack holds:
 //
 //   - a ball seen dropping, then potted       rolls in, with sound
-//   - a ball potted without being seen drop   (a restored match, a
-//     spectator joining) is simply there, silently
+//   - a ball whose pocketed transition is     rolls in, with sound
+//     observed between syncs (the drop
+//     finished between draws, Step487)
+//   - a ball already potted on the first      is simply there,
+//     sync, or appearing with a restore /     silently
+//     first-authoritative / new-match flag
+//     (a restored match, a spectator joining)
 //   - a ball no longer potted (a new rack, a  leaves the rack, and
 //     correction)                              the rest close up
 //
@@ -58,12 +67,16 @@ import BallShadows from "./BallShadows.js";
 //
 // ---- THE SOUND ----
 //
-// When a ball comes out it asks the sound engine for a roll as long
-// as its trip should take (rackRoll), and when it actually stops it
-// ends that roll (rackEnd) and plays the knock (rackClick: a soft
-// ball-on-ball against the ball before it, a dull thump against the
-// far end). So the rolling lasts exactly until the ball stops, even
-// on a slow frame.
+// Step488 single roll owner: this rack is the ONLY owner of the
+// rolling sound. SoundEngine.pocket() plays the drop alone (its old
+// under-table roll overlapped this one); when a ball starts moving
+// out of the hood it asks for a roll as long as its trip should take
+// (rackRoll), and when it actually stops it ends that roll (rackEnd)
+// and plays the knock (rackClick). One roll per ball, started and
+// ended with the visible motion. A slow frame advances the rack by
+// at most MAX_FRAME_DT, so a draw-skip cannot teleport the ball
+// across the trough (and fire roll+end+click in one frame); the
+// trip simply continues on the next frames.
 //
 // ---- WHEN IT MOVES ----
 //
@@ -100,9 +113,27 @@ export const BALL_RETURN = Object.freeze({
     LEDGE_UNDER: 0.14,
     LEDGE_PAST: 0.12,
 
-    // The curve a ball comes out along, from under the table into the
-    // trough: its radius.
-    TURN: 0.16, // Step468 emerge beside corner pocket, clear of cushion
+    // Step488 straight entry: extra trough length beyond the fifteen
+    // resting balls for the entry run under the hood. The ball starts
+    // wholly under the hood (mouth HOOD_CLEAR clear of its trailing
+    // edge, end wall HOOD_END_WALL past its leading edge) and rolls
+    // straight along w=0 - no arc, no side-wall clip, no pop-in.
+    ENTRY_RUN: 0.16,
+    HOOD_CLEAR: 0.01,
+    HOOD_END_WALL: 0.045,
+    // Hood roof underside / thickness: clear of a ball's top
+    // (FLOOR_Y + 2R = 0.457) so it never clips the emerging ball.
+    HOOD_ROOF_Y: 0.465,
+    HOOD_ROOF_T: 0.07,
+
+    // Most rack time one rendered frame may advance, however long
+    // the frame took: at SPEED this is 0.11u, under a ball radius,
+    // so motion stays continuous instead of teleporting.
+    MAX_FRAME_DT: 0.05,
+
+    // Close-up glide after a ball leaves: rest balls roll/slide to
+    // their new slot at this pace instead of teleporting there.
+    CLOSE_SPEED: 1.1,
 
     // The table's shade across the ledge: how far it reaches out
     // from the edge, and how dark it is at the edge.
@@ -297,15 +328,18 @@ export default class BallReturn {
         // s runs along the table's end, the way out at +s; w runs
         // across it, toward the table at +w, 0 on the balls' line.
         this.innerHalfDepth = R + C.SIDE_PLAY;
-        this.turn = C.TURN;
-        this.arcLength = Math.PI * C.TURN / 2;
-        this.innerHalf = (30 * R + C.END_GAP + 0.01 + C.TURN) / 2;
-
-        // The curve out from under the table starts at (startS, TURN)
-        // and joins the straight at (straightS, 0).
-        this.startS = this.innerHalf - R - 0.01;
-        this.straightS = this.startS - C.TURN;
+        this.innerHalf = (30 * R + C.END_GAP + 0.01 + C.ENTRY_RUN) / 2;
         this.farS = -this.innerHalf + R + C.END_GAP;
+
+        // Straight entry (Step488): the ball starts at entryS on the
+        // trough line (w=0), wholly under the entry hood, and rolls
+        // toward -s. straightS is the last resting slot (slot 14),
+        // just clear of the hood mouth.
+        this.entryS = this.innerHalf - 0.01;
+        this.startS = this.entryS;
+        this.straightS = this.farS + 14 * 2 * R;
+        this.hoodMouthS = this.entryS - R - C.HOOD_CLEAR;
+        this.hoodEndS = this.entryS + R + C.HOOD_END_WALL;
 
         this.edgeW = C.CHANNEL_HALF;
         this.x = 0;
@@ -335,6 +369,10 @@ export default class BallReturn {
         this._rollSeq = 0;
         this._last = null;
         this._initialSyncDone = false;
+        // Authoritative state last seen in _sync, to tell a restore
+        // (first authoritative snapshot / new match) from a live pot.
+        this._authSeqSeen = undefined;
+        this._authMatchSeen = undefined;
 
 
         // Soft shadows under the rack's balls, as under the table's,
@@ -419,6 +457,67 @@ export default class BallReturn {
         group.add(apron);
         this.apronMesh = apron;
 
+        // Step488 bridge: cabinet strip joining the trough's inner
+        // edge to the table frame across the gap between them
+        // (ledge inner w=+CHANNEL_HALF, frame 0.06 beyond it), so the
+        // trough reads as part of the table, not floating. It starts
+        // at w=CHANNEL_HALF-0.02, clear of a ball's edge (R), so a
+        // rolling ball never clips it.
+        const bridge = new THREE.Mesh(
+            new THREE.BoxGeometry(2 * halfLength,
+                C.LEDGE_TOP - (C.FLOOR_Y - 0.12), 0.16),
+            materials.cabinetWood);
+        bridge.name = "BallReturnBridge";
+        bridge.position.set(0,
+            (C.LEDGE_TOP + C.FLOOR_Y - 0.12) / 2, C.CHANNEL_HALF + 0.06);
+        bridge.receiveShadow = true;
+        group.add(bridge);
+        this.bridgeMesh = bridge;
+
+        // Step488 entry hood: a cabinet tunnel over the entry end of
+        // the channel - roof, two side walls and a closed back, open
+        // only at the mouth the ball rolls out of. The ball starts
+        // wholly under it, so it emerges continuously instead of
+        // popping in; the roof underside clears the ball's top and
+        // the side walls sit outside the channel, so nothing clips.
+        const hood = new THREE.Group();
+        hood.name = "BallReturnEntryHood";
+        const hoodLen = this.hoodEndS - this.hoodMouthS;
+        const hoodMidS = (this.hoodEndS + this.hoodMouthS) / 2;
+        const roof = new THREE.Mesh(
+            new THREE.BoxGeometry(hoodLen, C.HOOD_ROOF_T,
+                2 * C.CHANNEL_HALF + 0.06),
+            materials.cabinetWood);
+        roof.name = "BallReturnHoodRoof";
+        roof.position.set(hoodMidS, C.HOOD_ROOF_Y + C.HOOD_ROOF_T / 2, 0);
+        roof.castShadow = true;
+        roof.receiveShadow = true;
+        hood.add(roof);
+        for (const side of [-1, 1]) {
+            const wall = new THREE.Mesh(
+                new THREE.BoxGeometry(hoodLen,
+                    C.HOOD_ROOF_Y - C.LEDGE_TOP + C.HOOD_ROOF_T, 0.03),
+                materials.cabinetWood);
+            wall.name = "BallReturnHoodWall";
+            wall.position.set(hoodMidS,
+                (C.LEDGE_TOP + C.HOOD_ROOF_Y + C.HOOD_ROOF_T) / 2,
+                side * (C.CHANNEL_HALF + 0.015));
+            wall.receiveShadow = true;
+            hood.add(wall);
+        }
+        const back = new THREE.Mesh(
+            new THREE.BoxGeometry(0.03,
+                C.HOOD_ROOF_Y - C.LEDGE_TOP + C.HOOD_ROOF_T,
+                2 * C.CHANNEL_HALF + 0.06),
+            materials.cabinetWood);
+        back.name = "BallReturnHoodBack";
+        back.position.set(this.hoodEndS,
+            (C.LEDGE_TOP + C.HOOD_ROOF_Y + C.HOOD_ROOF_T) / 2, 0);
+        back.receiveShadow = true;
+        hood.add(back);
+        group.add(hood);
+        this.hoodMesh = hood;
+
         // The table's shade, falling from its edge across the ledge
         // and the balls in it: drawn over them, under nothing else.
         const shadeGeometry = new THREE.PlaneGeometry(2 * halfLength, C.SHADE);
@@ -446,24 +545,17 @@ export default class BallReturn {
         return this.farS + slot * 2 * R;
     }
 
-    /** Distance along a ball's way, from under the table to slot `slot`. */
+    /** Distance along a ball's way, from under the hood to slot `slot`. */
     slotU(slot) {
-        return this.arcLength + (this.straightS - this.slotS(slot));
+        return this.entryS - this.slotS(slot);
     }
 
-    /** The point `u` along the way out, in the rack's (s, w). */
+    /**
+     * The point `u` along the way out, in the rack's (s, w).
+     * Step488: straight along the trough line the whole way.
+     */
     pathAt(u) {
-
-        if (u <= this.arcLength) {
-            const angle = -u / this.turn;
-            return {
-                s: this.straightS + this.turn * Math.cos(angle),
-                w: this.turn + this.turn * Math.sin(angle)
-            };
-        }
-
-        return { s: this.straightS - (u - this.arcLength), w: 0 };
-
+        return { s: this.entryS - u, w: 0 };
     }
 
     worldZ(s) { return this.z; }
@@ -518,12 +610,16 @@ export default class BallReturn {
 
         this._orient();
         this._sync(now);
-        // Wall-clock substeps: draw-skip / slow frames must not
-        // freeze the return while its sound runs on real time.
-        let left = Math.max(0, dt);
+        // Step488 per-frame advance cap: one rendered frame moves the
+        // rack at most MAX_FRAME_DT, however long it took (draw-skip,
+        // tab switch, slow device). The ball keeps rolling on the
+        // following frames instead of teleporting across the trough
+        // in a single drawn frame, and its roll sound - started when
+        // it starts moving, ended when it stops - stays with it.
+        let left = Math.min(Math.max(0, dt), BALL_RETURN.MAX_FRAME_DT);
         if (left === 0) this._advance(0, now);
         while (left > 0) {
-            const step = Math.min(0.05, left);
+            const step = Math.min(0.025, left);
             this._advance(step, now);
             left -= step;
         }
@@ -562,6 +658,34 @@ export default class BallReturn {
         const pocketed = pockets.pocketed;
         const animating = pockets.animating;
 
+        // Step488 restore detection. A pocketed transition observed
+        // between syncs animates (Step487 missed drop), UNLESS this
+        // sync is a restore: the first sync ever, an explicit
+        // restoring flag where the scene provides one, the first
+        // authoritative snapshot arriving after the rack was built
+        // (spectator/reconnect join - GameplayScene keeps
+        // _authoritativeSequence null until then), or a new
+        // authoritative match. A drop actually seen animating always
+        // animates: that pot just happened live.
+        const g = this.gameplay || {};
+        const authSeq = g._authoritativeSequence !== undefined
+            ? g._authoritativeSequence : null;
+        const authMatch = g._authoritativeMatchId !== undefined
+            ? g._authoritativeMatchId : null;
+        const explicitRestore = Boolean(
+            g.restoring || g._restoring || g.isRestoring ||
+            g.authoritativeRestore || g._authoritativeRestore ||
+            pockets.restoring || pockets._restoring);
+        const firstAuthoritative = this._initialSyncDone &&
+            this._authSeqSeen === null && authSeq !== null;
+        const newMatch = this._initialSyncDone &&
+            this._authMatchSeen !== null && this._authMatchSeen !== undefined &&
+            authMatch !== null && authMatch !== this._authMatchSeen;
+        const restoreSync = !this._initialSyncDone || explicitRestore ||
+            firstAuthoritative || newMatch;
+        this._authSeqSeen = authSeq;
+        this._authMatchSeen = authMatch;
+
         // Balls on their way into a pocket: remember which end of the
         // table they went in at.
         if (animating && typeof animating.keys === "function") {
@@ -599,11 +723,14 @@ export default class BallReturn {
                     break;
                 }
 
-                // If the 0.30s drop finished between draws (draw-skip,
-                // server replay), still animate after the initial
-                // restored snapshot; only first-seen restored balls rest.
+                // Seen dropping: animate. Pocketed transition
+                // observed in this sync (drop finished between
+                // draws): animate too, unless this is a restore
+                // sync (above) - then rest silently in place.
                 const z = this._dropping.has(ball) ? this._dropping.get(ball)
-                    : (this._initialSyncDone && ball.mesh ? ball.mesh.position.z : null);
+                    : (!restoreSync && ball.mesh &&
+                        Number.isFinite(ball.mesh.position.z)
+                        ? ball.mesh.position.z : null);
                 this._dropping.delete(ball);
                 this._add(ball, z, now);
 
@@ -706,17 +833,21 @@ export default class BallReturn {
 
     }
 
-    /** After a ball leaves, the rest move up into place. */
+    /**
+     * After a ball leaves, the rest close up - continuously
+     * (Step488): only the slot changes here; _advance glides a
+     * resting ball to its new place at CLOSE_SPEED, frame by frame,
+     * instead of teleporting it there in the removal frame.
+     */
     _closeUp() {
 
         this.entries.forEach((entry, index) => {
 
             entry.slot = index;
 
-            if (entry.state === "rest" || entry.state === "recoil") {
+            if (entry.state === "recoil") {
                 entry.state = "rest";
                 entry.recoil = null;
-                this._move(entry, this.slotU(index));
             }
 
         });
@@ -760,14 +891,19 @@ export default class BallReturn {
 
             if (entry.state === "under") {
 
-                // Out in turn, once the way out is clear.
-                if (now < entry.emergeAt || (ahead && ahead.state === "under")) {
+                // Out in turn, once the way out is clear: the ball
+                // ahead must have cleared the hood by a full ball
+                // width, so this one starts at u=0 wholly under the
+                // hood - never offset backwards out of it (the old
+                // min(0, behind) could start it past the hood back).
+                if (now < entry.emergeAt ||
+                    (ahead && (ahead.state === "under" || ahead.u < 2 * R))) {
                     continue;
                 }
 
                 entry.state = "rolling";
                 entry.v = C.SPEED;
-                entry.u = Math.min(0, behind);
+                entry.u = 0;
                 this._place(entry);
                 entry.mesh.visible = this.visual;
                 entry.rollId = ++this._rollSeq;
@@ -785,6 +921,13 @@ export default class BallReturn {
                 const limit = Math.min(target, behind);
 
                 if (next >= limit) {
+
+                    if (limit <= entry.u && limit < target) {
+                        // Held by the ball ahead (e.g. knocked back
+                        // into this one): wait where it is instead of
+                        // being moved backwards to the limit.
+                        continue;
+                    }
 
                     next = limit;
 
@@ -833,12 +976,17 @@ export default class BallReturn {
 
             }
 
-            // At rest: in its place, unless the ball ahead is still
-            // being knocked back into it.
+            // At rest: glide continuously to its place (close-up
+            // after a removal, or easing off a ball ahead still
+            // being knocked back) - at most CLOSE_SPEED*dt this
+            // frame, never a teleport, never through the ball ahead.
             const place = Math.min(target, behind);
+            const gap = place - entry.u;
 
-            if (Math.abs(place - entry.u) > 1e-12) {
-                this._move(entry, place);
+            if (Math.abs(gap) > 1e-12) {
+                const step = Math.sign(gap) *
+                    Math.min(Math.abs(gap), C.CLOSE_SPEED * dt);
+                this._move(entry, entry.u + step);
             }
 
         }

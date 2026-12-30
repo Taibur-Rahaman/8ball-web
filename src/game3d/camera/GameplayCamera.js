@@ -330,10 +330,11 @@ export default class GameplayCamera {
         // Fitted extent centre sits apron/2 to +X of table
         // centre (portrait screen-right); shift projection so
         // the table itself stays against the left inset.
-        // Step484: fitted extent includes external end trough
-        // (0.66u at foot end: landscape left, portrait top);
-        // table centre sits 0.33u opposite the trough.
-        const troughShift = 0.33;
+        // Step488: fitted extent includes external end trough
+        // plus its entry hood/bridge (0.90u at foot end: landscape
+        // left, portrait top); table centre sits 0.45u opposite
+        // the trough.
+        const troughShift = 0.45;
         const cx = s.left + tableH / 2 + align.x * Math.max(0, freeH - tableH) +
             (this.isPortrait ? 0 : troughShift / (seen * aspect));
         const cy = s.top + tableV / 2 + align.y * Math.max(0, freeV - tableV) +
@@ -455,7 +456,7 @@ export default class GameplayCamera {
         const alongTable =
             TABLE.PLAY_LENGTH +
             TABLE.RAIL_WIDTH * 2 +
-            margin + 0.66; // Step484 external end trough
+            margin + 0.90; // Step488 external end trough + hood/bridge
 
         return this.isPortrait
             ? { vertical: alongTable, horizontal: acrossTable }

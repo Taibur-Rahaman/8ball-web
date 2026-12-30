@@ -20,8 +20,8 @@ c("One USDT first match warm-up skill",
     skillForNextMatch(freshAdaptiveState("ADAPTIVE_40"), "ADAPTIVE_40")
         === ADAPTIVE_OPENING_SKILL);
 c("Two/Higher ratio-only from match one (no warm-up)",
-    skillForNextMatch(freshAdaptiveState("ADAPTIVE_30"), "ADAPTIVE_30") === 0.85 &&
-    skillForNextMatch(freshAdaptiveState("ADAPTIVE_10"), "ADAPTIVE_10") === 1.15);
+    skillForNextMatch(freshAdaptiveState("ADAPTIVE_30"), "ADAPTIVE_30") === 1.0 &&
+    skillForNextMatch(freshAdaptiveState("ADAPTIVE_10"), "ADAPTIVE_10") === 1.27);
 c("warm-up hand looser than Easy",
     tuningFor("ADAPTIVE_40", ADAPTIVE_OPENING_SKILL).aimSigmaDeg >
     tuningFor("ADAPTIVE_40", 0).aimSigmaDeg &&
@@ -37,7 +37,7 @@ c("warm-up hand looser than Easy",
     const w = run("ADAPTIVE_40", [true]);
     c("first human win -> AI ratio skill next match, no crawl",
         w.r.openingTransition && w.r.skillBefore === ADAPTIVE_OPENING_SKILL &&
-        w.r.skillAfter > 0.68 && w.r.direction === "stronger");
+        w.r.skillAfter > 0.78 && w.r.direction === "stronger");
     const w2 = run("ADAPTIVE_40", [false, true]);
     c("warm-up loss then win still transitions once",
         w2.r.openingTransition && w2.r.skillAfter > 0.5);
@@ -69,7 +69,7 @@ c("warm-up hand looser than Easy",
         false, false, true, false, false];
     const { s, r } = run("ADAPTIVE_30", seq);
     c("3-7 over 10 = 30:70 target -> skill near start",
-        r.totalRatio === 0.3 && Math.abs(s.skill - 0.85) < 0.1);
+        r.totalRatio === 0.3 && Math.abs(s.skill - 1.0) < 0.1);
     // Computer streak beyond ratio allowance eases back
     // (allowance 30/70 = 2, 10/90 = 9: long AI runs are
     // the Higher ratio itself, not eased early).
@@ -83,7 +83,7 @@ c("warm-up hand looser than Easy",
         aiRun.r.direction === "easier");
     const higher = run("ADAPTIVE_10", Array(6).fill(false));
     c("Higher: 6 computer wins in a row still ratio, no ease",
-        higher.r.streakGuard === null && higher.s.skill >= 1.0);
+        higher.r.streakGuard === null && higher.s.skill >= 1.2);
 }
 
 // --- Persistence: streaks + opening survive sessions ---
@@ -108,7 +108,7 @@ c("match starts at skillForNextMatch (opening wired)",
 {
     const warm = proCuePresentation("ADAPTIVE_40", -0.5,
         { kind: "POT", power: 0.5 }, () => 0.5);
-    const pro = proCuePresentation("ADAPTIVE_10", 1.15,
+    const pro = proCuePresentation("ADAPTIVE_10", 1.27,
         { kind: "POT", power: 0.8 }, () => 0.5);
     c("adaptive cue presentation: warm-up wobbly, pro tight",
         warm.wobbleDeg > pro.wobbleDeg && pro.wobbleDeg >= 0.35 &&

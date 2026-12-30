@@ -1024,9 +1024,11 @@ export default class PocketCallUI {
      *
      * @param {boolean} enabled
      */
-    /** Chip-only visibility: B4 CALLED POCKET box stays on the
-     * right for the whole match (honest NOT CALLED on break /
-     * open table) without showing rings or requiring a call. */
+    /** Step488: the call bar/chip gate. The scene sets this
+     * ONLY while a call must be made or the opponent's call
+     * is being previewed - the bar and chip are not permanent
+     * furniture (no NOT CALLED / last-shot bar on the break,
+     * open table, or the opponent's ordinary turn). */
     setChipVisible(visible) {
         if (!this.available) return;
         const next = Boolean(visible);
@@ -1445,26 +1447,39 @@ export default class PocketCallUI {
                     ? `Called: ${this.names[this.selected]}`
                     : `8-ball → ${this.names[this.selected]}`;
 
+        // Step488: while a call is owed the bar says so; the
+        // last shot's story does not stand in for the prompt.
+        const owed = this.visible && !this.previewing &&
+            this.selected === null;
         if (this.calledNameEl) {
             this.calledNameEl.textContent = this.selected !== null
                 ? this.names[this.selected]
+                : owed ? "Not called"
                 : this.lastShot ? this.lastShot.name : "Not called";
         }
         if (this.calledCapEl) {
             this.calledCapEl.textContent = this.selected !== null
                 ? "Called pocket"
+                : owed ? "Tap a pocket to call your next shot"
                 : this.lastShot ? this.lastShot.cap
                 : "Tap a pocket to call your next shot";
         }
         if (this.calledBallEl) {
             this.calledBallEl.textContent = this.selected !== null
                 ? "8"
+                : owed ? "8"
                 : this.lastShot ? String(this.lastShot.ball) : "8";
         }
 
     }
 
     _applyShown() {
+
+        // Step488: bar words follow the gate (owed vs last
+        // shot), so re-render when shown/preview changes.
+        if (!this._warning) {
+            this._renderStatus();
+        }
 
         const shown = this.visible && this.enabled;
 
@@ -1483,13 +1498,16 @@ export default class PocketCallUI {
             if (marker) marker.tabIndex = pickable ? 0 : -1;
         }
         if (this.calledEl) {
-            // Hint bar = uncalled instruction slot only
-            // (Step426B); a made call shows as the on-table
-            // chip instead, in both orientations.
+            // Step488: bar only while a call must be made and
+            // is still unmade (chipVisible is that same gate
+            // from the scene, kept for the placing state where
+            // the rings are disabled); a made call shows as
+            // the on-table chip instead, and the opponent's
+            // preview is chip-only. No last-shot bar.
             this.calledEl.classList.toggle(
                 "p3d-call__called--show",
                 (shown || this.chipVisible) &&
-                    (this.selected === null || Boolean(this.lastShot)));
+                    this.selected === null && !this.previewing);
         }
         if (this.chipEl) {
             this.chipEl.classList.toggle(

@@ -18,10 +18,12 @@
 // exists, is already positioned, and already has a mobile
 // layout in GameplayHUD's stylesheet.
 //
-// It stays a passive display until setInteractive(true) is
-// called, which the gameplay layer does the first time a touch
-// is seen. Desktop never enables it, so the mouse path is
-// untouched.
+// Step488: it is interactive from construction, for mouse AND
+// for a first touch that lands on the meter itself. It used to
+// wait for setInteractive(true) on the first canvas touch, so a
+// mouse could never drag it and a first finger on the meter
+// fell through its pointer-events:none to the canvas. The
+// gameplay gate is setEnabled()/setVisible(), not interactivity.
 //
 // It emits the SAME four callbacks InputController3D emits, and
 // the gameplay layer binds both sources to one set of handlers.
@@ -408,6 +410,34 @@ const CSS = `
  #app .px.px.p3d-power{right:34px!important;left:auto!important;top:190px!important;bottom:auto!important;width:30px!important;height:calc(100dvh - 330px)!important;min-height:180px!important}
  #app .px.px.p3d-power__label{right:22px!important;left:auto!important;top:168px!important;bottom:auto!important;width:54px!important}
 }
+
+/* Step488 spin/power/fine label overlap: the POWER label
+   is a 37px two-line stack (11 cap + 2 gap + 24 pct) but
+   the track started 18-22px below its top, so the percent
+   painted over the track head in every orientation; on
+   portrait <=800px the label top (250) also sat on the
+   SPIN label (245..256). Reserve the full label band:
+   label, then track below it, track foot clear of the
+   FINE AIM label. Portrait tall: SPIN label ends 308,
+   POWER label 312..349, track 353. Portrait <=800: SPIN
+   label ends 256, POWER label 260..297, track 301. */
+@media (orientation:portrait){
+ #app .px.px.p3d-power__label{top:312px!important}
+ #app .px.px.p3d-power{top:353px!important;height:min(240px,calc(100dvh - 604px))!important}
+}
+@media (orientation:portrait) and (max-height:800px){
+ #app .px.px.p3d-power__label{top:260px!important}
+ #app .px.px.p3d-power{top:301px!important;height:min(200px,calc(100dvh - 521px))!important;min-height:100px!important}
+}
+@media (orientation:landscape) and (max-height:700px){
+ #app .px.px.p3d-power{top:210px!important;height:calc(100dvh - 282px)!important}
+}
+@media (orientation:landscape) and (max-height:340px){
+ #app .px.px.p3d-power{top:135px!important;height:calc(100dvh - 205px)!important}
+}
+@media (orientation:landscape) and (min-height:521px){
+ #app .px.px.p3d-power{top:210px!important;height:calc(100dvh - 350px)!important}
+}
 `;
 
 function ensureStyle() {
@@ -494,7 +524,8 @@ export default class AimPowerUI {
 
         // ---- touch power control ----
 
-        this.interactive = false;
+        // Step488: interactive by default (mouse + first touch).
+        this.interactive = true;
         this.enabled = true;
         this.isCharging = false;
         this.power = 0;
@@ -530,6 +561,9 @@ export default class AimPowerUI {
             // same handler, which treats a cancel as a cancel.
             window.addEventListener("pointercancel", this._onUp);
         }
+
+        this.root.classList.toggle(
+            "p3d-power--interactive", true);
 
         this.setVisible(false);
 
@@ -714,8 +748,17 @@ export default class AimPowerUI {
         this._travel = this._fullTravel();
         this.power = 0;
 
-        if (this.onPowerStart) {
-            this.onPowerStart();
+        // Step488: the scene may refuse the charge BEFORE it
+        // builds (a pocket call is still owed, ball in hand,
+        // not this player's turn). Returning false aborts the
+        // gesture here: no power builds and the release is a
+        // no-op, instead of a full drag refused at the end.
+        if (this.onPowerStart && this.onPowerStart() === false) {
+            this.isCharging = false;
+            this._pointerId = null;
+            this.power = 0;
+            this.update(0);
+            return;
         }
 
         if (this.onPower) {
@@ -799,9 +842,10 @@ export default class AimPowerUI {
         if (key === "Home" || key === "End") {
             event.preventDefault?.();
             if (!this.isCharging) {
+                if (this.onPowerStart &&
+                    this.onPowerStart() === false) return;
                 this.isCharging = true;
                 this.power = 0;
-                if (this.onPowerStart) this.onPowerStart();
             }
             this.power = key === "End" ? 1 : 0;
             if (this.onPower) this.onPower(this.power);
@@ -812,9 +856,10 @@ export default class AimPowerUI {
         if (step !== 0) {
             event.preventDefault?.();
             if (!this.isCharging) {
+                if (this.onPowerStart &&
+                    this.onPowerStart() === false) return;
                 this.isCharging = true;
                 this.power = 0;
-                if (this.onPowerStart) this.onPowerStart();
             }
             this.power = Math.max(0,
                 Math.min(1, this.power + step));

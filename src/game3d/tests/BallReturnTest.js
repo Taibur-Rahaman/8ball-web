@@ -34,7 +34,7 @@ import * as THREE from "three";
 import BallReturn, { BALL_RETURN } from "../balls/BallReturn.js";
 import { BALL_RADIUS } from "../physics/PhysicsConstants.js";
 import { TABLE, TABLE_VISUAL } from "../table/PoolTable.js";
-import SoundEngine, { ROLL_AWAY_SECONDS, TABLE_SPRITE_LOOPS } from "../audio/SoundEngine.js";
+import SoundEngine, { TABLE_SPRITE_LOOPS } from "../audio/SoundEngine.js";
 
 let passed = 0;
 let failed = 0;
@@ -115,7 +115,7 @@ section("A. the rack");
         rack.z + C.CHANNEL_HALF < -FRAME_Z && rack.group.rotation.y === 0);
 
     check("A2 room for every object ball: the first inside the far end, " +
-        "the fifteenth on the straight, clear of the curve out",
+        "the fifteenth clear of the entry hood mouth (Step488)",
         C.SLOTS === 15 &&
         rack.slotS(0) - R >= -rack.innerHalf - 1e-9 &&
         rack.slotS(14) <= rack.straightS + 1e-9);
@@ -129,11 +129,12 @@ section("A. the rack");
         C.SHADE_ALPHA === 0);
 
     const start = rack.pathAt(0);
-    const joined = rack.pathAt(rack.arcLength);
-    check("A4 a ball starts its way out wholly under the table's edge, and " +
-        "joins the trough's line at the end of the curve",
-        start.w > 0 && start.w - R < C.CHANNEL_HALF && Math.abs(joined.w) < 1e-9 &&
-        Math.abs(joined.s - rack.straightS) < 1e-9);
+    check("A4 Step488 a ball starts wholly under the entry hood on the " +
+        "trough line and rolls straight (w=0, no arc/clip)",
+        start.w === 0 && start.s - R >= rack.hoodMouthS - 1e-9 &&
+        rack.pathAt(rack.slotU(0)).w === 0 &&
+        rack.group.getObjectByName("BallReturnEntryHood") &&
+        rack.group.getObjectByName("BallReturnBridge"));
 
     check("A5 trough length inside table width, external in z",
         rack.ledgeHalfLength <= FRAME_X && rack.z + C.CHANNEL_HALF < -FRAME_Z);
@@ -177,9 +178,11 @@ section("B. one pot");
         Math.abs(hiddenFor - C.UNDER_NEAR) <= 2 * DT + 1e-9, hiddenFor.toFixed(3));
 
     const roll = t.calls.find((c) => c.k === "roll");
-    check("B2 it starts out under the table's edge, and the roll starts as it does",
+    check("B2 it starts out under the entry hood on the trough line, " +
+        "and the roll starts as it does",
         entry.state === "rolling" && entry.mesh.visible &&
-        entry.mesh.position.z > t.rack.z &&
+        Math.abs(entry.mesh.position.z - t.rack.z) < 1e-9 &&
+        entry.mesh.position.x <= t.rack.entryS + 1e-9 &&
         roll && roll.a[2] === entry.rollId);
 
     const q0 = entry.mesh.quaternion.clone();
@@ -422,8 +425,14 @@ section("F. the rack's sounds");
     check("F4 muted, the rack is silent", sound.rackRoll(1, 3, 8) === false &&
         sound.rackClick(2, true) === false && !sound._rolls.has(8));
 
-    check("F5 the run under the table is shorter now: the rack's roll takes over",
-        ROLL_AWAY_SECONDS < C.UNDER_FAR + 0.3 && ROLL_AWAY_SECONDS >= C.UNDER_NEAR + 0.2);
+    // Step488 single roll owner: pocket() is the drop alone, no
+    // under-table roll loop overlapping the rack's roll.
+    sound.setMuted(false);
+    sound.ctx.currentTime += 1;
+    const pocketAt = made.length;
+    sound.pocket(8);
+    check("F5 pocket() plays no roll loop - the rack owns rolling sound",
+        !made.slice(pocketAt).some((m) => m.loop === true));
 
     // The owner asked for a real rolling sound: once the recordings
     // have loaded, the roll is a recording of a ball rolling on wood.

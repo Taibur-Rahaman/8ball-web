@@ -93,9 +93,13 @@ function placed(ball, dir, offset = CUE.CUE_STRIKE_DISTANCE) {
     // Ball on side cushion aiming straight in: was butt x 5.90.
     const rail = placed([2.25, 0], [-1, 0]);
     const rb = rail.getButtPosition();
+    // Step488: rail cap wins over the 0.62 floor (flooring
+    // pushed the butt past the outer rail); stub is the
+    // ~0.48 the rail leaves, still readable.
     check("2c cushion ball butt on rail, stub still readable",
         Math.abs(rb.x - 2.9) < 1e-6 &&
-        rail.visibleLength > CUE.MIN_VISIBLE_LENGTH,
+        rail.visibleLength >= CUE.MIN_STUB_LENGTH &&
+        rail.visibleLength < CUE.MIN_VISIBLE_LENGTH,
         JSON.stringify(rb));
     // Centre diagonal: room for the full cue, unchanged.
     const mid = placed([0, 0], [-0.48, -0.88]);

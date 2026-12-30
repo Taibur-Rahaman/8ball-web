@@ -37,23 +37,23 @@ c("tag discloses practice", practiceTag("ADAPTIVE_30") === "PRACTICE · Two USDT
     let r;
     for (let i = 0; i < 10; i++) { r = recordAdaptiveMatch(s, "ADAPTIVE_30", true); s = r.state; }
     c("human 10-0 vs 30:70 -> computer stronger, bounded",
-        s.skill > 0.85 && s.skill <= 1.3 && r.totalRatio === 1);
+        s.skill > 1.0 && s.skill <= 1.45 && r.totalRatio === 1);
     let s2 = freshAdaptiveState("ADAPTIVE_30");
     for (let i = 0; i < 10; i++) { r = recordAdaptiveMatch(s2, "ADAPTIVE_30", false); s2 = r.state; }
     c("human 0-10 vs 30:70 -> computer easier next",
-        r.direction === "easier" && s2.skill < 0.85 && r.totalRatio === 0);
+        r.direction === "easier" && s2.skill < 1.0 && r.totalRatio === 0);
     // At target ratio skill roughly holds.
     let s3 = freshAdaptiveState("ADAPTIVE_40");
     for (let i = 0; i < 10; i++) {
         r = recordAdaptiveMatch(s3, "ADAPTIVE_40", [0,2,5,7].includes(i)); s3 = r.state;
     }
     c("human 4-6 = 40:60 target -> skill near start",
-        Math.abs(s3.skill - 0.68) < 0.06 && r.totalRatio === 0.4);
+        Math.abs(s3.skill - 0.78) < 0.06 && r.totalRatio === 0.4);
     // One match step bounded (Step469: measured after the
     // opening, streak-free; first-win transition may jump).
     const one = recordAdaptiveMatch(
         { matches: 4, humanWins: 1, humanStreak: 0,
-          computerStreak: 1, skill: 1.15 }, "ADAPTIVE_10", true);
+          computerStreak: 1, skill: 1.27 }, "ADAPTIVE_10", true);
     c("one match bounded step", Math.abs(one.skillAfter - one.skillBefore) <= 0.18);
 }
 // Persistence round-trip with injected storage.
@@ -73,11 +73,13 @@ c("tag discloses practice", practiceTag("ADAPTIVE_30") === "PRACTICE · Two USDT
 }
 // Skill -> tuning monotonic, 10:90 stronger than Hard, never exact.
 c("tuning monotonic + never exact",
-    tuningFor("ADAPTIVE_40", 0.68).aimSigmaDeg >
-    tuningFor("ADAPTIVE_30", 0.85).aimSigmaDeg &&
-    tuningFor("ADAPTIVE_10", 1.15).aimSigmaDeg <
+    tuningFor("ADAPTIVE_40", 0.78).aimSigmaDeg >
+    tuningFor("ADAPTIVE_30", 1.0).aimSigmaDeg &&
+    tuningFor("ADAPTIVE_10", 1.27).aimSigmaDeg <
     tuningFor("MODEL_HARD").aimSigmaDeg &&
-    tuningFor("ADAPTIVE_10", 1.3).aimSigmaDeg > 0);
+    tuningFor("ADAPTIVE_10", 1.45).aimSigmaDeg > 0 &&
+    tuningFor("ADAPTIVE_10", 1.45).aimSigmaDeg <
+    tuningFor("ADAPTIVE_10", 1.3).aimSigmaDeg);
 c("match records + threads skill",
     read("../../practice/PracticeMatch.js").includes("adaptiveStore().record") &&
     read("../../practice/PracticeMatch.js").includes("adaptiveSkill: this.adaptiveSkill"));

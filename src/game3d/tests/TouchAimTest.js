@@ -577,14 +577,14 @@ if (section("E", "the power meter is the touch shot control"))
     const ui = h.gameplay.powerUI;
 
     check("power meter exists", !!ui && ui.available === true);
-    check("meter starts non-interactive",
-        ui.interactive === false);
+    check("meter interactive from construction (Step488)",
+        ui.interactive === true);
 
     down(h, 195, 400, "touch");
 
     check("first touch latches touchMode",
         h.gameplay.input.touchMode === true);
-    check("first touch makes the meter interactive",
+    check("meter stays interactive after first touch",
         ui.interactive === true);
 
     up(h, 195, 400, "touch");

@@ -2036,6 +2036,28 @@ const CSS = `
  #app .px.px.p3d-hud .p3d-hud__phrases{top:88px!important;right:10px!important}
  #app .px.px.p3d-hud .p3d-strip{height:44px!important}
 }
+/* Step488: count pill out of the chip row (it crowded/overflowed
+   the card; the chips themselves plus the aria-label carry the
+   count), and the chips never flex-shrink/squash. */
+#app .px.px.p3d-hud .p3d-player__chips{flex:none!important}
+#app .px.px.p3d-hud .p3d-chip{flex:none!important}
+#app .px.px.p3d-hud .p3d-player__none{flex:none!important}
+/* Step488: placement hint never overlaps/clips - one line,
+   ellipsised inside the strip, and the landscape notice
+   strip grows to fit its two lines instead of clipping the
+   hint at a fixed 34px. Width stays inside the centre gap
+   between the seat cards. */
+#app .px.px.p3d-hud .p3d-strip--ballinhand .p3d-strip__hint{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (orientation:landscape){
+ #app .px.px.p3d-hud .p3d-strip--show{height:auto!important;min-height:34px!important;max-width:min(320px,36dvw)!important;padding:4px 10px!important;box-sizing:border-box!important}
+}
+/* Step488 prize text: amount never shrinks under 11px
+   (setMatchInfo tiers) and is never ellipsised - it wraps
+   in the WINNER box and the box grows. Condensed numerals
+   (numbers token) fit more per line than Barlow. */
+#app .px.px.p3d-hud .p3d-hud__prize{height:auto!important;min-height:44px!important;overflow:visible!important}
+#app .px.px.p3d-hud .p3d-hud__prize-amount{font-family:"Barlow Condensed","Barlow",system-ui,sans-serif!important;white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:anywhere;line-height:1.1!important}
+#app .px.px.p3d-hud .p3d-hud__prize-label{font-size:11px!important;line-height:1.1!important}
 `;
 
 // How long a shot banner stays up.
@@ -2615,7 +2637,8 @@ export default class GameplayHUD {
 
             // Step460A per-side tray: pocketed glossy first
             // (pot order, bright ring), remaining dimmed but
-            // numbered, 8 next when unlocked, then the count.
+            // numbered, 8 next when unlocked. (Step488: the
+            // trailing count pill is gone.)
             // Open table: this seat's pocketed balls, or an
             // honest empty note - never the centre tray.
             panel.chips.setAttribute("role", "img");
@@ -2671,12 +2694,9 @@ export default class GameplayHUD {
                 panel.chips.appendChild(el("span",
                     "p3d-player__none", "NO BALLS IN YET"));
             }
-            panel.chips.appendChild(el("span",
-                "p3d-player__count",
-                side.assigned
-                    ? `${side.pocketed.length} IN · ` +
-                      `${side.remaining.length} LEFT`
-                    : `OPEN · ${side.pocketed.length} IN`));
+            // Step488: no count pill - the glossy/dimmed chips show
+            // in/left at a glance and the row's aria-label (above)
+            // carries the exact count.
 
         });
 
@@ -2905,11 +2925,14 @@ export default class GameplayHUD {
         this.prizeAmount.textContent = amount;
         // Step455A: long amounts shrink to fit inside the
         // 58/64px WINNER box instead of spilling over its edge.
+        // Step488: never below the 11px label floor (was
+        // 10.5/9/8px - unreadable); the amount wraps inside
+        // the box instead (Step488 CSS below) and the box
+        // grows in height rather than the text shrinking.
         if (this.prizeAmount.style) {
             this.prizeAmount.style.fontSize =
                 amount.length <= 7 ? "13px"
-                : amount.length <= 10 ? "10.5px"
-                : amount.length <= 14 ? "9px" : "8px";
+                : amount.length <= 10 ? "12px" : "11px";
         }
         this.prizeEl.style.display = label && amount ? "" : "none";
         this._paintExitRows();
@@ -4107,6 +4130,15 @@ export default class GameplayHUD {
                     : "Click to place the cue ball";
 
             bad = !model.placementValid;
+
+            // Step488: seat-aware - on the opponent's placement
+            // this screen places nothing, so it gets neither
+            // the drag instruction nor the red invalid colour
+            // for a preview it does not own.
+            if (model.placementMine === false) {
+                hint = "Opponent places the cue ball";
+                bad = false;
+            }
 
             // A watcher places nothing (2026-12-08): say whose it
             // is to place, and never colour it as a fault.

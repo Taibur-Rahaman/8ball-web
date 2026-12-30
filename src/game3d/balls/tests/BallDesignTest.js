@@ -46,11 +46,12 @@ check("4 stripe white caps are ~21% of diameter",
     Math.abs(cap - 0.206) < 0.01 && STRIPE_BOTTOM === 1 - STRIPE_TOP,
     `cap=${cap.toFixed(3)} top=${STRIPE_TOP} bottom=${STRIPE_BOTTOM}`);
 
-// 5. Disc size ~48% of diameter and inside the stripe band.
+// 5. Disc size ~55% of diameter (Step488 bigger) and
+// inside the stripe band.
 const discAngle = NUMBER_DISC_RADIUS_FRACTION * Math.PI;
 const discDiameter = Math.sin(discAngle); // fraction of ball diameter
-check("5 number disc projects to ~48% of ball diameter",
-    discDiameter > 0.45 && discDiameter < 0.51,
+check("5 number disc projects to ~55% of ball diameter",
+    discDiameter > 0.52 && discDiameter < 0.57,
     discDiameter.toFixed(3));
 check("6 disc stays inside the stripe band",
     Math.sin(discAngle) < Math.cos(STRIPE_TOP * Math.PI));

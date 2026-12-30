@@ -37,8 +37,8 @@
 // where each take sits; public/sounds/CREDITS.txt names every
 // source recording. Since the owner asked for a real rolling sound
 // in the rack, the sprite also holds a loop of a ball rolling on
-// wood (TABLE_SPRITE_LOOPS), played for the rack's roll and the run
-// under the table.
+// wood (TABLE_SPRITE_LOOPS), played for the rack's roll - its only
+// owner (Step488, see pocket()).
 //
 //   - It loads once, after the first tap (unlock), so nothing is
 //     downloaded before the player touches the page.
@@ -80,8 +80,7 @@ export const TABLE_SPRITE_CLIPS = Object.freeze({
  *   roll   a ball rolling on wood, a seamless 2.2 s loop cut from
  *          "Golfballs rolling on Wooden Surface" (CC0, see
  *          public/sounds/CREDITS.txt), levelled so it does not swell
- *          each time round. The rack's roll and the run under the
- *          table after a drop are both this recording.
+ *          each time round. The rack's roll is this recording.
  */
 export const TABLE_SPRITE_LOOPS = Object.freeze({
     roll: Object.freeze([8.84, 2.2])
@@ -120,24 +119,10 @@ const GESTURES = Object.freeze(["pointerdown", "pointerup", "touchend", "click",
 const MAX_VOICES = 10;
 
 /**
- * How long a potted ball is heard running away under the table after
- * it drops, in seconds (2026-12-07). The table does not show this
- * roll: the ball is out of sight within PocketController's DROP.
- * 1.5 until the rack (balls/BallReturn.js) came the same day: the
- * ball now comes out into the rack 0.35 to 0.85 s after the drop
- * and its own roll there (rackRoll) takes over, so the run under
- * the table only has to reach it.
- */
-export const ROLL_AWAY_SECONDS = 0.8;
-
-/**
- * The recorded roll's loudness: in the rack (at full pace), and under
- * the table after a drop (times the drop's own loudness). Set by ear
- * against the recorded drops: the rack's roll sits about 8 dB under
- * a drop, the run under the table a little under that, muffled.
+ * The recorded rack roll's loudness (at full pace). Set by ear
+ * against the recorded drops: about 8 dB under a drop.
  */
 const ROLL_LEVEL = 0.17;
-const UNDER_LEVEL = 0.13;
 const VOICE_WINDOW = 0.06;
 
 /** Ball speed (units/s) that plays at full loudness. */
@@ -540,13 +525,12 @@ export default class SoundEngine {
             return false;
         }
 
-        // The ball running away under the table after it drops:
-        // the recorded roll, muffled by the table, slowing and fading
-        // (or a low rumble until the recordings load). Started first,
-        // so the drop itself is the last sound this call makes.
-        if (!this._underRun(t + 0.28, g)) {
-            this._rollAway(t + 0.28, 0.16 * g);
-        }
+        // Step488 single roll owner: the drop alone. The old
+        // under-table roll started here overlapped the rack's own
+        // roll (balls/BallReturn.js rackRoll, started when the ball
+        // visibly emerges from the entry hood and ended when it
+        // stops), so two rolls sounded at once and neither matched
+        // the visible motion. The rack owns rolling sound now.
 
         if (this._take("pocket", t, 0.55 + 0.45 * loudness(speed), 0.03)) {
             return true;
@@ -583,6 +567,12 @@ export default class SoundEngine {
      * @param {number} [id] - the rack's name for this roll
      */
     rackRoll(seconds, speed, id) {
+
+        // Single owner, single loop: a roll re-asked under an id
+        // already sounding replaces it, never doubles it.
+        if (id !== undefined && id !== null && this._rolls.has(id)) {
+            this.rackEnd(id);
+        }
 
         const t = this._start();
 
@@ -1159,48 +1149,6 @@ export default class SoundEngine {
 
     }
 
-    /**
-     * The ball running away under the table after a drop, on the
-     * recorded roll: muffled by the table, slow, fading out over
-     * ROLL_AWAY_SECONDS as it reaches the rack. False when the
-     * recordings are not loaded.
-     */
-    _underRun(t, g) {
-
-        const recorded = this._loop("roll", 0.74);
-
-        if (!recorded) {
-            return false;
-        }
-
-        try {
-
-            const muffle = this.ctx.createBiquadFilter();
-            muffle.type = "lowpass";
-            muffle.frequency.value = 520;
-            muffle.Q.value = 0.7;
-
-            const env = this.ctx.createGain();
-            const level = UNDER_LEVEL * g;
-            env.gain.setValueAtTime(0.0001, t);
-            env.gain.linearRampToValueAtTime(level, t + 0.1);
-            env.gain.linearRampToValueAtTime(level * 0.6, t + ROLL_AWAY_SECONDS * 0.7);
-            env.gain.linearRampToValueAtTime(0.0001, t + ROLL_AWAY_SECONDS);
-
-            recorded.src.connect(muffle);
-            muffle.connect(env);
-            env.connect(this.master);
-
-            recorded.src.start(t, recorded.offset, ROLL_AWAY_SECONDS + 0.05);
-            this._stopAt(recorded.src, t + ROLL_AWAY_SECONDS + 0.05);
-
-            return true;
-
-        } catch {
-            return false;
-        }
-
-    }
 
     /** stop(), where the browser allows it: start()'s length ends it otherwise. */
     _stopAt(src, at) {
@@ -1350,29 +1298,6 @@ export default class SoundEngine {
 
     }
 
-    /**
-     * A ball rolling away round a pocket (2026-12-07): looped noise
-     * through a low-pass that closes as it slows, swelling in and
-     * fading out over ROLL_AWAY_SECONDS.
-     */
-    _rollAway(t, gain) {
-
-        const src = this.ctx.createBufferSource();
-        src.buffer = this._noiseBuffer();
-        src.loop = true;
-
-        const filter = this.ctx.createBiquadFilter();
-        filter.type = "lowpass";
-        filter.frequency.setValueAtTime(380, t);
-        filter.frequency.exponentialRampToValueAtTime(140, t + ROLL_AWAY_SECONDS);
-        filter.Q.value = 0.8;
-
-        src.connect(filter);
-        filter.connect(this._envelope(t, 0.12, ROLL_AWAY_SECONDS - 0.12, gain));
-
-        src.start(t, this.random() * 0.4, ROLL_AWAY_SECONDS + 0.05);
-
-    }
 
     _noiseHit(t, { type, freq, q, decay, gain }) {
 

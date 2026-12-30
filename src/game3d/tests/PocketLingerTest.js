@@ -20,8 +20,8 @@
 //      it on the same frames
 //   D  the controller keeps no roll-round state, and a new rack
 //      shows every ball
-//   E  the sound: the ball is still heard running away under the
-//      table, starting as it goes out of sight
+//   E  the sound: pocket() is the drop alone (Step488 single roll
+//      owner - the rack's rackRoll is the only rolling sound)
 //
 // The drop itself (over the lip at its own pace, into the drawn
 // hole, sinking over several frames without a pop) is
@@ -35,7 +35,7 @@ import GameplayScene from "../gameplay/GameplayScene.js";
 import { POCKET_DROP } from "../gameplay/PocketController.js";
 import PoolTable, { pocketPositions, visualPocketCircles } from "../table/PoolTable.js";
 import { BALL_RADIUS } from "../physics/PhysicsConstants.js";
-import SoundEngine, { ROLL_AWAY_SECONDS } from "../audio/SoundEngine.js";
+import SoundEngine from "../audio/SoundEngine.js";
 
 let passed = 0;
 let failed = 0;
@@ -273,8 +273,9 @@ section("E. the sound of it");
         createOscillator() { return node({ type: "", frequency: param(), start() {}, stop() {} }); }
         createBiquadFilter() { return node({ type: "", frequency: param(), Q: param() }); }
         createBufferSource() {
-            const src = node({ buffer: null, loop: false,
-                start(t, offset, duration) { made.push({ t, duration, loop: this.loop }); } });
+            const src = node({ buffer: null, loop: false, playbackRate: param(),
+                start(t, offset, duration) { made.push({ t, duration, loop: this.loop }); },
+                stop() {} });
             return src;
         }
         createBuffer(ch, len) { const d = new Float32Array(len); return { getChannelData: () => d }; }
@@ -285,20 +286,17 @@ section("E. the sound of it");
     sound.pocket(6);
 
     const roll = made.find((m) => m.loop === true);
-    const after = roll ? roll.t - 1 : NaN;
 
-    // 1.5 s until the rack came (balls/BallReturn.js, the same day):
-    // now the run under the table only has to reach it, and the
-    // rack's own roll (rackRoll) carries on until the ball stops.
-    check("E1 a pot is followed by the ball heard running away under the " +
-        "table until the rack takes over",
-        roll && Math.abs(roll.duration - ROLL_AWAY_SECONDS - 0.05) < 1e-9 &&
-        ROLL_AWAY_SECONDS >= 0.5);
+    // Step488: no under-table roll from pocket() - it overlapped the
+    // rack's own roll. BallReturn's rackRoll, started as the ball
+    // emerges from the entry hood, is the single rolling sound.
+    check("E1 a pot plays the drop alone, no roll loop",
+        !roll && made.length > 0);
 
-    check("E2 the roll starts as the ball goes out of sight: within the drop, " +
-        "late in it",
-        after > POCKET_DROP.DURATION * 0.5 && after <= POCKET_DROP.DURATION,
-        after.toFixed(3));
+    sound.ctx.currentTime += 1;
+    sound.rackRoll(1.2, 2, 1);
+    check("E2 the rack's roll is the one rolling loop, ended on stop",
+        made.some((m) => m.loop === true) && sound.rackEnd(1) === true);
 }
 
 console.log(`\n  ${passed} passed, ${failed} failed\n`);

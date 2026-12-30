@@ -190,7 +190,10 @@ section("C. varied landscape resolutions, no hard-coding");
     const cam = fakeCamera();
     const gc = new GameplayCamera(cam);
 
-    const results = [LANDSCAPE, LANDSCAPE_XR, DESKTOP].map((v) => {
+    // Step488: ordered by aspect (desktop 1.78 is NARROWER than the
+    // landscape phones 2.16; with the +0.90u trough fit its
+    // horizontal extent now decides, so it needs more distance).
+    const results = [DESKTOP, LANDSCAPE, LANDSCAPE_XR].map((v) => {
         gc.setAspect(v.w / v.h);
         return {
             aspect: gc.aspect,
