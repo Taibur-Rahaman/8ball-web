@@ -122,15 +122,20 @@ export const ADAPTIVE_STREAK_STEP =
 export const ADAPTIVE_COMPUTER_EASE_MAX = 0.05;
 export const ADAPTIVE_COMPUTER_EASE_TAU = 8;
 
+export const HIGHER_BLOCK_SIZE = 10;
+export const HIGHER_BLOCK_MAX_HUMAN_WINS = 1;
 export function freshAdaptiveState(id) {
     const model = ADAPTIVE_MODELS[id];
     return {
-        matches: 0,
-        humanWins: 0,
-        humanStreak: 0,
-        computerStreak: 0,
+        matches: 0, humanWins: 0, humanStreak: 0, computerStreak: 0,
+        blockMatches: 0, blockHumanWins: 0,
         skill: model ? model.startSkill : 0.5
     };
+}
+export function higherBlock(state) {
+    const bm = Math.max(0, Math.min(9, state?.blockMatches|0));
+    const bw = Math.max(0, Math.min(1, state?.blockHumanWins|0));
+    return { blockMatches: bm, blockHumanWins: bw, capped: bw >= 1 };
 }
 
 /** Total human win ratio so far, or null before any match. */
@@ -153,6 +158,14 @@ export function skillForNextMatch(state, id) {
         ? state : freshAdaptiveState(id);
     if (id === ADAPTIVE_OPENING_MODEL && !(s.humanWins > 0)) {
         return ADAPTIVE_OPENING_SKILL;
+    }
+    if (id === "ADAPTIVE_10") {
+        const b = higherBlock(s);
+        if (b.capped) return ADAPTIVE_SKILL_CEILING;
+        // Spread the single allowed win: pressure eases as block
+        // progresses without a win, strongest on match 10.
+        const ease = [0,0,0.02,0.05,0.09,0.14,0.21,0.30,0.42,0.60][b.blockMatches] || 0;
+        return clamp(s.skill - ease, 0.55, ADAPTIVE_SKILL_CEILING);
     }
     return clamp(s.skill, ADAPTIVE_SKILL_FLOOR, ADAPTIVE_SKILL_CEILING);
 }
@@ -204,6 +217,13 @@ export function recordAdaptiveMatch(state, id, humanWon) {
     const humanWins = (prev.humanWins || 0) + (humanWon ? 1 : 0);
     const humanStreak = humanWon ? (prev.humanStreak || 0) + 1 : 0;
     const computerStreak = humanWon ? 0 : (prev.computerStreak || 0) + 1;
+    let blockMatches = prev.blockMatches|0;
+    let blockHumanWins = prev.blockHumanWins|0;
+    if (id === "ADAPTIVE_10") {
+        blockMatches += 1;
+        if (humanWon) blockHumanWins += 1;
+        if (blockMatches >= HIGHER_BLOCK_SIZE) { blockMatches = 0; blockHumanWins = 0; }
+    }
     // Cumulative integral (Step488): recover the base skill
     // by removing the temporary streak overlay included in
     // the stored skill, then add this match's integral
@@ -244,14 +264,16 @@ export function recordAdaptiveMatch(state, id, humanWon) {
     const skill = clamp(baseSkill + streakBoost - streakEase,
         ADAPTIVE_SKILL_FLOOR, ADAPTIVE_SKILL_CEILING);
     return {
-        state: { matches, humanWins, humanStreak, computerStreak, skill },
+        state: { matches, humanWins, humanStreak, computerStreak, blockMatches, blockHumanWins, skill },
         totalRatio: humanWins / matches,
         target: model.humanTarget,
         humanStreak, computerStreak, streakGuard, openingTransition,
         delta, baseSkill, streakBoost, streakEase,
         skillBefore,
         skillAfter: skillForNextMatch(
-            { matches, humanWins, skill }, id),
+            { matches, humanWins, blockMatches, blockHumanWins, skill }, id),
+        blockMatches, blockHumanWins,
+        blockCapped: id === "ADAPTIVE_10" && blockHumanWins >= 1,
         direction: skill > prev.skill + 1e-9 ? "stronger"
             : skill < prev.skill - 1e-9 ? "easier" : "same"
     };
@@ -289,6 +311,8 @@ export function createAdaptiveStore(storage = defaultStorage()) {
                     humanWins: clamp(s.humanWins | 0, 0, s.matches | 0),
                     humanStreak: Math.max(0, s.humanStreak | 0),
                     computerStreak: Math.max(0, s.computerStreak | 0),
+                    blockMatches: Math.max(0, Math.min(9, s.blockMatches | 0)),
+                    blockHumanWins: Math.max(0, Math.min(1, s.blockHumanWins | 0)),
                     skill: clamp(s.skill,
                         ADAPTIVE_SKILL_FLOOR, ADAPTIVE_SKILL_CEILING)
                 };
