@@ -15,3 +15,14 @@ assert.ok(skills[9]<skills[0]-0.4,skills.join(','));
 // One/Two unaffected by block fields
 for(const id of ['ADAPTIVE_40','ADAPTIVE_30']){let x=freshAdaptiveState(id);x=recordAdaptiveMatch(x,id,true).state;assert.ok(skillForNextMatch(x,id)<ADAPTIVE_SKILL_CEILING);}
 console.log('Step489HigherBlockTest PASS');
+// isolation: separate keys/state per adaptive model; Easy/Medium/Hard fixed levels record nothing
+import {createAdaptiveStore} from '../practice/adaptivePractice.js';
+let mem={};const io={getItem:k=>mem[k]??null,setItem:(k,v)=>mem[k]=v};
+const store=createAdaptiveStore(io);
+store.record('ADAPTIVE_10',true);store.record('ADAPTIVE_10',false);
+assert.equal(store.load('ADAPTIVE_40').matches,0);
+assert.equal(store.load('ADAPTIVE_30').matches,0);
+store.record('ADAPTIVE_40',true);
+assert.equal(store.load('ADAPTIVE_10').matches,2);
+assert.equal(store.load('ADAPTIVE_30').matches,0);
+console.log('isolation PASS');
