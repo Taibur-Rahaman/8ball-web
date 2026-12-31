@@ -37,6 +37,14 @@
 // RE-BASELINED Step448 (Sir 27 Dec 23:12, Claude FinalMatch):
 // portrait top156 (short 140) bottom58 (short 54) left8 right58
 // slim rail; landscape top56 bottom6 sides62 slim columns.
+//
+// RE-BASELINED 31 December: the room round the table comes from
+// camera/phoneFit.js. It works out the biggest table a page can hold
+// at its true shape (6 x 10.8 with its rails), with the wire rack for
+// potted balls at its end, and leaves the buttons a column of 54px
+// upright or a panel on each side when the phone is turned. The
+// checks below hold that rule on a row of real page sizes instead of
+// one set of pixels.
  // Run: node src/game3d/tests/TableFillTest.js
 
 import fs from "node:fs";
@@ -46,7 +54,8 @@ import * as THREE from "three";
 
 import GameplayCamera from "../camera/GameplayCamera.js";
 import { CAMERA_SETTINGS, CameraModes } from "../camera/CameraModes.js";
-import { hudSafeArea, PORTRAIT_INSETS, portraitRailReserve, readDeviceInsets } from "../camera/hudSafeArea.js";
+import { hudSafeArea, readDeviceInsets } from "../camera/hudSafeArea.js";
+import { isPhonePage, RACK_ROOM } from "../camera/phoneFit.js";
 import { TABLE } from "../table/PoolTable.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -72,38 +81,41 @@ console.log("  -- A. the insets --");
 
 {
     const phone = hudSafeArea(393, 674);
-    check("A1 portrait Step455A: short top136, slim sidebar54, bottom48, left2",
-        phone.top === 136 && phone.right === 54 &&
-        phone.bottom === 48 && phone.left === 2 &&
-        portraitRailReserve(420) === 54,
+    check("A1 iPhone in Safari: EXIT and chat stand in the column, the table starts right under the cards",
+        phone.mode === "tight" && phone.top === 48 && phone.left === 2 &&
+        phone.right >= 54 && phone.right <= 54 + 24 && phone.bottom === 2,
         JSON.stringify(phone));
-    check("A2 and the spare room goes beside the controls, split above/below the table in its band",
-        phone.alignX === 0 && phone.alignY === 0.5);
+    check("A2 what is left over is shared, and the table fills its room to the edge",
+        phone.alignX === 0.5 && phone.alignY === 0.5 && phone.tight === true);
 
     const notched = hudSafeArea(393, 852, { top: 59, bottom: 34 });
-    // Step427A budgeting: insets capped inside the reserves
-    // (top +14, bottom +8) so the table keeps its fill.
-    check("A3 notch insets budgeted inside reserves (Step427A, Step448 values)",
-        notched.top === PORTRAIT_INSETS.top + 14 && notched.top === 195 &&
-        notched.bottom === 62 + 8 && notched.right === 54 &&
-        notched.left === 2 && notched.alignX === 0.5,
+    check("A3 from the Home Screen: clear of the clock (59) and the home bar (14)",
+        notched.mode === "short" && notched.top === 59 + 84 &&
+        notched.bottom === 14 + 48 && notched.right === 54 && notched.left === 2,
         JSON.stringify(notched));
 
-    check("A4 a desktop or tablet in landscape keeps the Step 334 wide insets",
-        JSON.stringify(hudSafeArea(900, 560)) === JSON.stringify({ top: 84, right: 104, bottom: 68, left: 104 }) &&
-        JSON.stringify(hudSafeArea(1280, 720)) === JSON.stringify({ top: 92, right: 112, bottom: 76, left: 112 }));
+    const wide = { top: 104, right: 120, bottom: 66, left: 120, alignX: 0.5, alignY: 0.5, tight: false };
+    check("A4 computers and sideways tablets: cards above, a strip of buttons on both sides",
+        [[900, 560], [1280, 720], [1180, 820], [1920, 1080]].every(([w, h]) =>
+            JSON.stringify(hudSafeArea(w, h)) === JSON.stringify(wide)));
 
-    // A phone held sideways (2026-12-08): a column of controls each side.
+    // A phone held sideways: the cards beside the table, which gets
+    // the page's whole height wherever the width allows it.
     const side = hudSafeArea(844, 390);
-    check("A4b Step480 landscape: top58, design columns112/112, bottom3",
-        side.left === 112 && side.right === 112 && side.top === 58 && side.bottom === 3 && side.tight === true,
+    check("A4b sideways 844x390: the whole height, the same panel left and right",
+        side.mode === "beside" && side.top === 2 && side.bottom === 2 &&
+        side.left === side.right && side.left >= 56,
         JSON.stringify(side));
     const notchedSide = hudSafeArea(844, 390, { left: 47, right: 47, bottom: 21 });
-    // Step427A: side extra capped at 30, home bar budgeted to 0.
-    check("A4c side notch budgeted: columns +30 each, top58/bottom3 stay",
-        notchedSide.left === 142 && notchedSide.right === 142 &&
-        notchedSide.top === 58 && notchedSide.bottom === 3,
+    check("A4c sideways with a notch: both panels start beside it",
+        notchedSide.left >= 47 + 56 && notchedSide.right >= 47 + 56 &&
+        notchedSide.top === 2 && notchedSide.bottom === 2,
         JSON.stringify(notchedSide));
+    check("A4d old 16:9 phones keep the cards above the table",
+        hudSafeArea(667, 375).mode === "sideways" && hudSafeArea(667, 375).top === 44);
+    check("A4e phones and opened folding phones get the phone layout, a tall window on a computer doesn't",
+        isPhonePage(390, 844) && isPhonePage(844, 390) && isPhonePage(749, 832) &&
+        !isPhonePage(900, 1200) && !isPhonePage(1180, 820));
 
     check("A5 with no DOM the device has no insets", JSON.stringify(readDeviceInsets(null)) ===
         JSON.stringify({ top: 0, right: 0, bottom: 0, left: 0 }));
@@ -146,60 +158,60 @@ function frame(width, height, insets) {
     };
 }
 
-{
-    // The owner's phone in Chrome: 393 x 674 CSS px of page.
-    const now = frame(393, 674, hudSafeArea(393, 674));
-    const before = frame(393, 674, { top: 150, right: 48, bottom: 70, left: 8 });
-    const f = (b) => `left ${b.left.toFixed(1)} right ${b.right.toFixed(1)} top ${b.top.toFixed(1)} bottom ${b.bottom.toFixed(1)}`;
+const PAGES = [
+    // [name, width, height, the device's own edges]
+    ["iPhone in Safari", 393, 674, {}],
+    ["iPhone, Home Screen", 393, 852, { top: 59, bottom: 34 }],
+    ["iPhone SE", 375, 667, {}],
+    ["Android, small", 360, 640, {}],
+    ["Android, tall", 412, 860, {}],
+    ["opened fold", 749, 832, {}],
+    ["iPhone sideways", 844, 390, { left: 47, right: 47, bottom: 21 }],
+    ["iPhone sideways in Safari", 844, 340, {}],
+    ["iPhone SE sideways", 667, 375, {}],
+    ["Android sideways", 860, 412, {}]
+];
 
-    // Step412: exact-fit camera (margin = timber, no 2% spare)
-    // fills even the old insets to their bottom edge.
-    check("B1 Step480 apron: old insets, fitted strip fills band, table left",
-        Math.abs(before.left - 21) < 0.5 && Math.abs(674 - before.bottom - 70) < 0.5, f(before));
-    check("B2 Step455A 393x674: board 272.2 wide on left inset 2 (height-limited max)",
-        Math.abs(now.left - 2) < 0.5 && Math.abs((now.right - now.left) - 272.22) < 0.5, f(now));
-    check("B3 board fills band height exactly: top136 bottom626 (674-48)",
-        Math.abs(now.top - 136) < 0.5 && Math.abs(now.bottom - 626) < 0.5, f(now));
-    check("B4 clear of slim sidebar54 and cards/strip, spare beside rail",
-        Math.abs(now.right - 274.22) < 0.5 && now.right <= 393 - 54 + 0.5 &&
-        now.top >= 136 - 0.5 && now.bottom <= 674 - 48 + 0.5, f(now));
-    // Step 334: smaller than the pre-334 board by design (the HUD
-    // rows own their strips); pin that it still fills its band.
-    check("B5 and it fills 100% of its Step455A band's height (490)",
-        (now.bottom - now.top) / (674 - 136 - 48) > 0.99 &&
-        (now.bottom - now.top) / (674 - 136 - 48) <= 1.01,
-        ((now.bottom - now.top) / (674 - 136 - 48)).toFixed(3));
+for (const [name, width, height, device] of PAGES) {
 
-    // A taller phone has room to spare up and down: it goes above.
-    const tall = frame(412, 860, hudSafeArea(412, 860));
-    check("B6 taller 412x860 Step455A: board 342.8x617@2,181, clear of cards/strip",
-        Math.abs(tall.left - 2) < 0.5 && Math.abs(tall.right - 344.8) < 0.5 &&
-        Math.abs(tall.top - 181) < 0.5 && Math.abs(tall.bottom - 798) < 0.5 &&
-        tall.top >= 181 && tall.bottom <= 860 - 62 + 0.5, f(tall));
+    const room = hudSafeArea(width, height, device);
+    const box = frame(width, height, room);
+    const upright = height > width;
+    const across = box.right - box.left;
+    const down = box.bottom - box.top;
+    const unit = Math.min(across, down) / 6;
+    const rack = RACK_ROOM * unit;
+    const text = `left ${box.left.toFixed(1)} right ${box.right.toFixed(1)} ` +
+        `top ${box.top.toFixed(1)} bottom ${box.bottom.toFixed(1)} rack ${rack.toFixed(1)}`;
 
-    // Without alignX/alignY nothing moves: landscape and every other
-    // caller are framed exactly as before.
-    const centred = frame(393, 674, { top: 150, right: 48, bottom: 70, left: 8 });
-    const middle = (centred.left + centred.right) / 2;
-    check("B7 Step480 no alignment: fitted extent centred, table left of centre",
-        middle < (8 + (393 - 48)) / 2 - 10, middle.toFixed(2));
+    check(`B1 ${name} ${width}x${height}: the table keeps its shape`,
+        Math.abs(Math.max(across, down) / Math.min(across, down) - 1.8) < 0.005, text);
+
+    // The rack hangs below the table upright, right of it sideways.
+    const right = box.right + (upright ? 0 : rack);
+    const bottom = box.bottom + (upright ? rack : 0);
+    check(`B2 ${name}: table and rack stay clear of the cards and the buttons`,
+        box.left >= room.left - 0.6 && right <= width - room.right + 0.6 &&
+        box.top >= room.top - 0.6 && bottom <= height - room.bottom + 0.6, text);
+
+    const fillsWidth = (right - box.left) / (width - room.left - room.right);
+    const fillsHeight = (bottom - box.top) / (height - room.top - room.bottom);
+    check(`B3 ${name}: and fill their room one way to the last pixel`,
+        Math.max(fillsWidth, fillsHeight) > 0.995,
+        `${fillsWidth.toFixed(3)} ${fillsHeight.toFixed(3)}`);
+
 }
 
 {
-    // Sideways at 844 x 390: the table between the two columns.
-    const box = frame(844, 390, hudSafeArea(844, 390));
-    const loose = frame(844, 390, { top: 58, right: 116, bottom: 3, left: 136 });
-    check("B8 Step480 sideways 844x390: board 592x329 centred in design columns",
-        Math.abs(box.left - 125.9) < 0.5 && Math.abs(box.right - 718.1) < 0.5 &&
-        Math.abs(box.top - 58) < 0.5 && Math.abs(box.bottom - 387) < 0.5,
-        `left ${box.left.toFixed(1)} right ${box.right.toFixed(1)} top ${box.top.toFixed(1)} bottom ${box.bottom.toFixed(1)}`);
-    // Step412: wide margin is exact-fit too, so tight and loose
-    // frames agree; the table fills the slot either way.
-    check("B9 and fills its band exactly (tight == loose, 592x329 tray-gap)",
-        Math.abs((box.right - box.left) - (loose.right - loose.left)) < 0.5 &&
-        Math.abs((box.right - box.left) - 592) < 0.5 &&
-        Math.abs((box.bottom - box.top) - 329) < 0.5,
-        `${(box.right - box.left).toFixed(1)} vs ${(loose.right - loose.left).toFixed(1)}`);
+    // The page that started it: nothing to the left of the table and
+    // no empty strip between the table and the button column.
+    const room = hudSafeArea(393, 674);
+    const box = frame(393, 674, room);
+    check("B4 393x674: no gap at the left edge or at the button column",
+        Math.abs(box.left - 2) < 0.6 && Math.abs(393 - room.right - box.right) < 0.6,
+        `left ${box.left.toFixed(1)} right ${box.right.toFixed(1)}`);
+    check("B5 and the table is bigger than the 253px it was on 30 December",
+        box.right - box.left > 320, (box.right - box.left).toFixed(1));
 }
 
 // ============================================================
