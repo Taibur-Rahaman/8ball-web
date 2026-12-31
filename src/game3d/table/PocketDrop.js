@@ -8,7 +8,7 @@
 // (its DURATION, on the server too). This file lets it do all of that and then puts the ball where it would really be.
 // The last part of the movement plays after the shot has already been counted, so nothing waits for it.
 import * as THREE from 'three';
-import { visualPocketCircles } from './PoolTable.js';
+import { TABLE, TABLE_VISUAL, visualPocketCircles } from './PoolTable.js';
 
 export const DROP = Object.freeze({
   GRAVITY: 49,        // table units a second, each second: 9.81 m at this table's size
@@ -17,10 +17,10 @@ export const DROP = Object.freeze({
   KNOCK: 0.42,        // how much speed is left after it hits the wall, straight on
   SCRAPE: 0.86,       // and along it
   DRAG: 1.6,          // it slows down at the bottom, share a second
-  STAY: 0.31,         // seconds it stays in the pocket, from the edge on
+  STAY: 0.3,          // seconds it stays in the pocket, from the edge on
   LONGEST: 0.8,       // it is gone after this many seconds, whatever happens
   CREEP: 1.5,         // a ball that hardly moves any more tips in at this speed
-  PULL: 62,           // how hard it runs off under the table
+  PULL: 23,           // how hard it runs off under the table: a tenth of a second from the first bit hidden to the last
   MOUTH: 0.9,         // the open side of a corner pocket, radians to both sides of the way to the table
   WIDE: 1.5           // and of a middle pocket
 });
@@ -115,6 +115,12 @@ export function planDrop(hole, start, speed, r) {
   return { path, step: STEP * KEEP, end: t };
 }
 
+/** How bright the back wall is at the edge of the hole, seen from its middle. `way` is the cosine to the way to the table. */
+const wallLight = (way) => { const t = (Math.sqrt(1 + 0.42 * 0.42 - 2 * 0.42 * way) - 0.5) / 0.92; return t <= 0 ? 0 : t < 0.35 ? t / 0.35 * 0.07 : t < 0.75 ? 0.07 + (t - 0.35) / 0.4 * 0.37 : 0.44 + (Math.min(1, t) - 0.75) / 0.25 * 0.3; };
+
+/** A picture's brightness as the lamp counts it. */
+const lamp = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+
 /** The inside of a pocket: black on the table's side, and a back wall that catches the lamp. +x is the way to the table. */
 function cupTexture() {
   const canvas = typeof document === 'undefined' ? null : document.createElement('canvas');
@@ -123,13 +129,9 @@ function cupTexture() {
   const S = 512, R = S / 2;
   canvas.width = canvas.height = S;
   c.fillStyle = '#000'; c.fillRect(0, 0, S, S);
-  // the wall, brightest at the back, gone where the floor starts
-  let g = c.createRadialGradient(R + R * 0.42, R, R * 0.5, R + R * 0.42, R, R * 1.42);
-  g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.35, 'rgba(255,255,255,.10)'); g.addColorStop(0.75, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,.92)');
-  c.fillStyle = g; c.fillRect(0, 0, S, S);
-  // the rim throws a thin shadow all the way round
-  g = c.createRadialGradient(R, R, R * 0.86, R, R, R);
-  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.7, 'rgba(0,0,0,.35)'); g.addColorStop(1, 'rgba(0,0,0,.85)');
+  // the wall, brightest at the back, gone where the floor starts. The same numbers as wallLight
+  const g = c.createRadialGradient(R + R * 0.42, R, R * 0.5, R + R * 0.42, R, R * 1.42);
+  g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.35, 'rgba(255,255,255,.07)'); g.addColorStop(0.75, 'rgba(255,255,255,.44)'); g.addColorStop(1, 'rgba(255,255,255,.74)');
   c.fillStyle = g; c.fillRect(0, 0, S, S);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -137,22 +139,55 @@ function cupTexture() {
   return texture;
 }
 
-/** The shadow of the cloth's edge, over whatever is in the pocket: dark on the table's side, clear at the back. */
-function lipTexture() {
-  const canvas = typeof document === 'undefined' ? null : document.createElement('canvas');
-  const c = canvas && canvas.getContext && canvas.getContext('2d');
-  if (!c) return null;
-  const S = 256, R = S / 2;
-  canvas.width = canvas.height = S;
-  let g = c.createRadialGradient(R - R * 0.34, R, R * 0.62, R - R * 0.34, R, R * 1.34);
-  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.45, 'rgba(0,0,0,.28)'); g.addColorStop(1, 'rgba(0,0,0,.86)');
-  c.fillStyle = g; c.fillRect(0, 0, S, S);
-  g = c.createRadialGradient(R, R, R * 0.8, R, R, R);
-  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.5)');
-  c.fillStyle = g; c.fillRect(0, 0, S, S);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
+/**
+ * The upright wall of all six pockets: from the top of the wood down to the hole, one shade running into the next, so a pocket
+ * is one round pipe instead of a ring lying on a hole. On the table's side it is the thin edge under the cloth. It stands a
+ * hair inside the hole, over the seams of the parts behind it.
+ */
+function pocketWalls(holes, material) {
+  const position = [], colour = [], index = [], around = 96;
+  const X = TABLE.PLAY_WIDTH / 2 + TABLE_VISUAL.CUSHION_DEPTH - 0.02, Z = TABLE.PLAY_LENGTH / 2 + TABLE_VISUAL.CUSHION_DEPTH - 0.02, top = TABLE_VISUAL.RAIL_SURFACE_Y + 0.0025;
+  for (const hole of holes) {
+    const out = toTable(hole), at = (t) => [hole.x + hole.rx * 0.993 * Math.cos(t), hole.z + hole.rz * 0.993 * Math.sin(t)];
+    const wood = (t) => { const [x, z] = at(t); return Math.abs(x) > X || Math.abs(z) > Z; };
+    // even steps, and one more exactly where the wood starts and where it ends
+    const ways = Array.from({ length: around }, (_, i) => i / around * Math.PI * 2);
+    for (let i = 0; i < around; i += 1) {
+      let a = ways[i], b = (i + 1) / around * Math.PI * 2;
+      if (wood(a) === wood(b)) continue;
+      const first = wood(a);
+      for (let k = 0; k < 24; k += 1) { const m = (a + b) / 2; if (wood(m) === first) a = m; else b = m; }
+      ways.push(a, b);
+    }
+    ways.sort((a, b) => a - b); ways.push(Math.PI * 2);
+    const start = position.length / 3, levels = [-0.02, 0, 0.3, 0.62, 1];
+    for (const t of ways) {
+      const [x, z] = at(t), high = wood(t) ? top : 0.0045, light = lamp(wallLight(Math.cos(t) * out.x + Math.sin(t) * out.z));
+      for (const l of levels) {
+        const up = Math.max(0, l), y = l < 0 ? l : up * high, c = high > 0.1 ? light + (light * 0.9 + 0.3) * up * up : light * 0.5;
+        position.push(x, y, z); colour.push(c, c, c);
+      }
+    }
+    for (let i = 0; i < ways.length - 1; i += 1) for (let j = 0; j < levels.length - 1; j += 1) {
+      const a = start + i * levels.length + j, b = a + levels.length;
+      index.push(a, b, a + 1, b, b + 1, a + 1);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(position), 3));
+  geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(colour), 3));
+  geometry.setIndex(index);
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.name = 'PocketWall';
+  mesh.raycast = () => {};
+  return mesh;
+}
+
+/** How much of the light the edge of the cloth takes from a ball in the pocket: nothing at the back, half of it right under the table. */
+function lipShade(x, z, hole, out) {
+  const along = (x * out.x + z * out.z) / hole.rx, side = (x * out.z - z * out.x) / hole.rz;
+  const t = Math.min(1, Math.max(0, (Math.hypot(along + 0.42, side) - 0.62) / 0.72));
+  return t < 0.45 ? t / 0.45 * 0.16 : 0.16 + (t - 0.45) / 0.55 * 0.34;
 }
 
 export default class PocketDrop {
@@ -164,7 +199,6 @@ export default class PocketDrop {
     this.table = table;
     this.holes = visualPocketCircles();
     this.drops = new Map();
-    this.shades = [];
     this._lights = [];
     this._failed = false;
     try { this._cups(); } catch (error) { console.error('[pocket] look failed:', error && error.message); }
@@ -175,8 +209,8 @@ export default class PocketDrop {
   _cups() {
     const group = this.table && this.table.group;
     if (!group) return;
-    const cup = cupTexture(), lip = lipTexture();
-    if (!cup || !lip) return;
+    const cup = cupTexture();
+    if (!cup) return;
     this.leather = this.table.materials && this.table.materials.pocketLeather;
     this.cup = new THREE.MeshBasicMaterial({ map: cup, toneMapped: false, depthWrite: false });
     const plates = [];
@@ -192,15 +226,12 @@ export default class PocketDrop {
       mesh.renderOrder = -2;
       const out = toTable(mesh.parent.position);
       mesh.rotation.y = Math.atan2(-out.z, out.x);    // the lit wall is at the back
-      const over = new THREE.Mesh(mesh.geometry, new THREE.MeshBasicMaterial({ map: lip, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }));
-      over.name = 'PocketShade';
-      over.scale.copy(mesh.scale); over.rotation.copy(mesh.rotation);
-      over.position.set(mesh.parent.position.x, -0.004, mesh.parent.position.z);
-      over.visible = false;
-      over.raycast = () => {};
-      this.shades.push(over);
+      mesh.scale.x *= 1.03; mesh.scale.z *= 1.03;     // it reaches a little under the cloth and the rim, so no seam shows
     });
-    for (const over of this.shades) group.add(over);
+    this.wall = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide });
+    const walls = pocketWalls(this.holes, this.wall);
+    walls.onBeforeRender = () => this._tint();        // the venue may have changed the leather's colour since
+    group.add(walls);
     for (const plate of plates) this._open(plate);
     this._clear();
     this._tint();
@@ -245,6 +276,7 @@ export default class PocketDrop {
     if (!this.cup) return;
     if (this.leather && this.leather.color) this.cup.color.copy(this.leather.color).multiplyScalar(0.62);
     else this.cup.color.setHex(0x3a261a);
+    if (this.wall) this.wall.color.copy(this.cup.color);
   }
 
   _takeOver() {
@@ -321,7 +353,6 @@ export default class PocketDrop {
   }
 
   _draw(delta) {
-    for (const over of this.shades) over.visible = false;
     if (!this.drops.size) return;
     this._tint();
     this._clear();
@@ -340,12 +371,27 @@ export default class PocketDrop {
       mesh.scale.setScalar(1 + (DROP.SMALLER - 1) * Math.min(1, Math.max(0, (ball.radius - y) / (ball.radius - DROP.BOTTOM))));
       mesh.visible = true;
       // the shadow of the edge falls on it once all of it is below the cloth
-      const over = this.shades[drop.index], deep = Math.min(1, Math.max(0, -(y + ball.radius) / (-DROP.BOTTOM - ball.radius)));
-      if (over && deep > 0) { over.visible = true; over.material.opacity = deep; }
+      const deep = Math.min(1, Math.max(0, -(y + ball.radius) / (-DROP.BOTTOM - ball.radius))), hole = this.holes[drop.index];
+      this._shade(ball, drop, deep * lipShade(x - hole.x, z - hole.z, hole, toTable(hole)));
+    }
+  }
+
+  /** Darkens this one ball. (A dark disc over the hole did it before, and showed as a second ring inside the pocket.) */
+  _shade(ball, drop, dark) {
+    const m = ball.mesh.material;
+    if (!m || !m.color) return;
+    const own = drop.shine || (drop.shine = { color: m.color.clone(), base: {}, set: {} });
+    const k = 1 - Math.min(0.9, Math.max(0, dark));
+    m.color.copy(own.color).multiplyScalar(k * k);
+    for (const name of ['envMapIntensity', 'specularIntensity', 'clearcoat']) {
+      if (!(m[name] > 0)) continue;
+      if (m[name] !== own.set[name]) own.base[name] = m[name]; // the game has changed it meanwhile: picture quality, venue
+      m[name] = own.set[name] = Math.max(0.001, own.base[name] * k);
     }
   }
 
   _end(ball, drop, hide) {
+    if (drop.shine) { this._shade(ball, drop, 0); drop.shine = null; }
     ball.mesh.scale.setScalar(1);
     if (hide) ball.mesh.visible = false;
   }
