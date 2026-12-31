@@ -65,6 +65,7 @@ import AppShell from "./ui/AppShell.js";
 // paths) queue and replay in lazyView, never dropped.
 import SpectatorResultView from "./ui/SpectatorResultView.js";
 import ChatDrawer from "./ui/ChatDrawer.js";
+import HostChatSheet from "./ui/HostChatSheet.js";
 import ChatClient from "../network/ChatClient.js";
 import DirectMessageClient from "../network/DirectMessageClient.js";
 // ChallengesBoard is LAZY since Step 259 (backlog A11
@@ -4822,6 +4823,10 @@ async function boot() {
                 }
             }
         });
+
+        // Step491 disclosed AI HOST support sheet (floating pill).
+        const hostChatSheet = new HostChatSheet({ chatClient: ChatClient });
+        void hostChatSheet;
 
         // Challenges (2026-12-12, WS1): the CoC-style board.
         // CHAT-HOOK (Worker D, 2026-12-12): onChallengePosted
