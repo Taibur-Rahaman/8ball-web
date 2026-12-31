@@ -1,0 +1,568 @@
+/* 8BallX phone and tablet layout: the table fills the page, the potted balls roll into a wire rack at its end.
+   Loaded by main3d.js. Works together with camera/phoneFit.js (the sizes) and balls/RackUnderTable.js (the rack). */
+
+/* 1. ANDROID: the bottom menu slipped off the screen.
+   Hidden match controls stuck out past the right edge, so Chrome laid the page out wider than the phone. */
+@media (orientation:portrait) and (max-width:900px),(orientation:landscape) and (max-height:560px){
+#app#app{position:relative}
+}
+
+/* AI HOST steps aside while a match is on the screen: it lay on FINE AIM, ZOOM and the corner pocket.
+   #app carries p3d-off-table on every other page. */
+body>#app:not(.p3d-off-table)~[aria-label="Ask the 8Ball Host, an AI assistant"],
+body>#app:not(.p3d-off-table)~[aria-label="8Ball Host AI assistant"]{display:none!important}
+/* RANKS: AI HOST lay on your own points in the YOUR POSITION bar, which stays put; there it stands above the bar. */
+body:has(.p3d-board:not([style*="display: none"]) .p3d-board__youslot>*)>[aria-label="Ask the 8Ball Host, an AI assistant"]{bottom:calc(194px + env(safe-area-inset-bottom,0px))!important}
+@media (orientation:portrait){body:has(.p3d-board:not([style*="display: none"]) .p3d-board__youslot>*)>[aria-label="Ask the 8Ball Host, an AI assistant"]{bottom:calc(202px + env(safe-area-inset-bottom,0px))!important}}
+@media (orientation:portrait) and (min-width:700px){body:has(.p3d-board:not([style*="display: none"]) .p3d-board__youslot>*)>[aria-label="Ask the 8Ball Host, an AI assistant"]{bottom:calc(227px + env(safe-area-inset-bottom,0px))!important}}
+@media (orientation:landscape) and (max-height:560px){body:has(.p3d-board:not([style*="display: none"]) .p3d-board__youslot>*)>[aria-label="Ask the 8Ball Host, an AI assistant"]{bottom:calc(149px + env(safe-area-inset-bottom,0px))!important}}
+
+/* THE MATCH. phoneFit.js works out the biggest table each page can hold and puts the sizes on #app as --fit-…;
+   the rules below set the cards and the buttons around it. They wait for its p3d-fit-- classes: without that script
+   nothing in this part applies and the match looks as it did.
+   --fit-head  height of the header             --fit-clock  room for the clock       --fit-home / --fit-bar  room for the home bar
+   --fit-left / --fit-right  what stands beside the table      --fit-rail / --fit-x / --fit-unit  where the table is, and one table unit */
+
+/* THE RACK for potted balls is a wire rack at the end of the table (RackUnderTable.js): below it upright, right of it sideways. */
+/* no green haze over the bottom of the screen: the rack is there */
+#app#app:where([class*="p3d-fit--"]) .p3d-hud{box-shadow:inset 0 90px 70px -40px rgba(255,214,140,.1)!important}
+/* computers and tablets: the buttons follow the bigger table */
+#app#app.p3d-board--pc-landscape:where(.p3d-fit--wide){--pcbh:min(calc((var(--bw) - 240px)/1.895),calc(var(--bh) - 170px));--pcbt:calc(50% + 19px - var(--pcbh)/2)}
+
+/* 2. HELD UPRIGHT: clear of the clock and the home bar. */
+#app#app.p3d-board--phone-portrait:where([class*="p3d-fit--"]){--pt:var(--fit-clock,0px);--pb:var(--fit-home,0px);--low:max(6px,calc(var(--fit-bar,0px) + 2px))}
+#app#app.p3d-board--phone-portrait:where([class*="p3d-fit--"]) .p3d-hud .p3d-hud__match-line{top:calc(1px + var(--pt))!important}
+#app#app.p3d-board--phone-portrait:where([class*="p3d-fit--"]) .p3d-hud .p3d-sound{top:var(--pt)!important}
+#app#app.p3d-board--phone-portrait:where([class*="p3d-fit--"]) .p3d-hud .p3d-hud__players{top:calc(20px + var(--pt))!important}
+#app#app.p3d-board--phone-portrait:where([class*="p3d-fit--"]) .p3d-hud button.p3d-hud__exit,
+#app#app.p3d-board--phone-portrait:where([class*="p3d-fit--"]) .p3d-hud .p3d-hud__rotate,
+#app#app.p3d-board--phone-portrait:where([class*="p3d-fit--"]) .p3d-hud .p3d-hud__phrases,
+#app#app.p3d-board--phone-portrait:where([class*="p3d-fit--"]) .p3d-hud .p3d-strip,
+#app#app.p3d-board--phone-portrait:where([class*="p3d-fit--"]) .p3d-emote.p3d-emote,
+#app#app.p3d-board--phone-portrait:where([class*="p3d-fit--"]) .p3d-emote__bubble.p3d-emote__bubble{top:calc(110px + var(--pt))!important}
+#app#app.p3d-board--phone-portrait:where([class*="p3d-fit--"]) .p3d-hud:after{top:calc(144px + var(--pt))!important}
+#app#app.p3d-board--phone-portrait:where([class*="p3d-fit--"]) .p3d-hud .p3d-hud__prize{top:calc(152px + var(--pt))!important;width:54px!important}
+#app#app.p3d-board--phone-portrait:where([class*="p3d-fit--"]) .p3d-english,
+#app#app.p3d-board--phone-portrait:where([class*="p3d-fit--"]) .p3d-english .p3d-english__presets{top:calc(206px + var(--pt))!important}
+#app#app.p3d-board--phone-portrait:where([class*="p3d-fit--"]) .p3d-english{width:42px!important;height:42px!important}
+#app#app.p3d-board--phone-portrait:where([class*="p3d-fit--"]) .p3d-power__label{top:calc(268px + var(--pt))!important}
+#app#app.p3d-board--phone-portrait:where([class*="p3d-fit--"]) .p3d-power{top:calc(309px + var(--pt))!important;height:calc(100dvh - 454px - var(--pt) - var(--low))!important;max-height:none!important;min-height:110px!important}
+#app#app.p3d-board--phone-portrait:where([class*="p3d-fit--"]) .p3d-fineaim.p3d-fineaim{top:auto!important;bottom:var(--low)!important;height:112px!important}
+#app#app.p3d-board--phone-portrait:where([class*="p3d-fit--"]) .p3d-call__called{height:44px!important;top:auto!important;bottom:calc(2px + var(--pb))!important}
+
+/* opened folding phones and small tablets held upright use this layout too */
+#app#app.p3d-board--phone-portrait:where([class*="p3d-fit--"]) .p3d-hud .p3d-hud__players{left:10px!important;right:10px!important;width:auto!important;max-width:none!important;transform:none!important;gap:6px!important}
+#app#app.p3d-board--phone-portrait:where([class*="p3d-fit--"]) .p3d-hud .p3d-hud__players>.p3d-player{flex:1 1 0!important;width:auto!important;min-width:0!important;max-width:none!important}
+#app#app.p3d-board--phone-portrait:where([class*="p3d-fit--"]) .p3d-hud .p3d-mobile-balls{display:none!important}
+#app#app.p3d-board--phone-portrait:where([class*="p3d-fit--"]) .p3d-hud .p3d-hud__match{display:block!important;z-index:2!important}
+#app#app.p3d-board--phone-portrait:where([class*="p3d-fit--"]) .p3d-hud .p3d-hud__prize:not([style*="none"]){display:flex!important;flex-direction:column!important}
+#app#app.p3d-board--phone-portrait:where([class*="p3d-fit--"]) .p3d-fineaim.p3d-fineaim{display:flex!important;flex-direction:column!important;left:auto!important;right:5px!important;width:44px!important}
+#app#app.p3d-board--phone-portrait:where([class*="p3d-fit--"]) .p3d-hud button.p3d-hud__exit{padding:0 10px!important}
+#app#app.p3d-board--phone-portrait:where([class*="p3d-fit--"]) .p3d-hud .p3d-hud__phrases{width:44px!important}
+@media (max-width:899px){
+#app#app.p3d-board--pc-landscape:where(.p3d-fit--wide) .p3d-hud .p3d-hud__players>.p3d-player{max-width:calc(50dvw - 114px)!important}
+#app#app.p3d-board--pc-landscape:where(.p3d-fit--wide) .p3d-hud .p3d-player .p3d-player__status{font:700 12px/13px "Barlow Condensed",sans-serif!important;letter-spacing:.03em!important}
+#app#app.p3d-board--pc-landscape:where(.p3d-fit--wide) .p3d-hud .p3d-player .p3d-player__chips{gap:1px!important}
+#app#app.p3d-board--pc-landscape:where(.p3d-fit--wide) .p3d-hud button.p3d-hud__exit,
+#app#app.p3d-board--pc-landscape:where(.p3d-fit--wide) .p3d-hud .p3d-hud__phrases,
+#app#app.p3d-board--pc-landscape:where(.p3d-fit--wide) .p3d-emote.p3d-emote,
+#app#app.p3d-board--pc-landscape:where(.p3d-fit--wide) .p3d-fineaim.p3d-fineaim,
+#app#app.p3d-board--pc-landscape:where(.p3d-fit--wide) .p3d-call__called{margin-left:max(0px,calc(env(safe-area-inset-left,0px) - 20px))!important}
+}
+
+/* tablets held upright: the balls stood below the card, on the table's rail; they take the place of the SOLIDS line */
+@media (orientation:portrait){
+#app#app.p3d-board--pc-landscape:where(.p3d-fit--wide) .p3d-hud .p3d-player .p3d-player__row{display:none!important}
+#app#app.p3d-board--pc-landscape:where(.p3d-fit--wide) .p3d-hud .p3d-player .p3d-player__chips{grid-area:3/2!important;align-self:center!important;justify-content:flex-start!important;margin:0!important}
+#app#app.p3d-board--pc-landscape:where(.p3d-fit--wide) .p3d-hud .p3d-player~.p3d-player .p3d-player__chips{grid-area:3/1!important;justify-content:flex-end!important}
+}
+
+/* a card holds eight balls: all seven down, and the 8 next */
+#app#app.p3d-board--phone-portrait:where([class*="p3d-fit--"]) .p3d-hud .p3d-player__chips{gap:2px!important}
+#app#app.p3d-board--phone-portrait:where([class*="p3d-fit--"]) .p3d-hud .p3d-player__chips .p3d-chip{width:min(17px,calc((50vw - 48px)/8))!important;height:min(17px,calc((50vw - 48px)/8))!important;flex-basis:min(17px,calc((50vw - 48px)/8))!important}
+@media (max-width:380px){
+#app#app.p3d-board--phone-portrait:where([class*="p3d-fit--"]) .p3d-hud .p3d-player__status{font:700 12px/13px "Barlow Condensed",sans-serif!important;letter-spacing:.03em!important}
+}
+
+/* 3. SHORTER PAGES. "short": EXIT and chat stand in the button column. "tight": so does the called-pocket box,
+   and the header takes only what the table leaves. */
+#app#app.p3d-fit--short,#app#app.p3d-fit--tight{--y:calc(var(--pt) + var(--fit-head));--gap:0px}
+#app#app.p3d-fit--tight{--low:calc(52px + var(--pb))}
+#app#app.p3d-fit--tight:not(.p3d-fit--titled){--gap:34px}
+#app#app:is(.p3d-fit--short,.p3d-fit--tight) .p3d-hud .p3d-hud__players{top:calc(18px + var(--pt))!important}
+#app#app:is(.p3d-fit--short,.p3d-fit--tight) .p3d-hud .p3d-player{height:calc(var(--fit-head) - 20px)!important;padding:6px 9px!important;grid-template-rows:17px 13px 20px!important;row-gap:1px!important;align-content:center!important}
+#app#app:is(.p3d-fit--short,.p3d-fit--tight) .p3d-hud .p3d-player .p3d-player__row{display:none!important}
+#app#app:is(.p3d-fit--short,.p3d-fit--tight) .p3d-hud .p3d-player .p3d-player__avatar{width:32px!important;height:32px!important;align-self:start!important}
+#app#app:is(.p3d-fit--short,.p3d-fit--tight) .p3d-hud .p3d-player .p3d-player__chips{grid-row:3!important}
+#app#app:is(.p3d-fit--short,.p3d-fit--tight) .p3d-hud button.p3d-hud__exit{top:calc(var(--y) + 2px)!important;left:auto!important;right:3px!important;width:48px!important;min-width:48px!important;height:38px!important;min-height:38px!important;padding:0!important;flex-direction:column!important;gap:1px!important;font-size:11px!important;line-height:1!important}
+#app#app:is(.p3d-fit--short,.p3d-fit--tight) .p3d-hud .p3d-hud__phrases,
+#app#app:is(.p3d-fit--short,.p3d-fit--tight) .p3d-emote.p3d-emote{top:calc(var(--y) + 44px)!important;right:5px!important;width:44px!important;height:36px!important}
+#app#app:is(.p3d-fit--short,.p3d-fit--tight) .p3d-hud .p3d-hud__rotate{top:calc(var(--y) + 44px)!important;right:62px!important}
+#app#app:is(.p3d-fit--short,.p3d-fit--tight) .p3d-hud:after{top:calc(var(--y) - 1px)!important}
+#app#app:is(.p3d-fit--short,.p3d-fit--tight) .p3d-hud .p3d-hud__prize{top:calc(var(--y) + 84px + var(--gap))!important}
+#app#app:is(.p3d-fit--short,.p3d-fit--tight) .p3d-english,
+#app#app:is(.p3d-fit--short,.p3d-fit--tight) .p3d-english .p3d-english__presets{top:calc(var(--y) + 133px + var(--gap))!important}
+#app#app:is(.p3d-fit--short,.p3d-fit--tight) .p3d-power__label{top:calc(var(--y) + 194px + var(--gap))!important}
+#app#app:is(.p3d-fit--short,.p3d-fit--tight) .p3d-power{top:calc(var(--y) + 232px + var(--gap))!important;height:calc(100dvh - 377px - var(--y) - var(--gap) - var(--low))!important}
+
+/* tight, no room for a title: the cards start at the top and the sound button joins the column */
+#app#app.p3d-fit--tight:not(.p3d-fit--titled) .p3d-hud .p3d-hud__match-line{display:none!important}
+#app#app.p3d-fit--tight:not(.p3d-fit--titled) .p3d-hud .p3d-hud__players{top:calc(2px + var(--pt))!important;left:3px!important;right:3px!important;gap:4px!important}
+#app#app.p3d-fit--tight:not(.p3d-fit--titled) .p3d-hud .p3d-player{height:calc(var(--fit-head) - 4px)!important}
+#app#app.p3d-fit--tight:not(.p3d-fit--titled) .p3d-hud .p3d-sound{top:calc(var(--y) + 84px)!important;left:auto!important;right:5px!important;width:44px!important;height:30px!important}
+/* tight and flat: name, turn and balls beside the photo */
+#app#app.p3d-fit--flat{--fit-in:calc(var(--fit-head) - 9px);--fit-ball:min(16px,calc(var(--fit-in)*.33),calc((50vw - 77px)/8))}
+#app#app.p3d-fit--flat .p3d-hud .p3d-player{padding:0 7px!important;grid-template-columns:36px minmax(0,1fr)!important;grid-template-rows:calc(var(--fit-in)*.37) calc(var(--fit-in)*.26) calc(var(--fit-in)*.37)!important;column-gap:6px!important;row-gap:0!important}
+#app#app.p3d-fit--flat .p3d-hud .p3d-player .p3d-player__name{align-self:center!important;font-size:13px!important;line-height:1!important}
+#app#app.p3d-fit--flat .p3d-hud .p3d-player .p3d-player__status{align-self:center!important;line-height:1!important}
+#app#app.p3d-fit--flat .p3d-hud .p3d-player~.p3d-player{grid-template-columns:minmax(0,1fr) 36px!important}
+#app#app.p3d-fit--flat .p3d-hud .p3d-player .p3d-player__avatar{grid-row:1/4!important;width:34px!important;height:34px!important;align-self:center!important}
+#app#app.p3d-fit--flat .p3d-hud .p3d-player .p3d-player__chips{grid-row:3!important;grid-column:2!important;padding:0!important;gap:2px!important;align-self:end!important}
+#app#app.p3d-fit--flat .p3d-hud .p3d-player~.p3d-player .p3d-player__chips{grid-column:1!important}
+#app#app.p3d-fit--flat .p3d-hud .p3d-player .p3d-player__chips .p3d-chip{width:var(--fit-ball)!important;height:var(--fit-ball)!important;flex-basis:var(--fit-ball)!important}
+/* the lowest header of all (iPhone 15, 16, 16e and 17e in Safari): name and clock on one line, bigger balls under it */
+#app#app.p3d-fit--thin{--fit-ball:min(17px,calc(var(--fit-in)*.42),calc((50vw - 70px)/8))}
+#app#app.p3d-fit--thin .p3d-hud .p3d-player{grid-template-columns:36px minmax(20px,1fr) auto!important;grid-template-rows:calc(var(--fit-in)*.48) calc(var(--fit-in)*.52)!important}
+#app#app.p3d-fit--thin .p3d-hud .p3d-player~.p3d-player{grid-template-columns:auto minmax(20px,1fr) 36px!important}
+#app#app.p3d-fit--thin .p3d-hud .p3d-player .p3d-player__avatar{grid-area:1/1/3/2!important}
+#app#app.p3d-fit--thin .p3d-hud .p3d-player~.p3d-player .p3d-player__avatar{grid-area:1/3/3/4!important}
+#app#app.p3d-fit--thin .p3d-hud .p3d-player .p3d-player__name{grid-area:1/2!important;font-size:13.5px!important}
+#app#app.p3d-fit--thin .p3d-hud .p3d-player .p3d-player__status{grid-area:1/3!important;font:700 12px/1 "Barlow Condensed",sans-serif!important;letter-spacing:.02em!important;white-space:nowrap!important}
+#app#app.p3d-fit--thin .p3d-hud .p3d-player~.p3d-player .p3d-player__status{grid-area:1/1!important}
+#app#app.p3d-fit--thin .p3d-hud .p3d-player~.p3d-player .p3d-player__status .p3d-player__state{display:none!important}
+#app#app.p3d-fit--thin .p3d-hud .p3d-player .p3d-player__chips{grid-area:2/2/3/4!important;align-self:center!important;gap:1px!important}
+#app#app.p3d-fit--thin .p3d-hud .p3d-player~.p3d-player .p3d-player__chips{grid-area:2/1/3/3!important}
+/* the narrowest phones (320 px): smaller balls, and only the seconds beside the name */
+@media (orientation:portrait) and (max-width:350px){
+#app#app.p3d-fit--flat,#app#app.p3d-fit--thin{--fit-ball:calc((50vw - 71px)/8)}
+#app#app.p3d-fit--flat .p3d-hud .p3d-player .p3d-player__chips{gap:1px!important}
+#app#app.p3d-fit--thin .p3d-hud .p3d-player .p3d-player__status .p3d-player__state{display:none!important}
+}
+/* messages lie on the top rail, between the corner pockets */
+#app#app:is(.p3d-fit--short,.p3d-fit--tight) .p3d-hud .p3d-strip,
+#app#app:is(.p3d-fit--short,.p3d-fit--tight) .p3d-emote__bubble.p3d-emote__bubble,
+#app#app.p3d-fit--short.p3d-fit--short .p3d-hud .p3d-groupcall,
+#app#app.p3d-fit--tight.p3d-fit--tight .p3d-hud .p3d-groupcall{box-sizing:border-box!important;top:calc(var(--fit-rail) + 1px)!important;left:calc(var(--fit-x) + var(--fit-unit)*.96)!important;right:auto!important;width:calc(var(--fit-unit)*4.08)!important;height:calc(var(--fit-unit)*.6 - 2px)!important;min-height:28px!important}
+/* tight: the call box stands at the foot of the column */
+#app#app.p3d-fit--tight .p3d-call__called{box-sizing:border-box!important;left:auto!important;right:1px!important;width:52px!important;height:46px!important;bottom:calc(3px + var(--pb))!important;padding:2px!important;justify-content:center!important}
+#app#app.p3d-fit--tight .p3d-call__called .p3d-call__called-ball{display:none!important}
+#app#app.p3d-fit--tight .p3d-call__called .p3d-call__called-words{align-items:center!important;text-align:center!important;gap:1px!important}
+#app#app:is(.p3d-fit--tight,.p3d-fit--slim) .p3d-call__called .p3d-call__called-name{font:700 12px/13px "Barlow Condensed",sans-serif!important;letter-spacing:0!important;white-space:normal!important}
+#app#app:is(.p3d-fit--tight,.p3d-fit--slim) .p3d-call__called .p3d-call__called-cap{font:600 11px/12px "Barlow Condensed",sans-serif!important;letter-spacing:0!important;white-space:normal!important}
+
+/* on the shortest pages the column is a few px wider, and its buttons stay in the middle of it */
+#app#app.p3d-fit--tight :is(.p3d-hud button.p3d-hud__exit,.p3d-hud .p3d-hud__phrases,.p3d-emote.p3d-emote,.p3d-hud .p3d-hud__prize,.p3d-english,.p3d-power__label,.p3d-power,.p3d-fineaim.p3d-fineaim,.p3d-call__called),
+#app#app.p3d-fit--tight:not(.p3d-fit--titled) .p3d-hud .p3d-sound{margin-right:var(--fit-shift,0px)!important}
+#app#app.p3d-fit--tight .p3d-hud:after{width:calc(54px + 2*var(--fit-shift,0px))!important}
+
+/* very short pages (iPhone SE in Safari): the power bar keeps its length, the sound button waits until the page is taller */
+@media (orientation:portrait) and (max-height:600px){
+#app#app.p3d-fit--tight:not(.p3d-fit--titled){--gap:0px}
+#app#app.p3d-fit--tight:not(.p3d-fit--titled) .p3d-hud .p3d-sound{display:none!important}
+#app#app.p3d-fit--tight .p3d-fineaim.p3d-fineaim{height:88px!important}
+#app#app.p3d-fit--tight .p3d-power{height:calc(100dvh - 347px - var(--y) - var(--low))!important;min-height:90px!important}
+}
+
+/* 4. HELD SIDEWAYS: the table takes the full height, the two button panels share the rest. */
+#app#app.p3d-board--phone-landscape:where([class*="p3d-fit--"]){--el:var(--fit-edge-left,2px);--er:var(--fit-edge-right,2px);--pl:var(--fit-left,112px);--pr:var(--fit-right,112px);
+--cl:max(10px,calc(var(--el) - 10px - clamp(0px,(var(--el) - 40px)*100,25px)));--cr:max(10px,calc(var(--er) - 10px - clamp(0px,(var(--er) - 40px)*100,25px)));
+--lc:calc((var(--el) + var(--pl))/2);--rc:calc((var(--er) + var(--pr))/2);--call:min(102px,calc(var(--pr) - var(--er) - 5px))}
+#app#app.p3d-board--phone-landscape:where([class*="p3d-fit--"]) .p3d-hud .p3d-hud__players{left:var(--cl)!important;right:var(--cr)!important}
+#app#app.p3d-board--phone-landscape:where([class*="p3d-fit--"]) .p3d-hud button.p3d-hud__exit{left:calc(var(--lc) - 34px)!important}
+#app#app.p3d-board--phone-landscape:where([class*="p3d-fit--"]) .p3d-hud .p3d-hud__rotate,
+#app#app.p3d-board--phone-landscape:where([class*="p3d-fit--"]) .p3d-hud .p3d-hud__phrases,
+#app#app.p3d-board--phone-landscape:where([class*="p3d-fit--"]) .p3d-emote.p3d-emote,
+#app#app.p3d-board--phone-landscape:where([class*="p3d-fit--"]) .p3d-fineaim.p3d-fineaim{left:calc(var(--lc) - 22px)!important}
+#app#app.p3d-board--phone-landscape:where([class*="p3d-fit--"]) .p3d-english{left:calc(var(--lc) - 23px)!important}
+#app#app.p3d-board--phone-landscape:where([class*="p3d-fit--"]) .p3d-english .p3d-english__presets{left:calc(var(--lc) + 31px)!important}
+#app#app.p3d-board--phone-landscape:where([class*="p3d-fit--"]) .p3d-hud .p3d-hud__prize,
+#app#app.p3d-board--phone-landscape:where([class*="p3d-fit--"]) .p3d-shoot{right:calc(var(--rc) - 32px)!important}
+#app#app.p3d-board--phone-landscape:where([class*="p3d-fit--"]) .p3d-call__called{box-sizing:border-box!important;left:auto!important;width:var(--call)!important;padding-left:4px!important;padding-right:4px!important;right:calc(var(--rc) - var(--call)/2)!important}
+#app#app.p3d-board--phone-landscape:where([class*="p3d-fit--"]) .p3d-power__label{right:calc(var(--rc) - 24px)!important}
+#app#app.p3d-board--phone-landscape:where([class*="p3d-fit--"]) .p3d-power{right:calc(var(--rc) - 14px)!important;height:calc(100dvh - 196px)!important;max-height:none!important}
+/* the panels stop just short of the wood and of the rack */
+#app#app.p3d-board--phone-landscape:where([class*="p3d-fit--"]) .p3d-hud:before{width:calc(var(--pl) - 6px)!important}
+#app#app.p3d-board--phone-landscape:where([class*="p3d-fit--"]) .p3d-hud:after{width:calc(var(--pr) - 3px)!important}
+#app#app.p3d-board--phone-landscape:where([class*="p3d-fit--"]) .p3d-hud .p3d-player~.p3d-player .p3d-player__chips{padding-right:42px!important}
+#app#app.p3d-board--phone-landscape:where([class*="p3d-fit--"]) .p3d-hud .p3d-sound{right:calc(261px + var(--cr))!important}
+#app#app.p3d-board--phone-landscape:where([class*="p3d-fit--"]) .p3d-hud .p3d-hud__match-line,
+#app#app.p3d-board--phone-landscape:where([class*="p3d-fit--"]) .p3d-hud .p3d-strip{right:calc(293px + var(--cr))!important}
+#app#app.p3d-board--phone-landscape:where([class*="p3d-fit--"]) .p3d-hud .p3d-hud__match-tag{min-width:0!important;overflow:hidden!important;text-overflow:ellipsis!important}
+#app#app.p3d-board--phone-landscape:where([class*="p3d-fit--"]) .p3d-call__called .p3d-call__called-ball{display:none!important}
+/* SPIN, FINE AIM and chat share the height of the left panel, so no label ends up on the ball */
+#app#app.p3d-board--phone-landscape:where([class*="p3d-fit--"]) .p3d-fineaim.p3d-fineaim{height:clamp(58px,calc(100dvh - 252px),112px)!important;top:auto!important;bottom:50px!important}
+@media (orientation:landscape) and (max-height:330px){
+#app#app.p3d-board--phone-landscape:where([class*="p3d-fit--"]) .p3d-english,
+#app#app.p3d-board--phone-landscape:where([class*="p3d-fit--"]) .p3d-english .p3d-english__presets{top:106px!important}
+#app#app.p3d-board--phone-landscape:where([class*="p3d-fit--"]) .p3d-english{width:40px!important;height:40px!important}
+#app#app.p3d-board--phone-landscape:where([class*="p3d-fit--"]) .p3d-fineaim.p3d-fineaim{height:min(112px,calc(100dvh - 214px))!important}
+}
+/* sideways and slim (iPhones from the Home Screen): both panels narrow */
+#app#app.p3d-fit--slim .p3d-hud button.p3d-hud__exit{left:calc(var(--lc) - 25px)!important;width:50px!important;min-width:50px!important;height:38px!important;min-height:38px!important;padding:0!important;flex-direction:column!important;gap:1px!important;font-size:11px!important;line-height:1!important}
+#app#app.p3d-fit--slim .p3d-hud .p3d-hud__prize{right:calc(var(--rc) - 27px)!important;width:54px!important}
+#app#app.p3d-fit--slim .p3d-call__called{height:46px!important;padding:2px!important;justify-content:center!important}
+#app#app.p3d-fit--slim .p3d-call__called .p3d-call__called-words{align-items:center!important;text-align:center!important;gap:1px!important}
+
+/* SIDEWAYS ON WIDE PAGES ("beside", every iPhone since the X and most Android phones): the player cards stand in the corners
+   beside the table instead of above it, so the table gets the whole height. "low": a lower card, for pages under 320 px high. */
+#app#app.p3d-fit--beside{--kl:var(--fit-card-left,4px);--kr:var(--fit-card-right,4px);--card:88px;--y:calc(6px + var(--card))}
+#app#app.p3d-fit--beside.p3d-fit--low{--card:56px}
+#app#app.p3d-fit--beside .p3d-hud .p3d-hud__match-line{display:none!important}
+#app#app.p3d-fit--beside .p3d-hud:before,
+#app#app.p3d-fit--beside .p3d-hud:after{top:0!important}
+#app#app.p3d-fit--beside .p3d-hud .p3d-hud__players{display:block!important;top:0!important;left:0!important;right:0!important;width:auto!important;height:0!important;padding:0!important;z-index:3!important}
+#app#app.p3d-fit--beside .p3d-hud .p3d-player{box-sizing:border-box!important;position:absolute!important;top:3px!important;left:var(--kl)!important;right:auto!important;width:calc(var(--pl) - var(--kl) - 3px)!important;min-width:0!important;max-width:none!important;height:var(--card)!important;border-radius:14px!important;padding:3px 6px!important;grid-template-columns:28px minmax(0,1fr)!important;grid-template-rows:15px 28px auto!important;column-gap:4px!important;row-gap:1px!important;align-content:center!important;--ball:min(16px,calc((var(--pl) - var(--kl) - 23px)/4))}
+#app#app.p3d-fit--beside .p3d-hud .p3d-player~.p3d-player{left:auto!important;right:var(--kr)!important;width:calc(var(--pr) - var(--kr) - 3px)!important;grid-template-columns:minmax(0,1fr) 28px!important;--ball:min(16px,calc((var(--pr) - var(--kr) - 23px)/4))}
+#app#app.p3d-fit--beside .p3d-hud .p3d-player .p3d-player__name{grid-area:1/1/2/3!important;align-self:center!important;margin:0!important;padding:0 2px!important;font:700 14px/15px "Barlow Condensed",sans-serif!important;letter-spacing:0!important}
+#app#app.p3d-fit--beside .p3d-hud .p3d-player .p3d-player__avatar{grid-area:2/1!important;position:relative!important;inset:auto!important;width:28px!important;height:28px!important;margin:0!important;align-self:center!important;justify-self:start!important}
+#app#app.p3d-fit--beside .p3d-hud .p3d-player~.p3d-player .p3d-player__avatar{grid-area:2/2!important;justify-self:end!important}
+#app#app.p3d-fit--beside .p3d-hud .p3d-player:not(.p3d-player--active) .p3d-player__avatar{box-shadow:inset 0 0 0 2px #eef1e833!important}
+#app#app.p3d-fit--beside .p3d-hud .p3d-player .p3d-player__status{grid-area:2/2!important;align-self:center!important;margin:0!important;font:700 15px/18px "Barlow Condensed",sans-serif!important;letter-spacing:0!important;white-space:nowrap!important}
+#app#app.p3d-fit--beside .p3d-hud .p3d-player~.p3d-player .p3d-player__status{grid-area:2/1!important}
+#app#app.p3d-fit--beside .p3d-hud .p3d-player .p3d-player__status .p3d-player__state{display:none!important}
+#app#app.p3d-fit--beside .p3d-hud .p3d-player .p3d-player__status .p3d-player__of{display:inline-block!important;margin-left:-7px!important;clip-path:inset(0 0 0 7px)!important}
+#app#app.p3d-fit--beside .p3d-hud .p3d-player .p3d-player__chips{grid-area:3/1/4/3!important;display:grid!important;grid-template-columns:repeat(4,var(--ball))!important;gap:2px!important;padding:0!important;margin:0!important;justify-content:start!important;overflow:visible!important}
+#app#app.p3d-fit--beside .p3d-hud .p3d-player~.p3d-player .p3d-player__chips{justify-content:end!important;padding:0!important}
+#app#app.p3d-fit--beside .p3d-hud .p3d-player .p3d-player__chips .p3d-chip{width:var(--ball)!important;height:var(--ball)!important;flex-basis:var(--ball)!important}
+#app#app.p3d-fit--beside .p3d-hud .p3d-player .p3d-player__none{grid-column:1/-1!important;white-space:normal!important;font:600 11px/12px "Barlow Condensed",sans-serif!important;letter-spacing:0!important}
+/* low: name and seconds on one line, the balls beside the photo */
+#app#app.p3d-fit--low .p3d-hud .p3d-player{grid-template-columns:28px minmax(0,1fr) auto!important;grid-template-rows:15px auto!important;--ball:min(16px,calc((var(--pl) - var(--kl) - 55px)/4))}
+#app#app.p3d-fit--low .p3d-hud .p3d-player~.p3d-player{grid-template-columns:auto minmax(0,1fr) 28px!important;--ball:min(16px,calc((var(--pr) - var(--kr) - 55px)/4))}
+#app#app.p3d-fit--low .p3d-hud .p3d-player .p3d-player__name{grid-area:1/1/2/3!important}
+#app#app.p3d-fit--low .p3d-hud .p3d-player~.p3d-player .p3d-player__name{grid-area:1/2/2/4!important}
+#app#app.p3d-fit--low .p3d-hud .p3d-player .p3d-player__status{grid-area:1/3!important;font:700 14px/15px "Barlow Condensed",sans-serif!important}
+#app#app.p3d-fit--low .p3d-hud .p3d-player~.p3d-player .p3d-player__status{grid-area:1/1!important}
+#app#app.p3d-fit--low .p3d-hud .p3d-player .p3d-player__avatar{grid-area:2/1!important}
+#app#app.p3d-fit--low .p3d-hud .p3d-player~.p3d-player .p3d-player__avatar{grid-area:2/3!important}
+#app#app.p3d-fit--low .p3d-hud .p3d-player .p3d-player__chips{grid-area:2/2/3/4!important;align-self:center!important}
+#app#app.p3d-fit--low .p3d-hud .p3d-player~.p3d-player .p3d-player__chips{grid-area:2/1/3/3!important}
+/* left: EXIT, SPIN, FINE AIM, chat. Right: prize, sound, called pocket, POWER. */
+#app#app.p3d-fit--beside .p3d-hud button.p3d-hud__exit{top:var(--y)!important;left:calc(var(--lc) - 25px)!important;width:50px!important;min-width:50px!important;height:36px!important;min-height:36px!important;padding:0!important;flex-direction:column!important;gap:1px!important;font-size:11px!important;line-height:1!important}
+#app#app.p3d-fit--beside .p3d-english,
+#app#app.p3d-fit--beside .p3d-english .p3d-english__presets{top:calc(var(--y) + 53px)!important}
+#app#app.p3d-fit--beside .p3d-english{left:calc(var(--lc) - 21px)!important;width:42px!important;height:42px!important}
+#app#app.p3d-fit--beside .p3d-fineaim.p3d-fineaim{bottom:43px!important;height:min(112px,calc(100dvh - 156px - var(--y)))!important}
+#app#app.p3d-fit--beside .p3d-hud .p3d-hud__phrases,
+#app#app.p3d-fit--beside .p3d-emote.p3d-emote{top:auto!important;bottom:4px!important;height:36px!important}
+#app#app.p3d-fit--beside .p3d-hud .p3d-hud__prize{top:var(--y)!important;right:calc(var(--rc) - 27px)!important;width:54px!important;height:40px!important}
+#app#app.p3d-fit--beside .p3d-hud .p3d-sound{top:calc(var(--y) + 43px)!important;left:auto!important;right:calc(var(--rc) - 22px)!important;width:44px!important;height:28px!important}
+#app#app.p3d-fit--beside .p3d-call__called{top:calc(var(--y) + 74px)!important;bottom:auto!important;height:44px!important;padding:2px!important;justify-content:center!important}
+#app#app.p3d-fit--beside .p3d-call__called .p3d-call__called-words{align-items:center!important;text-align:center!important;gap:1px!important}
+#app#app.p3d-fit--beside .p3d-call__called .p3d-call__called-name{font:700 12px/13px "Barlow Condensed",sans-serif!important;letter-spacing:0!important;white-space:normal!important}
+#app#app.p3d-fit--beside .p3d-call__called .p3d-call__called-cap{font:600 11px/12px "Barlow Condensed",sans-serif!important;letter-spacing:0!important;white-space:normal!important}
+#app#app.p3d-fit--beside .p3d-power__label{top:calc(var(--y) + 122px)!important}
+#app#app.p3d-fit--beside .p3d-power{top:calc(var(--y) + 138px)!important;height:calc(100dvh - 143px - var(--y))!important;min-height:64px!important}
+/* messages lie on the top rail, between the corner pocket and the middle pocket */
+#app#app.p3d-fit--beside.p3d-fit--beside .p3d-hud .p3d-strip,
+#app#app.p3d-fit--beside.p3d-fit--beside .p3d-emote__bubble.p3d-emote__bubble,
+#app#app.p3d-fit--beside.p3d-fit--beside .p3d-hud .p3d-groupcall{box-sizing:border-box!important;top:calc(var(--fit-rail) + 1px)!important;left:calc(var(--fit-x) + var(--fit-unit)*.96)!important;right:auto!important;width:calc(var(--fit-unit)*3.84)!important;height:calc(var(--fit-unit)*.6 - 2px)!important;min-height:28px!important;transform:none!important}
+
+/* 5. "GROUPS DECIDED" shows above the table, not on it. */
+#app#app[class*="p3d-board--phone"]:where([class*="p3d-fit--"]) .p3d-hud .p3d-groupcall{top:calc(109px + var(--pt,0px))!important;left:8px!important;right:8px!important;width:auto!important;padding:3px!important;transform:none!important;animation:none!important;display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;gap:5px!important;z-index:62!important}
+#app#app.p3d-board--phone-landscape:where([class*="p3d-fit--"]) .p3d-hud .p3d-groupcall{top:2px!important;left:50%!important;right:auto!important;width:326px!important;transform:translateX(-50%)!important}
+#app#app[class*="p3d-board--phone"]:where([class*="p3d-fit--"]) .p3d-hud .p3d-groupcall__title{display:none!important}
+#app#app[class*="p3d-board--phone"]:where([class*="p3d-fit--"]) .p3d-hud .p3d-groupcall__row{margin:0!important;padding:2px 7px!important;gap:2px 6px!important}
+#app#app[class*="p3d-board--phone"]:where([class*="p3d-fit--"]) .p3d-hud .p3d-groupcall__who,
+#app#app[class*="p3d-board--phone"]:where([class*="p3d-fit--"]) .p3d-hud .p3d-groupcall__group{font-size:11.5px!important;line-height:13px!important}
+#app#app[class*="p3d-board--phone"]:where([class*="p3d-fit--"]) .p3d-hud .p3d-groupcall__chips{gap:2px!important}
+#app#app[class*="p3d-board--phone"]:where([class*="p3d-fit--"]) .p3d-hud .p3d-groupcall__chips .p3d-chip{width:14px!important;height:14px!important;flex-basis:14px!important}
+#app#app[class*="p3d-board--phone"]:where([class*="p3d-fit--"]) .p3d-hud .p3d-groupcall :is(.p3d-groupcall__who,.p3d-groupcall__group){font:700 12.5px/13px "Barlow Condensed",sans-serif!important;letter-spacing:0!important}
+#app#app:is(.p3d-fit--short,.p3d-fit--tight,.p3d-fit--beside) .p3d-hud .p3d-groupcall .p3d-groupcall__chips{display:none!important}
+#app#app:is(.p3d-fit--short,.p3d-fit--tight,.p3d-fit--beside) .p3d-hud .p3d-groupcall.p3d-groupcall{padding:1px 3px!important;align-content:center!important}
+#app#app:is(.p3d-fit--short,.p3d-fit--tight,.p3d-fit--beside) .p3d-hud .p3d-groupcall .p3d-groupcall__row{display:grid!important;grid-template-columns:minmax(0,1fr)!important;padding:0 4px!important;gap:0!important;justify-items:center!important;align-content:center!important}
+#app#app:is(.p3d-fit--short,.p3d-fit--tight,.p3d-fit--beside) .p3d-hud .p3d-groupcall.p3d-groupcall :is(.p3d-groupcall__who,.p3d-groupcall__group){grid-area:auto!important;margin:0!important;max-width:100%!important;font:700 12px/13px "Barlow Condensed",sans-serif!important;letter-spacing:0!important;text-align:center!important}
+
+/* the chat panel lies on top of FINE AIM and the sound button; its SEND was half covered */
+#app#app[class*="p3d-board--phone"]:where([class*="p3d-fit--"]) .p3d-emote.p3d-emote--open{z-index:75!important}
+#app#app[class*="p3d-board--phone"]:where([class*="p3d-fit--"]) .p3d-emote__typerow{background:#0d120dfa!important}
+#app#app[class*="p3d-board--phone"]:where([class*="p3d-fit--"]) .p3d-emote__send{display:grid!important;place-items:center!important;padding:0!important}
+
+/* the words in the spin menu stand in the middle of their buttons */
+#app#app[class*="p3d-board--phone"]:where([class*="p3d-fit--"]) .p3d-english .p3d-english__preset{display:grid!important;place-items:center!important;padding:0!important}
+
+/* 6. The whole "Drag the cue ball" hint fits, and the sound button is big enough for a thumb. */
+#app#app.p3d-board--phone-portrait:where([class*="p3d-fit--"]) .p3d-hud .p3d-strip,
+#app#app.p3d-fit--beside .p3d-hud .p3d-strip{padding:0 8px!important;line-height:11px!important;gap:0!important;justify-content:center!important}
+#app#app.p3d-board--phone-portrait:where([class*="p3d-fit--"]) .p3d-hud .p3d-strip .p3d-strip__hint,
+#app#app.p3d-fit--beside .p3d-hud .p3d-strip .p3d-strip__hint{white-space:normal!important;display:-webkit-box!important;-webkit-line-clamp:2!important;-webkit-box-orient:vertical!important;font-size:11px!important;line-height:12px!important;letter-spacing:0!important}
+#app#app.p3d-fit--beside .p3d-hud .p3d-strip{padding:0 3px!important}
+#app#app.p3d-board--phone-portrait:where([class*="p3d-fit--"]) .p3d-hud .p3d-strip .p3d-strip__hint,
+#app#app.p3d-fit--beside .p3d-hud .p3d-strip .p3d-strip__hint{font:500 clamp(11px,calc(var(--fit-unit)*.212),12.5px)/12px "Barlow Condensed",sans-serif!important;text-transform:none!important}
+/* …in the middle of its box, with the tails of g and j showing; on small phones held sideways it runs over two lines */
+#app#app.p3d-board--phone-portrait:where([class*="p3d-fit--"]) .p3d-hud .p3d-strip--show{display:flex!important;flex-direction:column!important;align-items:flex-start!important}
+#app#app.p3d-board--phone-landscape:where([class*="p3d-fit--"]):not(.p3d-fit--beside) .p3d-hud .p3d-strip{padding:0 4px!important;line-height:11px!important;gap:0!important;justify-content:center!important}
+#app#app.p3d-board--phone-landscape:where([class*="p3d-fit--"]):not(.p3d-fit--beside) .p3d-hud .p3d-strip .p3d-strip__hint{display:-webkit-box!important;-webkit-line-clamp:2!important;-webkit-box-orient:vertical!important;white-space:normal!important;text-align:center!important;text-transform:none!important;letter-spacing:0!important;font:500 11px/11px "Barlow Condensed",sans-serif!important}
+#app#app[class*="p3d-board--phone"]:where([class*="p3d-fit--"]) .p3d-hud .p3d-strip .p3d-strip__hint{padding-bottom:2px!important;margin-bottom:-2px!important}
+/* the smallest phones held sideways have 20px left between the cards: no room for words */
+@media (orientation:landscape) and (max-width:620px){#app#app.p3d-board--phone-landscape:where([class*="p3d-fit--"]):not(.p3d-fit--beside) .p3d-hud .p3d-strip{display:none!important}}
+#app#app[class*="p3d-board--phone"]:where([class*="p3d-fit--"]) .p3d-hud .p3d-sound{overflow:visible!important}
+#app#app[class*="p3d-board--phone"]:where([class*="p3d-fit--"]) .p3d-hud .p3d-sound:after{content:"";position:absolute;inset:-12px -9px}
+#app#app.p3d-fit--tight:not(.p3d-fit--titled) .p3d-hud .p3d-sound:after{inset:-3px 0}
+#app#app.p3d-board--phone-landscape:where([class*="p3d-fit--"]) .p3d-hud .p3d-sound:after{inset:-8px}
+
+/* TAPS THAT NEVER REACHED THE TABLE. The closed knockout panel leaves its CLOSE button behind, invisible, over the right
+   half of the table, on every device. A tap there did nothing: no aim, no called pocket. */
+html .p3d-tover:not(.p3d-tover--show) .p3d-tover__close{pointer-events:none!important}
+/* the touch areas of the power bar and the spin ball reach well past what you see. They end where the table starts */
+#app#app.p3d-board--phone-portrait:where([class*="p3d-fit--"]) .p3d-power--interactive:after{inset:-12px!important}
+#app#app.p3d-board--phone-portrait:where([class*="p3d-fit--"]) .p3d-english--interactive:after{inset:-14px -14px -14px -2px!important}
+#app#app.p3d-board--phone-landscape:where([class*="p3d-fit--"]) .p3d-english--interactive:after{inset:-14px -5px -14px -14px!important}
+
+/* ===== From here to the end: phones only. Tablets held sideways and computers keep what they have. ===== */
+@media (orientation:portrait) and (max-width:900px),(orientation:landscape) and (max-height:560px){
+
+/* 7. EVERY OTHER SCREEN: clear of the clock when upright, clear of the notch when sideways.
+   The header, the bottom menu and the chat sit in <body>, not in #app, hence the :root rules. */
+#app#app .home.fh,
+#app#app .ly.pg,
+#app#app .mp-page,
+#app#app .p3d-settings-page,
+:root:root:root:root:root .p3d-drawer.ly.pg{box-sizing:border-box!important;padding-top:env(safe-area-inset-top,0px)!important;padding-left:env(safe-area-inset-left,0px)!important;padding-right:env(safe-area-inset-right,0px)!important}
+#app#app .ly.pg>.p3d-over__card,
+#app#app .ly.pg>.p3d-panel{height:auto!important;max-height:none!important;min-height:0!important;flex:1 1 0!important}
+/* these five asked for the width of the whole glass */
+#app#app .p3d-board__card,
+#app#app .p3d-friends__card,
+#app#app .ly.pg>.p3d-over__card{width:100%!important;max-width:100%!important;min-width:0!important}
+:root:root:root:root:root .p3d-chud{box-sizing:border-box!important;height:auto!important;padding-top:calc(12px + env(safe-area-inset-top,0px))!important;padding-left:calc(12px + env(safe-area-inset-left,0px))!important;padding-right:calc(12px + env(safe-area-inset-right,0px))!important}
+@media (orientation:landscape){
+:root:root:root:root:root .p3d-chud{padding-top:calc(4px + env(safe-area-inset-top,0px))!important}
+#app#app .fh-tabs,
+#app#app .mp-practice-nav,
+:root:root:root:root:root .p3d-pagenav{padding-left:calc(10px + max(0px,env(safe-area-inset-left,0px) - 12px))!important;padding-right:calc(10px + max(0px,env(safe-area-inset-right,0px) - 12px))!important}
+}
+/* a solid strip behind the clock, so nothing scrolls through it */
+@media (orientation:portrait){
+#app#app:after{content:"";position:fixed;z-index:9000;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:#070a07fc;pointer-events:none}
+#app#app[class*="p3d-board--phone"]:not([class*="p3d-fit--"]):after{display:none} /* the match before phoneFit.js is in: its header still stands there */
+}
+
+/* sideways there is less width beside the notch: the reward cards put their button under the words, as they do upright */
+#app#app .p3d-rewards{scroll-margin-top:10px!important}
+@media (orientation:landscape) and (max-height:560px){
+#app#app .p3d-rewards__daily,
+#app#app .p3d-rewards__soon{grid-template-columns:minmax(0,1fr)!important}
+#app#app .p3d-rewards__daily .p3d-rewards__claim,
+#app#app .p3d-rewards__soon .p3d-rewards__soon-btn{grid-area:auto/1!important;width:100%!important;margin-left:0!important}
+}
+
+/* the page headers had this side room already: only once (the new Shop's bar sets its own) */
+@media (orientation:landscape) and (max-height:560px){
+#app#app .ly.pg:not(.shopx) header.pt{padding-left:max(0px,calc(16px - env(safe-area-inset-left,0px)))!important;padding-right:max(0px,calc(16px - env(safe-area-inset-right,0px)))!important}
+#app#app .ly.pg.p3d-tdet header.pt,
+#app#app .ly.pg.b328-chal header.pt{padding-left:14px!important;padding-right:14px!important}
+#app#app .fh-tile-s{white-space:normal!important;font-size:11px!important;line-height:1.1!important}
+}
+/* RANKS sideways: the player list gets its share of the width */
+@media (orientation:landscape) and (max-height:560px){
+#app#app .p3d-board__body{grid-template-columns:minmax(0,43fr) minmax(0,57fr)!important}
+}
+
+/* 8. NEW CHALLENGE: above the bottom menu, home bar or not. */
+#app#app .p3d-chal__new{bottom:calc(82px + env(safe-area-inset-bottom,0px))!important}
+@media (orientation:landscape) and (max-height:560px){
+#app#app .p3d-chal__new{bottom:calc(70px + env(safe-area-inset-bottom,0px))!important;right:calc(16px + env(safe-area-inset-right,0px))!important}
+}
+
+/* 9. The "Play it as an app" strip: above the bottom menu upright, in the header row sideways.
+   It no longer covers the PLAY 1v1 title. */
+#app#app .p3d-lobby__banner:not(:empty){top:auto!important;bottom:calc(90px + env(safe-area-inset-bottom,0px))!important}
+@media (orientation:landscape) and (max-height:560px){
+#app#app .p3d-lobby__banner:not(:empty){box-sizing:border-box!important;top:calc(3px + env(safe-area-inset-top,0px))!important;bottom:auto!important;left:calc(108px + env(safe-area-inset-left,0px))!important;right:calc(272px + env(safe-area-inset-right,0px))!important;width:auto!important;max-width:none!important;transform:none!important}
+#app#app .p3d-lobby__banner .p3d-install{box-sizing:border-box!important;width:auto!important;min-width:0!important;max-width:430px!important;margin:0 auto!important;padding:2px 4px 2px 8px!important}
+#app#app .p3d-lobby__banner .p3d-install__icon{width:30px!important;height:30px!important}
+#app#app .p3d-lobby__banner .p3d-install__sub{font-size:11px!important;line-height:1.15!important}
+}
+@media (orientation:landscape) and (max-height:560px) and (max-width:739px){
+#app#app .p3d-lobby__banner .p3d-install__title{display:none!important}
+}
+
+/* 10. PROFILE: icons beside their words. */
+@media (orientation:portrait) and (max-width:520px){
+#app#app .p3d-profile__action{grid-template-columns:22px minmax(0,1fr)!important;column-gap:6px!important;row-gap:2px!important;padding:6px 5px 6px 7px!important}
+#app#app .p3d-profile__action img,
+#app#app .p3d-profile__action-gear,
+#app#app .p3d-profile__action-fallback{width:22px!important;height:22px!important}
+#app#app .p3d-profile__action .t{font-size:12.5px!important;line-height:1.15!important}
+}
+@media (orientation:portrait) and (max-width:374px){
+#app#app .p3d-profile__action .h{font-size:11px!important}
+}
+@media (orientation:landscape) and (max-height:560px){
+#app#app .p3d-profile__action{height:auto!important;min-height:52px!important;padding:6px 10px!important}
+#app#app .p3d-profile__action .t{white-space:normal!important;font-size:12.5px!important;line-height:1.15!important}
+}
+
+/* the logo in that header is the same logo as on every other page */
+:root:root:root:root:root .p3d-chud .p3d-chud__brand,
+:root:root:root:root:root .p3d-chud .p3d-chud__brand span{font:italic 800 23px/1 "Barlow Condensed",sans-serif!important}
+
+/* 11. KNOCKOUTS: one header row, and a back arrow that looks like one. */
+#app#app .ly.pg.b328-ko header.pt{display:grid!important;grid-template-columns:44px minmax(0,1fr) auto 44px!important;align-items:center!important;gap:10px!important;padding:76px 16px 8px!important}
+#app#app .ly.pg.b328-ko header.pt>*{margin:0!important;justify-self:stretch!important}
+#app#app .ly.pg.b328-ko header.pt .p3d-tour__title{text-align:left!important}
+#app#app .ly.pg.b328-ko header.pt .bk:before{transform:rotate(45deg)!important;border:0 solid currentColor!important;border-width:0 0 2px 2px!important;margin-left:4px!important}
+@media (orientation:landscape) and (max-height:560px){
+#app#app .ly.pg.b328-ko header.pt{padding-top:58px!important;padding-bottom:4px!important}
+}
+@media (max-width:359px){
+#app#app .ly.pg.b328-ko header.pt{gap:8px!important}
+#app#app .ly.pg.b328-ko header.pt .p3d-tour__title{font-size:20px!important}
+}
+
+/* 12. ADD TO HOME SCREEN, sideways: words on the left, the three steps and both buttons on the right, on every phone.
+   On a small iPhone the Got it button was below the edge, with no sign that the card scrolls. */
+@media (orientation:landscape) and (max-height:560px){
+#app#app .p3d-trust__sheet{flex-direction:row!important;gap:16px!important;padding:12px 14px!important}
+#app#app .p3d-trust__sheet-grab{display:none!important}
+#app#app .p3d-trust__sheet-words{flex:1.1 1 0!important;min-width:0!important}
+#app#app .p3d-trust__sheet-title{white-space:normal!important}
+#app#app .p3d-trust__sheet-actions{flex:1 1 0!important;min-width:0!important;display:flex!important;flex-flow:row wrap!important;justify-content:flex-start!important;align-content:flex-start!important;gap:8px!important}
+#app#app .p3d-trust__sheet-actions>*{flex:1 1 100%!important;width:auto!important;max-width:none!important;margin:0!important}
+#app#app .p3d-trust__sheet-actions>.p3d-trust__btn{flex:1 1 40%!important}
+#app#app .p3d-trust__steps{gap:6px!important}
+#app#app .p3d-trust__steps .step{align-items:center!important}
+#app#app .p3d-trust__steps .step>b{width:34px!important;height:34px!important;font-size:18px!important}
+}
+@media (orientation:landscape) and (max-height:345px){
+#app#app .p3d-trust__sheet{padding:10px 14px!important}
+#app#app .p3d-trust__sheet-actions{gap:5px!important}
+#app#app .p3d-trust__sheet-actions>.pad{padding:7px 10px!important}
+#app#app .p3d-trust__steps{gap:4px!important}
+#app#app .p3d-trust__steps .step>b{width:28px!important;height:28px!important;font-size:16px!important}
+#app#app .p3d-trust__sheet-actions>.p3d-trust__ask-note{font-size:12px!important;line-height:1.3!important}
+}
+
+/* 13. THE TABLE PICKER: the entry, the prize and the PLAYING / WAITING boxes always stay in view above PLAY.
+   Before, the venue picture kept one fixed height, and on most phones it pushed them under the button.
+   Now the picture takes whatever height is left. */
+@media (orientation:portrait) and (max-width:900px){
+#app#app .px-layer[data-go=play-setup] .db{display:flex!important;flex-direction:column!important;padding-bottom:4px!important}
+#app#app .px-layer[data-go=play-setup] .p3d-table-body{flex:1 1 auto!important;display:flex!important;flex-direction:column!important}
+#app#app .px-layer[data-go=play-setup] .p3d-table-body>*{flex:none!important}
+#app#app .px-layer[data-go=play-setup] .vs-wrap{flex:1 1 0!important;display:flex!important;flex-direction:column!important;min-height:178px!important;max-height:382px!important}
+#app#app .px-layer[data-go=play-setup] .vs-viewport{flex:1 1 0!important;min-height:0!important}
+#app#app .px-layer[data-go=play-setup] .vs-track{height:100%!important}
+#app#app .px-layer[data-go=play-setup] .vs-card{height:100%!important;min-height:0!important}
+#app#app .px-layer[data-go=play-setup] .vs-dots{flex:none!important}
+#app#app .px-layer[data-go=play-setup] .p3d-table-head .h:after{font-size:min(28px,6.1vw)!important;white-space:nowrap!important}
+#app#app .px-layer[data-go=play-setup] .p3d-table-all{flex:none!important}
+}
+@media (orientation:portrait) and (max-width:900px) and (max-height:830px){
+#app#app .px-layer[data-go=play-setup] .vs-dots{margin-top:4px!important}
+#app#app .px-layer[data-go=play-setup] .vs-arrow{bottom:-70px!important}
+#app#app .px-layer[data-go=play-setup] .vs-wrap{max-height:358px!important}
+#app#app .px-layer[data-go=play-setup] .p3d-table-cue-note{display:none!important}
+}
+@media (orientation:portrait) and (max-width:900px) and (max-height:700px){
+#app#app .px-layer[data-go=play-setup] .p3d-table-mode,
+#app#app .px-layer[data-go=play-setup] .p3d-table-body>.note{display:none!important}
+}
+@media (orientation:landscape) and (max-height:560px){
+#app#app .px-layer[data-go=play-setup]{--pl:max(12px,env(safe-area-inset-left,0px));--pr:max(12px,env(safe-area-inset-right,0px));--pw:min(318px,43vw)}
+#app#app .px-layer[data-go=play-setup] .db{padding-left:var(--pl)!important;padding-right:var(--pr)!important}
+#app#app .px-layer[data-go=play-setup] .p3d-table-body{display:grid!important;grid-template-areas:"venue players" "venue label" "venue stats" "venue note"!important;grid-template-columns:minmax(0,1fr) var(--pw)!important}
+#app#app .px-layer[data-go=play-setup] .p3d-table-head,
+#app#app .px-layer[data-go=play-setup] .df{left:auto!important;right:var(--pr)!important;width:var(--pw)!important}
+#app#app .px-layer[data-go=play-setup] .vs-wrap{width:min(350px,100%)!important;min-width:0!important}
+#app#app .px-layer[data-go=play-setup] .vs-viewport{clip-path:inset(-20px 0 -70px 0)}
+#app#app .px-layer[data-go=play-setup] .p3d-table-body>.note{display:none!important}
+#app#app .px-layer[data-go=play-setup] .df{border-radius:16px!important;background:#0b100b!important}
+}
+@media (orientation:landscape) and (max-height:385px){
+#app#app .px-layer[data-go=play-setup]{--ph:54px}
+#app#app .px-layer[data-go=play-setup] .p3d-table-body{grid-template-rows:78px 0 auto 1fr!important;row-gap:6px!important}
+#app#app .px-layer[data-go=play-setup] .p3d-table-players{margin-top:44px!important}
+#app#app .px-layer[data-go=play-setup] .p3d-table-players .sg button{min-height:32px!important}
+#app#app .px-layer[data-go=play-setup] .vs-wrap{margin-top:12px!important}
+#app#app .px-layer[data-go=play-setup] .vs-card{height:calc(100dvh - 78px - var(--ph) - env(safe-area-inset-bottom,0px))!important;min-height:0!important}
+#app#app .px-layer[data-go=play-setup] .p3d-table-selected{min-height:0!important;padding:7px 12px 8px!important;gap:6px!important}
+#app#app .px-layer[data-go=play-setup] .p3d-table-stat{flex-direction:row!important;align-items:center!important;justify-content:space-between!important;box-sizing:border-box!important;height:32px!important;min-height:0!important;padding:0 9px!important}
+#app#app .px-layer[data-go=play-setup] .p3d-table-cue-note{display:none!important}
+}
+@media (orientation:landscape) and (max-height:319px){
+#app#app .px-layer[data-go=play-setup]{--ph:0px}
+#app#app .px-layer[data-go=play-setup] .dlg{margin-top:0!important;height:100%!important;max-height:100%!important}
+}
+
+/* 14. DIALOGS AND THE NOTIFICATIONS PANEL: their title and × clear of the clock, their buttons clear of the home bar. */
+#app#app .px-popups .drw{box-sizing:border-box!important;padding-top:env(safe-area-inset-top,0px)!important;padding-right:env(safe-area-inset-right,0px)!important}
+:root:root:root:root:root .p3d-navdrawer>.drw{box-sizing:border-box!important;padding-top:env(safe-area-inset-top,0px)!important;padding-left:env(safe-area-inset-left,0px)!important;padding-bottom:env(safe-area-inset-bottom,0px)!important}
+#app#app .px-popups .drw>.df{padding-bottom:calc(14px + env(safe-area-inset-bottom,0px))!important}
+@media (orientation:portrait){
+#app#app .px-popups .px-layer:not([data-go=play-setup]) .dlg{max-height:calc(100dvh - 12px - env(safe-area-inset-top,0px))!important}
+#app#app .px-popups .px-layer:not([data-go=play-setup]) .dlg>.df{padding-bottom:calc(14px + max(0px,env(safe-area-inset-bottom,0px) - 8px))!important}
+}
+@media (orientation:landscape) and (max-height:560px){
+#app#app .px-popups .dr.R>.drw{min-width:calc(300px + env(safe-area-inset-right,0px))!important}
+#app#app .px-popups .drw>.df{padding-bottom:calc(6px + max(0px,env(safe-area-inset-bottom,0px) - 6px))!important}
+#app#app .px-popups .px-layer.ov:not([data-go=play-setup]):not([data-go=challenge-create]){box-sizing:border-box!important;padding-bottom:max(0px,calc(env(safe-area-inset-bottom,0px) - 6px))!important}
+#app#app .px-popups .px-layer:not([data-go=play-setup]):not([data-go=challenge-create]) .dlg{max-height:calc(100dvh - 12px - max(0px,calc(env(safe-area-inset-bottom,0px) - 6px)))!important}
+}
+#app#app .px-popups .px-layer[data-go=challenge-create] .dlg{box-sizing:border-box!important;max-height:100dvh!important;padding-top:env(safe-area-inset-top,0px)!important;padding-left:env(safe-area-inset-left,0px)!important;padding-right:env(safe-area-inset-right,0px)!important}
+#app#app .px-popups .px-layer[data-go=challenge-create] .dlg>.df{padding-bottom:calc(12px + max(0px,env(safe-area-inset-bottom,0px) - 8px))!important}
+
+/* 15. THE PAGES BUILT ANOTHER WAY: coach, invite friends, own your table, passport, replays, after a loss, sign in.
+   The coach and invite pages also start below the header now; it covered their titles on every phone. */
+#app#app .ms-page,
+#app#app .p3d-replays{box-sizing:border-box!important;padding-top:env(safe-area-inset-top,0px)!important;padding-left:env(safe-area-inset-left,0px)!important;padding-right:env(safe-area-inset-right,0px)!important}
+@media (orientation:portrait) and (max-width:900px){
+#app#app .p3d-coach.p3d-pagenav-inset,
+#app#app .p3d-affiliate-page.p3d-pagenav-inset{box-sizing:border-box!important;padding-top:calc(74px + env(safe-area-inset-top,0px))!important}
+#app#app .p3d-mkt-page{padding-top:calc(82px + env(safe-area-inset-top,0px))!important}
+}
+@media (orientation:landscape) and (max-height:560px){
+#app#app .p3d-coach.p3d-pagenav-inset,
+#app#app .p3d-affiliate-page.p3d-pagenav-inset{box-sizing:border-box!important;padding-top:calc(56px + env(safe-area-inset-top,0px))!important;padding-left:env(safe-area-inset-left,0px)!important;padding-right:env(safe-area-inset-right,0px)!important}
+#app#app .p3d-coach>.p3d-coach__card,
+#app#app .p3d-replays>.p3d-replays__card,
+#app#app .p3d-affiliate-page>.p3d-over__card{width:100%!important;max-width:980px!important;padding:12px 20px!important}
+#app#app .p3d-mkt-page{padding-left:max(14px,env(safe-area-inset-left,0px))!important;padding-right:max(14px,env(safe-area-inset-right,0px))!important}
+#app#app .p3d-login .p3d-login__wordmark,
+#app#app .p3d-login .p3d-login__subtitle,
+#app#app .p3d-login .p3d-login__social,
+#app#app .p3d-login .p3d-login__terms{left:calc(32px + env(safe-area-inset-left,0px))!important;width:calc(342px - env(safe-area-inset-left,0px))!important}
+}
+
+/* 16. SHOP: the × stands in the corner instead of on a line of its own, and the words fit their buttons.
+   The badges sit on the picture; “-50% OFF” and “LIMITED” covered the names of the cues they were on.
+   Sideways, the shop's tabs and the Connect Facebook button were set in 7 px letters.
+   The shop rules are for ShopView alone; ShopPages (.shopx) brings its own. */
+@media (max-width:700px),(orientation:landscape){
+#app#app .shop474:not(.shopx) .s475-card .s475-badge{top:66px!important}
+#app#app .shop474:not(.shopx) .s475-head .s475-close{display:grid!important;place-items:center!important;padding:0!important}
+#app#app .shop474:not(.shopx) .s475-foot .s475-act{box-sizing:border-box!important;width:auto!important;min-width:60px!important;padding:0 5px!important;font-size:11px!important;white-space:nowrap!important;text-align:center!important}
+}
+@media (orientation:portrait) and (min-width:390px) and (max-width:700px){
+#app#app .shop474:not(.shopx) .s475-foot .s475-act{min-width:66px!important;padding:0 8px!important;font-size:12px!important}
+}
+@media (max-width:700px){
+#app#app .shop474:not(.shopx) .s475-head{position:relative!important}
+#app#app .shop474:not(.shopx) .s475-head .s475-close{position:absolute!important;top:8px!important;right:8px!important}
+}
+@media (max-width:350px){
+#app#app .shop474:not(.shopx) .s475-card .s475-badge{padding:3px 6px!important;font-size:11px!important}
+#app#app .shop474:not(.shopx) .s475-card .s475-name{font-size:19px!important}
+#app#app .shop474:not(.shopx) .s475-card .s475-foot{flex-wrap:wrap!important;justify-content:center!important;gap:4px 8px!important}
+#app#app .shop474:not(.shopx) .s475-card .s475-foot .s475-act{margin:0!important}
+}
+@media (orientation:landscape) and (max-height:560px){
+#app#app .shop474:not(.shopx) .s475-tabs .s475-tab{font-size:12px!important;letter-spacing:.04em!important;white-space:nowrap!important}
+#app#app .shop474:not(.shopx) .s475-head .s475-close{font-size:16px!important}
+#app#app .p3d-friends__fb-btn{font-size:12px!important;white-space:nowrap!important}
+}
+
+/* 17. SMALL THINGS ON FOUR PAGES. */
+/* Knockouts: the strip behind the row of seats was see-through and looked like a cut across the card */
+#app#app .b328-ko .p3d-tour__card--featured .p3d-tour__meta{padding-bottom:34px!important;margin-bottom:-30px!important;border-bottom:0!important}
+/* Season: the "Ends …" label ran past the right edge */
+#app#app .sp-chip-row{flex-wrap:wrap!important;gap:8px!important}
+/* Profile: the first match lay on top of YOUR GAME and ALL MATCHES */
+#app#app .p3d-profile [data-profile-section="last-matches"] .p3d-history{margin-top:10px!important}
+@media (orientation:portrait){
+/* Settings: "Shot celebrations" had no width left, so nobody could see what Full, Small and Off are for */
+#app#app .p3d-settings__row{flex-wrap:wrap!important}
+#app#app .p3d-settings__shotCelebrations{flex:1 0 100%!important;margin-top:6px!important}
+}
+
+}
