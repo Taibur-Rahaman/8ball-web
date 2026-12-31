@@ -1,4 +1,9 @@
 import "../style.css";
+// Phone and tablet layout for every screen, and the boxes on the
+// table picker. The rules carry their own weight (#app#app), because
+// the views add their style blocks later than this file loads.
+import "./ui/phone-fixes.css";
+import "./ui/table-counts.css";
 
 // ---- Pool3D and GameplayScene are NOT imported here ----
 //
@@ -171,6 +176,7 @@ import NavDrawer from "./ui/NavDrawer.js";
 // with the entry held, and its Cancel button must never
 // wait on a chunk.
 import { ProtoMatchmaking } from "./ui/ProtoVenues.js";
+import { watchTableCounts } from "./ui/TableCounts.js";
 import FineAim from "./ui/FineAim.js";
 import Haptics from "./audio/Haptics.js";
 import { installTapFeedback } from "./audio/tapFeedback.js";
@@ -2934,16 +2940,22 @@ async function startEngine(container) {
             { default: Pool3D }, { default: GameplayScene },
             { default: ImpactListener }, { default: BallReturn },
             { default: PocketFlash },
-            { default: CueSkin }, { CUE }
+            { default: CueSkin }, { CUE },
+            { default: PocketDrop }, { default: RailsAndCushions }
         ] =
             await Promise.all([
                 import("./core/Pool3D.js"),
                 import("./gameplay/GameplayScene.js"),
                 import("./audio/ImpactListener.js"),
-                import("./balls/BallReturn.js"),
+                // the wire rack, on top of balls/BallReturn.js
+                import("./balls/RackUnderTable.js"),
                 import("./ui/PocketFlash.js"),
                 import("./ui/CueSkin.js"),
-                import("./gameplay/CueController3D.js")
+                import("./gameplay/CueController3D.js"),
+                // Looks only: without them the match still runs,
+                // with the plain table and the old pocketing.
+                import("./table/PocketDrop.js").catch(() => ({})),
+                import("./table/RailsAndCushions.js").catch(() => ({}))
             ]);
 
         pool = new Pool3D(container);
@@ -3230,11 +3242,12 @@ async function startEngine(container) {
 
         // ---- THE RACK (2026-12-07) ----
         //
-        // Every object ball potted comes out into a rack just past
-        // the foot of the table, rolls along it until it stops
-        // against the balls already there, and is heard rolling the
-        // whole way. Display only, on its own if the sound failed:
-        // see balls/BallReturn.js.
+        // Every object ball potted comes out into a wire rack at the
+        // end of the table, rolls along it until it stops against the
+        // balls already there, and is heard rolling the whole way.
+        // Display only, on its own if the sound failed: see
+        // balls/RackUnderTable.js for the wires and
+        // balls/BallReturn.js for which balls, when, and the sound.
         // The cue's look (2026-12-08): a two-piece cue with points,
         // a linen wrap and rings, over the controller's plain stick.
         // Display only: a failure leaves the plain stick in place.
@@ -3308,6 +3321,17 @@ async function startEngine(container) {
             });
         } catch (error) {
             console.error("[rack] setup failed:", error && error.message);
+        }
+
+        // How a ball goes into a pocket, and the light and shade on
+        // the rails and cushions (31 December). Drawing only: which
+        // ball counts is still PocketController's, and no collider
+        // or measurement changes.
+        try {
+            new PocketDrop({ gameplay, table: pool.table });
+            new RailsAndCushions(pool.table);
+        } catch (error) {
+            console.error("[table] looks failed:", error && error.message);
         }
 
         // ---- CONSOLE HELPERS: NOT ON THE LIVE SITE (2026-12-08) ----
@@ -5431,8 +5455,10 @@ async function boot() {
             // so the lazy swap must not hide it.
             hideBackButton: false,
             load: async () => {
+                // ShopPages is ShopView with the new Featured,
+                // Inventory and Badges & Avatars pages on top.
                 const { default: ShopView } =
-                    await import("./ui/ShopView.js");
+                    await import("./ui/ShopPages.js");
                 return new ShopView({
                     onBack: () => viewState.show(VIEW.LOBBY),
                     // Wave 26 B7: real inventory clients (cues /
@@ -6426,6 +6452,10 @@ async function boot() {
 
         loginView.mount(container);
         lobbyView.mount(container);
+
+        // The PLAYING and WAITING boxes on the table picker: the
+        // server's own numbers, read again while the picker is open.
+        watchTableCounts(lobbyView);
 
         liveMatchCard = new LiveMatchCard({
             doc: document,
