@@ -2,8 +2,6 @@ import express from "express";
 import authenticate from "../middleware/authenticate.js";
 import { requirePlatformAdmin, isPlatformAdmin } from "../auth/PlatformAdminAuthority.js";
 import pool from "../config/database.js";
-import { HostChatbotService } from "../services/HostChatbotService.js";
-const hostChatbot = new HostChatbotService();
 import { announceChatMessage, announceMessageHidden, announceSlowMode } from "../net/chatNotifier.js";
 import {
     compareReportedMessages,
@@ -156,14 +154,6 @@ export function createChatRouter(
             onlineCount: Number.isInteger(onlineCount) &&
                     onlineCount >= 0 ? onlineCount : null
         });
-    }));
-
-    // Step491 disclosed AI Host chatbot: fixed replies,
-    // rate-limited (429), never echoes user text.
-    router.post("/host/ask", guarded(async (req, res) => {
-        const out = hostChatbot.ask(req.userId, req.body && req.body.text);
-        if (!out) return res.status(429).json({ success: false, error: "RATE_LIMITED" });
-        return res.json({ success: true, data: out });
     }));
 
     router.post("/global", guarded(async (req, res) => {

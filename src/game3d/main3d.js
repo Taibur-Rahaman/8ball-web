@@ -70,7 +70,6 @@ import AppShell from "./ui/AppShell.js";
 // paths) queue and replay in lazyView, never dropped.
 import SpectatorResultView from "./ui/SpectatorResultView.js";
 import ChatDrawer from "./ui/ChatDrawer.js";
-import HostChatSheet from "./ui/HostChatSheet.js";
 import ChatClient from "../network/ChatClient.js";
 import DirectMessageClient from "../network/DirectMessageClient.js";
 // ChallengesBoard is LAZY since Step 259 (backlog A11
@@ -3501,7 +3500,7 @@ function syncEngineToView() {
     // engine guard below, so it holds while the engine still loads.
     if (viewState) {
         markOffTable(viewState.getCurrentView() !== VIEW.MATCH);
-        // ui/phone-fixes.css places AI HOST by the page's name.
+        // Page name for phone layout fixes.
         document.body.dataset.view =
             String(viewState.getCurrentView() || "").toLowerCase();
         // "demo" until the server says both rails are open.
@@ -4852,10 +4851,6 @@ async function boot() {
                 }
             }
         });
-
-        // Step491 disclosed AI HOST support sheet (floating pill).
-        const hostChatSheet = new HostChatSheet({ chatClient: ChatClient });
-        void hostChatSheet;
 
         // Challenges (2026-12-12, WS1): the CoC-style board.
         // CHAT-HOOK (Worker D, 2026-12-12): onChallengePosted

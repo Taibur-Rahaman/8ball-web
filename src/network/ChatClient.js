@@ -96,13 +96,6 @@ const ChatClient = {
      *  Winner-only, 1 per match; the server re-derives the
      *  masked opponent and amount - only the match id and the
      *  hide-amount choice cross the wire. */
-    /** Step491 disclosed AI Host chatbot (fixed replies). */
-    askHost(text) {
-        return request("/chat/host/ask", {
-            method: "POST", body: { text }
-        });
-    },
-
     postWinningCard(matchId, hideAmount) {
         return request("/chat/global/winning-card", {
             method: "POST",
