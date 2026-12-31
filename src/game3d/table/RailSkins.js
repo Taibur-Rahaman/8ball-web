@@ -1376,7 +1376,9 @@ export function paintRailSkin(env, layout, options = {}) {
         if (design.base === "grain" || design.base === "burl") {
             for (const end of [-1, 1]) {
                 pen.draw(poly([
-                    [end * side.half, 0],
+                    // from under the corner's metal on: the bit
+                    // outside it was only a stray dark mark
+                    [end * (side.half - Math.min(0.17, layout.band)), Math.min(0.17, layout.band)],
                     [end * (side.half - layout.band), layout.band]
                 ], false), {
                     stroke: mix(base, 0x000000, 0.6), width: 0.004, alpha: 0.8

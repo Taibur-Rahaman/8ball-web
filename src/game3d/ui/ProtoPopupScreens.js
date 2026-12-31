@@ -2237,6 +2237,7 @@ export const protoPopupScreens = {
                     this.el("span", "h",
                         season?.endsAt
                             ? countdownLabel(season.endsAt)
+                                .replace(/\s+left$/, "")
                             : "—")
                 ], { style: { "--g": ".4em",
                     alignItems: "flex-end" } })

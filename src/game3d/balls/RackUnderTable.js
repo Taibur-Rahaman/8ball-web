@@ -25,7 +25,7 @@ export const RACK = Object.freeze({
   SIDE_AT: 8,         // the upper wires hold a ball at the sides, this many degrees above its middle
   FOOT_AT: -65,       // the lower wires carry it
   LEAN: 10,           // the rack leans this far toward the table, so from above its two sides look the same
-  LATER: 0.15,        // seconds more under the table: a ball is in sight in the pocket for about half a second (PocketDrop.js)
+  LATER: 0.22,        // seconds more under the table: a ball is in sight in the pocket for about half a second (PocketDrop.js)
   LINKS: 0.56         // from one link between them to the next
 });
 

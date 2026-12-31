@@ -831,78 +831,84 @@ function lineEllipseSpan(ox, oz, dx, dz, x, z, ex, ez) {
 
 }
 
-/** [t0, t1] minus a list of spans, as the pieces left over. */
-function subtractSpans(t0, t1, spans) {
-
-    let pieces = [[t0, t1]];
-
-    for (const [c0, c1] of spans) {
-
-        const next = [];
-
-        for (const [p0, p1] of pieces) {
-            if (c1 <= p0 || c0 >= p1) {
-                next.push([p0, p1]);
-                continue;
-            }
-            if (c0 > p0) { next.push([p0, c0]); }
-            if (c1 < p1) { next.push([c1, p1]); }
-        }
-
-        pieces = next;
-
-    }
-
-    return pieces.filter(([p0, p1]) => p1 - p0 > 1e-4);
-
-}
-
 /**
  * The flat outlines of a rectangular band (outer edge at
  * halfX / halfZ, `width` deep, mitred corners) with every
  * ellipse in `cuts` removed: one THREE.Shape per surviving
- * piece. Each piece ends exactly where its two edge lines leave
- * a cut, so a band stops on the pocket's own curve rather than
- * on a square end.
+ * piece. Each piece ends on the cut's own curve, so a band stops
+ * on the pocket's rim rather than on a square end.
+ *
+ * ---- 31 Dec 2026: WHERE A BAND IS CUT ----
+ * The band's two edges used to be cut each on its own and then
+ * paired up by number. Where only one of them met a pocket the
+ * numbers slipped, and the piece ran straight over the hole: a
+ * strip across all six pockets in thirteen venues. Now the band is
+ * followed on several lines across its width, from one pocket to
+ * the next.
  */
 function bandShapesWithCuts(halfX, halfZ, width, cuts) {
 
     const shapes = [];
-    const ix = halfX - width;
-    const iz = halfZ - width;
+    const LINES = 5;
 
-    // Each side: outer line and inner line, both as
-    // origin + t * dir, with their own t ranges (the mitre).
+    // Each side of the table: which way it runs, and which way is
+    // out. A line `depth` in from the band's outer edge ends on the
+    // mitre at both ends.
     const sides = [
-        // z = -halfZ, running +x
-        { o: [0, -halfZ], i: [0, -iz], d: [1, 0], to: [-halfX, halfX], ti: [-ix, ix] },
-        // x = +halfX, running +z
-        { o: [halfX, 0], i: [ix, 0], d: [0, 1], to: [-halfZ, halfZ], ti: [-iz, iz] },
-        // z = +halfZ, running -x
-        { o: [0, halfZ], i: [0, iz], d: [-1, 0], to: [-halfX, halfX], ti: [-ix, ix] },
-        // x = -halfX, running -z
-        { o: [-halfX, 0], i: [-ix, 0], d: [0, -1], to: [-halfZ, halfZ], ti: [-iz, iz] }
+        { d: [1, 0], out: [0, -1], far: halfZ, half: halfX },
+        { d: [0, 1], out: [1, 0], far: halfX, half: halfZ },
+        { d: [-1, 0], out: [0, 1], far: halfZ, half: halfX },
+        { d: [0, -1], out: [-1, 0], far: halfX, half: halfZ }
     ];
 
-    const spansOn = ([ox, oz], [dx, dz]) => cuts
-        .map((c) => lineEllipseSpan(ox, oz, dx, dz, c.x, c.z, c.ex, c.ez))
-        .filter(Boolean);
+    for (const { d, out, far, half } of sides) {
 
-    for (const side of sides) {
+        const lines = Array.from({ length: LINES }, (_, k) => {
+            const depth = width * k / (LINES - 1);
+            return {
+                o: [out[0] * (far - depth), out[1] * (far - depth)],
+                end: half - depth
+            };
+        });
 
-        const outer = subtractSpans(side.to[0], side.to[1], spansOn(side.o, side.d));
-        const inner = subtractSpans(side.ti[0], side.ti[1], spansOn(side.i, side.d));
-        const count = Math.min(outer.length, inner.length);
-        const at = ([ox, oz], t) => new THREE.Vector2(
-            ox + side.d[0] * t, oz + side.d[1] * t);
+        // The cuts that reach into this side of the band, in order,
+        // and where each line enters and leaves them.
+        const met = cuts.map((c) => ({
+            middle: c.x * d[0] + c.z * d[1],
+            spans: lines.map(({ o, end }) => {
+                const span = lineEllipseSpan(
+                    o[0], o[1], d[0], d[1], c.x, c.z, c.ex, c.ez);
+                return span && span[1] > -end && span[0] < end
+                    ? span : null;
+            })
+        })).filter((c) => c.spans.some(Boolean))
+            .sort((p, q) => p.middle - q.middle);
 
-        for (let k = 0; k < count; k += 1) {
+        for (let k = 0; k <= met.length; k += 1) {
+
+            const before = met[k - 1];
+            const after = met[k];
+            const from = lines.map(({ end }, i) => (!before
+                ? -end
+                : before.spans[i] ? before.spans[i][1] : before.middle));
+            const to = lines.map(({ end }, i) => (!after
+                ? end
+                : after.spans[i] ? after.spans[i][0] : after.middle));
+
+            // Nothing left, or a scrap between a corner pocket and
+            // the table's corner, under the metal.
+            if (Math.max(...to.map((t, i) => t - from[i])) < width * 3) {
+                continue;
+            }
+
+            const at = (i, t) => new THREE.Vector2(
+                lines[i].o[0] + d[0] * t, lines[i].o[1] + d[1] * t);
+
             shapes.push(new THREE.Shape([
-                at(side.o, outer[k][0]),
-                at(side.o, outer[k][1]),
-                at(side.i, inner[k][1]),
-                at(side.i, inner[k][0])
+                ...from.map((t, i) => at(i, Math.min(t, to[i]))),
+                ...to.map((t, i) => at(i, Math.max(t, from[i]))).reverse()
             ]));
+
         }
 
     }
@@ -1471,9 +1477,20 @@ export default class PoolTable {
                 bevelThickness: TABLE_VISUAL.RAIL_BEVEL,
                 bevelSize: TABLE_VISUAL.RAIL_BEVEL,
                 bevelSegments: 2,
-                curveSegments: 14
+                curveSegments: 28
             })
         );
+
+        // 31 Dec: a venue's rail is painted as one picture of the
+        // table seen from above. The bevels and the upright sides
+        // read it at another place - the default for the sides of an
+        // extrusion - so bits of the pattern showed along the
+        // table's edge. Now every point reads what lies above it.
+        const place = geometry.attributes.position;
+        const picture = geometry.attributes.uv;
+        for (let i = 0; i < place.count; i += 1) {
+            picture.setXY(i, place.getX(i), place.getY(i));
+        }
 
         // After standing the extrusion up it already spans world
         // Y from 0 to `height`, which is exactly where the rail
@@ -1519,7 +1536,9 @@ export default class PoolTable {
             }
             brass.push({
                 x: sx * d.frameX, z: 0,
-                ex: 16 * VISUAL_POCKET.UNIT, ez: 19 * VISUAL_POCKET.UNIT
+                // 31 Dec: 19 left a bare wedge of wood beside the round
+                // plate. The band now runs on under it.
+                ex: 16 * VISUAL_POCKET.UNIT, ez: 12 * VISUAL_POCKET.UNIT
             });
         }
 
@@ -1532,6 +1551,16 @@ export default class PoolTable {
                 curveSegments: 1
             })
         );
+
+        // The grain runs along the rail. On the two short rails the
+        // picture has to be turned for that.
+        const at = geometry.attributes.position;
+        const uv = geometry.attributes.uv;
+        for (let i = 0; i < at.count; i += 1) {
+            if (Math.abs(at.getY(i)) > oz - inset - 1e-4) {
+                uv.setXY(i, uv.getY(i), uv.getX(i));
+            }
+        }
 
         geometry.rotateX(-Math.PI / 2);
         // CP324: the VISIBLE rail surface, not RAIL_HEIGHT. The
@@ -1582,12 +1611,15 @@ export default class PoolTable {
         // Inboard of the inlay by its own width, so the two read
         // as separate lines rather than one thick one.
         // ARENA (2026-12): where the design board draws its groove -
-        // 16 units in from the table's edge and 3 wide, between the
-        // sights and the cushion.
-        const width = 3 * VISUAL_POCKET.UNIT;
+        // 16 units in from the table's edge, between the sights and
+        // the cushion.
+        const width = 2.25 * VISUAL_POCKET.UNIT;
 
-        const ax = d.frameX - 14.5 * VISUAL_POCKET.UNIT;
-        const az = d.frameZ - 14.5 * VISUAL_POCKET.UNIT;
+        // 31 Dec: in the groove railLayout() keeps free, from 13 to
+        // 16 units in, and clear of the sights. It lay 1.5 further
+        // in, on the painted pattern.
+        const ax = d.frameX - 13.75 * VISUAL_POCKET.UNIT;
+        const az = d.frameZ - 13.75 * VISUAL_POCKET.UNIT;
 
         // ARENA (2026-12): in pieces, stopping on each pocket's rim.
         const pieces = bandShapesWithCuts(ax, az, width, this._railCuts());
@@ -1714,6 +1746,15 @@ export default class PoolTable {
                 0,
                 -length / 2
             );
+
+            // The bevel also made both ends stick out past the
+            // cut: a green point beside each middle pocket.
+            const along = geometry.attributes.position;
+            for (let i = 0; i < along.count; i += 1) {
+                along.setZ(i, Math.max(
+                    -length / 2, Math.min(length / 2, along.getZ(i))
+                ));
+            }
 
             const cushion = new THREE.Mesh(
                 geometry,
@@ -2638,8 +2679,8 @@ export default class PoolTable {
                 // Out along the z-arm's end, round the table's
                 // corner, in along the x-arm's end ...
                 const outline = [endOnZArm, P(ox, Z - arm), P(ox, oz - r)];
-                for (let i = 1; i <= 12; i += 1) {
-                    const t = (i / 12) * (Math.PI / 2);
+                for (let i = 1; i <= 24; i += 1) {
+                    const t = (i / 24) * (Math.PI / 2);
                     outline.push(P(
                         ox - r + r * Math.cos(t),
                         oz - r + r * Math.sin(t)));
@@ -2653,8 +2694,8 @@ export default class PoolTable {
                 let delta = to - from;
                 while (delta > Math.PI) { delta -= Math.PI * 2; }
                 while (delta < -Math.PI) { delta += Math.PI * 2; }
-                for (let i = 1; i < 24; i += 1) {
-                    const t = from + (delta * i) / 24;
+                for (let i = 1; i < 40; i += 1) {
+                    const t = from + (delta * i) / 40;
                     outline.push(new THREE.Vector2(
                         cut.x + cut.ex * Math.cos(t),
                         cut.z + cut.ez * Math.sin(t)));

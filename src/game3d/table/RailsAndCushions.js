@@ -7,6 +7,7 @@
 //   the cushions  a dark gap at the wood, cloth pulled over a rounded edge that catches the light, and folded round the ends
 //   the cloth     a soft shadow under every cushion, round its ends and into the pockets' mouths
 //   the metal     smooth instead of speckled, with a lip round each pocket and an edge you can see
+//   the small metal on the wood: the strip beside the pattern is a round bead, the ornaments have a raised edge
 //
 // It is all light and shade over the table that is already there, so every venue keeps its own wood, cloth and metal.
 // The light comes from the top left of the screen, like the balls' shadows, whichever way the phone is held.
@@ -14,6 +15,7 @@
 // Drawing only. It reads the table's measurements and adds a few flat meshes. No collider, rule or message is touched.
 import * as THREE from 'three';
 import { TABLE, TABLE_VISUAL, cushionSegments, cushionFacings, visualPocketCircles } from './PoolTable.js';
+import { createFlourishShape } from './TableOrnaments.js';
 
 const UNIT = TABLE.PLAY_WIDTH / 264;                  // the design's unit, as in PoolTable.js
 const X = TABLE.PLAY_WIDTH / 2, Z = TABLE.PLAY_LENGTH / 2;
@@ -23,7 +25,10 @@ const ACROSS = EDGE_X - X - DEEP;                     // the wood, from the tabl
 const CORNER = TABLE_VISUAL.OUTER_CORNER_RADIUS;
 const RIM = 2 * UNIT, ARM = 40 * UNIT, PLATE = 7 * UNIT; // the metal: how far in it starts, its arms, its width at a middle pocket
 const ON_CLOTH = 0.0032, ON_RUBBER = TABLE_VISUAL.CUSHION_NOSE_HEIGHT * 1.08 + 0.016, ON_WOOD = TABLE_VISUAL.RAIL_SURFACE_Y + 0.0165, ON_METAL = TABLE_VISUAL.RAIL_SURFACE_Y + 0.0235;
+const STRIP = [13.75 * UNIT, 16 * UNIT], BAND_ENDS = 0.03 + TABLE_VISUAL.INSERT_WIDTH; // the strip beside the pattern, and where the band along the edge ends
 const LAMP = [[-Math.SQRT1_2, -Math.SQRT1_2], [Math.SQRT1_2, -Math.SQRT1_2]]; // to the top left of the screen: upright, sideways
+
+const SMALL = 0.56;                                   // how bright the small metal is, of its own colour
 
 /** How strong it all is. Distances are in table units, strengths from 0 to 1. */
 export const RELIEF = Object.freeze({
@@ -108,6 +113,12 @@ const both = (...stops) => [...new Set(stops.flat().map((s) => (Array.isArray(s)
 
 const NEAR_END = [0, 0.03, 0.07, 0.13, 0.21, 0.31];   // points on a cushion, counted from each end
 
+/** Adds a flat triangle to a mesh, turned so that it looks up. */
+function upward(index, position, a, b, c) {
+  const at = (k) => [position[k * 3], position[k * 3 + 2]], [ax, az] = at(a), [bx, bz] = at(b), [cx, cz] = at(c);
+  if ((bz - az) * (cx - ax) - (bx - ax) * (cz - az) >= 0) index.push(a, b, c); else index.push(a, c, b);
+}
+
 /** The nose of a cushion, round both its ends: out of one pocket, along the table, into the next. */
 function noses() {
   const facings = cushionFacings();
@@ -160,12 +171,17 @@ export default class RailsAndCushions {
     const cloth = new Paint('CushionShadow', ON_CLOTH), rubber = new Paint('CushionShape', ON_RUBBER), shine = new Paint('CushionShine', ON_RUBBER + 0.0005, true);
     const wood = new Paint('RailShape', ON_WOOD), gloss = new Paint('RailShine', ON_WOOD + 0.0005, true);
     const metal = new Paint('MetalShape', ON_METAL), glint = new Paint('MetalShine', ON_METAL + 0.0005, true);
+    // these belong to parts that only some venues have
+    const bead = new Paint('StripShape', ON_WOOD + 0.0002), beam = new Paint('StripShine', ON_WOOD + 0.0007, true);
+    bead.of = beam.of = 'RailAccent';
     this._cushions(cloth, rubber, shine, holes);
     this._cover(group, holes);
-    this._wood(wood, gloss, holes);
+    this._rings(group, holes);
+    this._wood(wood, gloss, holes, bead, beam);
     this._metal(metal, glint, holes);
-    for (const paint of [cloth, rubber, shine, wood, gloss, metal, glint]) {
+    for (const paint of [cloth, rubber, shine, wood, gloss, metal, glint, bead, beam, ...this._ornaments(group)]) {
       const pair = paint.meshes();
+      pair.of = paint.of;
       pair[1].visible = false;
       for (const mesh of pair) { mesh.onBeforeRender = (_r, _s, camera) => this._turn(camera); group.add(mesh); }
       this.pairs.push(pair);
@@ -174,9 +190,10 @@ export default class RailsAndCushions {
     // what they replace: the hard dark line in front of each cushion, and the two flat ones over it
     group.traverse((mesh) => { if (['CushionSeam', 'CushionShade', 'CushionLine'].includes(mesh.name)) mesh.visible = false; });
     this._smooth();
+    this._show();
     // the table hands the metal a new material with every venue
     const { table } = this, before = table.applyDecor;
-    if (typeof before === 'function') table.applyDecor = (decor) => { const done = before.call(table, decor); this._smooth(); return done; };
+    if (typeof before === 'function') table.applyDecor = (decor) => { const done = before.call(table, decor); this._smooth(); this._show(); return done; };
   }
 
   /** The phone has been turned: the light still comes from the top left. */
@@ -186,7 +203,46 @@ export default class RailsAndCushions {
     const way = Math.abs(m[0]) >= Math.abs(m[2]) ? 0 : 1;
     if (way === this._way) return;
     this._way = way;
-    for (const pair of this.pairs) pair.forEach((mesh, k) => { mesh.visible = k === way; });
+    this._show();
+  }
+
+  /** Which of it is seen: the one for the way the phone is held, and only on parts this venue has. */
+  _show() {
+    const parts = new Map();
+    this.table.group.traverse((mesh) => { if (['RailAccent', 'CornerOrnament', 'PocketOrnament'].includes(mesh.name)) parts.set(mesh.name, mesh.visible || parts.get(mesh.name) === true); });
+    for (const pair of this.pairs) pair.forEach((mesh, k) => { mesh.visible = k === (this._way || 0) && (!pair.of || parts.get(pair.of) === true); });
+  }
+
+  /**
+   * The gold ornaments. They were flat shapes, half under the band, the strip and the pocket's metal. Now each lies whole on
+   * the bare wood between the band and the strip, midway between the metal and the next sight, with a raised edge.
+   */
+  _ornaments(group) {
+    const found = ['CornerOrnament', 'PocketOrnament'].map((name) => { const list = []; group.traverse((m) => { if (m.name === name) list.push(m); }); return [name, list]; });
+    const points = createFlourishShape().getPoints(5), at = new THREE.Vector3(), out = [], size = 0.205, across = (BAND_ENDS + STRIP[0]) / 2, top = TABLE_VISUAL.RAIL_SURFACE_Y + 0.0105;
+    const high = TABLE_VISUAL.ORNAMENT_THICKNESS + TABLE_VISUAL.ORNAMENT_BEVEL;
+    for (const [name, list] of found) {
+      const dark = new Paint('OrnamentShape', ON_WOOD + 0.0002), light = new Paint('OrnamentShine', ON_WOOD + 0.0007, true);
+      dark.of = light.of = name;
+      for (const mesh of list) {
+        const sx = Math.sign(mesh.position.x), sz = Math.sign(mesh.position.z);
+        mesh.scale.setScalar(size);
+        mesh.rotation.y = sx > 0 ? -Math.PI / 2 : Math.PI / 2;
+        // its middle is 0.04 above the shape's own zero
+        mesh.position.set(sx * (EDGE_X - across - 0.04 * size), top - high * size, sz * (name === 'CornerOrnament' ? Z - 0.65 : 0.74));
+        mesh.updateMatrix();
+        const edge = points.map((p) => { at.set(p.x, 0, -p.y).applyMatrix4(mesh.matrix); return [at.x, at.z]; }).filter((p, i, all) => i === 0 || Math.hypot(p[0] - all[i - 1][0], p[1] - all[i - 1][1]) > 1e-4);
+        if (Math.hypot(edge[0][0] - edge.at(-1)[0], edge[0][1] - edge.at(-1)[1]) < 1e-4) edge.pop();
+        const n = edge.length, area = edge.reduce((sum, p, i) => { const q = edge[(i + 1) % n]; return sum + p[0] * q[1] - q[0] * p[1]; }, 0), way = Math.sign(area);
+        const looks = edge.map((_, i) => { const a = edge[(i + n - 1) % n], b = edge[(i + 1) % n], x = (b[1] - a[1]) * way, z = -(b[0] - a[0]) * way, l = Math.hypot(x, z) || 1; return [x / l, z / l]; });
+        const rows = [0.011, 0.0035, 0.001, -0.003, -0.009, -0.016], ring = [...edge.keys(), 0];
+        const lines = rows.map((d) => ring.map((i) => [edge[i][0] + looks[i][0] * d, edge[i][1] + looks[i][1] * d]));
+        dark.sheet(lines, (i, j, lamp) => { const f = dot(looks[ring[j]], lamp); return [0, 0.42 * (1 - 0.6 * f), 0.5 * (1 - 0.6 * f), 0.34 * Math.max(0, -f), 0.13 * Math.max(0, -f), 0][i]; });
+        light.sheet(lines, (i, j, lamp) => { const f = dot(looks[ring[j]], lamp); return [[0, 0, 0.1, 0.5, 0.2, 0.05][i] * Math.max(0, f), 1, 0.96, 0.86]; });
+      }
+      out.push(dark, light);
+    }
+    return out;
   }
 
   _cushions(cloth, rubber, shine, holes) {
@@ -194,6 +250,8 @@ export default class RailsAndCushions {
       const { out, ends } = cushion, steps = 10, count = noseLine(cushion, 0, holes, steps).length;
       // which way the edge looks at each point: into the pocket at the ends, to the middle of the table between them
       const looks = (j) => (j < 4 ? ends[0].into : j >= count - 4 ? ends[1].into : out).map((v) => -v);
+      // on the cloth the shadow turns with the corner; a fold there would show as a line
+      const turns = (j) => { const a = looks(Math.max(0, j - 1)), b = looks(Math.min(count - 1, j + 1)), n = Math.hypot(a[0] + b[0], a[1] + b[1]) || 1; return [(a[0] + b[0]) / n, (a[1] + b[1]) / n]; };
       const paint = (to, stops, tone, from = 1) => {
         const rows = both(stops);
         to.sheet(rows.map((d) => noseLine(cushion, d * from, holes, steps)), (i, j, lamp) => tone(level(stops, rows[i]), dot(looks(j), lamp), j));
@@ -203,7 +261,7 @@ export default class RailsAndCushions {
       // the shadow is longer on the side the light comes from
       const rows = both(RELIEF.CLOTH_SHADE);
       cloth.sheet(rows.map((d) => noseLine(cushion, -d, holes, steps)), (i, j, lamp) => {
-        const lit = dot(looks(j), lamp);
+        const lit = dot(turns(j), lamp);
         // the wide part of it runs out toward the pocket; only what lies close under the rubber goes round the end
         const from = Math.min(j, count - 1 - j), far = Math.max(0, rows[i]), at = from < 4 ? (1 - from / 3) * 0.2 : -NEAR_END[Math.min(from - 4, 5)];
         const k = Math.min(1, Math.max(0, (at + 1.6 * far + 0.02) / (0.24 + 0.6 * far))), open = 1 - k * k * (3 - 2 * k) * Math.min(1, far / 0.035);
@@ -212,31 +270,97 @@ export default class RailsAndCushions {
     }
   }
 
-  /** A clean piece of cloth over each end of a cushion, where the table's own shape has cracks. The cushions get the table's weave. */
+  /**
+   * The ends of the cushions, in one clean shape: cloth on top, and all round the front an upright side that gets darker
+   * toward the table. The table's own ends had cracks, stood out past the nose and showed as bright green points.
+   */
   _cover(group, holes) {
-    const { cushion, cloth } = this.table.materials, position = [], uv = [], index = [];
+    const { cushion, cloth } = this.table.materials;
+    const part = (position, uv, index, material, name, extra) => {
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(position), 3));
+      geometry.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(position.map((_, i) => (i % 3 === 1 ? 1 : 0))), 3));
+      if (uv) geometry.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2));
+      if (extra) geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(extra), 3));
+      geometry.setIndex(index);
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.name = name;
+      mesh.receiveShadow = true;
+      mesh.raycast = () => {};
+      group.add(mesh);
+      return mesh;
+    };
+    const top = ON_RUBBER - 0.0015, position = [], uv = [], index = [], side = [], shade = [], faces = [];
     for (const line of noses()) {
-      const front = noseLine(line, 0, holes, 2), back = noseLine(line, DEEP, holes, 2), last = front.length - 1;
+      const front = noseLine(line, -0.0022, holes, 2), back = noseLine(line, DEEP, holes, 2), last = front.length - 1;
       for (const at of [range(0, 7, 7), range(last - 7, last, 7)]) { // from the pocket to 0.13 along the cushion
         const first = position.length / 3;
-        for (const [x, z] of [...at.map((k) => front[k]), ...at.map((k) => back[k])]) { position.push(x, ON_RUBBER - 0.0015, z); uv.push(x, z); }
-        for (let i = 0; i < 7; i += 1) { const a = first + i, b = a + 8; index.push(a, b, a + 1, b, b + 1, a + 1, a, a + 1, b, b, a + 1, b + 1); }
+        for (const [x, z] of [...at.map((k) => front[k]), ...at.map((k) => back[k])]) { position.push(x, top, z); uv.push(x, z); }
+        for (let i = 0; i < 7; i += 1) { const a = first + i, b = a + 8; upward(index, position, a, b, a + 1); upward(index, position, b, b + 1, a + 1); }
       }
+      // the last bit of each end follows the hole to the wood
+      const round = line.ends.map((end, k) => {
+        const h = holes[end.pocket], tip = front[k ? last : 0], heel = back[k ? last : 0], long = Math.abs(line.out[0]) > 0.5;
+        const r = Math.max(h.rx, Math.hypot(tip[0] - h.x, tip[1] - h.z)), deep = (long ? X : Z) + DEEP, side = Math.sign(long ? heel[1] - h.z : heel[0] - h.x);
+        const half = Math.sqrt(Math.max(0, r * r - (deep - Math.abs(long ? h.x : h.z)) ** 2)), to = long ? [heel[0], h.z + side * half] : [h.x + side * half, heel[1]];
+        const a = Math.atan2(tip[1] - h.z, tip[0] - h.x), b = Math.atan2(to[1] - h.z, to[0] - h.x), turn = Math.atan2(Math.sin(b - a), Math.cos(b - a));
+        const points = range(0, 1, 3).map((q) => [h.x + r * Math.cos(a + turn * q), h.z + r * Math.sin(a + turn * q)]);
+        const first = position.length / 3;
+        for (const [x, z] of [heel, ...points]) { position.push(x, top, z); uv.push(x, z); }
+        for (let i = 1; i < points.length; i += 1) upward(index, position, first, first + i, first + i + 1);
+        return points;
+      });
+      // the upright side, a hair in front of what stands there already
+      const edge = [...round[0].slice(1).reverse(), ...front, ...round[1].slice(1)];
+      const from = side.length / 3, levels = [[top, 0.78], [top * 0.6, 0.5], [0.0036, 0.2]];
+      // the part that looks into the pocket lies in its shade
+      edge.forEach(([x, z], k) => { const dim = k < 3 || k >= edge.length - 3 ? 0.3 : 1; for (const [y, c] of levels) { side.push(x, y, z); shade.push(c * dim, c * dim, c * dim); } });
+      for (let i = 0; i < edge.length - 1; i += 1) for (let j = 0; j < 2; j += 1) { const a = from + i * 3 + j, b = a + 3; faces.push(a, b, a + 1, b, b + 1, a + 1, a, a + 1, b, b, a + 1, b + 1); }
+    }
+    if (cloth && cloth.map && !cushion.map) { cushion.map = cloth.map; cushion.needsUpdate = true; }
+    part(position, uv, index, cushion, 'CushionCover');
+    const dark = cushion.clone();
+    dark.map = null; dark.vertexColors = true; dark.side = THREE.FrontSide; dark.userData = {};
+    const skirt = part(side, null, faces, dark, 'CushionSide', shade);
+    skirt.onBeforeRender = () => { dark.color.copy(cushion.color); }; // the venue may have changed the cloth since
+    group.traverse((mesh) => { if (mesh.name === 'CushionFacing') mesh.visible = false; });
+  }
+
+  /** The leather ring runs on over the edge of the wood, up to the cushion. It used to stop short, with a step beside it. */
+  _rings(group, holes) {
+    const { pocketLeather } = this.table.materials, position = [], index = [], y = TABLE_VISUAL.RAIL_SURFACE_Y + 0.0024;
+    if (!pocketLeather) return;
+    const X1 = X + DEEP + 0.004, Z1 = Z + DEEP + 0.004, X0 = X + DEEP - 0.0205, Z0 = Z + DEEP - 0.0205;
+    for (const h of holes) {
+      const sx = Math.sign(h.x), sz = Math.sign(h.z);
+      // where the ring, r wide, crosses the line `at` of a long rail or of a short one
+      const cross = (r, at, long) => {
+        const c = long ? Math.abs(h.x) : Math.abs(h.z), half = Math.sqrt(Math.max(0, r * r - (at - c) * (at - c)));
+        return { at, half };
+      };
+      const put = (long, side) => {
+        const first = position.length / 3, steps = 3;
+        for (let i = 0; i <= steps; i += 1) for (const r of [h.rx * 0.993, h.rimX]) {
+          const at = long ? X1 + (X0 - X1) * i / steps : Z1 + (Z0 - Z1) * i / steps, { half } = cross(r, at, long);
+          if (long) position.push(sx * at, y, h.z + side * half); else position.push(h.x + side * half, y, sz * at);
+        }
+        for (let i = 0; i < steps; i += 1) { const a = first + i * 2; upward(index, position, a, a + 1, a + 2); upward(index, position, a + 1, a + 3, a + 2); }
+      };
+      if (h.corner) { put(true, -sz); put(false, -sx); } else { put(true, 1); put(true, -1); }
     }
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(position), 3));
     geometry.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(position.map((_, i) => (i % 3 === 1 ? 1 : 0))), 3));
-    geometry.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2));
+    geometry.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(position.length / 3 * 2).map((_, i) => position[(i >> 1) * 3 + (i % 2) * 2]), 2));
     geometry.setIndex(index);
-    if (cloth && cloth.map && !cushion.map) { cushion.map = cloth.map; cushion.needsUpdate = true; }
-    const mesh = new THREE.Mesh(geometry, cushion);
-    mesh.name = 'CushionCover';
+    const mesh = new THREE.Mesh(geometry, pocketLeather);
+    mesh.name = 'PocketRingEnds';
     mesh.receiveShadow = true;
     mesh.raycast = () => {};
     group.add(mesh);
   }
 
-  _wood(wood, gloss, holes) {
+  _wood(wood, gloss, holes, bead, beam) {
     const rows = both(range(0.036, ACROSS, 22), RELIEF.WOOD_SHADE, RELIEF.WOOD_LIGHT).filter((e) => e >= 0.036 - 1e-9);
     const corner = holes.find((h) => h.x > 0 && h.z > 0 && h.corner), side = holes.find((h) => h.x > 0 && !h.corner);
     /** From where to where the wood is bare, at this distance from the table's edge. */
@@ -273,17 +397,22 @@ export default class RailsAndCushions {
       // two fine lines: the bevel at the table's edge and the one at the cushion
       const line = (at, wide, up) => {
         const cross = [at - wide, at, at + wide], fine = cross.map((e) => { const [a, b] = ends(e); return between(put(e, a + 0.02), put(e, b - 0.02), steps); });
-        gloss.sheet(fine, (i, j, lamp) => [i === 1 ? up(lit(lamp)) : 0, 1, 0.965, 0.9]);
+        gloss.sheet(fine, (i, j, lamp) => [i === 1 && j > 0 && j < steps ? up(lit(lamp)) : 0, 1, 0.965, 0.9]);
       };
       line(0.046, 0.0085, (k) => 0.15 + 0.15 * k);
       line(0.389, 0.0085, (k) => 0.12 - 0.12 * k);
+      // the strip beside the pattern, where a venue has one: a round bead, let into the wood
+      const w = STRIP[1] - STRIP[0], round = [-0.006, 0, 0.005, 0.016, w - 0.016, w - 0.005, w, w + 0.006];
+      const along = round.map((d) => { const [a, b] = ends(STRIP[0] + d); return between(put(STRIP[0] + d, a), put(STRIP[0] + d, b), steps); });
+      bead.sheet(along, (i, j, lamp) => { const k = lit(lamp); return [0, 0.5, 0.3 - 0.2 * k, 0.05 - 0.05 * k, 0.05 + 0.05 * k, 0.3 + 0.2 * k, 0.5, 0][i]; });
+      beam.sheet(along, (i, j, lamp) => { const k = lit(lamp); return [[0, 0, 0.05 + 0.05 * k, 0.14 + 0.08 * k, 0.14 - 0.08 * k, 0.05 - 0.05 * k, 0, 0][i], 1, 0.97, 0.9]; });
     };
     const quarter = TABLE.PLAY_LENGTH / 4;
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) length(long, (e, s) => [sx * (EDGE_X - e), sz * s], [sx, 0], [quarter], 1.05);
     for (const sz of [-1, 1]) length(short, (e, s) => [s, sz * (EDGE_Z - e)], [0, sz], [0], 0.95);
 
     // the table's own edge, all the way round
-    const around = [], turn = 10;
+    const around = [], turn = 28;
     [[1, 1, 0], [-1, 1, 90], [-1, -1, 180], [1, -1, 270]].forEach(([sx, sz, from]) => {
       for (let i = 0; i <= turn; i += 1) { const a = (from + 90 * i / turn) * Math.PI / 180; around.push([sx * (EDGE_X - CORNER), sz * (EDGE_Z - CORNER), Math.cos(a), Math.sin(a)]); }
     });
@@ -311,7 +440,11 @@ export default class RailsAndCushions {
         return t;
       };
       const middle = Math.atan2(h.corner ? sz : 0, sx), open = h.corner ? 2.32 : 92 * Math.PI / 180, steps = h.corner ? 96 : 48;
-      const ways = range(middle - open, middle + open, steps).map((a) => [Math.cos(a), Math.sin(a), a]).filter(([c, s]) => reach(c, s) > h.rimX + 0.004);
+      // a line goes exactly to each corner of the metal, or the light would cut across it and leave a bright splinter
+      const corners = (h.corner ? [[EDGE_X - ARM, EDGE_Z - RIM], [EDGE_X - RIM, EDGE_Z - ARM]] : [-1, 1].map((q) => [EDGE_X - RIM, q * Math.sqrt(Math.max(0, (h.rimX + PLATE) ** 2 - (EDGE_X - RIM - Math.abs(h.x)) ** 2))]))
+        .map(([x, z]) => Math.atan2((h.corner ? sz : 1) * z - h.z, sx * x - h.x)).map((a) => middle + Math.atan2(Math.sin(a - middle), Math.cos(a - middle)));
+      const angles = [...range(middle - open, middle + open, steps), ...corners.flatMap((a) => [a - 0.0008, a, a + 0.0008])].sort((a, b) => a - b);
+      const ways = angles.map((a) => [Math.cos(a), Math.sin(a), a]).filter(([c, s]) => reach(c, s) > h.rimX + 0.004);
       if (ways.length < 3) continue;
       const parts = [0, 0.1, 0.24, 0.5, 0.8, 0.92, 1];
       const line = (k) => ways.map(([c, s]) => { const far = h.rimX + (reach(c, s) - h.rimX) * parts[k]; return [h.x + c * far, h.z + s * far]; });
@@ -327,6 +460,17 @@ export default class RailsAndCushions {
 
   /** The metal wears its own copy of the venue's silver or brass, without the blotches that made it look like stone. */
   _smooth() {
+    // the small parts: as bright everywhere on the table. As real metal they were gold in the middle and brown at the ends
+    this.table.group.traverse((part) => {
+      if (!['RailAccent', 'RailInsert', 'Diamond', 'Stud', 'CornerOrnament', 'PocketOrnament'].includes(part.name)) return;
+      const from = part.material;
+      if (!from || !from.isMeshStandardMaterial || from.userData.smoothOf || !(from.metalness > 0.4)) return;
+      const key = `${from.uuid} small`;
+      let copy = this.copies.get(key);
+      if (!copy) { copy = from.clone(); copy.roughnessMap = null; copy.metalness = 0.1; copy.roughness = 0.6; copy.userData = { smoothOf: from }; this.copies.set(key, copy); }
+      part.material = copy;
+      part.onBeforeRender = () => { if (part.material === copy) copy.color.copy(from.color).multiplyScalar(SMALL); };
+    });
     for (const cap of this.table._arenaTrim || []) {
       const from = cap.material;
       if (!from || !from.isMeshStandardMaterial || from.userData.smoothOf) continue;

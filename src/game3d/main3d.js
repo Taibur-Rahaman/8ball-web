@@ -3501,6 +3501,9 @@ function syncEngineToView() {
     // engine guard below, so it holds while the engine still loads.
     if (viewState) {
         markOffTable(viewState.getCurrentView() !== VIEW.MATCH);
+        // ui/phone-fixes.css places AI HOST by the page's name.
+        document.body.dataset.view =
+            String(viewState.getCurrentView() || "").toLowerCase();
     }
 
     // The engine loads asynchronously and is deliberately not

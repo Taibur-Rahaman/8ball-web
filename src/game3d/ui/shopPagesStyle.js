@@ -31,7 +31,7 @@ export const SHOP_PAGES_CSS = `
         radial-gradient(140% 60% at 50% 112%, rgba(18, 70, 46, .38), rgba(18, 70, 46, 0) 70%), var(--bg);
 }
 .px.shopx > .pt { padding: 0; }
-.px.shopx .ptop, .px.shopx .ptitle { padding-left: max(var(--sx-pad), env(safe-area-inset-left, 0px), calc((100% - var(--sx-wide)) / 2)); padding-right: max(var(--sx-pad), env(safe-area-inset-right, 0px), calc((100% - var(--sx-wide)) / 2)); }
+.px.shopx .ptop, .px.shopx .ptitle { padding-left: max(var(--sx-pad), calc((100% - var(--sx-wide)) / 2)); padding-right: max(var(--sx-pad), calc((100% - var(--sx-wide)) / 2)); }
 .px.shopx .ptitle > .h { text-transform: uppercase; font-style: italic; }
 .px.shopx .bk svg { width: 22px !important; height: 22px !important; }
 .px.shopx .shopx-soon {
@@ -55,13 +55,26 @@ export const SHOP_PAGES_CSS = `
 #app .px.P.shopx .tb .tb__label { font-size: clamp(12.5px, 3.7vw, 15.5px) !important; letter-spacing: .03em; }
 .px.shopx .pst .tb__label { overflow: visible; }
 
-/* Cues and Balls are not redesigned; their buttons only get room for their words */
-.px.b328-shop.shopx .s475-act { padding: 0 12px; font: 800 15px/1 var(--fc); letter-spacing: .05em; text-align: center; white-space: nowrap; }
+/* Cues and Balls are not redesigned; their buttons only get room for their words. BUY · DEMO ran out of the card on
+   narrow phones: smaller there, and if price and button still do not fit side by side, the button goes below. */
+.px.b328-shop.shopx .s475-foot { flex-wrap: wrap; justify-content: center; gap: 6px 8px; }
+.px.b328-shop.shopx .s475-foot .s475-price { flex: 1 1 auto; text-align: left; }
+.px.b328-shop.shopx .s475-act { flex: 0 1 auto; margin: 0; padding: 0 8px; font: 800 14px/1 var(--fc); letter-spacing: .04em; text-align: center; white-space: nowrap; }
+@media (max-width: 379px), (min-width: 700px) and (max-width: 1080px), ${PHONE_SIDEWAYS} {
+    .px.b328-shop.shopx .s475-foot { gap: 6px; }
+    .px.b328-shop.shopx .s475-price { font-size: 15px; }
+    .px.b328-shop.shopx .s475-act { padding: 0 7px; font-size: 12.5px; letter-spacing: .02em; }
+}
+/* sideways the button lay behind the bottom menu: the picture gives up the height it needs */
+@media ${PHONE_SIDEWAYS} {
+    .px.b328-shop.shopx .s475-stage { min-height: 0; height: clamp(62px, calc(100dvh - 292px), 118px); }
+    .px.b328-shop.shopx .s475-stage img { max-height: 92%; }
+}
 
 /* ------------------------------------------------ the page */
 .px.ly.pg.b328-shop.shop474.shopx > .pbd {
     max-width: none; gap: 0; animation: none; scroll-padding: 12px;
-    padding: 12px max(var(--sx-pad), env(safe-area-inset-right, 0px)) 60px max(var(--sx-pad), env(safe-area-inset-left, 0px));
+    padding: 12px var(--sx-pad) 60px;
 }
 .px.b328-shop.shopx .pn.on { width: 100%; max-width: var(--sx-wide); margin-inline: auto; }
 .shopx .shopx-page { display: grid; gap: var(--sx-gap); min-width: 0; color: var(--tx); font-family: var(--fb); }
@@ -300,7 +313,7 @@ export const SHOP_PAGES_CSS = `
 /* ================================================ phone on its side */
 @media ${PHONE_SIDEWAYS} {
     .px.shopx:not(.P) { --sx-gap: 10px; }
-    .px.b328-shop.shop474.shopx:not(.P) > .pt { flex-direction: row; align-items: center; gap: 8px; min-height: 54px; padding: 4px max(14px, env(safe-area-inset-right, 0px)) 4px max(14px, env(safe-area-inset-left, 0px)); }
+    .px.b328-shop.shop474.shopx:not(.P) > .pt { flex-direction: row; align-items: center; gap: 8px; min-height: 54px; padding: 4px 14px; }
     #app .px.shopx:not(.P) .tb .tb__label { font-size: 14px !important; letter-spacing: .04em; }
     .px.shopx:not(.P) .ptop, .px.shopx:not(.P) .ptitle { display: contents; }
     .px.shopx:not(.P) .pbrand, .px.shopx:not(.P) .ptop > .f1, .px.shopx:not(.P) .shopx-soon { display: none; }
@@ -308,12 +321,12 @@ export const SHOP_PAGES_CSS = `
     .px.shopx:not(.P) .ptitle > .h { order: 2; flex: none; font-size: 24px; }
     .px.shopx:not(.P) .ptitle .tb { order: 3; flex: 1 1 auto; justify-content: space-between; min-width: 0; margin: 0 2px; padding: 3px; gap: 2px; overflow-x: auto; scrollbar-width: none; }
     .px.shopx:not(.P) .ptitle .tb::-webkit-scrollbar { display: none; }
-    .px.shopx:not(.P) .ptitle .tb button { flex: 1 0 auto; height: 38px; min-height: 38px; padding: 0 8px; }
+    .px.shopx:not(.P) .ptitle .tb button { flex: 1 0 auto; height: 38px; min-height: 38px; padding: 0 6px; }
     .px.shopx:not(.P) .pt .wm { order: 4; height: 42px; min-height: 42px; }
     .px.shopx:not(.P) .pbell { order: 5; width: 42px; height: 42px; }
     .px.ly.pg.b328-shop.shop474.shopx:not(.P) > .pbd { padding-top: 8px; padding-bottom: 0; overflow: hidden; }
     .px.b328-shop.shopx:not(.P) .pn.on { height: 100%; min-height: 0; }
-    .px.b328-shop.shopx:not(.P) .pn.on:not(:has(> .shopx-page)) { overflow-y: auto; }
+    .px.b328-shop.shopx:not(.P) .pn.on:not(:has(> .shopx-page)) { overflow-y: auto; padding-bottom: 52px; }
 
     /* a still column on the left, the list scrolls on the right */
     .px.shopx:not(.P) .shopx-page { height: 100%; min-height: 0; grid-template-rows: minmax(0, 1fr); }
@@ -464,6 +477,9 @@ export const SHOP_PAGES_CSS = `
     .px.shopx:not(.P) .shopx-hero__words { grid-area: 1 / 1; padding: 18px 22px 22px; }
     .px.shopx:not(.P) .shopx-hero .shopx-btn { flex: 0 0 auto; padding: 0 18px; }
     .px.shopx:not(.P) .ptitle .tb button { padding: 0 10px; }
+    /* no room for the note beside five tabs: it lay on the word SHOP */
+    .px.shopx:not(.P) .ptitle > .h { flex: none; }
+    .px.shopx:not(.P) .shopx-soon { display: none; }
 }
 
 @media (hover: hover) {
