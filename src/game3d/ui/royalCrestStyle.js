@@ -203,4 +203,45 @@ export const ROYAL_CREST_CSS = `
 .px.P.shopx.royal-crest .pst .tb { overflow-x: hidden; }
 .px.P.shopx.royal-crest .pst .tb button { flex: 1 1 0; min-width: 0; padding: 0 2px; }
 #app .px.P.shopx.royal-crest .tb .tb__label { font-size: clamp(10.5px, 3.2vw, 14px) !important; white-space: normal; line-height: .95; text-align: center; }
+
+/* Step494: same Royal Crest dress on every remaining page/element.
+   Inventory first, then Cues/Balls cards, detail sheet, empty states. */
+.px.P.shopx.royal-crest .shopx-cats { overflow-x: visible; flex-wrap: nowrap; gap: 5px; margin: 0; padding: 0; }
+.px.P.shopx.royal-crest .shopx-cats .shopx-cat { flex: 1 1 0; min-width: 0; padding: 0 4px; gap: 3px; font-size: 12.5px; justify-content: center; }
+.px.P.shopx.royal-crest .shopx-cat b { font-size: 11px; color: var(--rc-gold); }
+.shopx.royal-crest .shopx-cat.is-on b { color: var(--rc-gold); }
+.shopx.royal-crest .shopx-now h2, .shopx.royal-crest .shopx-sheet h2 { color: var(--rc-gold); text-shadow: 0 2px 0 rgba(0,0,0,.6), 0 0 18px rgba(247,210,80,.3); }
+.shopx.royal-crest .shopx-now p, .shopx.royal-crest .shopx-tile__sub { color: #cfc6ea; }
+.shopx.royal-crest .shopx-tile .shopx-pic { width: 64px; height: 64px; overflow: hidden; }
+.shopx.royal-crest .shopx-tile .shopx-pic img, .shopx.royal-crest .shopx-now .shopx-pic img { width: 100%; height: 100%; object-fit: cover; filter: saturate(1.18) contrast(1.05) drop-shadow(0 8px 12px rgba(0,0,0,.55)); }
+.shopx.royal-crest .shopx-tile__name { color: #fff8e1; }
+.shopx.royal-crest .is-locked .shopx-pic { filter: saturate(.75) brightness(.82); }
+.shopx.royal-crest .is-locked .shopx-tile__mark { color: var(--rc-gold); }
+.shopx.royal-crest .shopx-hole { border-color: rgba(247,210,80,.55); background: radial-gradient(circle at 50% 38%, rgba(147,51,234,.4), rgba(10,8,32,.25) 72%); color: var(--rc-gold); }
+.shopx.royal-crest .shopx-now.is-empty { border: 1.5px dashed var(--rc-gold-line); background: var(--rc-asset-hero-stage) center / cover no-repeat, var(--rc-card); }
+.shopx.royal-crest .shopx-now.is-empty .shopx-pic { width: 104px; height: 104px; border-radius: 16px; box-shadow: 0 0 0 2px rgba(247,210,80,.7), 0 0 30px rgba(147,51,234,.55); overflow: hidden; }
+.shopx.royal-crest .shopx-scrim { background: rgba(7,5,18,.82); backdrop-filter: blur(3px); }
+.shopx.royal-crest .shopx-sheet__grip { background: var(--rc-gold); }
+.shopx.royal-crest .shopx-sheet__head .shopx-pic { border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 3px #0a0820, 0 0 0 5px var(--rc-gold), 0 0 28px rgba(147,51,234,.6); }
+.shopx.royal-crest .shopx-sheet__head .shopx-pic img { width: 100%; height: 100%; object-fit: cover; }
+.shopx.royal-crest .shopx-bar__line { background: #241457; }
+.shopx.royal-crest .shopx-bar__line i { background: linear-gradient(90deg, var(--rc-violet), var(--rc-gold)); }
+.shopx.royal-crest .shopx-slot { border-color: rgba(247,210,80,.4); background: radial-gradient(70% 70% at 50% 35%, rgba(109,40,201,.45), #0a0820 75%); }
+.px.shopx.royal-crest .shopx-slot.is-full { border-color: var(--rc-gold); background: linear-gradient(180deg,#241457,#120a30); }
+.px.b328-shop.shopx.royal-crest .s475-card { background-image: var(--rc-asset-card-frame-rare), var(--rc-card); background-size: 100% 100%, auto; box-shadow: inset 0 0 0 3px rgba(7,5,18,.9), inset 0 0 0 4px rgba(247,210,80,.3), 0 12px 24px rgba(0,0,0,.55); }
+.px.b328-shop.shopx.royal-crest .s475-card.r-legendary { background-image: var(--rc-asset-card-frame-legendary), var(--rc-card); box-shadow: inset 0 0 0 4px rgba(247,210,80,.55), 0 0 26px rgba(247,210,80,.35); }
+.px.b328-shop.shopx.royal-crest .s475-name { color: #fff8e1; text-shadow: 0 2px 0 rgba(0,0,0,.6); }
+.px.b328-shop.shopx.royal-crest .s475-rar { color: #d8a7ff; }
+.px.b328-shop.shopx.royal-crest .r-rare .s475-rar { color: #9fd8ff; }
+.px.b328-shop.shopx.royal-crest .r-epic .s475-rar { color: #d8a7ff; }
+.px.b328-shop.shopx.royal-crest .r-legendary .s475-rar { color: var(--rc-gold); }
+.px.b328-shop.shopx.royal-crest .s475-stage { border: 1px solid rgba(247,210,80,.45); box-shadow: inset 0 0 0 2px rgba(7,5,18,.8), inset 0 -20px 30px rgba(0,0,0,.55), 0 0 22px rgba(109,40,201,.35); }
+.px.b328-shop.shopx.royal-crest .s475-stage img { max-width: 96%; filter: saturate(1.2) contrast(1.06) drop-shadow(0 12px 14px rgba(0,0,0,.65)) drop-shadow(0 0 10px rgba(247,210,80,.25)); }
+.px.b328-shop.shopx.royal-crest .s475-stage .art-ball { width: 112px; height: 112px; }
+.px.b328-shop.shopx.royal-crest .s475-badge { background: linear-gradient(180deg,#ffe27a,var(--rc-gold)); color: #241a02; box-shadow: 0 4px 12px rgba(0,0,0,.5); }
+.px.b328-shop.shopx.royal-crest .s475-price { flex: none; width: fit-content; background: rgba(247,210,80,.14); border: 1px solid rgba(247,210,80,.5); border-radius: 999px; padding: 5px 10px; }
+.px.b328-shop.shopx.royal-crest .s475-act { clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 10px 100%, 0 50%); box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 6px 16px rgba(10,157,60,.35); }
+
+.shopx.royal-crest .shopx-sheet { background: linear-gradient(180deg,#1c1440,#0a0820); box-shadow: inset 0 0 0 3px rgba(7,5,18,.9), inset 0 0 0 4px rgba(247,210,80,.45), 0 18px 50px rgba(0,0,0,.65); }
+.shopx.royal-crest .shopx-sheet__head, .shopx.royal-crest .shopx-sheet__info, .shopx.royal-crest .shopx-sheet__actions { position: relative; z-index: 1; }
 `;
