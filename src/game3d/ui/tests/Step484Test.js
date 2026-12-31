@@ -22,9 +22,11 @@ for(const portrait of[true,false]){
   JSON.stringify(e.mesh.position));
 }
 const read=x=>fs.readFileSync(path.join(ROOT,x),"utf8");
-check("camera fits trough extent + centre shift",
- /alongTable[\s\S]*margin \+ 0\.90/.test(read("src/game3d/camera/GameplayCamera.js"))&&
- /const troughShift = 0\.45;/.test(read("src/game3d/camera/GameplayCamera.js")));
+// RE-BASELINED 31 Dec: the camera makes room for the wire rack
+// (balls/RackUnderTable.js), which hangs on the other end.
+check("camera fits the rack + centre shift",
+ /alongTable[\s\S]*margin \+ RACK_ROOM/.test(read("src/game3d/camera/GameplayCamera.js"))&&
+ /const rackShift = -RACK_ROOM \/ 2;/.test(read("src/game3d/camera/GameplayCamera.js")));
 check("landscape spin+fine left, power right (Claude columns)",
  /Step484 Claude landscape: spin in left column/.test(read("src/game3d/ui/CueBallEnglishUI.js"))&&
  /Step484 Claude landscape: fine aim left column/.test(read("src/game3d/ui/FineAim.js"))&&

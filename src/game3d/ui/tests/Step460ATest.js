@@ -187,7 +187,7 @@ ok("final phone sideways landscape native", presentationLayout("portrait", 844, 
 ok("final pc class always landscape", boardLayoutClass(1366, 768, "portrait") === "p3d-board--pc-landscape" && boardLayoutClass(980, 1400) === "p3d-board--pc-landscape");
 ok("final phone class follows hold", boardLayoutClass(390, 844) === "p3d-board--phone-portrait" && boardLayoutClass(844, 390) === "p3d-board--phone-landscape");
 const pcRes = hudSafeArea(1366, 768, {}, "portrait");
-ok("final pc stored portrait landscape reserves", pcRes.top === 92 && pcRes.bottom === 76 && pcRes.left === 112 && pcRes.right === 112);
+ok("final pc stored portrait landscape reserves (phoneFit, 31 Dec)", pcRes.top === 104 && pcRes.bottom === 66 && pcRes.left === 120 && pcRes.right === 120);
 const fakeApp = () => { const c = new Set(); return { classList: { add: (...n) => n.forEach(x => c.add(x)), remove: (...n) => n.forEach(x => c.delete(x)), contains: n => c.has(n) }, dataset: {}, style: { removeProperty() {}, setProperty() {} } }; };
 ok("final pc no whole-screen rotation", applyWholeAppRotation(fakeApp(), presentationLayout("portrait", 900, 1200), 900, 1200) === false);
 ok("final phone sideways native no rotation", applyWholeAppRotation(fakeApp(), presentationLayout("portrait", 844, 390), 844, 390) === false);

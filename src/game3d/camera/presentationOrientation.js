@@ -56,7 +56,10 @@ import {
     presentationLayout
 } from "../../../shared/preferences/preferences.js";
 import { requestAppFullscreen } from "../ui/fullscreenApp.js";
-import { boardLayoutClass, BOARD_LAYOUT_CLASSES } from "./hudSafeArea.js";
+import {
+    boardLayoutClass, BOARD_LAYOUT_CLASSES, readDeviceInsets
+} from "./hudSafeArea.js";
+import { applyTableFit } from "./phoneFit.js";
 
 const STYLE_ID = "pool3d-presentation-style";
 
@@ -310,7 +313,12 @@ export function applyPresentationClasses(app, orientation,
         const effW = app.clientWidth || width;
         const effH = app.clientHeight || height;
         for (const name of BOARD_LAYOUT_CLASSES) app.classList.remove(name);
-        if (effW > 0 && effH > 0) app.classList.add(boardLayoutClass(effW, effH, layout.orientation));
+        if (effW > 0 && effH > 0) {
+            app.classList.add(boardLayoutClass(effW, effH, layout.orientation));
+            // The sizes ui/phone-fixes.css sets the buttons by.
+            applyTableFit(app, effW, effH,
+                readDeviceInsets(app.ownerDocument));
+        }
     }
 
     return layout;

@@ -11,6 +11,7 @@ import BallReturn, { BALL_RETURN as C } from "../../balls/BallReturn.js";
 import { BALL_RADIUS as R } from "../../physics/PhysicsConstants.js";
 import { TABLE, TABLE_VISUAL } from "../../table/PoolTable.js";
 import GameplayCamera from "../../camera/GameplayCamera.js";
+import { RACK_ROOM } from "../../camera/phoneFit.js";
 import SoundEngine from "../../audio/SoundEngine.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
@@ -163,7 +164,9 @@ function setup(extra = {}) {
         t.sounds.length === 0);
 }
 
-// ---- camera +0.90 / shift 0.45 ----
+// ---- camera: room for the wire rack ----
+// RE-BASELINED 31 Dec: +0.90/0.45 for the end trough became
+// RACK_ROOM and half of it the other way (balls/RackUnderTable.js).
 {
     for (const portrait of [false, true]) {
         const cam = new THREE.PerspectiveCamera(45, portrait ? 0.5 : 2, 1, 300);
@@ -171,12 +174,12 @@ function setup(extra = {}) {
         gc.setAspect(portrait ? 0.5 : 2);
         gc.setSafeArea({ top: 10, bottom: 10, left: 10, right: 10 }, 400, 800);
         const along = portrait ? gc._extents().vertical : gc._extents().horizontal;
-        const expected = TABLE.PLAY_LENGTH + TABLE.RAIL_WIDTH * 2 + 0.2 + 0.90;
-        ok(`camera extent +0.90 portrait=${portrait}`,
+        const expected = TABLE.PLAY_LENGTH + TABLE.RAIL_WIDTH * 2 + 0.2 + RACK_ROOM;
+        ok(`camera extent + rack portrait=${portrait}`,
             Math.abs(along - expected) < 1e-9, `${along} vs ${expected}`);
     }
-    ok("camera troughShift 0.45",
-        /const troughShift = 0\.45;/.test(read("src/game3d/camera/GameplayCamera.js")));
+    ok("camera shifts by half the rack's room",
+        /const rackShift = -RACK_ROOM \/ 2;/.test(read("src/game3d/camera/GameplayCamera.js")));
 }
 
 // ---- HUD chips: count pill out, flex none ----

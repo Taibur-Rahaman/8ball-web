@@ -444,8 +444,12 @@ section("I. profile + challenges + shop stay lazy (Step 259)");
     // the sign-in download; the synchronous shell calls must
     // stay on the queue/replay delegates, not loadedView
     // probes that drop state.
+    // ShopPages (31 Dec) is ShopView with its new pages on top, so
+    // it brings ShopView along in the same lazy chunk.
+    check("I1 ShopView is NOT imported statically",
+        !staticImports.some((s) => s.includes("ShopView")));
     for (const name of ["ProfileView", "ChallengesBoard",
-        "ShopView"]) {
+        "ShopPages"]) {
 
         check(`I1 ${name} is NOT imported statically`,
             !staticImports.some((s) => s.includes(name)),

@@ -46,6 +46,15 @@
 // side) and vertical slack is 0, so the home bar budgets to 0.
 // Result on iPhone insets: P table still 388x698 filling the
 // width, L table still 684x380 filling the height.
+//
+// ---- SINCE 31 DECEMBER ----
+//
+// The numbers below only serve a table that is turned against the
+// page (the two forced combinations). Every page the game shows
+// today takes its room from phoneFit.js, which also tells
+// ui/phone-fixes.css where the buttons can stand.
+
+import { isPhonePage, tableRoom } from "./phoneFit.js";
 
 /**
  * Portrait, before any notch (ui/arenaTheme.js): the top bar - the
@@ -129,7 +138,9 @@ export const BOARD_LAYOUT_CLASSES = Object.freeze([
     "p3d-board--pc-portrait", "p3d-board--pc-landscape"
 ]);
 export function boardLayoutClass(width, height, orientation = null) {
-    const phone = Math.min(width, height) <= LANDSCAPE_PHONE_HEIGHT;
+    // phoneFit.js: opened folding phones and tablets held upright
+    // get the phone layout too, so table and buttons always agree.
+    const phone = isPhonePage(width, height);
     // Step460A FINAL ratio (Sir, 29 Dec): PC/desktop-site
     // always the Claude landscape board; phone portrait
     // held upright, phone landscape when auto-rotated
@@ -167,9 +178,6 @@ export function hudSafeArea(width, height, device = {},
         DEVICE_INSET_BUDGET.portraitSide);
     const extraLeft = Math.min(inset("left"),
         DEVICE_INSET_BUDGET.portraitSide);
-    const sideExtra = (side) => Math.min(
-        Math.max(0, inset(side) - 6),
-        DEVICE_INSET_BUDGET.landscapeSide);
 
     // ---- FORCED COMBINATIONS (§2) ----
     //
@@ -212,73 +220,11 @@ export function hudSafeArea(width, height, device = {},
         };
     }
 
-    // Step460A ratio rule: PC never takes portrait reserves -
-    // a stale stored portrait choice still frames the
-    // landscape board with the landscape reserves below.
-
-    // Step459A PC tall window: Claude landscape layout centred
-    // in the stage (landscape board, cards above, side
-    // columns, strip/called below), upright full width.
-    if (height > width && Math.min(width, height) > LANDSCAPE_PHONE_HEIGHT) {
-        return {
-            top: 92 + extraTop, right: 112 + extraRight,
-            bottom: 76 + extraBottom, left: 112 + extraLeft,
-            alignX: 0.5, alignY: 0.5
-        };
-    }
-
-    if (height > width) {
-        // Step480 Safari: browser chrome leaves 664-763px page
-        // heights; the full 181px header reserve shrank the
-        // table and left a 66-98px empty side strip. Compact
-        // header (CSS max-height:800) up to 800, full design
-        // header only on tall/home-screen pages.
-        const short = height <= 800;
-        return {
-            top: (short ? 136 : PORTRAIT_INSETS.top) + extraTop,
-            right: portraitRailReserve(width) + extraRight,
-            bottom: (short ? 48 : PORTRAIT_INSETS.bottom) + extraBottom,
-            left: PORTRAIT_INSETS.left + extraLeft,
-            // With device insets any leftover slack is split
-            // both sides instead of dumped on the right
-            // (Step427A); env()=0 keeps the controls-side room.
-            alignX: inset("top") + inset("bottom") > 0 ? 0.5 : 0,
-            alignY: 0.5
-        };
-    }
-
-    // A phone held sideways (2026-12-08): a column of controls each
-    // side (EXIT, a player card and the spin control; sound, the
-    // other card and the power bar), the table between them.
-    if (height <= LANDSCAPE_PHONE_HEIGHT) {
-        // Step455A bigger table: cards row 44 + air above, table
-        // height-limited (844x390: 602x335 at 131,52); the aspect
-        // slack splits 54/46 into the two control columns, which
-        // the HUD centres its controls in. Short landscape keeps
-        // the compact 52px columns so controls still fit.
-        // Step480 Safari sideways: no 340px cliff. 844x340 gave
-        // a 532px table, 844x342 only 452px because reserves
-        // jumped to slack columns. Top reserve now eases
-        // 46->58px between 340 and 390px page height and side
-        // columns stay at the Claude design 112px, so table
-        // width is continuous in page height.
-        const k = Math.max(0, Math.min(1, (height - 340) / 50));
-        return {
-            top: Math.round(46 + (LANDSCAPE_TOP - 46) * k),
-            right: 112 + sideExtra("right"),
-            bottom: Math.round(2 + (LANDSCAPE_BOTTOM - 2) * k) +
-                Math.min(inset("bottom"),
-                    DEVICE_INSET_BUDGET.landscapeBottom),
-            left: 112 + sideExtra("left"),
-            tight: true
-        };
-    }
-
-    // Step458A PC landscape: header row above, control columns
-    // both sides, strip/called row below the board.
-    return height >= 600
-        ? { top: 92, right: 112, bottom: 76, left: 112 }
-        : { top: 84, right: 104, bottom: 68, left: 104 };
+    // Every other page: the biggest table it can hold, at its true
+    // shape, with room for the wire rack at its end (phoneFit.js,
+    // 31 December). Phones, opened folding phones and upright tablets
+    // get the phone layout; computers and sideways tablets the wide one.
+    return tableRoom(width, height, device);
 
 }
 

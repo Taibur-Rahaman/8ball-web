@@ -109,9 +109,14 @@ check("A8 no opening is narrower than the WPA mouth (corner 4.5 in, side 5 in)",
     VISUAL_POCKET.CORNER_RADIUS * 2 >= 4.5 * INCH &&
     VISUAL_POCKET.SIDE_RADIUS_Z * 2 >= 5 * INCH);
 
-check("A9 the design board's corner sizes, in its own units",
-    Math.abs(VISUAL_POCKET.CORNER_RADIUS / VISUAL_POCKET.UNIT - 18.5) < 1e-9 &&
-    Math.abs(VISUAL_POCKET.CORNER_RIM / VISUAL_POCKET.UNIT - 21) < 1e-9);
+// RE-BASELINED 31 Dec: the design board's 18.5/21 units drew the
+// corners about 25% wider than the middle pockets, although the
+// corner is the tighter one.
+check("A9 a corner hole is hardly wider than a middle one, with the same rim",
+    VISUAL_POCKET.CORNER_RADIUS === 0.30 &&
+    VISUAL_POCKET.CORNER_RADIUS / VISUAL_POCKET.SIDE_RADIUS_Z < 1.12 &&
+    Math.abs((VISUAL_POCKET.CORNER_RIM - VISUAL_POCKET.CORNER_RADIUS) -
+        (VISUAL_POCKET.SIDE_RIM_Z - VISUAL_POCKET.SIDE_RADIUS_Z)) < 1e-9);
 
 // ============================================================
 console.log("\n  -- B. the pocket meshes --");

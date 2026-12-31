@@ -789,7 +789,7 @@ export default class PocketCallUI {
         this.calledNameEl.textContent = "Not called";
         const calledCap = document.createElement("span");
         calledCap.className = "p3d-call__called-cap";
-        calledCap.textContent = "Tap a pocket to call your next shot";
+        calledCap.textContent = "Tap a pocket";
         this.calledCapEl = calledCap;
         calledWords.appendChild(this.calledNameEl);
         calledWords.appendChild(calledCap);
@@ -1460,9 +1460,9 @@ export default class PocketCallUI {
         if (this.calledCapEl) {
             this.calledCapEl.textContent = this.selected !== null
                 ? "Called pocket"
-                : owed ? "Tap a pocket to call your next shot"
+                : owed ? "Tap a pocket"
                 : this.lastShot ? this.lastShot.cap
-                : "Tap a pocket to call your next shot";
+                : "Tap a pocket";
         }
         if (this.calledBallEl) {
             this.calledBallEl.textContent = this.selected !== null

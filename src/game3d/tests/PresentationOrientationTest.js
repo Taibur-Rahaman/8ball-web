@@ -244,9 +244,10 @@ section("F. safe area letterbox rules");
     // insets top108 bottom42 left4, right rail reserve clamped
     // 64+6=70 at wide widths. All four sides pinned exactly.
     // Step460A FINAL ratio: PC stored portrait, landscape reserves.
+    // RE-BASELINED 31 Dec (phoneFit.js): bigger table, 104/120/66/120.
     check("F5 PC stored portrait landscape reserves (460A final)",
-        pillarbox.top === 92 && pillarbox.right === 112 &&
-        pillarbox.bottom === 76 && pillarbox.left === 112,
+        pillarbox.top === 104 && pillarbox.right === 120 &&
+        pillarbox.bottom === 66 && pillarbox.left === 120,
         JSON.stringify(pillarbox));
     check("F6 PC landscape board centred",
         pillarbox.alignX === 0.5 || pillarbox.left === pillarbox.right);

@@ -27,14 +27,17 @@ ok("phone whole-app rotation kept", applyWholeAppRotation(fakeApp(), { mode: "le
 const rot = await rotateWholeScreen("portrait", { win: { innerWidth: 1366, innerHeight: 768 }, doc: null, nav: null });
 ok("pc rotateWholeScreen no-op", rot.fullscreen === false && rot.locked === false && rot.fallback === false);
 // reserves: landscape board both PC shapes, exit/strip off board
-for (const [w, h] of [[1366, 768], [900, 1200], [800, 600], [600, 700]]) {
+// RE-BASELINED 31 Dec (camera/phoneFit.js). 600x700 is an opened
+// folding phone's page now, checked on its own below.
+for (const [w, h] of [[1366, 768], [900, 1200], [800, 600]]) {
   const a = hudSafeArea(w, h, {}, "landscape");
-  ok(`pc ${w}x${h} landscape reserves`, a.top === 92 && a.bottom === 76 && a.left === 112 && a.right === 112);
+  ok(`pc ${w}x${h} landscape reserves`, a.top === 104 && a.bottom === 66 && a.left === 120 && a.right === 120);
   const p = hudSafeArea(w, h, {}, "portrait");
-  ok(`pc ${w}x${h} stored portrait landscape reserves (460A final)`, p.top === 92 && p.bottom === 76 && p.left === 112 && p.right === 112);
+  ok(`pc ${w}x${h} stored portrait landscape reserves (460A final)`, p.top === 104 && p.bottom === 66 && p.left === 120 && p.right === 120);
 }
-const pp = hudSafeArea(390, 844); ok("phoneP board top preserved 181", pp.top === 181);
-const pl = hudSafeArea(844, 390); ok("phoneL tray gap top 58", pl.top === 58);
+ok("opened fold gets the upright phone board", boardLayoutClass(600, 700) === "p3d-board--phone-portrait" && resolvedOrientation("auto", 600, 700) === "portrait" && hudSafeArea(600, 700).right === 54);
+const pp = hudSafeArea(390, 844); ok("phoneP room (phoneFit)", pp.top === 150 && pp.right === 54);
+const pl = hudSafeArea(844, 390); ok("phoneL table takes the height (phoneFit)", pl.top === 2 && pl.bottom === 2);
 // arena layer: tray visible centre PC, heading not under tray
 const arena = fs.readFileSync(new URL("../arenaTheme.js", import.meta.url), "utf8");
 const layer = arena.slice(arena.indexOf("Step459A"));

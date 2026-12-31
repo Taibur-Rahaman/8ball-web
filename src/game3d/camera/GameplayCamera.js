@@ -2,6 +2,8 @@ import * as THREE from "three";
 
 import { TABLE } from "../table/PoolTable.js";
 
+import { RACK_ROOM } from "./phoneFit.js";
+
 import {
     CameraModes,
     CAMERA_SETTINGS,
@@ -330,15 +332,14 @@ export default class GameplayCamera {
         // Fitted extent centre sits apron/2 to +X of table
         // centre (portrait screen-right); shift projection so
         // the table itself stays against the left inset.
-        // Step488: fitted extent includes external end trough
-        // plus its entry hood/bridge (0.90u at foot end: landscape
-        // left, portrait top); table centre sits 0.45u opposite
-        // the trough.
-        const troughShift = 0.45;
+        // The fitted extent includes the wire rack, which hangs on
+        // the head end (landscape right, portrait bottom), so the
+        // table centre sits half the rack's room the other way.
+        const rackShift = -RACK_ROOM / 2;
         const cx = s.left + tableH / 2 + align.x * Math.max(0, freeH - tableH) +
-            (this.isPortrait ? 0 : troughShift / (seen * aspect));
+            (this.isPortrait ? 0 : rackShift / (seen * aspect));
         const cy = s.top + tableV / 2 + align.y * Math.max(0, freeV - tableV) +
-            (this.isPortrait ? troughShift / seen : 0);
+            (this.isPortrait ? rackShift / seen : 0);
 
         this.camera.setViewOffset(
             fullW, fullH,
@@ -456,7 +457,7 @@ export default class GameplayCamera {
         const alongTable =
             TABLE.PLAY_LENGTH +
             TABLE.RAIL_WIDTH * 2 +
-            margin + 0.90; // Step488 external end trough + hood/bridge
+            margin + RACK_ROOM; // the wire rack (balls/RackUnderTable.js)
 
         return this.isPortrait
             ? { vertical: alongTable, horizontal: acrossTable }

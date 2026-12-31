@@ -1,0 +1,18 @@
+/* the line and the two buttons that stand in for 0 and 0 (see TableCounts.js) */
+#app#app .p3d-table-stats[hidden],
+#app#app .tc-empty[hidden]{display:none!important}
+#app#app .tc-empty{display:flex;flex-direction:column;gap:7px}
+#app#app .tc-line{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font:600 13px/1.25 Barlow,sans-serif;color:#eef1e8}
+#app#app .tc-side{flex:none;font-size:12px;font-weight:500;color:#a9b2a2}
+#app#app .tc-empty--people .tc-side:before{content:"";display:inline-block;width:7px;height:7px;margin-right:6px;border-radius:50%;background:#c6ff5a}
+#app#app .tc-actions{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
+#app#app .tc-btn{box-sizing:border-box;display:flex;align-items:center;justify-content:center;min-width:0;width:100%;min-height:44px;margin:0;padding:4px 8px;border:1px solid #c6ff5a80;border-radius:12px;background:#c6ff5a14;color:#c6ff5a;font:800 15px/1.05 "Barlow Condensed",sans-serif;letter-spacing:.03em;text-align:center;text-transform:uppercase;cursor:pointer;touch-action:manipulation}
+#app#app .tc-btn:active{transform:scale(.97)}
+#app#app .tc-btn:focus-visible{outline:2px solid #eef1e8;outline-offset:2px}
+@media (orientation:landscape) and (max-height:385px){
+#app#app .tc-empty{flex-direction:row;align-items:center;gap:10px}
+#app#app .tc-line{flex:1 1 0;min-width:0;font-size:12px}
+#app#app .tc-side{display:none}
+#app#app .tc-actions{flex:0 0 62%}
+#app#app .tc-btn{min-height:36px;padding:2px 6px;font-size:12.5px;letter-spacing:.02em}
+}
