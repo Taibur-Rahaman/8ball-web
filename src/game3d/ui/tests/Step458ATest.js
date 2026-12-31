@@ -1,4 +1,5 @@
 // Step458A cycle26 batch A pins: four board designs.
+// RE-BASELINED 31 Dec: the room round the table comes from camera/phoneFit.js.
 import fs from "node:fs";
 import { boardLayoutClass, hudSafeArea, LANDSCAPE_TOP } from "../../camera/hudSafeArea.js";
 let pass = 0, fail = 0;
@@ -8,10 +9,10 @@ ok("phone auto-rotate landscape class (460A final)", boardLayoutClass(844, 390) 
 ok("pc tall window landscape class (459A)", boardLayoutClass(900, 1200) === "p3d-board--pc-landscape");
 ok("pc landscape class", boardLayoutClass(1366, 768) === "p3d-board--pc-landscape");
 ok("phone holds follow shape (460A final)", boardLayoutClass(844, 390) !== boardLayoutClass(390, 844));
-const pp = hudSafeArea(390, 844); ok("phoneP board top preserved 181", pp.top === 181 && pp.right === 54);
-const pl = hudSafeArea(844, 390); ok("phoneL tray gap top 58", pl.top === 58 && LANDSCAPE_TOP === 58);
-const pcp = hudSafeArea(900, 1200); ok("pc tall landscape reserves (459A)", pcp.left === 112 && pcp.right === 112 && pcp.top === 92 && pcp.bottom === 76 && pcp.alignX === 0.5);
-const pcl = hudSafeArea(1366, 768); ok("pcL header+strip reserves", pcl.top === 92 && pcl.bottom === 76 && pcl.left === 112);
+const pp = hudSafeArea(390, 844); ok("phoneP room (phoneFit)", pp.top === 150 && pp.right === 54 && pp.left === 2);
+const pl = hudSafeArea(844, 390); ok("phoneL table takes the height (phoneFit)", pl.top === 2 && pl.bottom === 2 && LANDSCAPE_TOP === 58);
+const pcp = hudSafeArea(900, 1200); ok("pc tall landscape reserves (459A)", pcp.left === 120 && pcp.right === 120 && pcp.top === 104 && pcp.bottom === 66 && pcp.alignX === 0.5);
+const pcl = hudSafeArea(1366, 768); ok("pcL header+strip reserves", pcl.top === 104 && pcl.bottom === 66 && pcl.left === 120);
 const arena = fs.readFileSync(new URL("../arenaTheme.js", import.meta.url), "utf8");
 for (const c of ["phone-portrait", "phone-landscape", "pc-portrait", "pc-landscape"])
   ok(`arena design ${c}`, arena.includes(`p3d-board--${c}`));

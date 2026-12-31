@@ -16,6 +16,10 @@
 // pins the new table sizes / strip so they cannot drift
 // silently. No check below was weakened: reserves unchanged,
 // sizes pinned to the Step484 design values.
+//
+// 31 Dec: the balls come out into the wire rack (balls/
+// RackUnderTable.js), which builds on BallReturn. The collect check
+// at the end still runs on BallReturn itself.
 import fs from "node:fs"; import path from "node:path";
 import { fileURLToPath } from "node:url"; import * as THREE from "three";
 import GameplayCamera from "../../camera/GameplayCamera.js";
@@ -42,29 +46,26 @@ function frame(w,h){
  return{ins,apron:gc.returnApron,left:Math.min(...xs),right:Math.max(...xs),top:Math.min(...ys),bottom:Math.max(...ys),
    w:Math.max(...xs)-Math.min(...xs),h:Math.max(...ys)-Math.min(...ys),troughRight:(tp.x+1)/2*w};
 }
-// Step488 re-baseline: table minima 250/279/302 -> 245/273/295
-// (actual 246.2/274.4/296.9) for the +0.90u hood/bridge trough
-// fit; apron===0 and the deliberate side strip pinned both ways
-// (76..92), so a silent layout drift either way fails. Safari
-// reserves (top 136, bottom 48) unchanged and still pinned exact.
-for(const[w,h,minW]of[[390,664,245],[420,719,273],[440,763,295]]){
- const f=frame(w,h), empty=(w-54)-f.troughRight;
- check(`Safari ${w}x${h}: compact reserve, table >=${minW}, apron retired, side strip by Step488 design`,
-  f.ins.top===136&&f.ins.bottom===48&&f.w>=minW&&f.apron===0&&empty>76&&empty<92,
+// RE-BASELINED 31 Dec (camera/phoneFit.js): on Safari's short pages
+// EXIT and chat stand in the button column, so the table starts right
+// under the cards (48) and is as wide as the page minus that column.
+// The empty strip beside it is gone. Table widths were 246/274/297.
+for(const[w,h,minW]of[[390,664,323],[420,719,352],[440,763,375]]){
+ const f=frame(w,h), empty=(w-f.ins.right)-f.right;
+ check(`Safari ${w}x${h}: table >=${minW}, no strip beside it`,
+  f.ins.mode==="tight"&&f.ins.top===48&&f.ins.bottom===2&&f.w>=minW&&f.apron===0&&Math.abs(empty)<1,
   JSON.stringify({...f,empty}));
 }
-// Step488: home-screen table ~315 -> ~308 (actual 308.2) for
-// the +0.90u trough fit; apron ~0 and top reserve 181 unchanged.
+// Home screen: the full width beside the 54px column, 308 -> 334.
 {const f=frame(390,844);
- check("home screen 390x844 Step488 fit: table 308, apron ~0",
-  Math.abs(f.w-308)<1&&f.apron<0.01&&f.ins.top===181,JSON.stringify(f));}
+ check("home screen 390x844: table 334, apron ~0",
+  Math.abs(f.w-334)<1&&f.apron<0.01&&f.ins.top===150,JSON.stringify(f));}
 {const a=frame(844,340),b=frame(844,342),c=frame(844,390);
  check("sideways continuous: 340->342 table does not shrink",
   b.w>=a.w-1&&a.w>520&&b.w>520,`${a.w.toFixed(1)} ${b.w.toFixed(1)}`);
- // Step488: sideways table ~584 -> ~572 (actual 572.3) for
- // the +0.90u trough fit; design columns 112/112 unchanged.
- check("sideways 844x390 table 572 design columns",
-  Math.abs(c.w-572)<1&&c.ins.left===112&&c.ins.right===112,JSON.stringify(c));}
+ // Sideways the table takes the page's height: 572 -> 640.
+ check("sideways 844x390: table 640, the same room left and right",
+  Math.abs(c.w-640)<1&&c.ins.left===c.ins.right&&c.ins.left>=56,JSON.stringify(c));}
 // trough collect: Step486 (2026-12-30) — Step484 external end
 // trough replaces the portrait side apron: ball enters at +X,
 // rolls along z=rack.z (-5.70, beyond the foot frame) and
