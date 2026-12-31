@@ -2443,15 +2443,19 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
             const lg = state.league;
             refs.leagueDivEl.textContent =
                 lg.division || "—";
+            // countdownLabel() says "ended" once the time is up:
+            // that read "Ends in ended".
+            const over = (text) =>
+                text.replace(/^(?:Resets|Ends) in ended$/, "Ended");
             refs.leagueResetEl.textContent =
-                lg.resetText || "Resets in —";
+                over(lg.resetText || "Resets in —");
             refs.leagueEndsEl.textContent =
-                (lg.endsText ||
+                over((lg.endsText ||
                 (lg.resetText
                     ? lg.resetText.replace(
                         /^Resets in/, "Ends in")
                     : "Ends in —"))
-                    .replace(/\s+left$/, "");
+                    .replace(/\s+left$/, ""));
             const prize = leaguePrizeLabel(lg.reward);
             refs.leaguePrizeEl.textContent = prize || "";
             refs.leaguePrizeRowEl.style.display =

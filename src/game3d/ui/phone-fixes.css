@@ -566,3 +566,284 @@ html .p3d-tover:not(.p3d-tover--show) .p3d-tover__close{pointer-events:none!impo
 }
 
 }
+
+/* 18. EVERY PAGE ONCE MORE ON EVERY PHONE OF THE LIST (31 December 2026).
+   main3d.js writes the open page's name on <body data-view="…">. */
+
+/* LOBBY: its last part lay behind the bottom menu. HomeView keeps this room free, but `.px .home.fh{padding:0}` took it away. */
+#app#app .home.fh{padding-bottom:calc(70px + env(safe-area-inset-bottom,0px))!important}
+@media (orientation:landscape){#app#app .home.fh{padding-bottom:calc(64px + env(safe-area-inset-bottom,0px))!important}}
+
+/* AI HOST: right above the menu (it took no notice of the home bar and lay on the menu), clear of the notch,
+   low down on pages without a menu, and above the two things that stay in its place: NEW CHALLENGE and the install card. */
+body>[aria-label="Ask the 8Ball Host, an AI assistant"]{right:max(14px,calc(env(safe-area-inset-right,0px) + 6px))!important;bottom:calc(80px + env(safe-area-inset-bottom,0px))!important}
+body[data-view=challenges]>[aria-label="Ask the 8Ball Host, an AI assistant"]{bottom:calc(144px + env(safe-area-inset-bottom,0px))!important}
+@media (orientation:portrait) and (max-width:900px){
+body[data-view=lobby]:has(.p3d-lobby__banner .p3d-install:not([style*="none"]))>[aria-label="Ask the 8Ball Host, an AI assistant"]{bottom:calc(175px + env(safe-area-inset-bottom,0px))!important}
+}
+@media (orientation:landscape){
+body>[aria-label="Ask the 8Ball Host, an AI assistant"],
+body[data-view=challenges]>[aria-label="Ask the 8Ball Host, an AI assistant"]{bottom:calc(70px + env(safe-area-inset-bottom,0px))!important}
+}
+body:is([data-view=wallet],[data-view=venues],[data-view=help],[data-view=match_history],[data-view=notifications],[data-view=tournament])>[aria-label="Ask the 8Ball Host, an AI assistant"]{bottom:calc(10px + env(safe-area-inset-bottom,0px))!important}
+/* and at the end of every page there is room for it, so the last button can be scrolled clear of it */
+@media (max-width:900px),(orientation:landscape) and (max-height:560px){
+#app#app .fh .fh-main{padding-bottom:52px!important;scroll-padding-bottom:52px!important}
+#app#app .p3d-lobby:has(.p3d-lobby__banner .p3d-install:not([style*="none"])) .fh .fh-main{padding-bottom:140px!important}
+#app#app .ly.pg:is(.p3d-friends,.p3d-clubs)>.pbd,
+#app#app .ly.pg :is(.p3d-friends__card,.p3d-clubs__card)>.pbd,
+#app#app .p3d-clubs__body{padding-bottom:54px!important}
+#app#app .p3d-coach__body{padding-bottom:44px!important}
+#app#app .mp-screen-practice>.mp-wrap{padding-bottom:calc(128px + env(safe-area-inset-bottom,0px))!important}
+body:is([data-view=wallet],[data-view=venues],[data-view=help],[data-view=match_history],[data-view=notifications],[data-view=tournament]) #app#app .ly.pg .pbd{padding-bottom:calc(56px + env(safe-area-inset-bottom,0px))!important}
+}
+@media (orientation:landscape) and (max-height:560px){
+#app#app .p3d-lobby:has(.p3d-lobby__banner .p3d-install:not([style*="none"])) .fh .fh-main{padding-bottom:52px!important}
+#app#app .mp-screen-practice>.mp-wrap{padding-bottom:calc(118px + env(safe-area-inset-bottom,0px))!important}
+}
+
+/* FAIR PLAY: on an installed iPhone its header stood under the clock, sideways its icons under the notch. */
+.p3d-fair.p3d-fair .p3d-fair__card{box-sizing:border-box!important;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) 0 env(safe-area-inset-left,0px)!important}
+.p3d-fair.p3d-fair .p3d-fair__body{padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))!important}
+
+/* WALLET: the words DEPOSIT and WITHDRAW were smaller than the name of the network beside them, and WITHDRAW ran out of
+   its button. The lines of every row stood round it like a box, with the text on the line. The pause sign was not drawn. */
+#app#app .p3d-wallet__actions .p3d-wallet__action{padding:0 6px!important;gap:6px!important;justify-content:center!important}
+#app#app .p3d-wallet__actions .p3d-wallet__action>span:first-child{flex:none!important;font:800 17px/1 "Barlow Condensed",sans-serif!important;letter-spacing:.03em!important}
+#app#app .p3d-wallet__actions .p3d-wallet__action>span+span{flex:0 1 auto!important;min-width:0!important;padding:3px 6px!important;font:700 11px/1.2 Barlow,sans-serif!important;letter-spacing:.02em!important}
+#app#app .p3d-wallet__history .p3d-wallet__row{border-width:0 0 1px!important;border-radius:0!important}
+#app#app .p3d-wallet__history .p3d-wallet__row:last-child{border-bottom:0!important}
+#app#app .p3d-wallet__limitrow .t.sm{white-space:normal!important;overflow:visible!important;line-height:1.3!important}
+#app#app .p3d-wallet__limitrow::before{position:static!important;inset:auto!important;background:linear-gradient(90deg,transparent 14px,#8fd8ff 14px 19px,transparent 19px 25px,#8fd8ff 25px 30px,transparent 30px) center/44px 18px no-repeat #0d120d!important}
+@media (orientation:landscape) and (max-height:560px){
+/* sideways the activity list was two rows high, below an empty gap: it takes its full height now, the page scrolls */
+#app#app .p3d-wallet{align-content:start!important;grid-template-rows:auto auto 1fr auto!important;align-items:start!important}
+#app#app .p3d-wallet__history{max-height:none!important;height:auto!important;overflow:visible!important}
+}
+
+/* SETTINGS: words and switches stood on the line round each row, half the rows were centred and half were not.
+   Sideways the words of "Quality" had no width left: one word on a line, half of them under the buttons. */
+@media (max-width:900px),(orientation:landscape) and (max-height:560px){
+#app#app .p3d-settings .p3d-settings__row{box-sizing:border-box!important;padding:12px!important;text-align:left!important;border-width:0 0 1px!important;border-radius:0!important;background:none!important;box-shadow:none!important}
+#app#app .p3d-settings .p3d-settings__row:last-child{border-bottom:0!important}
+#app#app .p3d-settings .p3d-settings__trust{padding-left:12px!important;padding-right:12px!important}
+#app#app .p3d-settings .p3d-settings__section>.cut.pad{padding:2px 4px!important}
+#app#app .p3d-settings .p3d-settings__words{text-align:left!important;align-items:flex-start!important}
+#app#app .p3d-settings-page .p3d-section.p3d-settings{margin-top:0!important}
+#app#app .p3d-settings .p3d-settings__row--stack{flex-direction:column!important;align-items:stretch!important;flex-wrap:nowrap!important;gap:8px!important}
+#app#app .p3d-settings .p3d-settings__row--stack>.p3d-settings__segment{width:100%!important;flex:none!important;margin:0!important;box-sizing:border-box!important}
+}
+
+/* its frame was narrower than the page on computers: two lines ran down through the switches */
+#app#app .p3d-settings-page>.p3d-over__card{border:0!important;background:none!important;box-shadow:none!important}
+
+/* RANKS: "Silver rank · Level 4" was cut in the middle of a letter on narrow phones */
+@media (orientation:portrait) and (max-width:380px){
+#app#app .p3d-board__row{grid-template-columns:24px minmax(0,1fr) auto!important;gap:8px!important}
+#app#app .p3d-board__row .p3d-board__sub{font-size:11.5px!important}
+/* NOTIFICATIONS and KNOCKOUTS: long titles ended in dots */
+#app#app .p3d-notifications__title{font-size:23px!important}
+#app#app .p3d-notifications__markall{font-size:12px!important;white-space:normal!important;line-height:1.15!important;max-width:58px!important}
+#app#app .b328-ko .p3d-tour__card--featured .p3d-tour__name{font-size:28px!important}
+/* page headers: the bell stood on the edge of the screen; the room at the sides was there twice */
+#app#app .ly.pg:not(.shopx) .ptop,
+#app#app .ly.pg:not(.shopx) .ptitle{padding-left:0!important;padding-right:0!important}
+#app#app .ly.pg:not(.shopx) .ptop{gap:8px!important}
+body:has(.p3d-board:not([style*="display: none"]) .p3d-board__youslot>*)>[aria-label="Ask the 8Ball Host, an AI assistant"]{bottom:calc(163px + env(safe-area-inset-bottom,0px))!important}
+}
+
+/* CHALLENGES, sideways: NEW CHALLENGE lay on the list and on the filters, which nobody could reach. It stands in the title
+   row now, with OPEN and MINE; the list gets the whole height. */
+@media (orientation:landscape) and (max-height:560px){
+#app#app .b328-chal .pt{flex-flow:row nowrap!important;align-items:center!important;justify-content:flex-start!important;gap:14px!important;min-height:44px!important}
+#app#app .b328-chal .pt .tb{margin:0!important}
+#app#app .b328-chal .p3d-chal__new{top:calc(52px + env(safe-area-inset-top,0px))!important;bottom:auto!important;width:auto!important;min-width:0!important;min-height:38px!important;height:38px!important;padding:0 18px!important;font-size:15px!important}
+#app#app .b328-chal .pbd{padding-bottom:0!important}
+#app#app .b328-chal .pn.on{padding-bottom:50px!important}
+#app#app .ly.pg.p3d-settings:not(.shopx) header.pt.p3d-settings__head{padding-left:16px!important;padding-right:16px!important}
+}
+/* BRACKET and KING ran into each other in the row of filters */
+#app#app .b328-chal .r.wr>.sg{flex:1 1 auto!important}
+#app#app .b328-chal .r.wr>.sg>button{flex:1 0 auto!important;min-width:0!important;padding:0 9px!important;white-space:nowrap!important}
+
+/* COACH: the names of the four lessons were set so large that they broke into two lines inside a round button,
+   and sideways they left no room for the lesson itself. */
+#app#app .p3d-coach .sg button{min-height:40px!important;padding:0 12px!important;font-size:15px!important;letter-spacing:.03em!important;white-space:nowrap!important}
+#app#app .p3d-coach__segrow{gap:8px!important;flex-wrap:wrap!important}
+#app#app .p3d-coach__segrow>.b{min-height:40px!important;height:40px!important;padding:0 14px!important;font-size:15px!important}
+@media (orientation:portrait) and (max-width:480px){
+#app#app .p3d-coach .sg{gap:6px!important}
+#app#app .p3d-coach .sg button{flex:1 1 auto!important;min-width:0!important;padding:0 7px!important;font-size:clamp(13px,3.75vw,15px)!important;letter-spacing:.02em!important}
+}
+@media (orientation:landscape) and (max-height:560px){
+#app#app .p3d-coach__eyebrow{display:none!important}
+#app#app .p3d-coach__head{margin-bottom:4px!important}
+#app#app .p3d-coach__segrow{margin-bottom:8px!important}
+#app#app .p3d-coach>.p3d-coach__card{padding-top:6px!important;padding-bottom:4px!important}
+}
+
+/* PROFILE on the widest phones held sideways (iPhone Plus and Pro Max, Galaxy Ultra, Pixel XL): they got the layout for
+   computers, with the right half empty until you scroll. They get the one for phones now. */
+@media (orientation:landscape) and (max-height:560px) and (min-width:900px){
+#app#app .px.p3d-profile .pbd{grid-template-columns:236px minmax(0,1fr)!important;padding:0 12px 72px!important;column-gap:10px!important;row-gap:5px!important}
+#app#app .px.p3d-profile [data-profile-section="identity"]{grid-column:1!important;grid-row:1/span 3!important}
+#app#app .px.p3d-profile [data-profile-section="season-pass"]{grid-column:1!important;grid-row:4!important}
+#app#app .px.p3d-profile [data-profile-section="stats"]{grid-column:2!important;grid-row:1!important}
+#app#app .px.p3d-profile [data-profile-section="tiles"]{grid-column:2!important;grid-row:2!important}
+#app#app .px.p3d-profile [data-profile-section="last-matches"]{grid-column:2!important;grid-row:3!important}
+#app#app .px.p3d-profile .p3d-profile__name{font-size:24px!important}
+/* SEASON PASS there: a narrow header over a page twice as wide */
+#app#app .px.p3d-seasons .pt{max-width:none!important;margin:0!important}
+}
+
+/* FRIENDS and CLUBS: the copy sign and the envelope hung in the corner of their buttons */
+#app#app .p3d-friends__copy,
+#app#app .p3d-clubs__msg-btn{display:grid!important;place-items:center!important;padding:0!important;text-align:center!important;line-height:1!important}
+
+/* LOBBY, sideways on low pages: three friends did not fit, ALL FRIENDS lay on the card below */
+@media (orientation:landscape) and (max-height:345px){
+#app#app .fh .fh-friends .fh-frows>:nth-child(n+3){display:none!important}
+}
+
+/* LOBBY, upright: the second line under "PLAY 1v1" lay behind the button. It is one line now */
+@media (orientation:portrait){
+#app#app .fh .fh-hero-sub{max-width:none!important;white-space:nowrap!important}
+}
+/* MENU: half the names ended in dots ("PLAY WITH …", "WEEKLY LE…"): narrower letters, and two lines where one is not enough */
+#app#app .p3d-navdrawer__item{gap:8px!important;padding:4px 9px!important}
+#app#app .p3d-navdrawer__item>.nm{overflow:visible!important;text-overflow:clip!important;white-space:normal!important;font:700 15.5px/1.06 "Barlow Condensed",sans-serif!important;letter-spacing:.025em!important}
+@media (orientation:landscape) and (max-height:560px){
+#app#app .p3d-navdrawer .gd2{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+@media (orientation:portrait) and (max-width:380px){
+/* NEW CHALLENGE: KING OF THE TABLE took three lines, the last one lay under the card below */
+#app#app .px-popups .p3d-nc-type button{padding:0 3px!important;font-size:13px!important;line-height:1.05!important;letter-spacing:.01em!important}
+/* SEASON PASS dialog: the bar had no width left beside its words */
+#app#app .px-popups .px-layer[data-go=season-pop] .r:has(>.br){flex-wrap:wrap!important}
+#app#app .px-popups .px-layer[data-go=season-pop] .r>.br{flex:1 0 100%!important}
+}
+
+/* COMPUTERS, the match: the message under the table sat in the left corner of its bar, the signs of FINE AIM stood outside
+   their box, and a rule meant for phones held sideways had shrunk the players' pictures. */
+#app#app.p3d-board--pc-landscape .p3d-hud .p3d-strip{align-items:center!important;justify-content:center!important;gap:12px!important}
+#app#app.p3d-board--pc-landscape .p3d-hud .p3d-strip>span{height:auto!important}
+#app#app.p3d-board--pc-landscape .p3d-hud .p3d-strip .p3d-strip__hint{margin:0!important;font-size:13px!important}
+#app#app.p3d-board--pc-landscape .p3d-fineaim .p3d-fineaim__btn{min-width:0!important;width:100%!important;padding:0!important;justify-items:center!important}
+@media (orientation:landscape) and (min-width:901px){
+#app#app.p3d-board--pc-landscape .p3d-hud .p3d-player .p3d-player__chips{justify-content:flex-start!important}
+#app#app.p3d-board--pc-landscape .p3d-hud .p3d-player~.p3d-player .p3d-player__chips{justify-content:flex-end!important}
+#app#app.p3d-board--pc-landscape .p3d-hud .p3d-player .p3d-player__avatar{width:40px!important;height:40px!important;align-self:center!important;justify-self:center!important}
+}
+@media (orientation:landscape) and (min-width:1600px){
+#app#app.p3d-board--pc-landscape .p3d-hud .p3d-player .p3d-player__avatar{width:50px!important;height:50px!important}
+}
+
+/* 19. OPENED FOLDING PHONES (Galaxy Z Fold: 750 to 832 px wide and nearly square) and four texts that still ended in dots. */
+
+/* Both ways of holding it. RANKS: the points of the week had no column and dropped under the place. */
+@media (min-width:700px) and (max-width:899px) and (min-height:561px){
+#app#app :is(.p3d-board__colhead,.p3d-board__row,.p3d-board__you):has(>:nth-child(5)){grid-template-columns:38px minmax(0,1fr) 72px 84px 96px!important;grid-template-rows:auto!important}
+#app#app :is(.p3d-board__colhead,.p3d-board__row,.p3d-board__you):has(>:nth-child(5))>:nth-child(5){justify-self:end!important;text-align:right!important}
+/* SHOP, your cues: the picture left 25 px for the name: "O…", "R…" */
+#app#app .b353-cue-cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important}
+#app#app .b353-cue-cols .p3d-cue--preview{grid-template-columns:96px minmax(0,1fr) auto!important}
+#app#app .b353-cue-cols .p3d-cue__preview-btn{grid-template-columns:96px minmax(0,1fr)!important}
+#app#app .b353-cue-cols .p3d-cue__picture{width:96px!important;min-width:0!important}
+/* PROFILE: the right half stood empty beside the season card. That card takes the full width now */
+#app#app .p3d-profile .pbd>.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;grid-template-rows:auto auto!important;gap:10px!important}
+#app#app .p3d-profile .pbd>.two>.c{display:contents!important}
+#app#app .p3d-profile .pbd>.two [data-profile-section="identity"]{grid-area:1/1!important}
+#app#app .p3d-profile .pbd>.two [data-profile-section="stats"]{grid-area:1/2!important}
+#app#app .p3d-profile .pbd>.two [data-profile-section="stats"]>.p3d-stats{height:100%!important;align-content:center!important}
+#app#app .p3d-profile .pbd>.two [data-profile-section="season-pass"]{grid-area:2/1/auto/-1!important}
+#app#app .p3d-profile__action{grid-template-columns:30px minmax(0,1fr)!important;column-gap:9px!important;padding:8px 12px!important}
+}
+@media (min-width:700px){
+/* MATCH HISTORY: the list used half of the page */
+#app#app .p3d-trust__history-split{grid-template-columns:minmax(0,1fr)!important}
+/* HELP: a gap between the two titles and their cards */
+#app#app .pbd:has(>.p3d-trust__faq){align-content:start!important}
+/* FAIR PLAY: a hole on the left, as high as two cards */
+.p3d-fair.p3d-fair .p3d-fair__item[data-fair="clock"]{grid-area:3/1!important}
+.p3d-fair.p3d-fair .p3d-fair__item[data-fair="report"]{grid-area:3/2!important}
+}
+
+/* Held with the wide side down, which counts as sideways although the page is as high as a tablet. */
+@media (orientation:landscape) and (min-height:561px) and (max-width:899px){
+/* LOBBY: ALL FRIENDS lay on the card below; there is room for a taller first row */
+#app#app .fh .fh-main{grid-template-rows:max(calc(var(--u)*20.2),208px) auto auto!important}
+#app#app .fh .fh-tile-s{white-space:normal!important;font-size:11px!important;line-height:1.1!important}
+/* THE TABLE PICKER: narrow cards that cut "LONDON", and half of the page empty under them */
+#app#app .px-layer[data-go=play-setup] .p3d-table-body{height:100%!important;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr)!important;grid-template-rows:auto auto auto minmax(0,1fr)!important}
+#app#app .px-layer[data-go=play-setup] .vs-wrap{height:100%!important;min-height:0!important;max-height:440px!important}
+#app#app .px-layer[data-go=play-setup] .vs-viewport{flex:1 1 0!important;min-height:0!important;padding:0 52px!important}
+#app#app .px-layer[data-go=play-setup] .vs-track,
+#app#app .px-layer[data-go=play-setup] .vs-card{height:100%!important;min-height:0!important}
+#app#app .px-layer[data-go=play-setup] .vs-dots{flex:none!important}
+#app#app .px-layer[data-go=play-setup] .vs-sub{white-space:normal!important;overflow:visible!important}
+}
+
+/* The same on computers. */
+@media (orientation:landscape) and (min-height:561px),(orientation:portrait) and (min-width:700px){
+/* CHALLENGES: the end of the list, with the filters, lay behind NEW CHALLENGE; AI HOST lay on that button */
+#app#app .b328-chal .pt{flex-flow:row nowrap!important;align-items:center!important;justify-content:space-between!important}
+#app#app .b328-chal .pt .tb{margin:0!important}
+#app#app .b328-chal .pbd{padding-bottom:0!important}
+#app#app .b328-chal .pn.on{padding-bottom:190px!important}
+body[data-view=challenges]>[aria-label="Ask the 8Ball Host, an AI assistant"]{bottom:calc(144px + env(safe-area-inset-bottom,0px))!important}
+}
+@media (orientation:landscape) and (min-height:561px){
+/* KNOCKOUTS: the header was four lines high, with a bent back arrow */
+#app#app .ly.pg.b328-ko header.pt{display:grid!important;grid-template-columns:44px minmax(0,1fr) auto 44px!important;align-items:center!important;gap:10px!important;padding:76px 16px 8px!important}
+#app#app .ly.pg.b328-ko header.pt>*{margin:0!important;justify-self:stretch!important}
+#app#app .ly.pg.b328-ko header.pt .p3d-tour__title{text-align:left!important}
+#app#app .ly.pg.b328-ko header.pt .bk:before{transform:rotate(45deg)!important;border:0 solid currentColor!important;border-width:0 0 2px 2px!important;margin-left:4px!important}
+:root:root:root:root:root .p3d-chud .p3d-chud__brand,
+:root:root:root:root:root .p3d-chud .p3d-chud__brand span{font:italic 800 23px/1 "Barlow Condensed",sans-serif!important}
+/* COACH: its title lay behind the header */
+#app#app .p3d-coach.p3d-pagenav-inset,
+#app#app .p3d-affiliate-page.p3d-pagenav-inset{box-sizing:border-box!important;padding-top:calc(74px + env(safe-area-inset-top,0px))!important}
+}
+
+/* FRIENDS on computers: its header was narrower than the page under it */
+@media (min-width:1000px) and (min-height:561px){
+#app#app .px.p3d-friends .pt,
+#app#app .px.p3d-friends .pst{width:100%!important;max-width:none!important;margin:0!important}
+}
+
+/* CHALLENGES: this page borrows a style from Knockouts. Opened first, with data saving on, that one is not there yet and
+   every word on the page stood in the middle of its card */
+#app#app .b328-chal .p3d-over__card{text-align:left!important}
+/* CHALLENGES, sideways: "Tokyo Lantern Hall · 1/2 players · expiring…" had room for half of it */
+@media (orientation:landscape) and (max-height:560px){
+#app#app .b328-chal .p3d-chal__card .p3d-chal__meta{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;line-height:1.2!important}
+/* KNOCKOUTS and COACH: the number on the bell ran out of the top of the screen */
+:root:root:root:root:root .p3d-chud .p3d-chud__badge{top:-3px!important}
+}
+/* THE TABLE PICKER on iPhones from the Home Screen: the dots and arrows stood in the strip of the home bar */
+@media (orientation:landscape) and (min-height:386px) and (max-height:560px){
+#app#app .px-layer[data-go=play-setup] .vs-card{max-height:calc(100dvh - 134px - env(safe-area-inset-bottom,0px))!important;min-height:0!important}
+}
+/* PROFILE on the narrowest phones: OWN YOUR TABLE takes two lines */
+@media (orientation:landscape) and (max-height:560px) and (max-width:739px){
+#app#app .p3d-profile__action .h{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;font-size:12.5px!important;line-height:1.02!important}
+}
+@media (orientation:portrait) and (max-width:374px){
+#app#app .p3d-profile__action{grid-template-columns:19px minmax(0,1fr)!important;column-gap:5px!important}
+#app#app .p3d-profile__action img,
+#app#app .p3d-profile__action-gear,
+#app#app .p3d-profile__action-fallback{width:19px!important;height:19px!important}
+#app#app .p3d-profile__action .h{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;line-height:1.02!important}
+#app#app .p3d-profile__action .t{font-size:11.5px!important}
+}
+/* CLUBS: five tabs of one width left no space round LEADERBOARD; now each takes what its name needs */
+@media (max-width:700px){
+#app#app .tb.p3d-clubs__tabs{grid-template-columns:repeat(5,auto)!important}
+}
+/* KNOCKOUTS: the next table's name, one word under the other instead of "SYDN…" */
+#app#app .b328-ko .b328-ko__peek span{white-space:normal!important;text-overflow:clip!important;padding:22px 3px 8px!important;text-align:center!important}
+/* COACH: "LONG POT DRILLNo score yet": the name and the words after it had neither a space nor a line of their own */
+#app#app .p3d-coach__lesson .cut.on>.h,
+#app#app .p3d-coach__lesson .cut.on>.t{display:block!important}
+/* DROP-DOWN BOXES (Clubs, Challenges): Safari may paint its own grey box over ours, and every browser drew another arrow */
+#app#app select{-webkit-appearance:none!important;appearance:none!important;padding-right:34px!important;background-image:linear-gradient(45deg,transparent 50%,#C6FF5A 50%),linear-gradient(135deg,#C6FF5A 50%,transparent 50%)!important;background-position:calc(100% - 20px) 50%,calc(100% - 15px) 50%!important;background-size:5px 5px!important;background-repeat:no-repeat!important;text-overflow:ellipsis!important}

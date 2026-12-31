@@ -1899,9 +1899,11 @@ export default class LeaderboardView {
                 ? Date.parse(/T/.test(league.weekEnd)
                     ? league.weekEnd
                     : `${league.weekEnd}T00:00:00Z`) : NaN;
+            const left = Number.isFinite(end)
+                ? timeLeft(end, this.now()) : "";
             const lines = [
-                (Number.isFinite(end)
-                    ? `Week ends in ${timeLeft(end, this.now())}. `
+                (left === "ended" ? "This week is over. "
+                    : left ? `Week ends in ${left}. `
                     : "Week ends Monday 00:00 UTC. ") +
                 "Points are the rating you gained this week. " +
                 "Best points first."];
