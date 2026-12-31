@@ -358,9 +358,12 @@ const ARENA_UNIT = TABLE.PLAY_WIDTH / 264;
 
 export const VISUAL_POCKET = Object.freeze({
     UNIT: ARENA_UNIT,
-    CORNER_OFFSET: 0.14,
-    CORNER_RADIUS: 18.5 * ARENA_UNIT,
-    CORNER_RIM: 21 * ARENA_UNIT,
+    // 31 Dec: the corner holes were drawn about 25% wider than the
+    // middle ones, although the corner is the tighter pocket. Drawing
+    // only: POCKET_MOUTH, the cushion ends and the sensors are the same.
+    CORNER_OFFSET: 0.091,
+    CORNER_RADIUS: 0.30,
+    CORNER_RIM: 0.30 + 1.5 * ARENA_UNIT,
     SIDE_OFFSET: 0.21,
     SIDE_RADIUS_X: 0.27,
     SIDE_RADIUS_Z: 0.27,
