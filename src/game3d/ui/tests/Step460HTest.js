@@ -39,15 +39,11 @@ check("H9 money OFF honest copy untouched",
     shop.includes("DEPOSIT SOON") &&
     shop.includes("prices are preview only") &&
     cue.includes("BUY \\u00b7 SOON") || cue.includes("SOON"));
-check("H10 skins demo preview honest, no charge claim",
-    shop.includes("DEMO PREVIEW") &&
-    shop.includes("nothing can be charged") &&
-    shop.includes("BUY \\u00b7 SOON \\u2014 DEMO ONLY"));
-check("H11 skins owned USE / in-use state obvious",
-    shop.includes("USE THIS SKIN") &&
-    shop.includes("IN USE ON YOUR TABLE") &&
-    shop.includes("p3d-shop__tile--inuse") &&
-    shop.includes("NOT OWNED"));
+check("H10 tables removed, demo honest",
+    !shop.includes("\"Tables\"") &&
+    shop.includes("nothing can be charged"));
+check("H11 inventory clear label",
+    shop.includes("USE IN BADGES & AVATARS"));
 check("H12 badges featured count + featured/locked design",
     shop.includes("Featured ") && shop.includes("/3 - tap an") &&
     shop.includes("p3d-shop__tile--featured") &&

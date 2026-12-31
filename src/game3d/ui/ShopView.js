@@ -538,14 +538,14 @@ const CSS = `
    native not hybrid-fake. Guideline: near-black green
    #0d120d/#161f16, lime #c6ff5a, gold #f7d250. Native
    DOM/CSS chrome + cards; only item art is imagery. */
-.px.b328-shop.shop474{background:radial-gradient(90% 55% at 50% -5%,rgba(198,255,90,.14),transparent 60%),linear-gradient(180deg,#161f16,#070a07 55%)}
+.px.b328-shop.shop474{background:radial-gradient(90% 55% at 50% -5%,rgba(198,255,90,.28),transparent 60%),radial-gradient(70% 45% at 85% 10%,rgba(247,210,80,.16),transparent 65%),linear-gradient(180deg,#20291a,#070a07 55%)}
 .s475-head{display:flex;align-items:center;gap:12px;padding:10px 16px;border-radius:18px;background:linear-gradient(180deg,#20291a,#0d120d);border:1px solid #283528;box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 10px 24px rgba(0,0,0,.45)}
 .s475-brand{font:italic 800 26px "Barlow Condensed",sans-serif;color:#eef1e8;letter-spacing:.04em}.s475-brand b{color:#c6ff5a}
 .s475-title{font:italic 800 34px "Barlow Condensed",sans-serif;color:#f7d250;letter-spacing:.14em;margin-inline:auto;text-shadow:0 2px 0 rgba(0,0,0,.5)}
 .s475-demo{font-size:11px;font-weight:800;letter-spacing:.08em;color:#0b0f05;background:#f7d250;border-radius:999px;padding:4px 9px}
 .s475-usdt{font-weight:800;font-size:15px;color:#c6ff5a;background:rgba(198,255,90,.1);border:1px solid rgba(198,255,90,.45);border-radius:999px;padding:8px 14px;white-space:nowrap}
 .s475-close{width:44px;height:44px;border-radius:12px;border:1px solid #283528;background:#161f16;color:#eef1e8;font-size:20px;font-weight:800;cursor:pointer}
-.s475-tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.s475-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
 .s475-tab{min-height:48px;border-radius:14px;border:1px solid rgba(237,239,232,.14);background:linear-gradient(180deg,#161f16,#0d120d);color:#a9b2a2;font:italic 800 19px "Barlow Condensed",sans-serif;letter-spacing:.08em;cursor:pointer;text-transform:uppercase}
 .s475-tab.on{color:#0b0f05;background:linear-gradient(180deg,#dcff8f,#c6ff5a);border-color:#c6ff5a;box-shadow:0 6px 16px rgba(198,255,90,.25)}
 .s475-card{position:relative;border-radius:18px;padding:12px 12px 10px;display:flex;flex-direction:column;gap:6px;background:linear-gradient(180deg,#161f16,#0d120d);border:1px solid rgba(237,239,232,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 10px 20px rgba(0,0,0,.4);overflow:hidden}
@@ -561,26 +561,24 @@ const CSS = `
 .s475-price{font-weight:800;font-size:16px;color:#f7d250;white-space:nowrap}
 .s475-act{margin-left:auto;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid #c6ff5a;background:linear-gradient(180deg,#dcff8f,#c6ff5a);color:#0b0f05;font-weight:800;cursor:not-allowed}
 .s475-act.wide{margin-inline:auto}.s475-act[disabled]{opacity:.75}
-/* Tables: real mini table preview */
-.s475-table{position:relative;width:100%;aspect-ratio:2/1;border-radius:16px;padding:7%;box-sizing:border-box;background:linear-gradient(145deg,var(--rail1),var(--rail2));box-shadow:inset 0 2px 2px rgba(255,255,255,.25),inset 0 -8px 16px rgba(0,0,0,.55),0 12px 22px rgba(0,0,0,.45)}
-.s475-cloth{position:relative;width:100%;height:100%;border-radius:8px;background:radial-gradient(70% 90% at 50% 0%,rgba(255,255,255,.18),transparent 55%),linear-gradient(160deg,var(--cloth1),var(--cloth2));box-shadow:inset 0 0 0 3px rgba(0,0,0,.35),inset 0 0 24px rgba(0,0,0,.5)}
-.s475-pocket{position:absolute;width:9%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 40% 35%,#333,#000 70%);box-shadow:inset 0 2px 4px #000,0 0 0 2px rgba(247,210,80,.35)}
-.s475-sight{position:absolute;width:1.6%;aspect-ratio:1;border-radius:50%;background:#eef1e8;opacity:.85;transform:translate(-50%,-50%)}.s475-cloth::before{content:"";position:absolute;inset:4% 3%;border:1px solid rgba(238,241,232,.14);border-radius:6px}.s475-ball{position:absolute;width:7.5%;aspect-ratio:1;border-radius:50%;box-shadow:inset -3px -4px 6px rgba(0,0,0,.45),0 3px 5px rgba(0,0,0,.5)}
-/* PUBG-style Inventory: category rail + slot grid + detail */
-.s475-inv{display:grid;grid-template-columns:150px minmax(0,1fr) 240px;gap:12px;align-items:start}
-.s475-rail{display:flex;flex-direction:column;gap:6px}
-.s475-rail button{min-height:48px;text-align:left;padding:0 14px;border-radius:12px;border:1px solid rgba(237,239,232,.14);background:#0d120d;color:#a9b2a2;font-weight:700;cursor:pointer}
-.s475-rail button.on{color:#0b0f05;background:#c6ff5a;border-color:#c6ff5a}
-.s475-slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px}
-.s475-slot{position:relative;border-radius:14px;padding:10px;background:linear-gradient(180deg,#161f16,#0d120d);border:1px solid rgba(237,239,232,.16);color:#eef1e8;cursor:pointer;text-align:center;min-height:132px}
-.s475-slot.on{border-color:#c6ff5a;box-shadow:0 0 0 1px #c6ff5a,0 8px 18px rgba(0,0,0,.4)}
-.s475-slot .eq{position:absolute;top:8px;right:8px;background:#c6ff5a;color:#0b0f05;font-size:11px;font-weight:800;border-radius:999px;padding:2px 7px}
-.s475-slot .nm{display:block;margin-top:8px;font-weight:700;font-size:14px}
-.s475-detail{border-radius:16px;padding:14px;background:linear-gradient(180deg,#20291a,#0d120d);border:1px solid rgba(198,255,90,.35);color:#eef1e8}
-.s475-detail h3{margin:8px 0 4px;font:italic 800 26px "Barlow Condensed",sans-serif}
-.s475-detail .use{width:100%;min-height:48px;border-radius:12px;border:1px solid #c6ff5a;background:#c6ff5a;color:#0b0f05;font-weight:800;cursor:pointer}
-.s475-detail .use[disabled]{opacity:.6;cursor:default}
-@media (max-width:900px){.s475-inv{grid-template-columns:110px minmax(0,1fr)}.s475-detail{grid-column:1/-1}}
+/* Inventory (Step490 native guideline redesign): rail + slots + detail */
+.s475-inv{display:grid;grid-template-columns:168px minmax(0,1fr) 264px;gap:14px;align-items:start;padding:14px;border-radius:20px;background:linear-gradient(180deg,#161f16,#070a07);border:1px solid #283528;box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 14px 30px rgba(0,0,0,.45)}
+.s475-rail{display:flex;flex-direction:column;gap:8px}
+.s475-rail button{min-height:52px;text-align:left;padding:0 16px;border-radius:14px;border:1px solid #283528;background:#0d120d;color:#a9b2a2;font:italic 800 19px "Barlow Condensed",sans-serif;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;transition:transform .15s,background .15s,color .15s}
+.s475-rail button:active{transform:scale(.98)}
+.s475-rail button.on{color:#0b0f05;background:linear-gradient(180deg,#dcff8f,#c6ff5a);border-color:#c6ff5a;box-shadow:0 6px 16px rgba(198,255,90,.22)}
+.s475-slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:12px}
+.s475-slot{position:relative;overflow:hidden;border-radius:16px;padding:14px 10px 12px;background:radial-gradient(85% 75% at 50% 0%,rgba(198,255,90,.22),transparent 62%),radial-gradient(60% 50% at 50% 100%,rgba(247,210,80,.14),transparent 70%),linear-gradient(180deg,#283528,#0d120d);border:1px solid #283528;color:#eef1e8;cursor:pointer;text-align:center;min-height:146px;box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 10px 20px rgba(0,0,0,.4);transition:transform .15s,border-color .15s}
+.s475-slot:active{transform:scale(.98)}
+.s475-slot.on{border-color:#c6ff5a;box-shadow:0 0 0 1px #c6ff5a,0 10px 22px rgba(0,0,0,.45)}
+.s475-slot .eq{position:absolute;top:8px;right:8px;background:#c6ff5a;color:#0b0f05;font-size:11px;font-weight:800;letter-spacing:.05em;border-radius:999px;padding:3px 8px}
+.s475-slot .nm{display:block;margin-top:10px;font-weight:700;font-size:14px;line-height:1.25}
+.s475-detail{border-radius:18px;padding:16px;background:radial-gradient(90% 60% at 50% 0%,rgba(198,255,90,.12),transparent 60%),linear-gradient(180deg,#20291a,#0d120d);border:1px solid rgba(198,255,90,.35);color:#eef1e8;box-shadow:0 12px 26px rgba(0,0,0,.45)}
+.s475-detail h3{margin:8px 0 4px;font:italic 800 28px "Barlow Condensed",sans-serif;letter-spacing:.03em}
+.s475-detail .use{width:100%;min-height:50px;margin-top:12px;border-radius:13px;border:1px solid #c6ff5a;background:linear-gradient(180deg,#dcff8f,#c6ff5a);color:#0b0f05;font-weight:800;letter-spacing:.04em;cursor:pointer}
+.s475-detail .use[disabled]{opacity:.55;cursor:default}
+@media (max-width:900px){.s475-inv{grid-template-columns:118px minmax(0,1fr);padding:10px}.s475-detail{grid-column:1/-1}}
+@media (prefers-reduced-motion:reduce){.s475-rail button,.s475-slot{transition:none}}
 
 .px.b328-shop .s475-tab{text-align:center}
 .px.b328-shop .s475-tab.on{background:linear-gradient(180deg,#dcff8f,#c6ff5a);color:#0b0f05}
@@ -649,9 +647,7 @@ export default class ShopView {
         this.cosmetics = null;
         this.profile = null;
         this.message = "";
-        this._confirmBoard = null;
         // Step426D item13/18: tapped skin previews at top.
-        this._skinPreviewId = null;
         this.busy = false;
         this.cueShop = cuesClient && doc
             ? new CueShop({
@@ -660,7 +656,7 @@ export default class ShopView {
                 onPurchased: onCuePurchased,
                 // Step353 batch5: matching-avatar row jumps
                 // to this shop's Avatars tab (real nav).
-                onSeeAvatar: () => this.setTab(4),
+                onSeeAvatar: () => this.setTab(3),
                 purchasesEnabled: false,
                 document: doc
             })
@@ -737,7 +733,6 @@ export default class ShopView {
         this._renderDemoGrid(2, SHOP_BALLS,
             "Ball skins are a demo preview - money off.");
         this._renderCues();
-        this._renderSkins();
         this._renderBadges();
         this._renderAvatars();
         this._renderInventory();
@@ -793,8 +788,7 @@ h.textContent = "Shop";
                     const me = await this.rewardsClient.me();
                     this.rewards = me && me.ok !== false ? me : null;
                 } catch { this.rewards = null; }
-                this._renderSkins();
-                this._renderInventory();
+                        this._renderInventory();
             })());
         }
         if (this.profileClient &&
@@ -1042,61 +1036,12 @@ h.textContent = "Shop";
             "cues", "Open cues");
     }
 
-    _tablePreview(design, big = false) {
-        const el = (t, c, x) => this._el(t, c, x);
-        const key = String(design.id || design.name || "").toLowerCase();
-        // Step476: exact catalog (server BOARD_DESIGNS) +
-        // BOARD_DESIGN_TINTS rail/cabinet/cloth from Pool3D.js.
-        // No invented black/red/purple tables.
-        const palettes = {
-            "classic-green": ["#3a2a18", "#171008", "#1e7a3c", "#0d4d24"],
-            walnut: ["#8a6844", "#66482a", "#1e7a3c", "#0d4d24"],
-            mahogany: ["#7a3428", "#55231b", "#1e7a3c", "#0d4d24"],
-            "midnight-blue": ["#3a2a18", "#171008", "#1d4e79", "#163d61"],
-            "royal-gold-board": ["#8a6d2f", "#664f22", "#14532d", "#0f4023"] };
-        const pal = palettes[key] || palettes["classic-green"];
-        const table = el("div", "s475-table p3d-shop__cloth" +
-            (big ? " p3d-shop__cloth--big" : ""));
-        table.style.setProperty("--rail1", pal[0]);
-        table.style.setProperty("--rail2", pal[1]);
-        table.style.setProperty("--cloth1", pal[2]);
-        table.style.setProperty("--cloth2", pal[3]);
-        table.dataset.theme = palettes[key] ? key : "classic-green";
-        table.setAttribute("role", "img");
-        table.setAttribute("aria-label",
-            `${design.name || "Table"} preview`);
-        const cloth = el("div", "s475-cloth");
-        for (const [x, y] of [[1,2],[47,0],[93,2],[1,88],[47,92],[93,88]]) {
-            const pk = el("span", "s475-pocket");
-            pk.style.left = x + "%"; pk.style.top = y + "%";
-            cloth.appendChild(pk);
-        }
-        for (const [x, y, c] of [[22,44,"#ffffff"],[62,38,"#111111"],
-                [70,52,"#e11d48"],[78,40,"#f7d250"]]) {
-            const b = el("span", "s475-ball");
-            b.style.left = x + "%"; b.style.top = y + "%";
-            b.style.background =
-                `radial-gradient(circle at 35% 30%,#fff8,transparent 40%),${c}`;
-            cloth.appendChild(b);
-        }
-        for (const [x, y] of [[25,3.5],[50,3.5],[75,3.5],
-                [25,96.5],[50,96.5],[75,96.5],[3.5,25],[3.5,50],
-                [3.5,75],[96.5,25],[96.5,50],[96.5,75]]) {
-            const sight = el("span", "s475-sight");
-            sight.style.left = x + "%"; sight.style.top = y + "%";
-            table.appendChild(sight);
-        }
-        table.appendChild(cloth);
-        return table;
-    }
 
     _renderInventory() {
-        const pane = this.panes && this.panes[5];
+        const pane = this.panes && this.panes[4];
         if (!pane) return;
         clearNode(pane);
         const el = (t, c, x) => this._el(t, c, x);
-        const boards = (this.rewards && Array.isArray(this.rewards.boards)
-            ? this.rewards.boards : []).filter((b) => b.owned);
         const skins = this.rewards &&
             Array.isArray(this.rewards.temporarySkins)
             ? this.rewards.temporarySkins : [];
@@ -1110,11 +1055,6 @@ h.textContent = "Shop";
                     : AVATARS[id].tier === "default"; })
             .map((id) => ({ id }));
         const cats = [
-            ["Tables", boards.map((b) => ({ kind: "table", id: b.id,
-                name: b.name || humanIdLabel(b.id, "Table"),
-                equipped: b.equipped === true ||
-                    (this.rewards && this.rewards.equippedBoard === b.id),
-                board: b }))],
             ["Skins", skins.map((sk) => ({ kind: "skin", id: sk.skinId,
                 name: humanIdLabel(sk.skinId, "Cue skin"),
                 equipped: false }))],
@@ -1164,9 +1104,7 @@ h.textContent = "Shop";
             slot.type = "button";
             slot.setAttribute("aria-label",
                 `${item.name}${item.equipped ? ", equipped" : ""}`);
-            if (item.kind === "table") {
-                slot.appendChild(this._tablePreview(item.board));
-            } else if (item.kind === "badge") {
+            if (item.kind === "badge") {
                 const art = el("span");
                 art.style.width = "4em"; art.style.height = "4em";
                 art.style.display = "inline-block";
@@ -1191,27 +1129,16 @@ h.textContent = "Shop";
         const sel = items.find((i) => i.id === this._invSel) || null;
         const detail = el("div", "s475-detail");
         if (sel) {
-            if (sel.kind === "table") {
-                detail.appendChild(this._tablePreview(sel.board, true));
-            }
             detail.append(el("h3", null, sel.name),
                 el("p", "t m", sel.equipped
                     ? "Equipped - in use now."
                     : "Owned - yours to use."));
             const use = el("button", "use",
-                sel.equipped ? "EQUIPPED" : "EQUIP");
+                sel.equipped ? "EQUIPPED"
+                    : "USE IN BADGES & AVATARS");
             use.type = "button";
-            use.disabled = this.busy || sel.equipped ||
-                sel.kind !== "table";
-            if (sel.kind === "table" && !sel.equipped) {
-                use.addEventListener("click",
-                    () => this._equipBoard(sel.board));
-            } else if (sel.kind !== "table") {
-                use.textContent = sel.equipped ? "EQUIPPED"
-                    : "USE IN EFFECTS";
-                use.disabled = sel.equipped;
-                use.addEventListener("click", () => this.setTab(4));
-            }
+            use.disabled = sel.equipped;
+            use.addEventListener("click", () => this.setTab(3));
             detail.appendChild(use);
         } else {
             detail.append(el("h3", null, "Inventory"),
@@ -1222,293 +1149,8 @@ h.textContent = "Shop";
         pane.appendChild(wrap);
     }
 
-    _renderSkins() {
-        const pane = this.panes[3];
-        if (!pane) return;
-        const focusLabel = this._capturePaneFocus(pane);
-        clearNode(pane);
-        const el = (t, c, x) => this._el(t, c, x);
-        pane.appendChild(el("p", "t m p3d-shop__skins-intro",
-            "Table skins change the cloth and rails on your " +
-            "side of the match. Tap a skin to preview it - " +
-            "owned skins can be used now; buying is not " +
-            "open yet, so unowned skins are a demo preview " +
-            "only and nothing is charged."));
-        if (!this.rewardsClient) {
-            this._fallback(pane, "ball8", "Skins live in rewards",
-                "Board designs and temporary skins are in free " +
-                "rewards until the shop is wired to them.",
-                "rewards", "Open free rewards");
-            return;
-        }
-        const me = this.rewards;
-        if (!me) {
-            pane.appendChild(el("div", "emp p3d-empty",
-                "Loading skins…"));
-            return;
-        }
-        const boards = Array.isArray(me.boards) ? me.boards : [];
-        const previewBoard = boards.find(
-            (b) => b.id === this._skinPreviewId) || null;
-        if (previewBoard) {
-            const prev = el("div", "cut pad c p3d-shop__skin-preview");
-            const cloth = this._tablePreview(previewBoard, true);
-            const previewInUse = previewBoard.equipped === true ||
-                (me && me.equippedBoard === previewBoard.id);
-            prev.appendChild(el("span", "lb",
-                previewBoard.owned ? "PREVIEW"
-                    : "DEMO PREVIEW \u00b7 NOT OWNED"));
-            prev.appendChild(cloth);
-            prev.appendChild(el("span", "h", previewBoard.name ||
-                previewBoard.id));
-            prev.appendChild(el("span", "t m",
-                previewBoard.owned ? "Owned - permanent"
-                : Number.isSafeInteger(previewBoard.priceUnits)
-                    ? formatUsdt(previewBoard.priceUnits) +
-                        (this.moneyRails &&
-                            this.moneyRails.depositsEnabled ===
-                                true ? "" : " \u00b7 SOON")
-                    : "Price not set yet"));
-            // Step460H: the preview carries the same
-            // buy/use feel as the tile, honestly: owned =
-            // real USE, in use = state, unowned = disabled
-            // BUY \u00b7 SOON demo (money OFF, no charge).
-            const previewAction = el("button",
-                "p3d-shop__preview-action" +
-                (previewInUse
-                    ? " p3d-shop__preview-action--inuse"
-                    : previewBoard.owned ? ""
-                    : " p3d-shop__preview-action--soon"),
-                previewInUse ? "\u2713 IN USE ON YOUR TABLE"
-                    : previewBoard.owned ? "USE THIS SKIN"
-                    : "BUY \u00b7 SOON \u2014 DEMO ONLY");
-            previewAction.type = "button";
-            previewAction.disabled = this.busy || previewInUse ||
-                !previewBoard.owned;
-            if (!previewBoard.owned) {
-                previewAction.setAttribute("aria-disabled", "true");
-            }
-            previewAction.setAttribute("aria-label",
-                previewInUse
-                    ? `${previewBoard.name || humanIdLabel(previewBoard.id, "Board skin")} is in use`
-                    : previewBoard.owned
-                        ? `Use ${previewBoard.name || humanIdLabel(previewBoard.id, "Board skin")} board skin`
-                        : "Buying is not open yet - demo preview, nothing charged");
-            if (previewBoard.owned && !previewInUse) {
-                previewAction.addEventListener("click",
-                    () => this._equipBoard(previewBoard));
-            }
-            prev.appendChild(previewAction);
-            if (!previewBoard.owned) {
-                prev.appendChild(el("span",
-                    "p3d-shop__note",
-                    "Demo preview only. Buying is not open " +
-                    "yet and nothing can be charged."));
-            }
-            pane.appendChild(prev);
-        }
-        const grid = el("div", "gd2");
-        setVar(grid, "--m", "15em");
-        for (const design of boards) {
-            const skinInUse = design.owned &&
-                (design.equipped === true ||
-                    (me && me.equippedBoard === design.id));
-            const card = el("div",
-                `cut pad c ce${design.featured ? " on" : ""}` +
-                (skinInUse ? " p3d-shop__tile--inuse"
-                    : design.owned ? " p3d-shop__tile--owned"
-                    : " p3d-shop__tile--locked") +
-                (this._skinPreviewId === design.id
-                    ? " p3d-shop__tile--previewing" : ""));
-            // Step443D: role=group, not button - the tile
-            // contains its own USE/BUY button, and nested
-            // interactives inside role=button are invalid.
-            // Tile stays focusable; Enter/Space previews.
-            card.setAttribute("role", "group");
-            card.setAttribute("tabindex", "0");
-            card.setAttribute("aria-label",
-                `Preview ${design.name || humanIdLabel(design.id, "Board skin")}`);
-            card.addEventListener("click", (event) => {
-                if (event && event.target &&
-                        typeof event.target.closest === "function" &&
-                        event.target.closest("button")) return;
-                this._skinPreviewId = design.id;
-                this._renderSkins();
-            });
-            // Step430D: role=button tile must answer keyboard
-            // like cue cards do (Enter/Space previews).
-            card.addEventListener("keydown", (event) => {
-                if (event && (event.key === "Enter" ||
-                        event.key === " ")) {
-                    if (event.preventDefault) {
-                        event.preventDefault();
-                    }
-                    this._skinPreviewId = design.id;
-                    this._renderSkins();
-                    // Re-render drops the focused tile; put
-                    // focus back on its replacement.
-                    const again = this.panes[3] &&
-                        this.panes[3].querySelector(
-                            `[aria-label="Preview ${
-                                design.name || humanIdLabel(design.id, "Board skin")}"]`);
-                    if (again && again.focus) again.focus();
-                }
-            });
-            setVar(card, "--g", ".6em");
-            // Step426D: cloth swatch in the board's own
-            // colour (was identical 8-ball on every tile).
-            const cloth = this._tablePreview(design);
-            card.appendChild(cloth);
-            const name = el("span", "h p3d-shop__name",
-                design.name || humanIdLabel(design.id, "Board skin"));
-            setVar(name, "--z", "1.5em");
-            card.appendChild(name);
-            if (design.featured) {
-                card.appendChild(protoTag(this.doc,
-                    "Contest winner", "l"));
-            }
-            card.appendChild(el("span",
-                "p3d-shop__state p3d-shop__state--" +
-                (skinInUse ? "inuse"
-                    : design.owned ? "owned" : "locked"),
-                skinInUse ? "\u2713 IN USE"
-                    : design.owned ? "OWNED"
-                    : "NOT OWNED"));
-            if (design.owned) {
-                // Step427 deep-QA: owned board skins get a real
-                // USE / IN USE tap wired to the equip API -
-                // before this the card ended at a dead "Owned"
-                // tag and no equip call existed anywhere.
-                const inUse = design.equipped === true ||
-                    (me && me.equippedBoard === design.id);
-                const use = el("button", "b s w",
-                    inUse ? "IN USE" : "USE");
-                use.type = "button";
-                use.disabled = this.busy || inUse;
-                use.setAttribute("aria-label", inUse
-                    ? `${design.name || humanIdLabel(design.id, "Board skin")} is in use`
-                    : `Use ${design.name || humanIdLabel(design.id, "Board skin")} board skin`);
-                use.setAttribute("aria-pressed",
-                    inUse ? "true" : "false");
-                use.addEventListener("click",
-                    () => this._equipBoard(design));
-                card.appendChild(use);
-            } else if (Number.isSafeInteger(design.priceUnits)) {
-                const railsOpen = Boolean(this.moneyRails &&
-                    this.moneyRails.depositsEnabled);
-                if (railsOpen) {
-                    const am = el("span", "am u");
-                    am.append(el("span", null,
-                        formatUsdt(design.priceUnits)));
-                    card.appendChild(am);
-                }
-                // Step420D issue13: catalogue price pill stays
-                // visible while money OFF; disabled + SOON.
-                const buy = el("button", "b s w",
-                    !railsOpen
-                        ? `${formatUsdt(design.priceUnits)} \u00b7 SOON`
-                        : this._confirmBoard === design.id
-                            ? "Confirm" : "Buy");
-                buy.type = "button";
-                buy.disabled = this.busy || !railsOpen;
-                if (!railsOpen) {
-                    buy.setAttribute("aria-disabled", "true");
-                }
-                buy.addEventListener("click",
-                    () => this._buyBoard(design));
-                card.appendChild(buy);
-            }
-            grid.appendChild(card);
-        }
-        if (boards.length) pane.appendChild(grid);
 
-        const skins = Array.isArray(me.temporarySkins)
-            ? me.temporarySkins : [];
-        if (skins.length) {
-            pane.appendChild(el("p", "t m", "Your temporary skins"));
-            const list = el("div", "lst");
-            for (const skin of skins) {
-                const left = Number.isFinite(skin.secondsLeft)
-                    ? `${Math.max(0, Math.floor(skin.secondsLeft / 3600))}h left`
-                    : "";
-                const row = el("div", "li");
-                row.append(protoIcon(this.doc, "star", 3.2),
-                    el("span", "f1 nm", humanIdLabel(skin.skinId, "Cue skin")),
-                    el("span", "t sm m", left));
-                list.appendChild(row);
-            }
-            pane.appendChild(list);
-        }
-        if (!boards.length && !skins.length) {
-            pane.appendChild(protoEmpty(this.doc, "ball8",
-                "No skins yet",
-                "Win matches or claim daily rewards to earn one."));
-        }
-        this._restorePaneFocus(pane, focusLabel);
-    }
 
-    async _equipBoard(design) {
-        if (this.busy || !this.rewardsClient ||
-                typeof this.rewardsClient.equipBoard !== "function") {
-            return;
-        }
-        this.busy = true;
-        let result = null;
-        try {
-            result = await this.rewardsClient.equipBoard(design.id);
-        } catch { result = null; }
-        this.busy = false;
-        if (result && result.ok) {
-            this._say(`${design.name || humanIdLabel(design.id, "Board skin")} is now ` +
-                "your board skin.");
-            if (typeof this.onBoardEquipped === "function") {
-                this.onBoardEquipped(
-                    result.equipped || design.id);
-            }
-        } else {
-            this._say("Couldn't use that board skin. " +
-                "Try again.");
-        }
-        await this.refresh();
-    }
-
-    async _buyBoard(design) {
-        if (this.busy) return;
-        // Step450D cycle18: the disabled SOON button was the
-        // only guard - a Confirm armed while rails were open
-        // survived rails closing and resurfaced enabled when
-        // they reopened, so one tap bought with no fresh
-        // confirm. Guard the spend itself, like RewardsView:
-        // only literal-true rails, unowned, priced designs.
-        const railsOpen = Boolean(this.moneyRails &&
-            this.moneyRails.depositsEnabled === true);
-        if (!railsOpen || !design || design.owned ||
-                !Number.isSafeInteger(design.priceUnits) ||
-                !this.rewardsClient ||
-                typeof this.rewardsClient.purchaseBoard !==
-                    "function") {
-            this._confirmBoard = null;
-            return;
-        }
-        if (this._confirmBoard !== design.id) {
-            this._confirmBoard = design.id;
-            this._say(`Buy ${design.name} for ` +
-                `${formatUsdt(design.priceUnits)}? Tap Confirm.`);
-            this._renderSkins();
-            return;
-        }
-        this._confirmBoard = null;
-        this.busy = true;
-        let result = null;
-        try {
-            result = await this.rewardsClient.purchaseBoard(design.id);
-        } catch { result = null; }
-        this.busy = false;
-        this._say(result && result.ok
-            ? `${design.name} is yours.`
-            : "Couldn't buy that design. Try again.");
-        await this.refresh();
-    }
 
     _ownedBadgeIds() {
         const owned = this.cosmetics &&
@@ -1518,7 +1160,7 @@ h.textContent = "Shop";
     }
 
     _renderBadges() {
-        const host = this.panes[4];
+        const host = this.panes[3];
         if (!host) return;
         const focusLabel = this._capturePaneFocus(host);
         if (!this._badgeSection ||
@@ -1640,7 +1282,7 @@ h.textContent = "Shop";
     }
 
     _renderAvatars() {
-        const host = this.panes[4];
+        const host = this.panes[3];
         if (!host) return;
         const focusLabel = this._capturePaneFocus(host);
         if (!this._avatarSection ||
@@ -1899,13 +1541,11 @@ h.textContent = "Shop";
         // Step450D: a rails word that closes (or is unknown)
         // disarms any board Confirm, CueShop/Rewards style -
         // it must never resurrect when rails reopen.
-        if (!open) this._confirmBoard = null;
         if (this.cueShop &&
                 typeof this.cueShop.setPurchasesEnabled ===
                     "function") {
             this.cueShop.setPurchasesEnabled(open);
         }
-        if (this.panes) this._renderSkins();
     }
 
     setBalances({ usdtText = null, coins = null } = {}) {

@@ -8,7 +8,7 @@
 const D = "/assets/design/shop474-";
 export const shopArt = (name) => `${D}${name}.webp`;
 export const SHOP_TABS = Object.freeze([
-    "Featured", "Cues", "Balls", "Tables", "Effects", "Inventory"]);
+    "Featured", "Cues", "Balls", "Badges & Avatars", "Inventory"]);
 // Featured grid = mockup order exactly (README layers).
 export const SHOP_FEATURED = Object.freeze([
     { name: "Onyx", slug: "onyx", rarity: "common",

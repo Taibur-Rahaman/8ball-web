@@ -332,9 +332,6 @@ export const protoPopupScreens = {
             cues: cues && cues.ok && Array.isArray(cues.skins)
                 ? cues.skins : null,
             equipped: cues?.equipped || null,
-            boards: rewards && rewards.ok &&
-                Array.isArray(rewards.boards)
-                ? rewards.boards : null,
             coins: rewards && rewards.ok
                 ? (rewards.coins ?? rewards.me?.coins ?? null)
                 : null
@@ -394,51 +391,12 @@ export const protoPopupScreens = {
             entry.data ? null : this.el("p", "t m",
                 "Loading cues…")
         ]);
-        const skinsPane = this.el("div", "pn", [
-            data.boards && data.boards.length
-                ? this.el("div", "gd2",
-                    data.boards.map((board) =>
-                        this.el("div", "cut pad c ce", [
-                            this.ic("shield", 5),
-                            this.el("span", "h",
-                                board.name || board.id,
-                                { style: { "--z": "1.5em" } }),
-                            board.owned
-                                ? protoTag(doc, "Owned", "l")
-                                : this.el("span", "am u", [
-                                    this.ic("coin", 1.8),
-                                    this.el("span", null,
-                                        money(board.priceUnits))
-                                ]),
-                            board.owned ? null
-                                : this.btn("Buy", async () => {
-                                    const result =
-                                        await this._call(() =>
-                                            this.clients.rewards
-                                                .purchaseBoard(
-                                                    board.id));
-                                    this.toast(result?.ok
-                                        ? "Board bought"
-                                        : "Could not buy " +
-                                            "that board");
-                                    if (result?.ok) {
-                                        this.refresh();
-                                        this.ctx.refreshHome?.();
-                                    }
-                                }, "s w")
-                        ], { style: { "--g": ".6em" } })),
-                    { style: { "--m": "13em" } })
-                : protoEmpty(doc, this.icons, "shield",
-                    "No board skins",
-                    "Board designs will show here when " +
-                    "the server lists them.")
-        ]);
         // Step 213/223b: no coins tab/packs/prices in UI.
         const { tabsEl } = protoTabs(doc,
-            ["Cues", "Skins"],
-            [cuesPane, skinsPane], 0);
+            ["Cues"],
+            [cuesPane], 0);
         const body = this.el("div", "c",
-            [tabsEl, cuesPane, skinsPane],
+            [tabsEl, cuesPane],
             { style: { "--g": "1.1em" } });
         return {
             body,

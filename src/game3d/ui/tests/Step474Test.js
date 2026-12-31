@@ -6,7 +6,7 @@ import { SHOP_TABS, SHOP_FEATURED, SHOP_BALLS,
 let n = 0;
 const ok = (c, m) => { assert.ok(c, m); n++; };
 ok(SHOP_TABS.join() ===
-    "Featured,Cues,Balls,Tables,Effects,Inventory", "tabs + inventory");
+    "Featured,Cues,Balls,Badges & Avatars,Inventory", "tabs + inventory");
 ok(SHOP_FEATURED.length === 8, "8 featured cards");
 ok(SHOP_FEATURED.map((i) => i.name).join() ===
     "Onyx,High Tide,Stardust,Imperial,Maple," +
