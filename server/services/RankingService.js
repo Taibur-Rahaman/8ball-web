@@ -266,6 +266,20 @@ export default class RankingService {
         skillStats = null
     } = {}) {
 
+        // Real-money house-bot fallback matches must not affect rating/XP/stats.
+        const _isHouseBot = async (uid) => {
+            try {
+                const r = await client.query(`SELECT email FROM users WHERE id = $1`, [uid]);
+                const email = r.rows[0]?.email;
+                return typeof email === 'string' && email.toLowerCase().endsWith('@8ball.bot');
+            } catch { return false; }
+        };
+        const [winnerIsBot, loserIsBot] = await Promise.all([_isHouseBot(winnerUserId), _isHouseBot(loserUserId)]);
+        if (winnerIsBot || loserIsBot) {
+            return { skipped: true, reason: 'HOUSE_BOT_EXCLUDED', winner: null, loser: null };
+        }
+
+
         if (!client || !matchId || !winnerUserId || !loserUserId) {
             throw new Error(
                 "applyMatchResult requires a client, a matchId " +
