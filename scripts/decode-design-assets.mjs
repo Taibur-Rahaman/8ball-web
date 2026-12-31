@@ -20,7 +20,9 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const JOBS = [
   ["public/assets/design-b64", "public/assets/design"],
   ["public/icons-b64", "public/icons"],
-  ["public/social-b64", "public/social"]
+  ["public/social-b64", "public/social"],
+  // Step492 Royal Crest shop pictures (ChatGPT assets)
+  ["src/game3d/ui/shop-pictures-b64", "src/game3d/ui/shop-pictures"]
 ];
 
 for (const [srcRel, outRel] of JOBS) {

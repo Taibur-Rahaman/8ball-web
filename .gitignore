@@ -77,3 +77,7 @@ public/icons/icon-180.png
 public/icons/icon-256.png
 public/icons/icon-384.png
 public/social/*.png
+
+# Step492 Royal Crest shop pictures committed as base64;
+# decoded at build/dev into shop-pictures/.
+src/game3d/ui/shop-pictures/*.webp

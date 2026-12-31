@@ -9,6 +9,8 @@
 
 import ShopView from "./ShopView.js";
 import { SHOP_PAGES_CSS } from "./shopPagesStyle.js";
+import { ROYAL_CREST_CSS } from "./royalCrestStyle.js";
+import { ROYAL_CREST_SLOTS } from "./royalCrestAssets.js";
 import { EFFECTS, pictureUrl, placeholder } from "./shopPictures.js";
 
 const STYLE_ID = "pool3d-shop-pages-style";
@@ -74,13 +76,22 @@ export default class ShopPages extends ShopView {
         if (doc.head && !doc.getElementById(STYLE_ID)) {
             const style = doc.createElement("style");
             style.id = STYLE_ID;
-            style.textContent = SHOP_PAGES_CSS;
+            style.textContent = SHOP_PAGES_CSS + ROYAL_CREST_CSS;
             doc.head.appendChild(style);
         }
 
         super._build();
 
         this.element.classList.add("shopx");
+        this.element.classList.add("royal-crest");
+        // Royal Crest asset slots: a dropped-in shop-pictures file fills
+        // its CSS variable; otherwise the CSS fallback look stands.
+        for (const { slot, cssVar } of ROYAL_CREST_SLOTS) {
+            const url = pictureUrl(slot);
+            if (url && this.element.style) {
+                this.element.style.setProperty(cssVar, `url("${url}")`);
+            }
+        }
 
         // "DEPOSIT SOON" is ShopView's own label: it changes by itself when deposits open.
         const title = this._page.head && this._page.head.querySelector(".ptitle > .h");
@@ -98,7 +109,6 @@ export default class ShopPages extends ShopView {
         // "See it" next to the Doomsday cue: phones show badges first, so turn to the avatars.
         if (this.cueShop) {
             this.cueShop.onSeeAvatar = () => {
-                this._side = "avatars";
                 this._renderCollection();
                 this.setTab(this._at(PAGE.COLLECTION));
             };
@@ -241,6 +251,7 @@ export default class ShopPages extends ShopView {
         const url = pictureUrl(slot);
 
         frame.dataset.slot = slot;
+        frame.dataset.assetSlot = slot;
 
         if (url) {
             const image = this._el("img");
@@ -528,12 +539,12 @@ export default class ShopPages extends ShopView {
         const actions = this._el("div", "shopx-hero__actions");
 
         actions.append(
-            this._button("shopx-btn shopx-btn--lime", "SEE CUE", () => this._seeDoomsdayCue()),
-            this._button("shopx-btn shopx-btn--dark", "SEE AVATAR", () => this._openDoomsdayAvatar())
+            this._button("shopx-btn shopx-btn--lime", "VIEW CUE", () => this._seeDoomsdayCue()),
+            this._button("shopx-btn shopx-btn--dark", "VIEW AVATAR", () => this._openDoomsdayAvatar())
         );
 
         words.append(
-            this._el("span", "shopx-kicker", this._cues().some((cue) => cue.id === "doomsday") ? "New in the shop" : "Coming to the shop"),
+            this._el("span", "shopx-kicker", this._cues().some((cue) => cue.id === "doomsday") ? "The Royal Crest · New in the shop" : "The Royal Crest · Coming to the shop"),
             this._el("h2", null, "Doomsday"),
             this._el("p", null, "A lava-cracked cue, and an avatar to match."),
             actions
@@ -543,7 +554,10 @@ export default class ShopPages extends ShopView {
         const cue = this._el("span", "shopx-hero__cue");
         const avatar = this._doomsdayPicture();
 
-        own.append(cue);
+        const pedestal = this._el("span", "rc-pedestal");
+        pedestal.setAttribute("aria-hidden", "true");
+        pedestal.dataset.slot = "royal-hero-stage";
+        own.append(pedestal, cue);
 
         if (avatar) {
             avatar.className = "shopx-hero__avatar";
@@ -1181,10 +1195,10 @@ export default class ShopPages extends ShopView {
             return;
         }
 
-        this._side = this._side || "badges";
-
         const page = this._el("div", "shopx-page shopx-collection");
-        const panels = [this._badgePanel(badges), this._avatarPanel(avatars)];
+        // One tab system only (the Shop tab bar). Inside Badges & Avatars
+        // both sections always show: Featured Avatars, then Rare Badges.
+        const panels = [this._avatarPanel(avatars), this._badgePanel(badges)];
         const trouble = this._trouble("profile");
 
         if (trouble) {
@@ -1195,33 +1209,9 @@ export default class ShopPages extends ShopView {
             panels[1].querySelector(".shopx-trouble button").addEventListener("click", () => this.refresh());
         }
 
-        page.dataset.side = this._side;
-        page.append(this._switch(badges, avatars), ...panels);
+        page.append(...panels);
 
         this._show(pane, page);
-
-    }
-
-    /** Phones show one of the two at a time; a wide screen shows both and hides this. */
-    _switch(badges, avatars) {
-
-        const bar = this._el("div", "shopx-switch");
-
-        for (const [id, name, list] of [["badges", "Badges", badges], ["avatars", "Avatars", avatars]]) {
-            const button = this._button(`shopx-cat${id === this._side ? " is-on" : ""}`, undefined, () => {
-                this._side = id;
-                this._renderCollection();
-                this._page.body.scrollTop = 0;
-            });
-
-            button.append(this._el("span", null, name), this._el("b", null, this._countOf(list)));
-            button.setAttribute("aria-label", `${name}, ${list.filter((item) => item.owned).length} of ${list.length}`);
-            button.setAttribute("aria-pressed", String(id === this._side));
-            button.dataset.key = `side:${id}`;
-            bar.appendChild(button);
-        }
-
-        return bar;
 
     }
 
@@ -1245,7 +1235,7 @@ export default class ShopPages extends ShopView {
 
     _badgePanel(badges) {
 
-        const panel = this._panel("badges", "Badges", badges);
+        const panel = this._panel("badges", "Rare Badges", badges);
         const shown = badges.filter((badge) => badge.inUse).slice(0, PROFILE_BADGES);
         const top = this._el("div", "shopx-top");
         const slots = this._el("div", "shopx-slots");
@@ -1346,7 +1336,7 @@ export default class ShopPages extends ShopView {
 
     _avatarPanel(avatars) {
 
-        const panel = this._panel("avatars", "Avatars", avatars);
+        const panel = this._panel("avatars", "Featured Avatars", avatars);
         const now = avatars.find((avatar) => avatar.inUse) || null;
         const top = this._el("div", "shopx-top");
         const words = this._el("div", "shopx-top__words");
