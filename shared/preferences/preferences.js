@@ -38,6 +38,11 @@
 // both validate through here so the two can never drift into
 // different vocabularies.
 
+// Which pages count as a phone's: one rule for the table and the
+// buttons. It needs no browser; without one, a tablet counts as a
+// computer.
+import { isPhonePage } from "../../src/game3d/camera/phoneFit.js";
+
 export const ORIENTATIONS = Object.freeze(
     ["auto", "portrait", "landscape"]);
 
@@ -89,7 +94,9 @@ export function resolvedOrientation(orientation, width, height) {
     // upright, never whole-screen rotation.
     void orientation;
     const w = Number(width) || 0, h = Number(height) || 0;
-    if (Math.min(w, h) > 520) return "landscape";
+    // 31 Dec: an opened folding phone or a tablet held upright
+    // counts as a phone, so it gets the upright table.
+    if (!isPhonePage(w, h)) return "landscape";
     return w >= h ? "landscape" : "portrait";
 }
 
@@ -313,8 +320,8 @@ export function presentationLayout(orientation, width, height) {
     // Step460A FINAL ratio: PC/desktop-site landscape,
     // phone follows held shape - whatever was stored.
     void orientation;
-    const forced = Math.min(w, h) > 520
-        ? "landscape" : viewport;
+    const forced = isPhonePage(w, h)
+        ? viewport : "landscape";
 
     const mode = forced === viewport
         ? "native"
