@@ -3504,6 +3504,8 @@ function syncEngineToView() {
         // ui/phone-fixes.css places AI HOST by the page's name.
         document.body.dataset.view =
             String(viewState.getCurrentView() || "").toLowerCase();
+        // "demo" until the server says both rails are open.
+        document.body.dataset.money ||= "demo";
     }
 
     // The engine loads asynchronously and is deliberately not
@@ -5623,6 +5625,10 @@ async function boot() {
             .then((result) => {
                 if (result && result.ok) {
                     moneyRailsHolder.result = result;
+                    document.body.dataset.money =
+                        result.depositsEnabled === true &&
+                        result.payoutsEnabled === true
+                            ? "live" : "demo";
                     if (moneyRailsHolder.koView) {
                         moneyRailsHolder.koView
                             .setMoneyRails(result);
