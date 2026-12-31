@@ -368,7 +368,7 @@ html .p3d-tover:not(.p3d-tover--show) .p3d-tover__close{pointer-events:none!impo
    It no longer covers the PLAY 1v1 title. */
 #app#app .p3d-lobby__banner:not(:empty){top:auto!important;bottom:calc(90px + env(safe-area-inset-bottom,0px))!important}
 @media (orientation:landscape) and (max-height:560px){
-#app#app .p3d-lobby__banner:not(:empty){box-sizing:border-box!important;top:calc(3px + env(safe-area-inset-top,0px))!important;bottom:auto!important;left:calc(108px + env(safe-area-inset-left,0px))!important;right:calc(272px + env(safe-area-inset-right,0px))!important;width:auto!important;max-width:none!important;transform:none!important}
+#app#app .p3d-lobby__banner:not(:empty){box-sizing:border-box!important;top:calc(3px + env(safe-area-inset-top,0px))!important;bottom:auto!important;left:calc(108px + env(safe-area-inset-left,0px))!important;right:calc(min(37.4vw,81dvh) + env(safe-area-inset-right,0px))!important;width:auto!important;max-width:none!important;transform:none!important}
 #app#app .p3d-lobby__banner .p3d-install{box-sizing:border-box!important;width:auto!important;min-width:0!important;max-width:430px!important;margin:0 auto!important;padding:2px 4px 2px 8px!important}
 #app#app .p3d-lobby__banner .p3d-install__icon{width:30px!important;height:30px!important}
 #app#app .p3d-lobby__banner .p3d-install__sub{font-size:11px!important;line-height:1.15!important}
@@ -611,6 +611,13 @@ body:is([data-view=wallet],[data-view=venues],[data-view=help],[data-view=match_
 #app#app .p3d-wallet__actions .p3d-wallet__action{padding:0 6px!important;gap:6px!important;justify-content:center!important}
 #app#app .p3d-wallet__actions .p3d-wallet__action>span:first-child{flex:none!important;font:800 17px/1 "Barlow Condensed",sans-serif!important;letter-spacing:.03em!important}
 #app#app .p3d-wallet__actions .p3d-wallet__action>span+span{flex:0 1 auto!important;min-width:0!important;padding:3px 6px!important;font:700 11px/1.2 Barlow,sans-serif!important;letter-spacing:.02em!important}
+/* in demo mode these buttons start with a lock: "WITHDRAW SOON" was cut off upright and ran over the edge sideways */
+#app#app .p3d-wallet__actions .p3d-wallet__action>span:first-child:not(.p3d-wallet__action-label),
+#app#app .p3d-wallet__actions .p3d-wallet__action>span:first-child:not(.p3d-wallet__action-label) svg{display:block!important;width:16px!important;height:16px!important}
+#app#app .p3d-wallet__actions .p3d-wallet__action>span+.p3d-wallet__action-label{padding:0!important;font:800 13px/1.06 "Barlow Condensed",sans-serif!important;letter-spacing:.03em!important;white-space:normal!important;text-align:left!important}
+#app#app .p3d-wallet__actions [data-surface=demo-topup]>.p3d-wallet__action-label:first-child{font-size:clamp(14px,4vw,15.5px)!important;white-space:nowrap!important}
+/* the three small balances stood on three different lines */
+#app#app .p3d-wallet__stats .p3d-wallet__stat{justify-content:space-between!important}
 #app#app .p3d-wallet__history .p3d-wallet__row{border-width:0 0 1px!important;border-radius:0!important}
 #app#app .p3d-wallet__history .p3d-wallet__row:last-child{border-bottom:0!important}
 #app#app .p3d-wallet__limitrow .t.sm{white-space:normal!important;overflow:visible!important;line-height:1.3!important}
@@ -705,9 +712,11 @@ body:has(.p3d-board:not([style*="display: none"]) .p3d-board__youslot>*)>[aria-l
 #app#app .fh .fh-friends .fh-frows>:nth-child(n+3){display:none!important}
 }
 
-/* LOBBY, upright: the second line under "PLAY 1v1" lay behind the button. It is one line now */
+/* LOBBY, upright: the second line under "PLAY 1v1" lay behind the button, and on one line the longer demo note ran across the white ball.
+   Two lines that end before the ball, with the room taken from around the big words */
 @media (orientation:portrait){
-#app#app .fh .fh-hero-sub{max-width:none!important;white-space:nowrap!important}
+#app#app .fh .fh-h1{margin:calc(var(--u)*.9) 0 calc(var(--u)*.6)!important}
+#app#app .fh .fh-hero-sub{max-width:calc(var(--u)*23.6)!important;margin-top:calc(var(--u)*.4)!important;font-size:max(11px,calc(var(--u)*1.25))!important;line-height:1.24!important}
 }
 /* MENU: half the names ended in dots ("PLAY WITH …", "WEEKLY LE…"): narrower letters, and two lines where one is not enough */
 #app#app .p3d-navdrawer__item{gap:8px!important;padding:4px 9px!important}
@@ -847,3 +856,23 @@ body[data-view=challenges]>[aria-label="Ask the 8Ball Host, an AI assistant"]{bo
 #app#app .p3d-coach__lesson .cut.on>.t{display:block!important}
 /* DROP-DOWN BOXES (Clubs, Challenges): Safari may paint its own grey box over ours, and every browser drew another arrow */
 #app#app select{-webkit-appearance:none!important;appearance:none!important;padding-right:34px!important;background-image:linear-gradient(45deg,transparent 50%,#C6FF5A 50%),linear-gradient(135deg,#C6FF5A 50%,transparent 50%)!important;background-position:calc(100% - 20px) 50%,calc(100% - 15px) 50%!important;background-size:5px 5px!important;background-repeat:no-repeat!important;text-overflow:ellipsis!important}
+/* LOBBY, sideways and on computers: the demo note under "PLAY 1v1" ran over three lines, as small as 8 px, and sat right on the button. Two lines now, never under 11 px */
+@media (orientation:landscape){
+#app#app .fh .fh-hero-sub{max-width:max(calc(var(--u)*19),176px)!important;text-wrap:balance;font-size:max(11px,calc(var(--u)*1.15))!important}
+}
+/* BOTTOM BAR: the mark of the open page is a strip 1 px wide that the script stretches. Its thin frame became a solid green block with square corners,
+   and the word on it was hard to read. The open page's own button carries the mark now: same place, same size, thin frame, round corners */
+.p3d-pagenav .p3d-pagenav__indicator{display:none!important}
+.p3d-pagenav .p3d-pagenav__item--current:not(.p3d-pagenav__item--play){background:rgba(198,255,90,.13)!important;box-shadow:inset 0 0 0 1px rgba(198,255,90,.4)!important;border-radius:14px!important}
+/* DEMO MONEY: Knockouts, Coach, Settings and New Challenge showed the demo balance without the word Demo, which the other pages have. main3d.js writes data-money */
+body[data-money=demo] .p3d-chud .p3d-chud__chip--usdt .p3d-chud__amount::before{content:"Demo "}
+body[data-money=demo] .p3d-settings .wm .am.u::before{content:"Demo"}
+body[data-money=demo] .p3d-nc-top .p3d-nc-bal::before{content:"Demo";margin-right:.28em}
+@media (max-width:430px){
+:root:root:root:root:root body[data-money=demo] .px.p3d-chud .pill .px-ic.p3d-glossy-icon{display:none!important}
+}
+/* DAILY SPIN on computers: the page is centred and was taller than the room above the bottom bar, so its top row (logo, balance, bell) stood half outside the screen */
+@media (min-width:1000px){
+#app#app .mp-page:has(.mp-grid--spin){justify-content:flex-start!important}
+#app#app .mp-page:has(.mp-grid--spin)>.mp-wrap{min-height:100%!important}
+}
