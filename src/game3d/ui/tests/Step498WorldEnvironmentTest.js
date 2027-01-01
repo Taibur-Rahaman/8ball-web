@@ -13,7 +13,7 @@ const replay = read("../Replay3DPlayer.js");
 
 check("solid trough slab + groove + caps",
     rack.includes("BallReturnSlab") && rack.includes("BallReturnGroove") &&
-    rack.includes("BallReturnSlabCap") && rack.includes("0x2e1c11"));
+    rack.includes("BallReturnSlabCap") && rack.includes("0x332115"));
 check("trough path/timing untouched markers",
     rack.includes("pathAt(u)") && rack.includes("RACK.LATER"));
 check("venue ladder bg kept (D2 monotonic darkening)",

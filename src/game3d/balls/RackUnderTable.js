@@ -139,15 +139,17 @@ export default class RackUnderTable extends BallReturn {
     // behind the rail, not bright silver wires - silver read as a
     // white heating element beside/below the table and washed out
     // the potted balls in it. Dark bronze, same geometry and roll.
-    const wires = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: 0x4a3421, roughness: 0.42, metalness: 0.55 }));
-    wires.name = 'BallReturnWires';
-    group.add(wires);
+    // Step499 (Claude last board, racked.jpg/rackedL.jpg): no
+    // exposed wires at all - Claude shows only a solid dark slab
+    // peeking out behind the end rail. The wire channel geometry
+    // above stays as the ball path definition; it is not drawn.
+    geometry.dispose();
     // Step498 (Claude FinalMatch world): the trough is a solid
     // dark slab behind the rail (racked.jpg / rackedL.jpg), not
     // exposed wires. A wood body under the wire channel, a darker
     // groove the balls roll in, rounded ends. Drawing only: the
     // path, timing and sounds above are untouched.
-    const slabMat = new THREE.MeshStandardMaterial({ color: 0x2e1c11, roughness: 0.72, metalness: 0.08 });
+    const slabMat = new THREE.MeshStandardMaterial({ color: 0x332115, roughness: 0.72, metalness: 0.08 });
     const grooveMat = new THREE.MeshStandardMaterial({ color: 0x170d07, roughness: 0.9, metalness: 0.0 });
     const x0 = STOP - BALL - 0.10, x1 = RACK.EXIT + 0.16;
     const len = x1 - x0, cx = (x0 + x1) / 2;

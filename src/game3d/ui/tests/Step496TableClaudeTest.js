@@ -30,8 +30,8 @@ check("pocket caps wood below premium, brass above",
 check("wood caps not dimmed by metal smoothing",
     rails.includes("Step496: wood caps") &&
     rails.includes("!(from.metalness > 0.4)) continue"));
-check("trough wires dark bronze, not silver",
-    rack.includes("0x4a3421") && !rack.includes("materials.silver"));
+check("trough no exposed wires, Claude slab only (Step499)",
+    !rack.includes("BallReturnWires") && rack.includes("BallReturnSlab") && !rack.includes("materials.silver"));
 check("cloth roundel single ring, no side arcs",
     mats.includes("single faint circle") &&
     !mats.includes("bezierCurveTo(-75"));
