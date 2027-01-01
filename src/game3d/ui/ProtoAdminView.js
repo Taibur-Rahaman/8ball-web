@@ -162,7 +162,7 @@ async function defaultAdminClient() {
         }),
         // Step460O invite reward (demo window config).
         getInviteReward: () => call("/invite-reward"),
-        putInviteReward: (config) => call("/invite-reward", {
+        getNowPayments:()=>call("/nowpayments"),putNowPayments:(v)=>call("/nowpayments",{method:"PUT",body:JSON.stringify(v)}),putInviteReward: (config) => call("/invite-reward", {
             method: "PUT",
             body: JSON.stringify({ config })
         })
@@ -966,7 +966,7 @@ export default class ProtoAdminView {
         kv("Deposits / payouts", "Off");
 
         // ---- Invite reward (Step460O, demo window) ----
-        this.element.appendChild(this._inviteRewardCard());
+        const np=el("div","cut p3d-admin__card");np.appendChild(el("div","sec","NOWPayments API"));np.appendChild(el("p","t m","Write-only. Saved values are encrypted and never shown."));const inputs={};for(const [k,label] of [["apiKey","API key"],["ipnSecret","IPN secret"],["payoutEmail","Payout email"],["payoutPassword","Payout password"]]){const i=el("input","p3d-admin__slider");i.type="password";i.autocomplete="new-password";i.placeholder=label+" (leave blank to keep)";inputs[k]=i;np.appendChild(i)}const save=el("button","b l p3d-admin__save","Save NOWPayments");save.type="button";save.addEventListener("click",async()=>{const v={};for(const k in inputs)if(inputs[k].value.trim())v[k]=inputs[k].value.trim();const r=await this.client.putNowPayments(v);for(const k in inputs)inputs[k].value="";this.status=r.ok?"NOWPayments credentials saved.":"NOWPayments save failed: "+(r.reason||"error");this.statusKind=r.ok?"ok":"bad";this._render()});np.appendChild(save);this.element.appendChild(np);this.element.appendChild(this._inviteRewardCard());
 
         // ---- Change log (real audit, honest empty) ----
         this.element.appendChild(el("div", "sec", "Change log"));

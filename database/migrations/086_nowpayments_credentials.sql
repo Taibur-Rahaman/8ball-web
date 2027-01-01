@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS nowpayments_credentials(field TEXT PRIMARY KEY CHECK(field IN('apiKey','ipnSecret','payoutEmail','payoutPassword')),ciphertext TEXT NOT NULL,updated_by UUID,updated_at TIMESTAMPTZ NOT NULL DEFAULT now());
