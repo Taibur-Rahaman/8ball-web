@@ -106,6 +106,7 @@
 import { UNITS_PER_USDT, formatUsdt } from "../../src/shared/money.js";
 import { maskUsername } from "../../shared/identity/maskUsername.js";
 import { displayUid } from "../../shared/identity/publicUid.js";
+import { houseBotDisplayName } from "../bots/houseBots.js";
 
 export const CHAT_CHANNEL_GLOBAL = "global";
 export const CHAT_MAX_BODY = 200;
@@ -306,6 +307,15 @@ export function worldChatCanPost(account) {
     return Number.isFinite(level) && level >= CHAT_WORLD_MIN_LEVEL;
 }
 
+// Automated House Chat accounts are real @8ball.bot users. Their
+// public identity is "H<public UID> · HOUSE", not the human-style
+// database username. The HOUSE marker stays in the name itself so an
+// older/cached client that ignores the flag still cannot render the
+// row as an ordinary human player.
+export function isHouseChatAuthor(row) {
+    return row?.house_bot === true || row?.houseBot === true;
+}
+
 // Starter profanity list, free and local - no paid moderation
 // API. It is a floor, not a promise: a determined player can
 // spell around any list, which is why mute / report / block
@@ -350,40 +360,46 @@ function isNewAccount(account, nowMs) {
  * is deliberately absent - it is the dedupe key, not
  * something every chat viewer needs. */
 function publicMessage(row) {
-    return {
+    const houseBot = isHouseChatAuthor(row);
+    const message = {
         id: row.id,
-        username: row.username || null,
-        // Step455D: author public UID. Stored value wins;
-        // otherwise derive the seed form from the internal
-        // id server-side (the UUID itself never leaves).
-        // System/challenge rows (user_id null) carry null.
-        publicUid: row.user_id || row.userId
-            ? displayUid(row.public_uid, row.publicUid,
-                row.user_id, row.userId)
-            : displayUid(row.public_uid, row.publicUid),
+        username: houseBot
+            ? houseBotDisplayName({
+                houseNumber: row.house_number,
+                publicUid: row.public_uid || row.publicUid
+            })
+            : (row.username || null),
+        // House Chat accounts expose no profile UID; the UID is only
+        // used inside their disclosed display label.
+        publicUid: houseBot
+            ? null
+            : (row.user_id || row.userId
+                ? displayUid(row.public_uid, row.publicUid,
+                    row.user_id, row.userId)
+                : displayUid(row.public_uid, row.publicUid)),
         body: row.body,
         kind: row.kind || "message",
         createdAt: row.created_at instanceof Date
             ? row.created_at.toISOString()
             : row.created_at,
-        // Wave 4: slot-1 featured badge id, or null. Rows from
-        // a store that does not join it (tests, pre-061) read
-        // as null - no chip, never a guess.
-        featuredBadge: typeof row.featured_badge === "string"
+        featuredBadge: !houseBot &&
+            typeof row.featured_badge === "string"
             ? row.featured_badge
-            : typeof row.featuredBadge === "string"
+            : !houseBot && typeof row.featuredBadge === "string"
                 ? row.featuredBadge
                 : null,
-        // Step464: author's real avatar + rating (client
-        // already painted message.avatar/rating, but the
-        // payload never carried them - every chat row fell
-        // back to a bare initial). Id shape only, never a URL.
-        avatar: typeof row.avatar === "string" &&
+        avatar: !houseBot &&
+            typeof row.avatar === "string" &&
                 /^[a-z0-9-]{1,32}$/.test(row.avatar)
             ? row.avatar : null,
-        rating: Number.isFinite(row.rating)
+        rating: !houseBot && Number.isFinite(row.rating)
             ? row.rating : null
     };
+    if (houseBot) {
+        message.houseBot = true;
+        message.botLabel = "HOUSE";
+    }
+    return message;
 }
 
 const CHALLENGE_CATEGORY_LABELS = Object.freeze({
@@ -769,6 +785,73 @@ export class ChatService {
         // authorUserId is INTERNAL: the announce layer needs
         // it to skip viewers who blocked this author, and it
         // must never be part of the public message shape.
+        return {
+            ok: true,
+            message: publicMessage(row),
+            authorUserId: userId
+        };
+    }
+
+    /**
+     * Server-only speech from a disclosed House Chat account.
+     * The HTTP/socket player paths never call this; the World Chat
+     * director calls it with an @8ball.bot account. The marker is
+     * re-checked here, content passes the same validator, and the
+     * stored row keeps the real user id/username for audit.
+     */
+    async postHouseBotMessage({ userId, text, nowMs = Date.now() } = {}) {
+        const refusal = this.validateBody(text);
+        if (refusal) {
+            return { ok: false, error: refusal };
+        }
+        if (!userId) {
+            return { ok: false, error: "PLAYER_NOT_FOUND" };
+        }
+
+        const account = await this.store.getAccount(userId);
+        if (!account) {
+            return { ok: false, error: "PLAYER_NOT_FOUND" };
+        }
+        if (!isHouseChatAuthor(account)) {
+            return { ok: false, error: "NOT_HOUSE_BOT" };
+        }
+
+        if (typeof this.store.getMute === "function") {
+            const mute = await this.store.getMute(userId);
+            if (mute && new Date(mute.muted_until).getTime() > nowMs) {
+                return {
+                    ok: false,
+                    error: "MUTED",
+                    retryAfterMs:
+                        new Date(mute.muted_until).getTime() - nowMs
+                };
+            }
+        }
+
+        const body = text.trim();
+        const row = await this.store.insertMessage({
+            userId,
+            username: account.username,
+            body,
+            kind: "message"
+        });
+        if (!row) {
+            return { ok: false, error: "POST_FAILED" };
+        }
+
+        row.house_bot = true;
+        row.house_number = account.house_number ?? null;
+        row.public_uid = account.public_uid || null;
+        row.featured_badge = null;
+        row.avatar = null;
+        row.rating = null;
+
+        if (typeof this.store.pruneOlderThan === "function") {
+            await this.store.pruneOlderThan(
+                new Date(nowMs - CHAT_RETENTION_HOURS * 60 * 60 * 1000)
+            );
+        }
+
         return {
             ok: true,
             message: publicMessage(row),
@@ -1212,8 +1295,12 @@ export class PostgresChatStore {
     async getAccount(userId) {
         try {
             const { rows } = await this.db.query(
-                `SELECT u.username, u.created_at, u.matches_played, u.level,
-                        u.avatar, u.rating, fb.featured_badge
+                `SELECT u.username, u.public_uid, u.created_at, u.matches_played, u.level,
+                        u.avatar, u.rating, fb.featured_badge,
+                        (lower(u.email) LIKE '%@8ball.bot') AS house_bot,
+                        substring(lower(u.email)
+                            FROM 'housebot([0-9]+)@8ball\\.bot')::int
+                            AS house_number
                    FROM users u
                    LEFT JOIN LATERAL (
                        SELECT badge_id AS featured_badge
@@ -1232,8 +1319,12 @@ export class PostgresChatStore {
                 throw error;
             }
             const { rows } = await this.db.query(
-                `SELECT username, created_at, matches_played, level,
-                        avatar, rating
+                `SELECT username, public_uid, created_at, matches_played, level,
+                        avatar, rating,
+                        (lower(email) LIKE '%@8ball.bot') AS house_bot,
+                        substring(lower(email)
+                            FROM 'housebot([0-9]+)@8ball\\.bot')::int
+                            AS house_number
                    FROM users WHERE id = $1`,
                 [userId]
             );
@@ -1276,7 +1367,11 @@ export class PostgresChatStore {
             const { rows } = await this.db.query(
                 `SELECT cm.id, cm.user_id, cm.username, cm.body,
                         cm.kind, cm.match_id, cm.created_at,
-                        u.avatar, u.rating, fb.featured_badge
+                        u.public_uid, u.avatar, u.rating, fb.featured_badge,
+                        (lower(u.email) LIKE '%@8ball.bot') AS house_bot,
+                        substring(lower(u.email)
+                            FROM 'housebot([0-9]+)@8ball\\.bot')::int
+                            AS house_number
                    FROM chat_messages cm
                    LEFT JOIN users u ON u.id = cm.user_id
                    LEFT JOIN LATERAL (
@@ -1302,7 +1397,11 @@ export class PostgresChatStore {
             const { rows } = await this.db.query(
                 `SELECT cm.id, cm.user_id, cm.username, cm.body,
                         cm.kind, cm.match_id, cm.created_at,
-                        u.avatar, u.rating
+                        u.public_uid, u.avatar, u.rating,
+                        (lower(u.email) LIKE '%@8ball.bot') AS house_bot,
+                        substring(lower(u.email)
+                            FROM 'housebot([0-9]+)@8ball\\.bot')::int
+                            AS house_number
                    FROM chat_messages cm
                    LEFT JOIN users u ON u.id = cm.user_id
                   WHERE cm.channel = 'global'
