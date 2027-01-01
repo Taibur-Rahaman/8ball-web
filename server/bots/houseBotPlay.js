@@ -462,13 +462,29 @@ export function createHouseBotPlay(ctx) {
 
         let entry = pending.get(matchId);
         if (!entry || entry.key !== key) {
+
+            // ---- AFTER THE BALLS HAVE STOPPED (2027-01-01) ----
+            //
+            // The server has its verdict in a moment, but the other
+            // player watches the shot for as long as it was
+            // simulated, up to ten seconds and more. That time is in
+            // the turn's own deadline: the thirty seconds start when
+            // the balls stop. The pause used to be counted from the
+            // verdict. In 26 of 36 turns of seven recorded matches
+            // the computer shot while the last shot was still
+            // rolling on the player's screen - which shows one shot
+            // at a time, so the computer's was never seen.
+            const stopped = Number.isFinite(clock.deadline) &&
+                Number.isFinite(clock.shotClockMs)
+                ? clock.deadline - clock.shotClockMs : 0;
+
             entry = {
                 key,
                 kind,
                 botId,
                 // A visible pause before the bot acts, like a player
                 // lining up the shot.
-                dueAt: now() + delayFor(kind)
+                dueAt: Math.max(now(), stopped) + delayFor(kind)
             };
             pending.set(matchId, entry);
             return;

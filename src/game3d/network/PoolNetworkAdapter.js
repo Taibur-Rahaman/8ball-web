@@ -222,7 +222,7 @@ export default class PoolNetworkAdapter {
             this.socket.on(event, fn);
         };
 
-        const on = (event, handlerName, transform) => {
+        const on = (event, handlerName, transform, hold = null) => {
 
             subscribe(event, (payload) => {
 
@@ -230,10 +230,20 @@ export default class PoolNetworkAdapter {
                     transform(payload);
                 }
 
-                const handler = this.handlers[handlerName];
+                const tell = () => {
 
-                if (typeof handler === "function") {
-                    handler(payload);
+                    const handler = this.handlers[handlerName];
+
+                    if (typeof handler === "function") {
+                        handler(payload);
+                    }
+
+                };
+
+                if (hold) {
+                    hold(payload, tell);
+                } else {
+                    tell();
                 }
 
             });
@@ -349,6 +359,25 @@ export default class PoolNetworkAdapter {
             // turnChanged, so waiting to be told to clear would
             // leave a countdown ticking under a game-over screen.
             this.turnClock.clear();
+
+        }, (payload, tell) => {
+
+            // ---- THE LAST SHOT IS SEEN FIRST (2027-01-01) ----
+            //
+            // This arrives together with the result of the shot
+            // that won the match, before a ball has moved on this
+            // screen. The scene takes the match down when it hears
+            // it, so it hears it once the shot has been played:
+            // main3d hands the network a TableStay for that. Without
+            // one (the tests, the headless server) it is told at
+            // once, as ever.
+            const wait = this.network && this.network.afterLastShot;
+
+            if (typeof wait === "function") {
+                wait(payload, tell);
+            } else {
+                tell();
+            }
 
         });
 

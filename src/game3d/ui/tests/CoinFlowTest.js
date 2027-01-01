@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 
 import { playCoinFlow, planCoins, COIN_COUNT, COIN_FLOW_MS } from "../CoinFlow.js";
+import MatchResultView from "../MatchResultView.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const view = readFileSync(path.join(here, "../MatchResultView.js"), "utf8");
@@ -89,6 +90,34 @@ check("D3 never from the unsettled card", !/_startCoins|playCoinFlow/.test(pendi
 check("D4 a new card stops an old shower", /_clearBody\(\) \{[\s\S]{0,3000}this\._stopCoins\(\);/.test(view));
 check("D5 the shower writes no amount", !/textContent|formatUsdt|winnerPayout|innerHTML/.test(flow.replace(/\/\/.*$/gm, "").replace(/style\.textContent = CSS;/, "")));
 check("D6 no interval", !/setInterval/.test(flow));
+
+// The card's own guard once looked for another figure than the one the
+// coins were sent to, and for two weeks nothing fell and nothing was
+// heard. So the guard is run here, not read.
+{
+    const run = (figures) => {
+        const f = fakes();
+        let heard = 0;
+        const had = globalThis.window;
+        globalThis.window = { ...f.win, requestAnimationFrame: (fn) => fn() };
+        try {
+            MatchResultView.prototype._startCoins.call({
+                doc: f.doc, element: f.host, _stopCoins() {},
+                onCoins: (n) => { heard = n; }, ...figures(f.target)
+            }, f.target);
+        } finally {
+            if (had === undefined) { delete globalThis.window; } else { globalThis.window = had; }
+        }
+        return [heard, f.host.children.length];
+    };
+    const line = run((target) => ({ balanceEl: target, prizeEl: null }));
+    check("D7 coins sent to the balance line of this card fall, and are heard",
+        line[0] === COIN_COUNT && line[1] === 1, JSON.stringify(line));
+    const prize = run((target) => ({ balanceEl: null, prizeEl: target }));
+    check("D8 and to the prize cell", prize[0] === COIN_COUNT && prize[1] === 1, JSON.stringify(prize));
+    const old = run(() => ({ balanceEl: {}, prizeEl: null }));
+    check("D9 none for a card that has been replaced", old[0] === 0 && old[1] === 0, JSON.stringify(old));
+}
 
 console.log("E. the sound");
 {
