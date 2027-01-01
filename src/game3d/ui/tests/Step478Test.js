@@ -44,7 +44,7 @@ ok(below.length <= 14, `arena below-floor count ${below.length}`);
 // 3. Container reflows, not smaller text.
 for (const s of ["Step478 cycle46", "width:48px!important",
     "white-space:normal!important", "top:-26px!important",
-    "#FBF8EF 0 7.6px", ".p3d-chip{font-size:11px",
+    "SMALL BALLS (2027-01-01)", "font-size:11px;line-height:1;letter-spacing:0;color:#fff",
     ".p3d-player__count{font-size:11px",
     ".p3d-fineaim__btn--zoom{font-size:11px"])
   ok(theme.includes(s), `theme reflow ${s}`);

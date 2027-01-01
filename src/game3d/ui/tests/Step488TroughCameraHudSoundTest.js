@@ -218,12 +218,12 @@ function setup(extra = {}) {
     const sound = new SoundEngine({ AudioContextImpl: Ctx, storage: { getItem: () => null, setItem() {} } });
     sound.unlock();
     sound.pocket(8);
-    ok("pocket() drop only, no roll loop (rack owns roll)",
-        !made.some((m) => m.loop === true));
+    ok("pocket() drop only, no roll (rack owns roll)",
+        made.filter((m) => m.t !== undefined).length === 1);
     sound.ctx.currentTime += 1;
     sound.rackRoll(1.2, 2, 42);
     sound.rackRoll(1.2, 2, 42); // same id re-asked: replace, never double
-    ok("rackRoll same id single loop owner",
+    ok("rackRoll same id single roll owner",
         sound._rolls.size === 1 && made.some((m) => m.fade));
     ok("rackEnd ends the one roll",
         sound.rackEnd(42) === true && sound._rolls.size === 0);
