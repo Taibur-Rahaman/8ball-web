@@ -87,11 +87,15 @@ const sessions = new Map([
     ["m4", { matchId: "m4", mode: "1V1", status: "SETTLED", entryFee: 4 * U,
         players: [{ userId: A }, { userId: B }] }],
     ["m5", { matchId: "m5", mode: "1V1", status: "PLAYING", entryFee: 3 * U,
-        players: [{ userId: A }, { userId: B }] }]
+        players: [{ userId: A }, { userId: B }] }],
+    // Disclosed House Computer: the bot seat is not a person and
+    // must not inflate the lobby's "playing" crowd figure.
+    ["m6", { matchId: "m6", mode: "1V1", status: "PLAYING", entryFee: 4 * U,
+        players: [{ userId: C, houseBot: false }, { userId: B, houseBot: true }] }]
 ]);
 
 const EXPECTED = [
-    { size: 2, entryFeeUnits: 4 * U, playing: 0, waiting: 1 },
+    { size: 2, entryFeeUnits: 4 * U, playing: 1, waiting: 1 },
     { size: 2, entryFeeUnits: 8 * U, playing: 4, waiting: 0 },
     { size: 4, entryFeeUnits: 2 * U, playing: 4, waiting: 0 },
     { size: 8, entryFeeUnits: 8 * U, playing: 0, waiting: 3 }
@@ -140,8 +144,9 @@ try {
         b.body.tables.find((t) => t.size === 2 && t.entryFeeUnits === 8 * U)?.playing === 4);
     check("B4 a settled session, a bracket match and a fee that is not a stake are not counted",
         !b.body.tables.some((t) => t.entryFeeUnits === 3 * U || t.entryFeeUnits === 7 * U) &&
-        !b.body.tables.some((t) => t.size === 2 && t.entryFeeUnits === 4 * U && t.playing > 0) &&
         !b.body.tables.some((t) => t.entryFeeUnits === 0));
+    check("B4a a House Computer seat does not count as a person playing",
+        b.body.tables.find((t) => t.size === 2 && t.entryFeeUnits === 4 * U)?.playing === 1);
     check("B5 a size that is not a lobby mode is not reported, nor an empty table",
         !b.body.tables.some((t) => t.size === 3) &&
         !b.body.tables.some((t) => t.playing === 0 && t.waiting === 0));
@@ -239,8 +244,11 @@ try {
 
     section("H. the reader on its own");
     const direct = await readLobbyActivity({ db: fakeDb(), sessions: null });
+    const directExpected = EXPECTED
+        .filter((t) => t.waiting > 0 || t.size > 2)
+        .map((t) => t.size === 2 ? { ...t, playing: 0 } : t);
     check("H1 with no live map it still reports the queue and the knockouts",
-        JSON.stringify(direct) === JSON.stringify(EXPECTED.filter((t) => !(t.size === 2 && t.playing > 0))),
+        JSON.stringify(direct) === JSON.stringify(directExpected),
         JSON.stringify(direct));
 
     section("I. the online count (2026-12-07)");

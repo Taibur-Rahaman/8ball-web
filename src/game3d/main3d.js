@@ -6439,6 +6439,10 @@ async function boot() {
             setFound(found) {
 
                 protoMatchmaking.setFound(found === true);
+                if (found === true && lobbyView &&
+                    typeof lobbyView.refreshActivity === "function") {
+                    lobbyView.refreshActivity();
+                }
 
                 // ---- AN OPPONENT WHO NEVER ARRIVES (2026-12-07) ----
                 //
@@ -7284,6 +7288,15 @@ async function boot() {
             lobbyView,
             searchingView
         });
+
+        // Keep the lobby's real playing/waiting counts fresh after
+        // matchmaking changes and match start/end, not only on the poll.
+        shell.onActivityChanged = () => {
+            if (lobbyView &&
+                typeof lobbyView.refreshActivity === "function") {
+                lobbyView.refreshActivity();
+            }
+        };
 
         // Play hands straight to the shell, which owns the
         // SEARCHING lifecycle. The stake comes from the room the

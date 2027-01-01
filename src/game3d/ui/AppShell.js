@@ -249,6 +249,10 @@ export default class AppShell {
         // here, not from paidGame:started, and no ready is sent.
         this.onBotMatchFound = null;
 
+        // Optional: lets the host refresh the lobby's real playing/
+        // waiting counts after a matchmaking change or match start/end.
+        this.onActivityChanged = null;
+
         this._authExpiryUnsubscribe = null;
 
         // Cold-start restore. bootTimeoutMs bounds the splash;
@@ -787,8 +791,23 @@ export default class AppShell {
 
         this._releasePlay();
 
-        return this.viewState.show(VIEW.LOBBY);
+        const shown = this.viewState.show(VIEW.LOBBY);
+        this._notifyActivityChanged();
+        return shown;
 
+    }
+
+    /** The lobby's playing/waiting counts may have just changed. */
+    _notifyActivityChanged() {
+        if (typeof this.onActivityChanged !== "function") {
+            return false;
+        }
+        try {
+            this.onActivityChanged();
+            return true;
+        } catch {
+            return false;
+        }
     }
 
     /**
@@ -832,7 +851,9 @@ export default class AppShell {
 
         }
 
-        return this.showMatch();
+        const shown = this.showMatch();
+        this._notifyActivityChanged();
+        return shown;
 
     }
 

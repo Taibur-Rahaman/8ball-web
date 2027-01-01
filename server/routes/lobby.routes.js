@@ -40,9 +40,11 @@ import { DEPOSIT_MINIMUM_UNITS }
 // ---- WHAT EACH NUMBER MEANS ----
 //
 //   size 2, the lobby's 2X (a paid 1v1):
-//     playing  players in a live paid session at that entry fee -
-//              the same in-memory map the game itself runs on, so
-//              a match the server is not running is not counted.
+//     playing  human players in a live paid session at that entry
+//              fee - the same in-memory map the game itself runs
+//              on, so a match the server is not running is not
+//              counted. A disclosed House Computer seat is not a
+//              person and is left out of the crowd figure.
 //     waiting  players alone at a fresh 1v1 table at that fee: the
 //              next PLAY there is matched with one of them. "Fresh"
 //              is the matcher's own window (QUEUE_FRESH_FOR), so a
@@ -164,8 +166,10 @@ export async function readLobbyActivity({ db, sessions = null }) {
             if (session && session.mode === "1V1" &&
                 session.status === "PLAYING" &&
                 Array.isArray(session.players)) {
+                const humans = session.players.filter(
+                    (p) => !p || p.houseBot !== true);
                 add(2, Number(session.entryFee), "playing",
-                    session.players.length);
+                    humans.length);
             }
         }
     }
