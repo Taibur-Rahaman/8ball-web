@@ -5581,6 +5581,7 @@ async function boot() {
                     await import("./ui/ProtoVenuesLazy.js");
                 return new ProtoVenues({
                     activityClient: LobbyClient,
+                    displayCounts: true,
                     onBack: () => {
                         stopVenuesActivity();
                         viewState.show(VIEW.LOBBY);

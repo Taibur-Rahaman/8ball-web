@@ -25,6 +25,7 @@ import {
     pel, setVar, protoPage, clearNode, fmtNum
 } from "./protoPage.js";
 import { titleCase, fkUnits } from "./ProtoVenues.js";
+import { VenueDisplayCounts } from "./venueDisplayCounts.js";
 
 /**
  * Step 240 (backlog A8): the FinalVenues card prints the
@@ -344,6 +345,7 @@ export class ProtoVenues {
             balanceUnits = null,
             selectedId = null,
             modeSize = 2,
+            displayCounts = false,
             document: doc =
                 (typeof document !== "undefined" ? document : null)
         } = options;
@@ -364,6 +366,9 @@ export class ProtoVenues {
             ? modeSize : 2;
         this.filter = "all";
         this.activity = null;
+        this.displayCounts = displayCounts === true;
+        this._displayCountsStore = new VenueDisplayCounts();
+        this._displayCountTimer = null;
         this.element = null;
         this.cards = {};
         if (doc) {
@@ -403,6 +408,7 @@ export class ProtoVenues {
                 });
             }
             this._render();
+            this._startDisplayCountTimer();
         }
     }
 
@@ -668,11 +674,14 @@ export class ProtoVenues {
                 `dot${counts && counts.playing ? " on" : ""}`;
         }
         if (crowdText) {
+            const staleSuffix = this.displayCounts
+                ? ""
+                : (this._activityStale ? " \u00b7 last known" : "");
             crowdText.textContent = counts === null
                 ? "\u2014 playing \u00b7 \u2014 waiting"
                 : `${fmtNum(counts.playing)} playing \u00b7 ` +
                     `${fmtNum(counts.waiting)} waiting` +
-                    (this._activityStale ? " \u00b7 last known" : "");
+                    staleSuffix;
         }
         if (winText) {
             winText.textContent = fkPrizeUnits(
@@ -721,6 +730,12 @@ export class ProtoVenues {
      * honest 0/0; no answer is null (dash).
      */
     _counts(tier) {
+        if (this.displayCounts) {
+            return this._displayCountsStore.pairFor(
+                this.modeSize,
+                tier && (tier.id ?? tier.entryFeeUnits)
+            );
+        }
         if (!this.activity) return null;
         const row = this.activity.find((r) =>
             r && r.size === this.modeSize &&
@@ -732,6 +747,62 @@ export class ProtoVenues {
             waiting: Number.isInteger(row.waiting)
                 ? row.waiting : 0
         };
+    }
+
+    _displayCountsVisible() {
+        if (!this.displayCounts || !this.doc) return false;
+        if (this.doc.hidden) return false;
+        const el = this.element;
+        if (!el) return true;
+        if (el.isConnected === false) return false;
+        if (el.style && el.style.display === "none") return false;
+        // jsdom has no layout; offsetParent is null there even when
+        // connected. Real browsers hide the inactive view via an
+        // ancestor, where offsetParent is also null.
+        return el.offsetParent !== null ||
+            typeof el.getClientRects !== "function" ||
+            el.getClientRects().length > 0;
+    }
+
+    _startDisplayCountTimer() {
+        if (!this.displayCounts || this._displayCountTimer) return;
+        const schedule = () => {
+            this._displayCountTimer = setTimeout(() => {
+                this._displayCountTimer = null;
+                try {
+                    this._displayCountsTick();
+                } finally {
+                    if (this.displayCounts) schedule();
+                }
+            }, this._displayCountsStore.nextRefreshDelayMs());
+            if (typeof this._displayCountTimer.unref === "function") {
+                this._displayCountTimer.unref();
+            }
+        };
+        schedule();
+    }
+
+    _displayCountsTick({ force = false } = {}) {
+        if (!this.displayCounts || !Array.isArray(this._cardRefs)) {
+            return false;
+        }
+        if (!force && !this._displayCountsVisible()) return false;
+        for (const ref of this._cardRefs) {
+            const tier = ref.tier || {};
+            this._displayCountsStore.roll(
+                this.modeSize,
+                tier.id ?? ref.index ?? tier.entryFeeUnits
+            );
+        }
+        this._paintAllOrRender();
+        return true;
+    }
+
+    stopDisplayCountTimer() {
+        if (this._displayCountTimer) {
+            clearTimeout(this._displayCountTimer);
+            this._displayCountTimer = null;
+        }
     }
 
     _playing(tier) {
