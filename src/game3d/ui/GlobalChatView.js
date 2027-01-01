@@ -175,6 +175,32 @@ button.p3d-chat__name {
     margin-right: 5px;
     vertical-align: -4px;
 }
+.p3d-chat__bot-badge {
+    display: inline-flex;
+    align-items: center;
+    margin-left: 6px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    border: 1px solid rgba(143, 211, 255, 0.55);
+    background: rgba(95, 180, 234, 0.16);
+    color: #bfe6ff;
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 1.5;
+    letter-spacing: 0.06em;
+    vertical-align: 1px;
+    white-space: nowrap;
+}
+.p3d-chat__avatar--bot {
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: -0.02em;
+    color: #eaf7ff;
+    background: linear-gradient(135deg, #1d4d6b, #0a2438);
+}
+.p3d-chat__msg--house-bot .p3d-chat__name {
+    color: #bfe6ff;
+}
 .p3d-chat__time {
     color: var(--ch-dim);
     font-size: 11px;
@@ -1473,18 +1499,28 @@ export default class GlobalChatView {
             }
             return node;
         }
-        const node = this._el("div", "msg p3d-chat__msg");
-        const av = this._el("span", "cut avw",
-            (message.username || "P").slice(0, 1).toUpperCase());
-        paintAvatar(av, message.avatar,
-            (message.username || "P").slice(0, 1)
-                .toUpperCase());
+        const isHouseBot = message.houseBot === true;
+        const node = this._el("div",
+            "msg p3d-chat__msg" +
+            (isHouseBot ? " p3d-chat__msg--house-bot" : ""));
+        if (isHouseBot) {
+            node.setAttribute?.("data-house-bot", "true");
+        }
+        const avatarFallback = isHouseBot
+            ? "AI"
+            : (message.username || "P").slice(0, 1).toUpperCase();
+        const av = this._el("span",
+            "cut avw" + (isHouseBot ? " p3d-chat__avatar--bot" : ""),
+            avatarFallback);
+        paintAvatar(av, isHouseBot ? null : message.avatar,
+            avatarFallback);
         av.style = av.style || {};
         av.style.setProperty?.("--s", "32px");
         av.style.textAlign = "center";
         const col = this._el("div", "c");
         const tappable = message.kind === "message" &&
             typeof this.onNameTap === "function" && message.username &&
+            !isHouseBot &&
             !isOwnChatMessage(message, this._currentUsername());
         const name = this._el(tappable ? "button" : "span",
             "who p3d-chat__name",
@@ -1518,6 +1554,18 @@ export default class GlobalChatView {
         }
         const whoRow = this._el("span", "p3d-chat__who");
         whoRow.appendChild(name);
+        if (isHouseBot) {
+            const botChip = this._el("span",
+                "p3d-chat__bot-badge",
+                typeof message.botLabel === "string" &&
+                    message.botLabel.trim()
+                    ? message.botLabel.trim()
+                    : "AI");
+            botChip.setAttribute?.("aria-label",
+                "Automated House Computer account");
+            botChip.title = "Automated House Computer account";
+            whoRow.appendChild(botChip);
+        }
         if (Number.isFinite(message.rating)) {
             whoRow.appendChild(this._el("span",
                 "p3d-chat__rating",
@@ -1542,6 +1590,23 @@ export default class GlobalChatView {
                         hour12: false
                     })));
             }
+        }
+        // Automated rows do not open a human profile card, so the
+        // existing report action gets a small direct control here.
+        if (isHouseBot && message.id &&
+                this.client &&
+                typeof this.client.reportMessage === "function") {
+            const reportButton = this._el("button",
+                "p3d-chat__mini p3d-chat__bot-report",
+                "Report");
+            reportButton.type = "button";
+            reportButton.setAttribute?.("aria-label",
+                "Report this automated message");
+            reportButton.addEventListener("click", (event) => {
+                event?.stopPropagation?.();
+                void this.report(message.id);
+            });
+            whoRow.appendChild(reportButton);
         }
         col.append(whoRow,
             this._el("span", "bub", message.body));

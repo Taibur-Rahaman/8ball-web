@@ -353,6 +353,10 @@ import {
     listOpenTournamentsForHouseFill,
     listWaitingTournamentBotMatches
 } from "./bots/houseFallback.js";
+import {
+    HouseChatDirector,
+    listHouseChatAccounts
+} from "./bots/houseChatDirector.js";
 import MatchSettlementService
     from "./services/MatchSettlementService.js";
 import PoolMatchState, {
@@ -9462,6 +9466,54 @@ function stopHouseFallbackSweepers() {
 
 }
 
+// Disclosed World Chat director. It reuses @8ball.bot accounts but
+// never touches matches/wallets; ChatService labels every public
+// message. Started only with the other production sweeps.
+let houseChatDirector = null;
+
+function startHouseChatDirector() {
+
+    if (houseChatDirector) {
+        return houseChatDirector;
+    }
+
+    if (process.env.HOUSE_CHAT_BOTS_ENABLED === "false") {
+        console.log("[house-chat] director disabled by HOUSE_CHAT_BOTS_ENABLED=false");
+        return null;
+    }
+
+    houseChatDirector = new HouseChatDirector({
+        listAccounts: () => listHouseChatAccounts(pgPool),
+        postMessage: async ({ userId, text }) => {
+            const result = await chatService.postHouseBotMessage({
+                userId,
+                text
+            });
+            if (result.ok) {
+                announceChatMessage(result.message, {
+                    authorUserId: userId
+                });
+            }
+            return result;
+        },
+        logger: console
+    });
+
+    houseChatDirector.start();
+    console.log("[house-chat] disclosed World Chat director started");
+    return houseChatDirector;
+
+}
+
+function stopHouseChatDirector() {
+
+    if (houseChatDirector) {
+        houseChatDirector.stop();
+        houseChatDirector = null;
+    }
+
+}
+
 // ============================================================
 // DURABLE PLAYING ABANDONMENT SWEEP
 // ============================================================
@@ -9871,6 +9923,10 @@ export function startServer(options = {}) {
     startHouseFallbackSweepers();
     runHouseFallbackOnce("startup");
 
+    // Disclosed automated World Chat. Like the fallback sweeps,
+    // this is absent from startSweeps:false test instances.
+    startHouseChatDirector();
+
     // Season rollover cadence (wired 2026-12-14). An immediate
     // boot tick plus one tick a day roll over the most recently
     // finished season, so a restart on the 1st does not leave
@@ -10094,6 +10150,9 @@ async function performShutdown({
 
     // House Computer fallback: stop both timers and the turn runner.
     stopHouseFallbackSweepers();
+
+    // Disclosed World Chat director: cancel pending randomized posts.
+    stopHouseChatDirector();
 
     if (abandonmentBootTimer) {
         clearTimeout(abandonmentBootTimer);
