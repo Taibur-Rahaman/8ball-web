@@ -2,8 +2,8 @@
 // (claude-139 at-the-table spec + racked/play images vs the
 // step494 tree at 390x844, 844x390, 1440x900).
 // Gaps fixed: silver pocket plates on classic venues (Step455A
-// wood plate repainted silver in applyDecor), bright silver
-// trough wires, cloth roundel side arcs, spots/head string dimmed
+// wood plate repainted silver in applyDecor), cloth roundel side
+// arcs, spots/head string dimmed
 // under the cloth-art overlay, portrait sound icon in the heading
 // corner, 42px spin ball, 50px stacked landscape EXIT, PC power
 // track capped at 180px.
@@ -30,8 +30,10 @@ check("pocket caps wood below premium, brass above",
 check("wood caps not dimmed by metal smoothing",
     rails.includes("Step496: wood caps") &&
     rails.includes("!(from.metalness > 0.4)) continue"));
-check("trough no exposed wires, Claude slab only (Step499)",
-    !rack.includes("BallReturnWires") && rack.includes("BallReturnSlab") && !rack.includes("materials.silver"));
+// The owner wants his metal wire rack, not a tray (asked for it on
+// 2026-12-31, and again on 2027-01-01 after Step496-499).
+check("metal wire rack in the table's own trim, no tray",
+    rack.includes("BallReturnWires") && rack.includes("materials.silver") && !rack.includes("BallReturnSlab"));
 check("cloth roundel single ring, no side arcs",
     mats.includes("single faint circle") &&
     !mats.includes("bezierCurveTo(-75"));
