@@ -3,12 +3,13 @@
 // ============================================================
 //
 // Every game sound plays here, through the Web Audio API: the cue
-// strike, ball on ball, ball on cushion, the drop into a pocket, a
-// soft click for every button in the menus, and a short chime at
-// the end of a game. The table sounds are public-domain recordings
-// (see RECORDED, WOODEN SOUNDS below); each also has a synthesised
-// version, which plays until the recordings have loaded. Nothing is
-// copied from another game.
+// strike, ball on ball, the break, ball on cushion, the drop into a
+// pocket, balls rolling on the cloth and in the rack, a soft click
+// for every button in the menus, and a short chime at the end of a
+// game. The table sounds are public-domain recordings (see RECORDED
+// SOUNDS below); each also has one made here from what those
+// recordings measure (madeSounds.js), which plays until they have
+// loaded. Nothing is copied from another game.
 //
 // ---- HOW IT BEHAVES ----
 //   - Silent until the player touches the page: browsers refuse to
@@ -18,8 +19,11 @@
 //     listenForGestures - and the sound is asked to play like a
 //     video, so the ringer switch does not silence it (unlock).
 //   - Loudness follows impact speed, so a gentle kiss is quiet and
-//     a break is loud. A small compressor keeps a break from
-//     clipping when ten balls collide in the same instant.
+//     a break is loud, and so does the tone: a harder hit is a
+//     brighter one. A small compressor keeps a break from clipping
+//     when ten balls collide in the same instant.
+//   - A sound comes from where it happens on the screen (panOf),
+//     and the table stands in a room (_buildRoom).
 //   - Mute is remembered on this device (localStorage, wrapped: a
 //     private window simply forgets it).
 //   - Never throws: a browser without Web Audio plays nothing.
@@ -27,84 +31,143 @@
 // It plays sounds and nothing else. It reads no game state and the
 // game never waits on it.
 //
-// ---- RECORDED, WOODEN SOUNDS (2026-12-07, later) ----
+// ---- RECORDED SOUNDS (2026-12-07, new set 2027-01-01) ----
 //
-// The owner asked for realistic wooden sounds: the synthesised
-// tones read as electronic. So the cue strike, ball on ball, the
-// cushion, the pocket and the button tick are now real recordings -
-// public-domain (CC0 1.0) takes from Freesound, cut into one small
-// sprite (public/sounds/, about 180 KB). TABLE_SPRITE_CLIPS says
-// where each take sits; public/sounds/CREDITS.txt names every
-// source recording. Since the owner asked for a real rolling sound
-// in the rack, the sprite also holds a loop of a ball rolling on
-// wood (TABLE_SPRITE_LOOPS), played for the rack's roll - its only
-// owner (Step488, see pocket()).
+// The owner asked for realistic sounds: the synthesised tones read
+// as electronic. So the table's sounds are real recordings - public-
+// domain (CC0 1.0) takes of real pool tables from Freesound, cut into
+// one small sprite (public/sounds/, about 290 KB). TABLE_SPRITE_CLIPS
+// says where each take sits; public/sounds/CREDITS.txt names every
+// source recording.
+//
+// He asked again on 2027-01-01. The live game had been playing the
+// synthesised tones for days: the sprite was never in the repository,
+// so a build made from it had none. It belongs in git with the code.
+// And the first set was close-miked clicks cut off after a tenth of a
+// second, with a cue strike several times as loud as the balls. The
+// new one is cut from whole games on real tables, soft to hard.
+//
+// Then the roll in the rack (same day: "not realistic"). It was a
+// second and a half of a rolling ball, its level evened out, going
+// round and round. What makes a roll a roll is that it is never even:
+// measured, a ball on metal rails is twice as uneven as that loop was,
+// and far lower in tone. Now each roll is one whole trip along the
+// rack, in step with the ball on the screen (rackRoll).
 //
 //   - It loads once, after the first tap (unlock), so nothing is
 //     downloaded before the player touches the page.
 //   - Until it has loaded, or wherever it cannot (offline, a decode
-//     error, no fetch), the synthesised sounds below play instead.
+//     error, no fetch), sounds made here play instead (madeSounds.js).
 //     The game is never silent because of the network.
 //   - Each sound picks one of several takes, never the same one
 //     twice running, at a slightly different speed, so a break is
 //     not one sample repeated ten times.
 //   - A soft touch between balls plays a soft take, not a quiet copy
-//     of a hard one.
+//     of a hard one. The same goes for a soft stroke.
 //   - The end-of-game chime is synthesised as a marimba, a bar of
 //     wood, instead of a sine bell.
 //
 // The audio file is fetched; it is never trusted for anything but
 // sound, and a failure is swallowed.
 
+import { MADE, makeCloth } from "./madeSounds.js";
+
 const STORAGE_KEY = "arena.sound";
 
 /**
  * Where each take sits in the sprite: [start, duration] in seconds.
- * Built by the sound tooling from the CC0 recordings listed in
+ * Cut by the sound tooling from the CC0 recordings listed in
  * public/sounds/CREDITS.txt; each take begins 3 ms before its hit.
+ *
+ * Since v3 (2027-01-01) every kind has takes for how hard it is hit,
+ * and each keeps the room it was recorded in: real balls are heard
+ * for a quarter of a second, in a room, and a click cut off after a
+ * tenth of one is what made the old set sound small and dry.
+ *
+ *   smash    the pack breaking, or a hard hit into a cluster
+ *   strike   the cue, a full stroke      stroke   a soft one
+ *   clack    ball on ball, hard          knock    at playing pace
+ *   kiss     two balls just touching
+ *   cushion  rubber and the wood of the rail behind it
+ *   pocket   a ball dropping in and knocking to rest
+ *   rack     a ball arriving at the balls that lie in the rack
+ *   stop     the first one, against the round end of the wires
+ *   tap      a button
+ *   roll     a ball's whole way along the rack (see rackRoll)
  */
 export const TABLE_SPRITE_CLIPS = Object.freeze({
-    strike: Object.freeze([[0.05, 0.28], [0.53, 0.28], [1.01, 0.28], [1.49, 0.28], [1.97, 0.28]]),
-    clack: Object.freeze([[2.45, 0.12], [2.77, 0.12], [3.09, 0.12], [3.41, 0.12], [3.73, 0.12]]),
-    kiss: Object.freeze([[4.05, 0.12], [4.37, 0.12]]),
-    cushion: Object.freeze([[4.69, 0.2], [5.09, 0.2]]),
-    pocket: Object.freeze([[5.49, 0.7], [6.39, 0.92], [7.51, 0.85]]),
-    tap: Object.freeze([[8.56, 0.08]])
+    smash: Object.freeze([[0.05, 0.523], [0.645, 0.503], [1.22, 0.463]]),
+    strike: Object.freeze([[1.755, 0.343], [2.17, 0.343], [2.585, 0.343]]),
+    stroke: Object.freeze([[3, 0.303], [3.375, 0.303], [3.75, 0.303]]),
+    clack: Object.freeze([
+        [4.125, 0.363], [4.56, 0.363], [4.995, 0.363], [5.43, 0.363],
+        [5.865, 0.363]
+    ]),
+    knock: Object.freeze([
+        [6.3, 0.323], [6.695, 0.323], [7.09, 0.323], [7.485, 0.323],
+        [7.88, 0.323], [8.275, 0.323]
+    ]),
+    kiss: Object.freeze([
+        [8.67, 0.273], [9.015, 0.273], [9.36, 0.273], [9.705, 0.273],
+        [10.05, 0.273]
+    ]),
+    cushion: Object.freeze([
+        [10.395, 0.303], [10.77, 0.303], [11.145, 0.303],
+        [11.52, 0.303], [11.895, 0.303]
+    ]),
+    pocket: Object.freeze([
+        [12.27, 0.863], [13.205, 0.703], [13.98, 0.803], [14.855, 0.783]
+    ]),
+    rack: Object.freeze([[15.71, 0.42], [16.2, 0.42], [16.69, 0.42]]),
+    stop: Object.freeze([[17.18, 0.46]]),
+    tap: Object.freeze([[17.71, 0.083]]),
+    roll: Object.freeze([[17.865, 3.98], [21.915, 3.98], [25.965, 3.98]])
 });
 
 /**
- * Loops in the sprite: [start, duration] in seconds, played over and
- * over for as long as a sound needs (2026-12-07). Not takes - they
- * are not hits - so _alignSprite does not look for a hit in them.
- *
- *   roll   a ball rolling on wood, a seamless 2.2 s loop cut from
- *          "Golfballs rolling on Wooden Surface" (CC0, see
- *          public/sounds/CREDITS.txt), levelled so it does not swell
- *          each time round. The rack's roll is this recording.
+ * The sprite the browser build serves (public/sounds/). A new name
+ * for every new set, so no cache serves the old file in its place.
  */
-export const TABLE_SPRITE_LOOPS = Object.freeze({
-    roll: Object.freeze([8.84, 2.2])
-});
-
-/**
- * The sprite the browser build serves (public/sounds/). v2 is v1 with
- * the rolling loop added after its last take: every take is where it
- * was. A new name, so no cache serves the old file in its place.
- */
-export const TABLE_SPRITE_URL = "/sounds/table-sounds-v2.mp3";
+export const TABLE_SPRITE_URL = "/sounds/table-sounds-v3.mp3";
 
 /**
  * Coins poured from a jar (2026-12-08): a real recording, for the
  * coin shower on the result card. Its own small file, so the table
  * sprite and every offset in it stay as they are. See CREDITS.txt.
+ * v2 is the same recording under a new name: while v1 was missing
+ * from the site, the server answered with the web page, and phones
+ * that kept that answer would be handed it again.
  */
-export const COINS_URL = "/sounds/coins-v1.mp3";
+export const COINS_URL = "/sounds/coins-v2.mp3";
 
 /** Seconds from the shower starting to the first coins landing. */
 export const COINS_LEAD = 0.85;
 
-/** Below this loudness a ball-on-ball touch plays a soft take. */
-const KISS_BELOW = 0.3;
+/**
+ * How hard a hit has to be (0..1, see loudness) for each set of
+ * takes. The harder two balls meet, the shorter they touch and the
+ * brighter they sound, so a soft hit is not a hard one turned down.
+ */
+const KNOCK_FROM = 0.27;
+const CLACK_FROM = 0.5;
+
+/** Cue power (0..1) below which a soft stroke is heard. */
+const STRIKE_FROM = 0.3;
+
+/**
+ * Where it comes from: how much of the space between the ears the
+ * table takes up, and the walls of the room it stands in - a faint
+ * echo from each side: [seconds, level, left -1 .. right 1].
+ */
+const TABLE_WIDTH = 0.5;
+const WALLS = Object.freeze([
+    Object.freeze([0.013, 0.15, -0.9]), Object.freeze([0.019, 0.14, 0.9]),
+    Object.freeze([0.031, 0.1, -0.7]), Object.freeze([0.043, 0.09, 0.7])
+]);
+
+/** The cloth under rolling balls: loudest, and the pace it starts at. */
+const CLOTH_LEVEL = 0.042;
+const CLOTH_FROM = 0.35;
 
 /** How far a decoder may have shifted the takes, either way (s). */
 const ALIGN_SEARCH = 0.06;
@@ -119,10 +182,11 @@ const GESTURES = Object.freeze(["pointerdown", "pointerup", "touchend", "click",
 const MAX_VOICES = 10;
 
 /**
- * The recorded rack roll's loudness (at full pace). Set by ear
- * against the recorded drops: about 8 dB under a drop.
+ * The loudness of a roll in the rack: about 10 dB under a drop, as a
+ * phone's small speaker plays them. It lasts for seconds, so it stays
+ * well behind the hits.
  */
-const ROLL_LEVEL = 0.17;
+const ROLL_LEVEL = 0.125;
 const VOICE_WINDOW = 0.06;
 
 /** Ball speed (units/s) that plays at full loudness. */
@@ -144,7 +208,7 @@ export function loudness(speed, full = FULL_SPEED) {
     if (!(s > 0)) {
         return 0;
     }
-    return Math.max(0.05, Math.pow(clamp01(s / full), 0.85));
+    return Math.max(0.05, Math.pow(clamp01(s / full), 0.66));
 }
 
 export default class SoundEngine {
@@ -193,8 +257,26 @@ export default class SoundEngine {
 
         this.ctx = null;
         this.master = null;
+
+        /** What the table plays into: the master, and the room. */
+        this.table = null;
+
+        /**
+         * Where on the screen a place on the table is: (x, z) -> -1
+         * (left edge) .. 1 (right edge). The game sets it, because the
+         * table stands upright on one screen and lies on another.
+         * Without it everything comes from the middle.
+         */
+        this.panOf = typeof options.panOf === "function" ? options.panOf : null;
+
         this._noise = null;
         this._starts = [];
+
+        /** Takes made here, for as long as there are no recordings. */
+        this._madeTakes = new Map();
+
+        /** The cloth under the balls while they roll (see cloth). */
+        this._cloth = null;
 
         /** Rolls in the rack still sounding, by the rack's id. */
         this._rolls = new Map();
@@ -252,6 +334,8 @@ export default class SoundEngine {
                 this.master = this.ctx.createGain();
                 this.master.gain.value = this.muted ? 0 : this.volume;
                 this.master.connect(comp);
+
+                this.table = this._buildRoom();
 
             }
 
@@ -441,33 +525,128 @@ export default class SoundEngine {
     }
 
     // --------------------------------------------------------
-    // The sounds
+    // The room
     // --------------------------------------------------------
 
-    /** The cue tip meeting the cue ball. `power` 0..1. */
-    strike(power) {
+    /**
+     * The table's own channel: straight to the master, and a faint
+     * echo of it from the wall on either side (WALLS). With
+     * headphones the table then stands in a room instead of inside
+     * the head; out of a phone's one small speaker it is hardly
+     * there. Where a browser lacks a part of it, it is left out.
+     */
+    _buildRoom() {
 
-        const g = 0.25 + 0.75 * clamp01(power);
+        const ctx = this.ctx;
+        const table = ctx.createGain();
+        table.gain.value = 1;
+        table.connect(this.master);
+
+        if (typeof ctx.createDelay !== "function" ||
+            typeof ctx.createStereoPanner !== "function") {
+            return table;
+        }
+
+        try {
+
+            for (const [seconds, level, side] of WALLS) {
+
+                const way = ctx.createDelay(0.1);
+                way.delayTime.value = seconds;
+                const plaster = ctx.createBiquadFilter();
+                plaster.type = "lowpass";
+                plaster.frequency.value = 3200;
+                plaster.Q.value = 0.5;
+                const gain = ctx.createGain();
+                gain.gain.value = level;
+                const ear = ctx.createStereoPanner();
+                ear.pan.value = side;
+
+                table.connect(way);
+                way.connect(plaster);
+                plaster.connect(gain);
+                gain.connect(ear);
+                ear.connect(this.master);
+
+            }
+
+        } catch {
+            // no walls: the sound itself is untouched
+        }
+
+        return table;
+
+    }
+
+    /** Where a sound at `at` ({x, z} on the table) goes in. */
+    _place(at) {
+
+        if (!at || !this.panOf || typeof this.ctx.createStereoPanner !== "function") {
+            return this.table;
+        }
+
+        try {
+            const pan = Number(this.panOf(at.x, at.z));
+            if (!Number.isFinite(pan)) {
+                return this.table;
+            }
+            const node = this.ctx.createStereoPanner();
+            node.pan.value = Math.max(-1, Math.min(1, pan)) * TABLE_WIDTH;
+            node.connect(this.table);
+            return node;
+        } catch {
+            return this.table;
+        }
+
+    }
+
+    /** Where a sound that travels goes in: `way` is {from, to}. */
+    _along(way, t, seconds) {
+
+        const node = way ? this._place(way.from) : this.table;
+
+        if (node === this.table || !way.to || !node.pan ||
+            typeof node.pan.linearRampToValueAtTime !== "function") {
+            return node;
+        }
+
+        const end = Number(this.panOf(way.to.x, way.to.z));
+
+        if (Number.isFinite(end)) {
+            node.pan.setValueAtTime(node.pan.value, t);
+            node.pan.linearRampToValueAtTime(Math.max(-1, Math.min(1, end)) * TABLE_WIDTH, t + seconds);
+        }
+
+        return node;
+
+    }
+
+    // --------------------------------------------------------
+    // The sounds
+    // --------------------------------------------------------
+    //
+    // Each is a take (_take): a recording, or one made here until the
+    // recordings are there. `at` is where on the table it happens.
+
+    /** The cue tip meeting the cue ball. `power` 0..1. */
+    strike(power, at = null) {
+
+        const p = clamp01(power);
         const t = this._start();
 
         if (t === null) {
             return false;
         }
 
-        if (this._take("strike", t, 0.3 + 0.7 * clamp01(power), 0.04)) {
-            return true;
-        }
-
-        this._noiseHit(t, { type: "bandpass", freq: 1700, q: 0.9, decay: 0.035, gain: 0.9 * g });
-        this._tone(t, { type: "sine", freq: 760, decay: 0.05, gain: 0.35 * g });
-        this._tone(t, { type: "triangle", freq: 2900, decay: 0.012, gain: 0.15 * g });
-
-        return true;
+        // A soft stroke is a duller sound as well as a quieter one.
+        return this._take(p < STRIKE_FROM ? "stroke" : "strike", t,
+            0.24 + 0.76 * Math.pow(p, 0.75), 0.03,
+            { at, top: 2600 + 15000 * p, pace: 0.97 + 0.05 * p });
 
     }
 
-    /** Ball on ball: the bright clack. `speed` in units/s. */
-    clack(speed) {
+    /** Ball on ball. `speed` in units/s. */
+    clack(speed, at = null) {
 
         const g = loudness(speed);
         const t = g > 0 ? this._start() : null;
@@ -476,54 +655,68 @@ export default class SoundEngine {
             return false;
         }
 
-        // A soft touch is a soft take, played a little up so it is
-        // still heard; a hard hit is a hard take at its own level.
-        if (g < KISS_BELOW
-            ? this._take("kiss", t, Math.min(1, g * 2.2), 0.05)
-            : this._take("clack", t, g, 0.05)) {
-            return true;
-        }
+        const kind = g < KNOCK_FROM ? "kiss" : g < CLACK_FROM ? "knock" : "clack";
 
-        const v = 0.95 + 0.1 * this.random();
-
-        this._noiseHit(t, { type: "bandpass", freq: 3400 * v, q: 1.3, decay: 0.022, gain: 0.8 * g });
-        this._tone(t, { type: "sine", freq: 2350 * v, decay: 0.055, gain: 0.45 * g });
-        this._tone(t, { type: "sine", freq: 4150 * v, decay: 0.03, gain: 0.25 * g });
-
-        return true;
+        return this._take(kind, t, g, 0.035, { at, top: 3600 + 15000 * g, pace: 0.97 + 0.05 * g });
 
     }
 
-    /** Ball on cushion: a dull thump. */
-    cushion(speed) {
+    /**
+     * The pack giving way: many balls jolted in the same instant
+     * (ImpactListener). One crack; the clicks after it, as the balls
+     * part, are ordinary clacks.
+     */
+    smash(speed, at = null) {
 
-        const g = loudness(speed) * 0.8;
+        const g = loudness(speed);
         const t = g > 0 ? this._start() : null;
 
         if (t === null) {
             return false;
         }
 
-        if (this._take("cushion", t, Math.min(1, g * 1.25), 0.08)) {
-            return true;
-        }
-
-        this._noiseHit(t, { type: "lowpass", freq: 850, q: 0.7, decay: 0.09, gain: 0.7 * g });
-        this._tone(t, { type: "sine", freq: 125, freqEnd: 90, decay: 0.12, gain: 0.55 * g });
-
-        return true;
+        return this._take("smash", t, g, 0.03, { at, top: 4500 + 15000 * g });
 
     }
 
-    /** A ball dropping into a pocket and knocking into the tray. */
-    pocket(speed = 10) {
+    /**
+     * Ball on cushion: soft rubber, and the wood behind it. On a real
+     * table it is far quieter than two balls meeting at that speed.
+     */
+    cushion(speed, at = null) {
 
-        const g = 0.45 + 0.55 * loudness(speed);
-        const t = this._start();
+        const g = loudness(speed);
+        const t = g > 0 ? this._start() : null;
 
         if (t === null) {
             return false;
         }
+
+        return this._take("cushion", t, 0.58 * g, 0.07, { at, top: 900 + 3600 * g, pace: 0.96 + 0.08 * g });
+
+    }
+
+    /**
+     * A ball dropping into a pocket: the knock against the back of
+     * it, then the ball coming to rest down there.
+     *
+     * The knock is as hard as the ball was fast. What follows is the
+     * fall, and that is the same for every ball.
+     *
+     * @param {number} speed - units/s as it meets the back wall
+     * @param {object} [at]
+     * @param {number} [wait] - seconds until it does (ImpactListener)
+     */
+    pocket(speed = 10, at = null, wait = 0) {
+
+        const g = loudness(speed);
+        const now = this._start();
+
+        if (now === null) {
+            return false;
+        }
+
+        const t = now + Math.max(0, Math.min(0.5, Number(wait) || 0));
 
         // Step488 single roll owner: the drop alone. The old
         // under-table roll started here overlapped the rack's own
@@ -532,17 +725,88 @@ export default class SoundEngine {
         // stops), so two rolls sounded at once and neither matched
         // the visible motion. The rack owns rolling sound now.
 
-        if (this._take("pocket", t, 0.55 + 0.45 * loudness(speed), 0.03)) {
-            return true;
+        return this._take("pocket", t, 0.5 + 0.5 * g, 0.03, { at, rest: 0.72 });
+
+    }
+
+    /**
+     * The cloth under everything that rolls: one low, soft sound for
+     * the whole table. Called in every frame with how much is rolling
+     * (ImpactListener); nobody has to end it. When the calls stop, or
+     * the balls do, it fades and is gone.
+     *
+     * @param {number} speed - units/s; several balls added as power
+     */
+    cloth(speed) {
+
+        const ctx = this.ctx;
+
+        if (this.muted || !ctx || ctx.state !== "running" || !this.table ||
+            !(speed > CLOTH_FROM) && !this._cloth) {
+            return false;
         }
 
-        this._tone(t, { type: "sine", freq: 230, freqEnd: 85, decay: 0.22, gain: 0.55 * g });
-        this._noiseHit(t, { type: "lowpass", freq: 520, q: 0.8, decay: 0.26, gain: 0.5 * g });
-        // the knock as it lands, a beat later
-        this._tone(t + 0.13, { type: "sine", freq: 165, freqEnd: 120, decay: 0.09, gain: 0.35 * g });
-        this._noiseHit(t + 0.13, { type: "bandpass", freq: 900, q: 1.1, decay: 0.05, gain: 0.25 * g });
+        const now = ctx.currentTime;
 
-        return true;
+        try {
+
+            if (!this._cloth) {
+
+                if (!this._clothBuffer) {
+                    const made = makeCloth(ctx.sampleRate || 44100, this.random);
+                    this._clothBuffer = ctx.createBuffer(1, made.length, ctx.sampleRate || 44100);
+                    this._clothBuffer.getChannelData(0).set(made);
+                }
+
+                const src = ctx.createBufferSource();
+                src.buffer = this._clothBuffer;
+                src.loop = true;
+                const top = ctx.createBiquadFilter();
+                top.type = "lowpass";
+                top.Q.value = 0.5;
+                const env = ctx.createGain();
+                env.gain.value = 0;
+                src.connect(top);
+                top.connect(env);
+                env.connect(this.table);
+                src.start(now, this.random() * 1.5);
+
+                const mine = { src, top, env, next: 0 };
+                src.onended = () => {
+                    if (this._cloth === mine) {
+                        this._cloth = null;
+                    }
+                };
+                this._cloth = mine;
+
+            }
+
+            // Twenty times a second is enough for a sound this soft.
+            if (now < this._cloth.next) {
+                return true;
+            }
+
+            const { src, top, env } = this._cloth;
+            const pace = speed > CLOTH_FROM ? speed : 0;
+
+            this._cloth.next = now + 0.05;
+            top.frequency.setTargetAtTime(350 + 70 * Math.min(20, pace), now, 0.08);
+            env.gain.cancelScheduledValues(now);
+            env.gain.setTargetAtTime(CLOTH_LEVEL * (1 - Math.exp(-pace / 11)), now, 0.06);
+            // If no more calls come, it is silent in half a second...
+            env.gain.setTargetAtTime(0, now + 0.25, 0.08);
+            // ...and over in one, which every call puts off again for
+            // as long as something rolls.
+            if (pace > 0) {
+                src.stop(now + 1);
+            }
+
+            return true;
+
+        } catch {
+            this._cloth = null;
+            return false;
+        }
 
     }
 
@@ -556,20 +820,27 @@ export default class SoundEngine {
     // knock as it lands.
 
     /**
-     * A ball rolling along the rack: a real ball rolling on wood,
-     * the recorded loop (TABLE_SPRITE_LOOPS.roll) played as long as
-     * the trip, a little slower and darker as the ball slows. Until
-     * the recordings load, a synthesised rumble stands in. Runs
-     * `seconds` unless rackEnd(id) stops it first.
+     * A ball rolling along the wire rack (2027-01-01).
+     *
+     * Every ball comes out at the same pace and slows the same way
+     * (balls/BallReturn.js), so a take is one whole trip, from the
+     * start: out from under the wood, over each link of the wires at
+     * the moment the ball on the screen passes it, quieter and duller
+     * as it slows. A ball with less far to go is simply stopped sooner.
+     * No loop, and nothing evened out: see RECORDED SOUNDS.
+     *
+     * Runs `seconds` unless rackEnd(id) stops it first.
      *
      * @param {number} seconds - how long the trip should take
      * @param {number} speed - units/s as it comes out
      * @param {number} [id] - the rack's name for this roll
+     * @param {object} [way] - {from, to}: the {x, z} where it comes
+     *   out and where it stops. It is heard moving from one to the other
      */
-    rackRoll(seconds, speed, id) {
+    rackRoll(seconds, speed, id, way = null) {
 
-        // Single owner, single loop: a roll re-asked under an id
-        // already sounding replaces it, never doubles it.
+        // Single owner: a roll re-asked under an id already sounding
+        // replaces it, never doubles it.
         if (id !== undefined && id !== null && this._rolls.has(id)) {
             this.rackEnd(id);
         }
@@ -580,87 +851,46 @@ export default class SoundEngine {
             return false;
         }
 
-        const length = Math.max(0.08, Math.min(4, Number(seconds) || 0));
-        const pace = Math.max(0.3, Math.min(4, Number(speed) || 0));
+        try {
 
-        if (this._rackRollRecorded(t, length, pace, id)) {
+            const take = this._pick("roll");
+
+            if (!take) {
+                return false;
+            }
+
+            const length = Math.max(0.08, Math.min(take.duration, Number(seconds) || 0));
+            const pace = Math.max(0.3, Math.min(4, Number(speed) || 0));
+
+            const src = this.ctx.createBufferSource();
+            src.buffer = take.buffer;
+
+            // Hardly any: the links have to come when they are seen.
+            if (src.playbackRate) {
+                src.playbackRate.value = 1 + (this.random() * 2 - 1) * 0.015;
+            }
+
+            const level = ROLL_LEVEL * (0.6 + 0.4 * clamp01(pace / 2.2));
+            const env = this.ctx.createGain();
+            env.gain.setValueAtTime(level, t);
+            env.gain.setValueAtTime(level, t + length);
+            env.gain.linearRampToValueAtTime(0.0001, t + length + 0.08);
+
+            src.connect(env);
+            env.connect(this._along(way, t, length));
+
+            src.start(t, take.offset, take.duration);
+            this._stopAt(src, t + length + 0.12);
+
+            if (id !== undefined && id !== null) {
+                this._rolls.set(id, { env, src });
+            }
+
             return true;
+
+        } catch {
+            return false;
         }
-
-        // Until the recordings load, synthesised: well under a pocket
-        // drop, about the level of the rumble in the recorded drops,
-        // where a ball runs on inside a table.
-        const level = 0.05 + 0.06 * clamp01(pace / 3);
-
-        const src = this.ctx.createBufferSource();
-        src.buffer = this._noiseBuffer();
-        src.loop = true;
-
-        // The channel's hollow, woody body...
-        const body = this.ctx.createBiquadFilter();
-        body.type = "bandpass";
-        body.frequency.value = 230;
-        body.Q.value = 2.5;
-
-        // ...and the roll itself, through two low-passes so its top
-        // falls away steeply (a rolling ball is a low sound - the
-        // recorded rumble sits around 400 to 900 Hz), closing down
-        // as the ball slows.
-        const roll = this.ctx.createBiquadFilter();
-        roll.type = "lowpass";
-        roll.frequency.setValueAtTime(380 + 100 * pace, t);
-        roll.frequency.exponentialRampToValueAtTime(260 + 60 * pace, t + length);
-        roll.Q.value = 0.7;
-
-        const darker = this.ctx.createBiquadFilter();
-        darker.type = "lowpass";
-        darker.frequency.setValueAtTime(380 + 100 * pace, t);
-        darker.frequency.exponentialRampToValueAtTime(260 + 60 * pace, t + length);
-        darker.Q.value = 0.7;
-
-        const bodyLevel = this.ctx.createGain();
-        bodyLevel.gain.value = 1.3;
-        const rollLevel = this.ctx.createGain();
-        rollLevel.gain.value = 1;
-
-        // The flutter: about once per turn of the ball.
-        const flutter = this.ctx.createGain();
-        flutter.gain.value = 1;
-        const lfo = this.ctx.createOscillator();
-        lfo.type = "sine";
-        lfo.frequency.setValueAtTime(Math.min(6, pace * 1.1), t);
-        lfo.frequency.linearRampToValueAtTime(Math.max(1, pace * 0.7), t + length);
-        const depth = this.ctx.createGain();
-        depth.gain.value = 0.22;
-
-        const env = this.ctx.createGain();
-        env.gain.setValueAtTime(0.0001, t);
-        env.gain.linearRampToValueAtTime(level, t + 0.05);
-        env.gain.linearRampToValueAtTime(level * 0.75, t + length);
-        env.gain.linearRampToValueAtTime(0.0001, t + length + 0.08);
-
-        src.connect(body);
-        body.connect(bodyLevel);
-        bodyLevel.connect(flutter);
-        src.connect(roll);
-        roll.connect(darker);
-        darker.connect(rollLevel);
-        rollLevel.connect(flutter);
-        lfo.connect(depth);
-        depth.connect(flutter.gain);
-        flutter.connect(env);
-        env.connect(this.master);
-
-        src.start(t, this.random() * 0.4);
-        src.stop(t + length + 0.12);
-        lfo.start(t);
-        lfo.stop(t + length + 0.12);
-
-        if (id !== undefined && id !== null) {
-            this._rolls.set(id, { env, src, lfo });
-        }
-
-        return true;
 
     }
 
@@ -687,9 +917,6 @@ export default class SoundEngine {
             }
             gain.setTargetAtTime(0.0001, now, 0.012);
             roll.src.stop(now + 0.08);
-            if (roll.lfo) {
-                roll.lfo.stop(now + 0.08);
-            }
         } catch {
             // Already stopped: nothing to fade.
         }
@@ -699,38 +926,26 @@ export default class SoundEngine {
     }
 
     /**
-     * The ball landing: a soft ball-on-ball knock against the ball
-     * before it, or a dull thump against the rack's far end.
+     * The ball landing: against the ball before it, or the first one
+     * against the round end of the wires. The wires answer, and the
+     * ball, knocked back a little, touches once more.
      *
      * @param {number} speed - units/s as it lands
      * @param {boolean} onBall
+     * @param {object} [at] - {x, z} where it lands
      */
-    rackClick(speed, onBall) {
+    rackClick(speed, onBall, at = null) {
 
-        // As loud as a soft ball-on-ball touch at the same speed on
-        // the table (see clack), which stands clear of the roll it ends.
-        const g = Math.min(1, Math.max(0.18, loudness(speed) * 2.2));
+        // Louder than two balls meeting at that speed on the table
+        // would be (see clack): it stands clear of the roll it ends.
+        const g = Math.min(1, Math.max(0.27, loudness(speed) * 2.6));
         const t = this._start();
 
         if (t === null) {
             return false;
         }
 
-        if (onBall
-            ? this._take("kiss", t, g, 0.06)
-            : this._take("cushion", t, g * 0.9, 0.08)) {
-            return true;
-        }
-
-        if (onBall) {
-            this._noiseHit(t, { type: "bandpass", freq: 3200, q: 1.3, decay: 0.02, gain: 0.5 * g });
-            this._tone(t, { type: "sine", freq: 2200, decay: 0.05, gain: 0.3 * g });
-        } else {
-            this._noiseHit(t, { type: "lowpass", freq: 700, q: 0.7, decay: 0.07, gain: 0.6 * g });
-            this._tone(t, { type: "sine", freq: 140, freqEnd: 100, decay: 0.1, gain: 0.4 * g });
-        }
-
-        return true;
+        return this._take(onBall ? "rack" : "stop", t, g, 0.04, { at });
 
     }
 
@@ -743,14 +958,7 @@ export default class SoundEngine {
             return false;
         }
 
-        if (this._take("tap", t, 0.3, 0.02)) {
-            return true;
-        }
-
-        this._tone(t, { type: "sine", freq: 1350, freqEnd: 900, decay: 0.035, gain: 0.22 });
-        this._noiseHit(t, { type: "highpass", freq: 2500, q: 0.7, decay: 0.012, gain: 0.08 });
-
-        return true;
+        return this._take("tap", t, 0.3, 0.02);
 
     }
 
@@ -1027,7 +1235,10 @@ export default class SoundEngine {
 
         const shifts = [];
 
-        for (const takes of Object.values(TABLE_SPRITE_CLIPS)) {
+        for (const [kind, takes] of Object.entries(TABLE_SPRITE_CLIPS)) {
+            if (kind === "roll") {
+                continue;               // it swells: there is no hit to find
+            }
             for (const [start] of takes) {
                 const from = Math.max(0, Math.floor((start - ALIGN_SEARCH) * rate));
                 const to = Math.min(data.length, Math.floor((start + ALIGN_SEARCH) * rate));
@@ -1051,105 +1262,6 @@ export default class SoundEngine {
 
     }
 
-    /**
-     * A looping source over one of the sprite's loops, not started:
-     * { src, offset } with `offset` a random point in the loop to
-     * start from, so two rolls never begin alike. Null when the
-     * sprite is not ready.
-     */
-    _loop(kind, rate = 1) {
-
-        const loop = TABLE_SPRITE_LOOPS[kind];
-
-        if (!this.sprite || !loop) {
-            return null;
-        }
-
-        try {
-
-            const [start, duration] = loop;
-            const from = Math.max(0, start + this.sprite.shift);
-
-            const src = this.ctx.createBufferSource();
-            src.buffer = this.sprite.buffer;
-            src.loop = true;
-            src.loopStart = from;
-            src.loopEnd = from + duration;
-
-            if (src.playbackRate) {
-                src.playbackRate.value = rate;
-            }
-
-            return { src, offset: from + this.random() * duration * 0.8 };
-
-        } catch {
-            return null;
-        }
-
-    }
-
-    /**
-     * The rack's roll on the recording (see rackRoll). The golf balls
-     * in it are lighter than a pool ball, so the loop plays a touch
-     * slow and low, and slower and duller still as the ball runs out
-     * of pace. About 8 dB under a pocket drop. False when the
-     * recordings are not loaded, or anything refuses: then the
-     * synthesised roll plays.
-     */
-    _rackRollRecorded(t, length, pace, id) {
-
-        const rate = 0.84 + 0.06 * clamp01(pace / 3);
-        const recorded = this._loop("roll", rate);
-
-        if (!recorded) {
-            return false;
-        }
-
-        try {
-
-            const { src } = recorded;
-
-            if (src.playbackRate && typeof src.playbackRate.setValueAtTime === "function") {
-                src.playbackRate.setValueAtTime(rate, t);
-                src.playbackRate.linearRampToValueAtTime(rate * 0.9, t + length);
-            }
-
-            const tone = this.ctx.createBiquadFilter();
-            tone.type = "lowpass";
-            tone.frequency.setValueAtTime(2600, t);
-            tone.frequency.exponentialRampToValueAtTime(1500, t + length);
-            tone.Q.value = 0.6;
-
-            const level = ROLL_LEVEL * (0.7 + 0.3 * clamp01(pace / 3));
-            const env = this.ctx.createGain();
-            env.gain.setValueAtTime(0.0001, t);
-            env.gain.linearRampToValueAtTime(level, t + 0.04);
-            env.gain.linearRampToValueAtTime(level * 0.7, t + length);
-            env.gain.linearRampToValueAtTime(0.0001, t + length + 0.08);
-
-            src.connect(tone);
-            tone.connect(env);
-            env.connect(this.master);
-
-            // The length given to start() is a backstop: at these
-            // speeds it outlasts the trip, so stop() ends the roll -
-            // and a loop can never run on if stop() is refused.
-            src.start(t, recorded.offset, length + 0.5);
-            this._stopAt(src, t + length + 0.12);
-
-            if (id !== undefined && id !== null) {
-                this._rolls.set(id, { env, src, lfo: null });
-            }
-
-            return true;
-
-        } catch {
-            return false;
-        }
-
-    }
-
-
     /** stop(), where the browser allows it: start()'s length ends it otherwise. */
     _stopAt(src, at) {
         try {
@@ -1160,44 +1272,115 @@ export default class SoundEngine {
     }
 
     /**
-     * Plays one take of `kind` at time `t`. Returns false when the
-     * sprite is not ready, so the caller falls back to synthesis.
-     * `spread` is how far the playback speed may wander (0.05 = 5%).
+     * The takes of `kind` to choose from: the recorded ones, or, until
+     * they are there (or if they never come), ones made here from what
+     * the recordings measure (madeSounds.js). { buffer, offset, duration }
      */
-    _take(kind, t, gain, spread) {
+    _takesOf(kind) {
 
         const takes = TABLE_SPRITE_CLIPS[kind];
 
-        if (!this.sprite || !takes || takes.length === 0) {
-            return false;
+        if (this.sprite && takes && takes.length > 0) {
+            const { buffer, shift } = this.sprite;
+            return takes.map(([start, duration]) => ({
+                buffer, offset: Math.max(0, start + shift), duration
+            }));
         }
+
+        if (!MADE[kind]) {
+            return null;
+        }
+
+        if (!this._madeTakes.has(kind)) {
+            const rate = this.ctx.sampleRate || 44100;
+            this._madeTakes.set(kind, MADE[kind].map((make) => {
+                const data = make(rate, this.random);
+                const buffer = this.ctx.createBuffer(1, data.length, rate);
+                buffer.getChannelData(0).set(data);
+                return { buffer, offset: 0, duration: data.length / rate };
+            }));
+        }
+
+        return this._madeTakes.get(kind);
+
+    }
+
+    /** One of the takes of `kind`, never the same one twice running. */
+    _pick(kind) {
+
+        const takes = this._takesOf(kind);
+
+        if (!takes || takes.length === 0) {
+            return null;
+        }
+
+        let index = Math.floor(this.random() * takes.length) % takes.length;
+
+        if (takes.length > 1 && index === this._lastTake[kind]) {
+            index = (index + 1) % takes.length;
+        }
+
+        this._lastTake[kind] = index;
+
+        return takes[index];
+
+    }
+
+    /**
+     * Plays one take of `kind` at time `t`. Returns false when there
+     * is none, or the browser refuses.
+     *
+     * @param {string} kind
+     * @param {number} t
+     * @param {number} gain - 0..1
+     * @param {number} spread - how far the playback speed may wander
+     *   (0.05 = 5%), so the same take never sounds quite the same
+     * @param {object} [how]
+     * @param {object} [how.at]   - {x, z} on the table
+     * @param {number} [how.top]  - Hz; what is above it is taken out
+     * @param {number} [how.pace] - playback speed around which it wanders
+     * @param {number} [how.rest] - the level after the first knock, for
+     *   a take whose knock and rest are not equally loud (pocket)
+     */
+    _take(kind, t, gain, spread, { at = null, top = 0, pace = 1, rest = null } = {}) {
 
         try {
 
-            let index = Math.floor(this.random() * takes.length) % takes.length;
+            const take = this._pick(kind);
 
-            // Never the same take twice running.
-            if (takes.length > 1 && index === this._lastTake[kind]) {
-                index = (index + 1) % takes.length;
+            if (!take) {
+                return false;
             }
 
-            this._lastTake[kind] = index;
-
-            const [start, duration] = takes[index];
-            const offset = Math.max(0, start + this.sprite.shift);
-
+            const { buffer, offset, duration } = take;
             const source = this.ctx.createBufferSource();
-            source.buffer = this.sprite.buffer;
+            source.buffer = buffer;
 
             if (source.playbackRate) {
-                source.playbackRate.value = 1 + (this.random() * 2 - 1) * spread;
+                source.playbackRate.value = pace * (1 + (this.random() * 2 - 1) * spread);
             }
 
             const level = this.ctx.createGain();
             level.gain.value = Math.max(0, Math.min(1, gain));
 
-            source.connect(level);
-            level.connect(this.master);
+            if (rest !== null && typeof level.gain.setTargetAtTime === "function") {
+                level.gain.setValueAtTime(level.gain.value, t);
+                level.gain.setTargetAtTime(rest, t + 0.09, 0.03);
+            }
+
+            // Above 15 kHz there is nothing to take out.
+            if (top > 0 && top < 15000) {
+                const tone = this.ctx.createBiquadFilter();
+                tone.type = "lowpass";
+                tone.frequency.value = top;
+                tone.Q.value = 0.5;
+                source.connect(tone);
+                tone.connect(level);
+            } else {
+                source.connect(level);
+            }
+
+            level.connect(this._place(at));
 
             source.start(t, offset, duration);
 
