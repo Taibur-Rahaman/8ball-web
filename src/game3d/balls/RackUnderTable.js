@@ -142,6 +142,30 @@ export default class RackUnderTable extends BallReturn {
     const wires = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: 0x4a3421, roughness: 0.42, metalness: 0.55 }));
     wires.name = 'BallReturnWires';
     group.add(wires);
+    // Step498 (Claude FinalMatch world): the trough is a solid
+    // dark slab behind the rail (racked.jpg / rackedL.jpg), not
+    // exposed wires. A wood body under the wire channel, a darker
+    // groove the balls roll in, rounded ends. Drawing only: the
+    // path, timing and sounds above are untouched.
+    const slabMat = new THREE.MeshStandardMaterial({ color: 0x2e1c11, roughness: 0.72, metalness: 0.08 });
+    const grooveMat = new THREE.MeshStandardMaterial({ color: 0x170d07, roughness: 0.9, metalness: 0.0 });
+    const x0 = STOP - BALL - 0.10, x1 = RACK.EXIT + 0.16;
+    const len = x1 - x0, cx = (x0 + x1) / 2;
+    const depth = RACK.OUT + BALL + 0.10, cz = -(RACK.OUT - depth) / 2 + 0.02;
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(len, 0.16, depth), slabMat);
+    slab.name = 'BallReturnSlab';
+    slab.position.set(cx, -0.02, cz);
+    group.add(slab);
+    for (const x of [x0, x1]) {
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(depth / 2, depth / 2, 0.16, 24), slabMat);
+      cap.name = 'BallReturnSlabCap';
+      cap.position.set(x, -0.02, cz);
+      group.add(cap);
+    }
+    const groove = new THREE.Mesh(new THREE.BoxGeometry(len, 0.03, BALL * 2 + 0.06), grooveMat);
+    groove.name = 'BallReturnGroove';
+    groove.position.set(cx, 0.065, 0);
+    group.add(groove);
     return group;
   }
 

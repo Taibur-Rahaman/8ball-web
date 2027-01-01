@@ -1764,6 +1764,8 @@ button.p3d-board__tab.p3d-board__tab--current { cursor: default; }
 }
 /* ---- common FinalMatch surfaces ---- */
 html,body{background:radial-gradient(90% 34% at 50% -4%,rgba(255,214,140,.11),rgba(255,214,140,0) 70%),radial-gradient(140% 60% at 50% 112%,rgba(18,70,46,.38),rgba(18,70,46,0) 70%),#070A07}
+/* Step498: Claude gradient.screenLandscape in landscape/PC */
+@media (orientation:landscape){html,body{background:radial-gradient(60% 50% at 50% -10%,rgba(255,214,140,.11),rgba(255,214,140,0) 70%),radial-gradient(140% 60% at 50% 112%,rgba(18,70,46,.38),rgba(18,70,46,0) 70%),#070A07}}
 #app .px.p3d-hud{font-family:"Barlow",system-ui,sans-serif;color:#EEF1E8;box-shadow:inset 0 90px 70px -40px rgba(255,214,140,.10),inset 0 -120px 90px -50px rgba(18,70,46,.45)}
 #app .px.p3d-hud .p3d-hud__match-line,#app .px.p3d-hud .p3d-hud__match-hint,#app .px.p3d-hud .p3d-hud__match .p3d-waitbar{display:none!important}
 #app .px.p3d-hud .p3d-player{clip-path:none;background:#161F16;border:1px solid #283528;box-shadow:none;position:relative}

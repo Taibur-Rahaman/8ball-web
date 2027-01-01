@@ -210,7 +210,7 @@ export default class Replay3DPlayer {
         }
 
         this.scene = new T.Scene();
-        this.scene.background = new T.Color(0x050605);
+        this.scene.background = new T.Color(0x070a07);
 
         this.camera = new T.PerspectiveCamera(40, 1.4, 0.1, 100);
         // Tilted broadcast view down the long axis: the whole

@@ -337,11 +337,11 @@ export default class Pool3D {
         // Dark surround, so the lit table is the focus rather
         // than competing with a bright background.
         this.scene.background =
-            new THREE.Color(0x0b0d11);
+            new THREE.Color(0x070a07);
 
         // Falls off beyond the table, sinking the legs and floor
         // into the dark instead of ending abruptly.
-        this.scene.fog = new THREE.Fog(0x0b0d11, 19, 36);
+        this.scene.fog = new THREE.Fog(0x070a07, 19, 36);
 
         // The venue's fog numbers, as authored (see _syncFog).
         this._fogBase = { near: 19, far: 36 };
