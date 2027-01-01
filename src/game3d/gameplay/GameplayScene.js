@@ -5300,7 +5300,10 @@ export default class GameplayScene {
 
         const placing = this.ballInHand.active;
 
-        const aiming = this.turn.canAim() && !placing;
+        // Nobody aims at a finished game (2027-01-01): the table
+        // stays in sight after the last shot, without a cue on it.
+        const aiming = this.turn.canAim() && !placing &&
+            !this.rules.gameOver;
 
         // Guides vanish while the balls are moving, and while the
         // cue ball has no settled position to aim from.
