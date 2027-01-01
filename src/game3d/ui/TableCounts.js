@@ -2,8 +2,10 @@
 //
 // The two boxes show display counts in the configured range (50-150
 // by default) and re-roll them every 5 or 6 seconds while the picker is
-// open. The server's real activity counts (GET /lobby/activity) still
-// drive the rest of the lobby and remain the source for the empty line.
+// open. Every venue has its own distinct playing/waiting pair per format,
+// so swiping to another venue shows different numbers. The server's real
+// activity counts (GET /lobby/activity) still drive the rest of the lobby
+// and remain the source for the empty line.
 //   - both limits set to 0        → one true line and two buttons, in place of 0 and 0
 //   - the server hasn't answered  → a dash, never a guess (when counts are not shown)
 //
@@ -42,29 +44,81 @@ export function watchTableCounts(lobbyView, options = {}) {
   const minSeconds = Math.max(1, integer(set.refreshMinSeconds, 5));
   const maxSeconds = Math.max(minSeconds, integer(set.refreshMaxSeconds, 6));
   let timer = null;
-  let shown = null;
+  // Each format size keeps one distinct pair per venue, so every venue
+  // (and every mode) shows its own numbers and they never collide.
+  const bySize = new Map();
 
   const write = (el, words) => { if (el.textContent !== words) el.textContent = words; };
   const picker = () => root.querySelector('.px-layer[data-go="play-setup"]');
-  const roll = (previous) => {
-    const span = countMax - countMin + 1;
-    if (span <= 1) return countMin;
-    let n = countMin + Math.floor(Math.random() * span);
-    if (n === previous) n = countMin + ((n - countMin + 1) % span);
-    return n;
+  const targetOf = (layer) => {
+    const state = (typeof popups.state === 'function' && popups.state()) || {};
+    let venue;
+    const card = layer.querySelector('.vs-card--current');
+    if (card) {
+      const raw = card.dataset && card.dataset.venueIndex != null
+        ? card.dataset.venueIndex
+        : card.getAttribute && card.getAttribute('data-venue-index');
+      if (raw !== null && raw !== undefined && raw !== '') {
+        venue = Number(raw);
+      }
+    }
+    if (!Number.isInteger(venue)) {
+      venue = Number.isInteger(state.venueIndex) ? state.venueIndex : 0;
+    }
+    const players = layer.querySelector('.p3d-table-players');
+    let sizeValue = players && players.getAttribute
+      ? players.getAttribute('data-format-size')
+      : null;
+    if (sizeValue === null || sizeValue === undefined || sizeValue === '') {
+      sizeValue = state.formatSize;
+    }
+    let size = Number(sizeValue);
+    if (!Number.isFinite(size) || size <= 0) size = 2;
+    return { venue, size, key: `${size}:${venue}` };
   };
-  const rollBoth = () => {
-    shown = {
-      playing: roll(shown && shown.playing),
-      waiting: roll(shown && shown.waiting)
-    };
-    return shown;
+  const groupFor = (size) => {
+    let group = bySize.get(size);
+    if (!group) { group = new Map(); bySize.set(size, group); }
+    return group;
   };
-  const showCounts = (row) => {
-    if (!shown) rollBoth();
+  const pick = (blocked) => {
+    const pool = [];
+    for (let n = countMin; n <= countMax; n += 1) {
+      if (!blocked.has(n)) pool.push(n);
+    }
+    if (!pool.length) {
+      for (let n = countMin; n <= countMax; n += 1) pool.push(n);
+    }
+    return pool[Math.floor(Math.random() * pool.length)];
+  };
+  const rollFor = (target) => {
+    const group = groupFor(target.size);
+    const previous = group.get(target.key);
+    const used = new Set();
+    for (const [key, pair] of group) {
+      if (key !== target.key) {
+        used.add(pair.playing);
+        used.add(pair.waiting);
+      }
+    }
+    const blockedPlaying = new Set(used);
+    if (previous) blockedPlaying.add(previous.playing);
+    const playing = pick(blockedPlaying);
+    const blockedWaiting = new Set(used);
+    if (previous) blockedWaiting.add(previous.waiting);
+    blockedWaiting.add(playing);
+    const waiting = pick(blockedWaiting);
+    const pair = { playing, waiting };
+    group.set(target.key, pair);
+    return pair;
+  };
+  const pairFor = (target) => groupFor(target.size).get(target.key) ||
+    rollFor(target);
+  const showCounts = (row, target) => {
+    const pair = pairFor(target);
     for (const name of ['playing', 'waiting']) {
       const el = row.querySelector(`[data-count="${name}"]`);
-      if (el) write(el, String(shown[name]));
+      if (el) write(el, String(pair[name]));
     }
   };
   const stopTimer = () => {
@@ -79,9 +133,10 @@ export function watchTableCounts(lobbyView, options = {}) {
       const layer = picker();
       if (!layer) return;
       if (!doc.hidden) {
-        rollBoth();
+        const target = targetOf(layer);
+        rollFor(target);
         const row = layer.querySelector('.p3d-table-stats');
-        if (row) showCounts(row);
+        if (row) showCounts(row, target);
         if (typeof lobbyView.refreshActivity === 'function') {
           lobbyView.refreshActivity();
         }
@@ -110,14 +165,15 @@ export function watchTableCounts(lobbyView, options = {}) {
     return box;
   };
 
-  // Shows the current display counts in the boxes, then the boxes or the empty line.
+  // Shows the current venue's display counts, then the boxes or the empty line.
   const paint = () => {
     const layer = picker();
-    if (!layer) { stopTimer(); shown = null; return; }
+    if (!layer) { stopTimer(); return; }
     if (!timer) schedule();
     const row = layer.querySelector('.p3d-table-stats');
     if (!row) return;
-    showCounts(row);
+    const target = targetOf(layer);
+    showCounts(row, target);
     const read = (name) => { const n = row.querySelector(`[data-count="${name}"]`); return n ? n.textContent.trim() : ''; };
     const empty = read('playing') === '0' && read('waiting') === '0';
     let box = row.parentElement.querySelector('.tc-empty');
