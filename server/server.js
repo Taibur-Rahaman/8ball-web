@@ -813,6 +813,28 @@ function createShotClock(matchId, userIds) {
 }
 
 /**
+ * Is this player sitting at this table right now? True while one of
+ * their sockets is in the match's own room. Anything that goes wrong
+ * here reads as "no": a notification too many is better than a turn
+ * nobody heard about.
+ */
+async function isAtTable(matchId, userId) {
+
+    try {
+
+        const there = await io.in(`match:${matchId}`).fetchSockets();
+
+        return there.some((socket) => socket.data.userId === userId);
+
+    } catch {
+
+        return false;
+
+    }
+
+}
+
+/**
  * YOUR_TURN notification (plan P5, 2026-12-13).
  *
  * The turn has changed to `playerId` in `matchId`: store one
@@ -829,6 +851,10 @@ function createShotClock(matchId, userIds) {
  * Not called for a decided game: the winner has no next turn,
  * and the shot-resolution caller skips it when
  * result.gameOver is true.
+ *
+ * Only for a player who is not at the table (2027-01-01). One who
+ * is sees the turn there; the bell used to collect one of these
+ * for every turn, a dozen after a single match.
  */
 function notifyTurnChange(matchId, playerId, turnNo) {
 
@@ -836,12 +862,15 @@ function notifyTurnChange(matchId, playerId, turnNo) {
         return;
     }
 
-    notificationService.create({
-        userId: playerId,
-        kind: NOTIFICATION_KINDS.YOUR_TURN,
-        matchId,
-        dedupeKey: turnDedupeKey(matchId, turnNo)
-    }).then((result) => {
+    isAtTable(matchId, playerId).then((seated) => seated
+        ? null
+        : notificationService.create({
+            userId: playerId,
+            kind: NOTIFICATION_KINDS.YOUR_TURN,
+            matchId,
+            dedupeKey: turnDedupeKey(matchId, turnNo)
+        })
+    ).then((result) => {
         if (result && result.ok && result.created &&
             result.notification) {
             announceNotification(playerId, result.notification);
