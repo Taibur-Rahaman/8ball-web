@@ -1,17 +1,17 @@
-// Step501: disclosed AI HOST support chatbot restored on Sir's
-// order; global-chat host personas stay removed. Disclosure
-// ("AI assistant - not a player or a human") is mandatory.
+// 2027-01-02: the owner had the AI HOST button taken out of the
+// app: no button, no panel, no call. The server still has the
+// answers of Step501, with their disclosure ("AI assistant - not a
+// player or a human"), but nothing in the app asks for them.
+// Global-chat host personas stay removed.
 import fs from "node:fs";
 const read=p=>fs.readFileSync(new URL("../../"+p,import.meta.url),"utf8");
 const exists=p=>fs.existsSync(new URL("../../"+p,import.meta.url));
 let n=0; const ok=(c,m)=>{if(!c)throw new Error(m);n++;};
-ok(read("src/game3d/main3d.js").includes("HostChatSheet"),"UI wired");
-ok(read("src/network/ChatClient.js").includes("askHost"),"client present");
+ok(!read("src/game3d/main3d.js").includes("HostChatSheet"),"no button on the page");
+ok(!read("src/network/ChatClient.js").includes("askHost"),"no call in the app");
 ok(read("server/routes/chat.routes.js").includes("/host/ask"),"route present");
-ok(exists("src/game3d/ui/HostChatSheet.js"),"sheet present");
+ok(!exists("src/game3d/ui/HostChatSheet.js"),"no sheet");
 ok(exists("server/services/HostChatbotService.js"),"service present");
-ok(read("src/game3d/ui/HostChatSheet.js")
-    .includes("AI assistant - not a player or a human"),"disclosure in sheet");
 ok(read("shared/chat/hostChatbot.js")
     .includes("AI assistant - not a player or a human"),"disclosure in replies");
 ok(!exists("server/services/AiHostService.js"),"global host service still deleted");

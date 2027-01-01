@@ -1,6 +1,6 @@
 // Step506 defects 5,6,7,8,9,10,12 (this agent's slice).
 // Run: node src/game3d/ui/tests/Step506DefectsTest.js
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -40,17 +40,14 @@ const read = (rel) => readFileSync(path.join(root, rel), "utf8");
         popups.includes('toast.style.whiteSpace = "normal"'));
 }
 
-// 6 AI HOST auto-close on navigation
+// 6 the AI HOST panel stayed open over the next page. Since
+// 2027-01-02 there is no panel and no button: the owner had
+// them taken out of the app.
 {
-    const host = read("src/game3d/ui/HostChatSheet.js");
     const main = read("src/game3d/main3d.js");
-    check("6a sheet closes on hash/popstate/Escape",
-        host.includes('"hashchange"') &&
-        host.includes('"popstate"') &&
-        host.includes('e.key === "Escape"'));
-    check("6b view navigation closes the panel",
-        main.includes("if (shown && hostChatSheet) hostChatSheet.close();") &&
-        main.includes("hostChatSheet = new HostChatSheet"));
+    check("6 no AI HOST button or panel is put on the page",
+        !/HostChatSheet|AI HOST/i.test(main) &&
+        !existsSync(path.join(root, "src/game3d/ui/HostChatSheet.js")));
 }
 
 // 7 Shop pricing / disabled buy / insufficient balance
