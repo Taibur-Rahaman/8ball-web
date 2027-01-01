@@ -308,10 +308,11 @@ export default class MissionService {
             ? COIN_REASONS.MISSION_WEEKLY
             : COIN_REASONS.MISSION_DAILY;
 
+        record.claimed = true; // Step497 anti double-pay
         const granted = await this.coins.grant(
             userId, mission.rewardCoins, reason, mission.id);
 
-        if (!granted.ok) {
+        if (!granted.ok) { record.claimed=false;
             return { ok: false, error: "GRANT_FAILED" };
         }
 

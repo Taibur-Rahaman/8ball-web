@@ -279,7 +279,7 @@ export default class AuthService {
 
         }
 
-        if (!password || password.length < 8) {
+        if (typeof password!=="string" || password.length < 8 || password.length>128) {
 
             throw new Error(
                 "Password must be at least 8 characters."

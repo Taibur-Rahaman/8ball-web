@@ -249,10 +249,6 @@ export default class AppShell {
         // here, not from paidGame:started, and no ready is sent.
         this.onBotMatchFound = null;
 
-        // Optional: lets the host refresh the lobby's real playing/
-        // waiting counts after a matchmaking change or match start/end.
-        this.onActivityChanged = null;
-
         this._authExpiryUnsubscribe = null;
 
         // Cold-start restore. bootTimeoutMs bounds the splash;
@@ -538,18 +534,12 @@ export default class AppShell {
         // only, like the name.
         const mine = players.find((p) => p && p.userId === me);
 
-        // Decision 12: a human opponent is masked from the moment
+        // Decision 12: the opponent is masked from the moment
         // they are found, not only once play starts - the
         // searching screen is part of the match, and the table
-        // will show this same masked form. A disclosed House
-        // Computer seat is NOT masked: its label is the one
-        // clear name it is shown under (houseBot flag, server-set).
-        const isHouseBot = other.houseBot === true;
-
+        // will show this same masked form.
         view.setOpponent(
-            isHouseBot
-                ? other.username
-                : maskUsername(other.username),
+            maskUsername(other.username),
             Number.isInteger(other.rating) ? other.rating : null,
             mine && Number.isInteger(mine.rating) ? mine.rating : null,
             Number.isInteger(other.level) ? other.level : null,
@@ -562,8 +552,7 @@ export default class AppShell {
                 myLevel: mine && Number.isInteger(mine.level)
                     ? mine.level : null,
                 myAvatar: mine && typeof mine.avatar === "string"
-                    ? mine.avatar : null,
-                houseBot: isHouseBot
+                    ? mine.avatar : null
             }
         );
 
@@ -791,23 +780,8 @@ export default class AppShell {
 
         this._releasePlay();
 
-        const shown = this.viewState.show(VIEW.LOBBY);
-        this._notifyActivityChanged();
-        return shown;
+        return this.viewState.show(VIEW.LOBBY);
 
-    }
-
-    /** The lobby's playing/waiting counts may have just changed. */
-    _notifyActivityChanged() {
-        if (typeof this.onActivityChanged !== "function") {
-            return false;
-        }
-        try {
-            this.onActivityChanged();
-            return true;
-        } catch {
-            return false;
-        }
     }
 
     /**
@@ -851,9 +825,7 @@ export default class AppShell {
 
         }
 
-        const shown = this.showMatch();
-        this._notifyActivityChanged();
-        return shown;
+        return this.showMatch();
 
     }
 
@@ -908,7 +880,7 @@ export default class AppShell {
             // rejected by the handshake guard anyway, and asking
             // is a wasted round trip that produces a confusing
             // error.
-            this.viewState.show(VIEW.LOGIN);
+            if(this.loginView&&this.loginView.reset)this.loginView.reset(); this.viewState.show(VIEW.LOGIN);
 
             return VIEW.LOGIN;
 
@@ -948,7 +920,7 @@ export default class AppShell {
             // login screen and enter Home when they succeed.
             if (this.viewState.getCurrentView() !== VIEW.LOGIN) {
 
-                this.viewState.show(VIEW.LOGIN);
+                if(this.loginView&&this.loginView.reset)this.loginView.reset(); this.viewState.show(VIEW.LOGIN);
 
                 if (this.loginView &&
                     typeof this.loginView._setMessage ===
@@ -1055,7 +1027,7 @@ export default class AppShell {
             this._bootInProgress = false;
             this._clearBootTimer();
             this._clearRestoreTimer();
-            this.viewState.show(VIEW.LOGIN);
+            if(this.loginView&&this.loginView.reset)this.loginView.reset(); this.viewState.show(VIEW.LOGIN);
 
             return;
 
@@ -1067,7 +1039,7 @@ export default class AppShell {
 
         if (this.viewState.getCurrentView() !== VIEW.LOGIN) {
 
-            this.viewState.show(VIEW.LOGIN);
+            if(this.loginView&&this.loginView.reset)this.loginView.reset(); this.viewState.show(VIEW.LOGIN);
 
             if (this.loginView &&
                 typeof this.loginView._setMessage === "function") {
@@ -1210,7 +1182,7 @@ export default class AppShell {
             this.networkManager.matchPlayers = [];
         }
 
-        this.viewState.show(VIEW.LOGIN);
+        if(this.loginView&&this.loginView.reset)this.loginView.reset(); this.viewState.show(VIEW.LOGIN);
 
         return error;
 
@@ -1330,7 +1302,7 @@ export default class AppShell {
             this.networkManager.matchPlayers = [];
         }
 
-        this.viewState.show(VIEW.LOGIN);
+        if(this.loginView&&this.loginView.reset)this.loginView.reset(); this.viewState.show(VIEW.LOGIN);
 
         return VIEW.LOGIN;
 
