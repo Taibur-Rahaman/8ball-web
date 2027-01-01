@@ -239,8 +239,8 @@ section("E ChatService public identity override");
         text: "nice shot!"
     });
     check("E1 house message posts", posted.ok === true, posted.error);
-    check("E2 public username is HOUSE plus public UID",
-        posted.message.username === "HOUSE A1B2C3D4",
+    check("E2 public username is H plus public UID and HOUSE marker",
+        posted.message.username === "HA1B2C3D4 · HOUSE",
         posted.message.username);
     check("E3 house flag and label are present",
         posted.message.houseBot === true &&
@@ -320,8 +320,8 @@ section("F history rows receive the same override");
     const bot = history.messages.find((m) => m.id === "hist-bot");
     const human = history.messages.find((m) => m.id === "hist-human");
 
-    check("F1 history bot name is HOUSE plus UID",
-        bot.username === "HOUSE B2C3D4E5", bot.username);
+    check("F1 history bot name is H plus UID and HOUSE marker",
+        bot.username === "HB2C3D4E5 · HOUSE", bot.username);
     check("F2 history bot profile fields stripped",
         bot.houseBot === true &&
         bot.publicUid === null &&

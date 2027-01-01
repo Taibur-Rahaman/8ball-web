@@ -1556,7 +1556,7 @@ export default class GlobalChatView {
         whoRow.appendChild(name);
         if (isHouseBot) {
             // The server name already carries the non-removable
-            // "HOUSE <UID>" prefix. Only add a chip for a payload
+            // "H<UID> · HOUSE" marker. Only add a chip for a payload
             // whose name does not visibly contain its label.
             const botLabel = typeof message.botLabel === "string"
                 ? message.botLabel.trim()

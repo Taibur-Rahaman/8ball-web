@@ -39,7 +39,7 @@ const view = new GlobalChatView({
 const at = new Date().toISOString();
 const botMessage = {
     id: "house-1",
-    username: "HOUSE 28EC800B",
+    username: "H28EC800B · HOUSE",
     body: "nice shot!",
     kind: "message",
     createdAt: at,
@@ -55,8 +55,8 @@ const botNames = findByClass(botNode, "p3d-chat__name");
 const botBadges = findByClass(botNode, "p3d-chat__bot-badge");
 const botAvatars = findByClass(botNode, "p3d-chat__avatar--bot");
 
-check("H1 bot row renders HOUSE UID label",
-    allText(botNode).includes("HOUSE 28EC800B"),
+check("H1 bot row renders H UID HOUSE label",
+    allText(botNode).includes("H28EC800B · HOUSE"),
     allText(botNode));
 check("H2 bot row has house modifier",
     findByClass(botNode, "p3d-chat__msg--house-bot").length === 1);

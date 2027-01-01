@@ -995,7 +995,7 @@ static async readyAndCheckMatch(
             SELECT mp.*,
                    u.public_uid,
                    CASE WHEN lower(u.email) LIKE '%@8ball.bot'
-                        THEN 'HOUSE ' || u.public_uid
+                        THEN 'H' || u.public_uid || ' · HOUSE'
                         ELSE u.username END AS username,
                    CASE WHEN lower(u.email) LIKE '%@8ball.bot'
                         THEN NULL

@@ -3233,7 +3233,7 @@ export default class TournamentService {
             SELECT tp.seed, tp.status, tp.registered_at,
                    u.id, u.public_uid,
                    CASE WHEN lower(u.email) LIKE '%@8ball.bot'
-                        THEN 'HOUSE ' || u.public_uid
+                        THEN 'H' || u.public_uid || ' · HOUSE'
                         ELSE u.username END AS username,
                    (lower(u.email) LIKE '%@8ball.bot') AS house_bot
             FROM tournament_players tp

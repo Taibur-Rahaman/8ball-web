@@ -106,18 +106,60 @@ export async function saveHouseBotLearning(pool, state) {
 }
 
 // Fallback display name when a public UID is unavailable. The normal
-// public seat/chat label is "HOUSE <8-char public UID>"; the HOUSE
-// prefix is the non-removable disclosure marker.
+// public seat/chat label is "H<8-char public UID> · HOUSE"; the HOUSE
+// suffix is the non-removable disclosure marker.
 export const HOUSE_BOT_DISPLAY_NAME = 'House Computer';
 export const HOUSE_BOT_PUBLIC_PREFIX = 'HOUSE';
 
-export function houseBotDisplayName(publicUid) {
+export function houseBotNumberFromEmail(email) {
+  if (typeof email !== 'string') return null;
+  const match = email.toLowerCase().match(/housebot(\d+)@8ball\.bot/);
+  if (!match) return null;
+  const number = Number.parseInt(match[1], 10);
+  return Number.isInteger(number) && number > 0 ? number : null;
+}
+
+/**
+ * Public house-bot label. The compact production form is
+ * "H28EC800B · HOUSE": H plus the account's public UID, followed by
+ * the non-removable HOUSE disclosure marker. A sequential house
+ * number is used only when a UID is unavailable.
+ * Accepts a house number, an 8-char public UID, or a row-like object.
+ */
+export function houseBotDisplayName(identity) {
+  let houseNumber = null;
+  let publicUid = null;
+
+  if (typeof identity === 'number') {
+    houseNumber = identity;
+  } else if (typeof identity === 'string') {
+    const value = identity.trim();
+    if (/^[0-9A-F]{8}$/i.test(value)) {
+      publicUid = value;
+    } else if (/^\d+$/.test(value)) {
+      houseNumber = Number.parseInt(value, 10);
+    }
+  } else if (identity && typeof identity === 'object') {
+    houseNumber = Number.isInteger(identity.houseNumber)
+      ? identity.houseNumber
+      : Number.isInteger(identity.house_number)
+        ? identity.house_number
+        : houseBotNumberFromEmail(identity.email);
+    publicUid = identity.publicUid || identity.public_uid || null;
+  }
+
   const uid = typeof publicUid === 'string'
     ? publicUid.trim().toUpperCase()
     : '';
-  return /^[0-9A-F]{8}$/.test(uid)
-    ? `${HOUSE_BOT_PUBLIC_PREFIX} ${uid}`
-    : HOUSE_BOT_DISPLAY_NAME;
+  if (/^[0-9A-F]{8}$/.test(uid)) {
+    return `H${uid} · HOUSE`;
+  }
+
+  if (Number.isInteger(houseNumber) && houseNumber > 0) {
+    return `H${houseNumber} · HOUSE`;
+  }
+
+  return HOUSE_BOT_DISPLAY_NAME;
 }
 
 export function isHouseBotEmail(email) {

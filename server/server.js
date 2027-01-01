@@ -3176,13 +3176,13 @@ function createPaidGameSession(match, players) {
             // Display only: the HUD names each seat with it.
             // Seats, turns and money are decided by userId and
             // seatNumber, never by a name. A house-computer seat
-            // is shown as the disclosed "HOUSE <public UID>" label,
-            // never its human-style database username.
+            // is shown as the disclosed "H<public UID> · HOUSE"
+            // label, never its human-style database username.
             username: player.house_bot === true
-                ? (typeof player.username === "string" &&
-                    /^HOUSE\s+[0-9A-F]{8}$/.test(player.username)
-                    ? player.username
-                    : houseBotDisplayName(player.public_uid))
+                ? houseBotDisplayName({
+                    houseNumber: player.house_number,
+                    publicUid: player.public_uid
+                })
                 : (typeof player.username === "string"
                     ? player.username
                     : null),
@@ -8995,10 +8995,10 @@ function shapeHouseBotSeatedPlayers(rows) {
         return {
             userId: p.user_id,
             username: isBot
-                ? (typeof p.username === "string" &&
-                    /^HOUSE\s+[0-9A-F]{8}$/.test(p.username)
-                    ? p.username
-                    : houseBotDisplayName(p.public_uid))
+                ? houseBotDisplayName({
+                    houseNumber: p.house_number,
+                    publicUid: p.public_uid
+                })
                 : p.username,
             rating: isBot ? null
                 : (Number.isInteger(p.rating) ? p.rating : null),
