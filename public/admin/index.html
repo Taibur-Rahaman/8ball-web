@@ -136,6 +136,7 @@ tr:hover td{background:#0f120d}td.r,th.r{text-align:right}
     <button data-tab="support">Support <span class="pill" id="pillSupport">–</span></button>
     <button data-tab="announce">Announce</button>
     <button data-tab="audit">Audit</button>
+    <button data-tab="security">Security 2FA</button>
     <div class="me"><b id="meName"></b><span id="meEnv"></span><br><a href="#" id="logout">Sign out</a></div>
   </nav>
   <main id="main"></main>
@@ -185,6 +186,8 @@ async function api(path, init={}, retry=true){
   if (r.status === 401 && retry && await refresh()) return api(path, init, false);
   const j = await r.json().catch(()=>({}));
   if (r.status === 401) { signOut(); throw new Error("Session expired"); }
+  if (r.status === 403 && j.error === "ADMIN_2FA_REQUIRED") { const code = prompt("Admin 2FA code (authenticator or recovery code):"); if (!code) throw new Error("2FA code required."); return api(path, {...init, headers:{...(init.headers||{}), "x-admin-2fa-code": code.trim()}}, false); }
+  if (r.status === 403 && j.error === "ADMIN_2FA_SETUP_REQUIRED") throw new Error("Set up Admin 2FA in Security 2FA first.");
   if (r.status === 403) throw new Error("This account is not a platform admin. Sign out and sign in with the platform-admin account, or ask an existing admin to grant this account access.");
   if (!r.ok || j.success === false) throw new Error(j.detail ? `${j.error}: ${j.detail}` : (j.error || `HTTP ${r.status}`));
   return j;
@@ -967,7 +970,8 @@ async function brandingApi(path, init={}, retry=true){
   if (r.status === 401 && retry && await refresh()) return brandingApi(path, init, false);
   const j = await r.json().catch(()=>({}));
   if (r.status === 401) { signOut(); throw new Error("Session expired"); }
-  if (r.status === 403) throw new Error("This account is not a platform admin.");
+  if (r.status === 403 && j.error === "ADMIN_2FA_REQUIRED") { const code = prompt("Admin 2FA code:"); if (!code) throw new Error("2FA code required."); return brandingApi(path, {...init, headers:{...(init.headers||{}), "x-admin-2fa-code": code.trim()}}, false); }
+  if (r.status === 403) throw new Error(j.error || "This account is not a platform admin.");
   if (!r.ok || j.success === false)
     throw new Error(j.detail ? `${j.error}: ${j.detail}` : (j.error || `HTTP ${r.status}`));
   return j;
@@ -1245,7 +1249,7 @@ window.voidMatch = async (id) => {
 views.support = async () => {
   const r = await api(`/admin/support?limit=100`);
   $("#pillSupport").textContent = r.counts.RECEIVED || 0;
-  main.innerHTML = `<div class="head"><div><h2>Support queue</h2><div class="sub">${r.counts.RECEIVED||0} new · ${r.counts.REVIEWING||0} reviewing · ${r.counts.CLOSED||0} closed · oldest first</div></div></div>
+  main.innerHTML = `<div class="head"><div><h2>Support queue</h2><div class="sub">${r.counts.RECEIVED||0} new · ${r.counts.REVIEWING||0} reviewing · ${r.counts.CLOSED||0} closed · oldest first${r.supportEmail?` · mailbox <a href="mailto:${esc(r.supportEmail)}">${esc(r.supportEmail)}</a>`:" · SUPPORT_EMAIL not set"}</div></div></div>
   <div class="card">${table([
     {h:"Sent", f:x=>when(x.createdAt)}, {h:"Player", f:x=>`<span class="link" onclick="openPlayer('${x.userId}')">${esc(x.username||"?")}</span>`},
     {h:"Category", f:x=>tag(x.category)}, {h:"Message", f:x=>esc(x.message)},
@@ -1295,6 +1299,22 @@ window.deactivateAnnouncement = async (id) => {
   try { await api(`/admin/announcements/${id}/deactivate`, { method:"POST", body:"{}" });
     toast("Deactivated."); render(true); } catch(e){ toast(e.message); }
 };
+
+views.security = async () => {
+  const s = await api(`/admin/2fa/status`);
+  main.innerHTML = `<div class="head"><div><h2>Admin security</h2><div class="sub">Authenticator 2FA for every admin write (support, config, withdrawals, branding, NOWPayments). Support mailbox: ${s.supportEmail?esc(s.supportEmail):"SUPPORT_EMAIL not set"}</div></div></div>
+  <div class="card"><h3>Two-factor authentication: ${s.enabled?"ON":"OFF"}</h3><div style="padding:0 16px 16px;display:grid;gap:10px">
+  ${s.encryptionConfigured?"":`<div class="tag bad">Encryption key missing: set ADMIN_2FA_ENCRYPTION_KEY (32-byte base64) in VM env.</div>`}
+  ${s.enabled?`<div>Recovery codes left: ${s.recoveryCodesLeft}</div><input id="twofaCode" inputmode="numeric" placeholder="Code to disable"><button class="btn danger sm" onclick="disable2fa()">Disable 2FA</button>`
+  :`<button class="btn sm" onclick="setup2fa()">Set up authenticator</button><div id="twofaSetup"></div>`}
+  </div></div>`;
+};
+window.setup2fa = async () => { try { const r=await api(`/admin/2fa/setup`,{method:"POST",body:"{}"});
+  document.querySelector("#twofaSetup").innerHTML=`<div>Add this secret in Google Authenticator/Authy:</div><div class="mono" style="word-break:break-all">${esc(r.secret)}</div><div class="mono" style="word-break:break-all">${esc(r.otpauth)}</div><input id="twofaCode" inputmode="numeric" placeholder="6-digit code"><button class="btn sm" onclick="enable2fa()">Enable 2FA</button>`;
+ } catch(e){ toast(e.message); } };
+window.enable2fa = async () => { try { const r=await api(`/admin/2fa/enable`,{method:"POST",body:JSON.stringify({code:document.querySelector("#twofaCode").value.trim()})});
+  document.querySelector("#twofaSetup").innerHTML=`<b>Save recovery codes now (shown once):</b><pre>${esc((r.recoveryCodes||[]).join("\n"))}</pre>`; toast("Admin 2FA ON."); } catch(e){ toast(e.message); } };
+window.disable2fa = async () => { if(!confirm("Disable admin 2FA?"))return; try{ await api(`/admin/2fa/disable`,{method:"POST",body:JSON.stringify({code:document.querySelector("#twofaCode").value.trim()})}); toast("2FA disabled."); render(true);}catch(e){toast(e.message);} };
 views.audit = async () => {
   const r = await api(`/admin/audit?limit=100`);
   main.innerHTML = `<div class="head"><div><h2>Admin audit log</h2><div class="sub">${r.total} entries · every admin mutation, newest first</div></div></div>

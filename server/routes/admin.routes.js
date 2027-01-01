@@ -16,6 +16,7 @@ import InviteRewardService, {
     publicInviteOffer
 } from "../services/InviteRewardService.js";
 import {credentialStatus,setCredentials,loadCredentials} from "../services/NowPaymentsCredentialService.js";
+import {twoFactorStatus,setupTwoFactor,enableTwoFactor,disableTwoFactor,requireAdminTwoFactor} from "../services/AdminTwoFactorService.js";
 import AdminOpsService, { flagStatus, audit }
     from "../services/AdminOpsService.js";
 
@@ -85,6 +86,11 @@ export function createAdminRouter({ getLiveState, db = pool } = {}) {
     // account (120/min) so a stolen admin token cannot script
     // the panel at full speed. Normal panel use is far below.
     router.use(userWriteLimiter({ max: 120, windowMs: 60_000 }));
+    router.get("/2fa/status",safe(async(req,res)=>res.json({success:true,...await twoFactorStatus(db,req.userId),supportEmail:(process.env.SUPPORT_EMAIL||"").trim()||null})));
+    router.post("/2fa/setup",safe(async(req,res)=>{const r=await setupTwoFactor(db,req.userId);res.status(r.ok?200:400).json({success:r.ok,...r})}));
+    router.post("/2fa/enable",safe(async(req,res)=>{const r=await enableTwoFactor(db,req.userId,req.body?.code);res.status(r.ok?200:400).json({success:r.ok,...r})}));
+    router.post("/2fa/disable",safe(async(req,res)=>{const r=await disableTwoFactor(db,req.userId,req.body?.code);res.status(r.ok?200:400).json({success:r.ok,...r})}));
+    router.use(requireAdminTwoFactor({db}));
 
     // ---- live view (process memory: sockets + paid sessions) ----
 
@@ -760,7 +766,7 @@ export function createAdminRouter({ getLiveState, db = pool } = {}) {
         const { limit, offset } = page(req.query);
         const r = await AdminOpsService.listSupport(db,
             { status: req.query.status || "", limit, offset });
-        res.json({ success: true, ...r, limit, offset });
+        res.json({ success: true, ...r, limit, offset, supportEmail:(process.env.SUPPORT_EMAIL||"").trim()||null });
     }));
 
     router.post("/support/:id/status", ops((req) =>

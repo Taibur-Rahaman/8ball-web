@@ -7,6 +7,7 @@ import {
     requirePlatformAdmin,
     isPlatformAdmin
 } from "../auth/PlatformAdminAuthority.js";
+import { requireAdminTwoFactor } from "../services/AdminTwoFactorService.js";
 import {
     BrandingError,
     BRANDING_MAX_BYTES,
@@ -158,6 +159,7 @@ export function createAdminBrandingRouter({ db = pool, dataDir } = {}) {
     router.use(authenticate, requirePlatformAdmin({
         check: (userId) => isPlatformAdmin(userId, { db })
     }));
+    router.use(requireAdminTwoFactor({db}));
 
     router.get("/", async (req, res) => {
         try {

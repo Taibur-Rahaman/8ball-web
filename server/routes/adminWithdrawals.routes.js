@@ -3,6 +3,7 @@ import pool from "../config/database.js";
 import authenticate from "../middleware/authenticate.js";
 import { userWriteLimiter } from "../middleware/rateLimit.js";
 import { requirePlatformAdmin, isPlatformAdmin } from "../auth/PlatformAdminAuthority.js";
+import { requireAdminTwoFactor } from "../services/AdminTwoFactorService.js";
 import {
     takeWithdrawal,
     markWithdrawalPaid,
@@ -36,6 +37,7 @@ export function createAdminWithdrawalsRouter({ db = pool } = {}) {
     // Step407: money-moving admin actions, capped per admin
     // account (30/min) against a stolen-token script.
     router.use(userWriteLimiter({ max: 30, windowMs: 60_000 }));
+    router.use(requireAdminTwoFactor({db}));
 
     const statusFor = (reason) => ({
         [REVIEW_ERROR.INVALID_WITHDRAWAL_ID]: 400,

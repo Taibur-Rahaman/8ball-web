@@ -1,0 +1,21 @@
+import assert from "node:assert";
+import {totp,setupTwoFactor,enableTwoFactor,verifyTwoFactor,requireAdminTwoFactor} from "../services/AdminTwoFactorService.js";
+let n=0;const ok=(c,m)=>{assert(c,m);n++};
+ok(totp("JBSWY3DPEHPK3PXP",1).length===6,"totp shape");
+let stored=null;const db={query:async(sql,p)=>{if(sql.startsWith("SELECT"))return{rows:stored?[stored]:[]};if(sql.startsWith("INSERT")){stored={user_id:p[0],secret_ciphertext:p[1],enabled_at:null,last_counter:-1,recovery_hashes:[]};return{rowCount:1}}if(sql.includes("enabled_at=now")){stored.enabled_at=new Date();stored.last_counter=p[1];stored.recovery_hashes=JSON.parse(p[2]);return{rowCount:1}}if(sql.includes("last_counter=$2")){if(stored.last_counter<p[1]){stored.last_counter=p[1];return{rowCount:1}}return{rowCount:0}}if(sql.includes("recovery_hashes=$2")){stored.recovery_hashes=JSON.parse(p[1]);return{rowCount:1}}return{rows:[],rowCount:1}}};
+const env={ADMIN_2FA_ENCRYPTION_KEY:Buffer.alloc(32,7).toString("base64")};
+const id="11111111-1111-1111-1111-111111111111";
+const setup=await setupTwoFactor(db,id,env);ok(setup.ok&&setup.secret,"setup");
+ok(!stored.secret_ciphertext.includes(setup.secret),"secret encrypted");
+const code=totp(setup.secret,Math.floor(Date.now()/30000));
+const en=await enableTwoFactor(db,id,code,env);ok(en.ok&&en.recoveryCodes.length===8,"enable+recovery");
+ok(!(await verifyTwoFactor(db,id,code,env)).ok,"replay blocked");
+ok((await verifyTwoFactor(db,id,en.recoveryCodes[0],env)).ok,"recovery works");
+ok(!(await verifyTwoFactor(db,id,en.recoveryCodes[0],env)).ok,"recovery once");
+// middleware: write without code blocked, GET passes
+const mw=requireAdminTwoFactor({db,env});let status=0,next=false;
+await mw({method:"POST",path:"/support/x/status",userId:id,get:()=>""},{status(c){status=c;return this},json(){return this}},()=>next=true);
+ok(status===403&&!next,"write blocked without code");
+next=false;await mw({method:"GET",path:"/support",userId:id,get:()=>""},{status(){return this},json(){return this}},()=>next=true);
+ok(next,"read passes");
+console.log(`Step500AdminTwoFactorTest ${n}/${n} PASS`);
