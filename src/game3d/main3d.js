@@ -3138,6 +3138,11 @@ async function startEngine(container) {
             gameSound = new SoundEngine({
                 spriteUrl: TABLE_SPRITE_URL, coinsUrl: COINS_URL
             });
+            // A hit is heard from where it is seen: the camera knows
+            // how the table lies on this screen (2027-01-01).
+            const seen = pool.camera.position.clone();
+            gameSound.panOf = (x, z) =>
+                seen.set(x, 0, z).project(pool.camera).x;
             // Haptics: a buzz on every pot (double for a scratch) and a
             // faint tap on the strike, where the phone can vibrate.
             // Module scope since Settings (2026-12-15): the
