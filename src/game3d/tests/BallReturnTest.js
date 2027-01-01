@@ -498,6 +498,22 @@ section("G. the wiring");
         serverFiles.every((f) => !/BallReturn/.test(read(f))));
 }
 
+// The rack under the table has a measure of its own, so it says itself
+// where a ball in it is heard from. Without that the roll came from the
+// other end of the table (lost once in a merge, 2027-01-01).
+{
+    const { default: RackUnderTable } =
+        await import("../balls/RackUnderTable.js");
+    const rack = Object.assign(Object.create(RackUnderTable.prototype),
+        { lead: 1, turn: 0.6, arc: 0.94, straightS: 1.4, z: -9 });
+    check("H1 a ball in the rack is heard from where it is drawn",
+        [0, 0.5, 1.5, 3].every((u) => {
+            const heard = rack._heardAt(u), drawn = rack._spot(u);
+            return Number.isFinite(heard.x) &&
+                heard.x === drawn.x && heard.z === drawn.z;
+        }));
+}
+
 console.log(`\n  ${passed} passed, ${failed} failed\n`);
 
 process.exit(failed === 0 ? 0 : 1);
