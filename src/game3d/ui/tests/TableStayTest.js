@@ -444,8 +444,8 @@ console.log("\n  -- D. the wiring --");
         (main.match(/ProfileClient\.getHistory\(10\)/g) || []).length === 1);
 
     const host = read("src/game3d/ui/HostChatSheet.js");
-    check("D10 the AI HOST button stays off the table and the pages after it",
-        ["match", "result", "loss_care"].every((view) =>
+    check("D10 the AI HOST button stays off the table, the pages after it and the sign-in page",
+        ["match", "result", "loss_care", "login"].every((view) =>
             host.includes(`[data-view="${view}"]`)) &&
         /this\.pill\.className = "p3d-hostpill";/.test(host) &&
         /this\.panel\.className = "p3d-hostsheet";/.test(host));
