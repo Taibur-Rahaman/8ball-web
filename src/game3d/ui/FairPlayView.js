@@ -22,6 +22,8 @@
 //                                PLATFORM_FEE_BPS, StakeConfig.js)
 //   who you are matched with     MatchmakingService.join1v1:
 //                                ORDER BY m.created_at ASC, no rating
+//   who may sit opposite         server/bots/houseBots.js: how long
+//                                a match waits for a player
 //   30 seconds, 3 timeouts       server/net/ShotClock.js
 //   120 seconds to come back     server/net/PlayerDisconnectGrace.js
 //   both leave -> refund         server/services/MatchVoidService.js
@@ -55,7 +57,8 @@ export const STYLE_ID = "p3d-fair";
 export const FAIR_FACTS = Object.freeze({
     shotSeconds: 30,
     timeoutsToLose: 3,
-    reconnectSeconds: 120
+    reconnectSeconds: 120,
+    houseWaitSeconds: 10
 });
 
 const CSS = `
@@ -294,10 +297,14 @@ export function fairPlaySections() {
         },
         {
             id: "people",
-            title: "Real players only",
-            text: "A match table never seats a computer. The computer " +
-                "plays only in practice, where it is labelled as the " +
-                "computer. There are no paid matches in this beta."
+            // Was "Real players only. A match table never seats a
+            // computer", until the house computers came (2027-01-01).
+            title: "Real players first",
+            text: "If nobody joins within " +
+                `${FAIR_FACTS.houseWaitSeconds} seconds, a house ` +
+                "computer can take the seat. In knockouts, house " +
+                "computers can fill the empty seats. There are no " +
+                "paid matches in this beta."
         },
         {
             id: "cues",

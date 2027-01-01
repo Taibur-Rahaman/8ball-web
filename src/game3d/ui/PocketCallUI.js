@@ -685,6 +685,10 @@ export default class PocketCallUI {
 
             attr(marker, "role", "button");
             attr(marker, "aria-label", this._label(index));
+            // A ring lies over the table, and a ball can hang in the
+            // pocket under it: a mouse on it still aims (2027-01-01,
+            // InputController3D).
+            attr(marker, "data-aim-through", "");
             // Step433B: Claude focus order includes the table
             // (pockets), but the rings were pointer-only -
             // tabIndex -1, no key handler, no pressed state, so
