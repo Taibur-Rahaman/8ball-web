@@ -36,7 +36,7 @@ check("6 no fake player/level/balance from preview image",
 check("7 no C logo baked/added",
     !/["'>]C["'<]\s*logo|royal-c-logo/.test(shopFiles));
 check("8 USDT/demo pricing + money OFF wording preserved",
-    pages.includes("`${item.usdt} USDT`") && pages.includes("Buying isn't open yet") &&
+    pages.includes("formatShopPrice(item.usdt)") && pages.includes("Buying isn't open yet") &&
     pages.includes('"BUY · SOON"'));
 check("9 Royal Crest palette: purple/navy, gold, emerald buy",
     style.includes("--rc-purple") && style.includes("--rc-gold: #f7d250") &&

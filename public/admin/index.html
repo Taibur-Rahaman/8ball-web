@@ -1269,7 +1269,7 @@ views.announce = async () => {
   const [a, f] = await Promise.all([api(`/admin/announcements`), api(`/admin/flags`)]);
   const fl = f.flags;
   main.innerHTML = `<div class="head"><div><h2>Announcements & flags</h2><div class="sub">Flags are read-only: money/spin/facebook change only by reviewed code/env.</div></div></div>
-  <div class="grid">${[["Deposits",fl.depositsEnabled],["Payouts",fl.payoutsEnabled],["Facebook login",fl.facebookLoginEnabled],["Spin",fl.spinEnabled]]
+  <div class="grid">${[[fl.sandbox?"Sandbox test deposits":"Deposits",fl.depositsEnabled],["Payouts",fl.payoutsEnabled],["Real money",fl.realMoneyEnabled],["Facebook login",fl.facebookLoginEnabled],["Spin",fl.spinEnabled]]
     .map(([k,v])=>`<div class="tile"><div class="k">${k}</div><div class="v ${v?"lime":""}">${v?"ON":"OFF"}</div></div>`).join("")}</div>
   <div class="card"><h3>New announcement</h3><div style="display:grid;gap:8px;padding:0 16px 16px">
     <input id="anTitle" aria-label="Announcement title" placeholder="Title (max 120)">
@@ -1304,7 +1304,7 @@ window.deactivateAnnouncement = async (id) => {
 views.nowpayments = async () => {
   const s = await api(`/admin/nowpayments`);
   const row = (k,label,type) => { const f=(s.fields||{})[k]||{}; return `<label for="np_${k}">${label} — ${f.configured?`saved (${esc(f.source||"admin")})`:"not saved"}</label><input id="np_${k}" type="${type}" autocomplete="new-password" placeholder="${label} (leave blank to keep saved value)">`; };
-  main.innerHTML = `<div class="head"><div><h2>NOWPayments API</h2><div class="sub">Sandbox credentials for deposit/payout testing. Write-only: saved values are encrypted on the server and never shown here. Money stays OFF until deposits and payouts are enabled separately.</div></div></div>
+  main.innerHTML = `<div class="head"><div><h2>NOWPayments API</h2><div class="sub">Sandbox credentials for deposit/payout testing. Write-only: saved values are encrypted on the server and never shown here. Sandbox test deposits may be open while payouts and real money stay OFF; test funds have no cash value and real crypto must not be sent to a sandbox address.</div></div></div>
   <div class="card"><h3>Credentials</h3><div style="padding:0 16px 16px;display:grid;gap:6px">
   ${s.encryptionConfigured?"":`<div class="tag bad">Encryption key missing: set NOWPAYMENTS_CREDENTIAL_ENCRYPTION_KEY (32-byte base64) in VM env, then restart. Saving will fail until then.</div>`}
   ${row("apiKey","API key","password")}

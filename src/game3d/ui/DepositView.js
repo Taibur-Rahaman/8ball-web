@@ -431,6 +431,10 @@ export default class DepositView {
         // DESIGN ONLY (deposits off): see the header. The demo
         // top-up is the caller's existing demo gateway, or absent.
         this.designOnly = options.designOnly === true;
+        // Step506: sandbox test deposit - labelled SANDBOX
+        // on the form and address screens; test funds only.
+        this.sandbox = options.sandbox === true &&
+            !this.designOnly;
         this.onDemoTopup = options.onDemoTopup || null;
         // Step353 batch5: page title follows design step
         // (Deposit / Send USDT SOON) in the wallet shell.
@@ -454,18 +458,46 @@ export default class DepositView {
     mount(parent) {
         ensureStyle(this.doc);
         this.element = this._el("section", "cut pad c p3d-deposit");
-        this.element.setAttribute("aria-label", "Deposit USDT");
+        this.element.setAttribute("aria-label",
+            this.sandbox ? "Sandbox test deposit USDT"
+                : "Deposit USDT");
         if (parent) parent.appendChild(this.element);
         if (this.designOnly) this.renderDesign();
         else this.renderForm();
         return this.element;
     }
 
+    _sandboxBanner() {
+        const banner = this._el("div",
+            "p3d-deposit__soon");
+        banner.setAttribute("role", "note");
+        banner.setAttribute("data-surface",
+            "deposit-sandbox");
+        const words = this._el("span",
+            "p3d-deposit__soon-words");
+        words.append(
+            this._el("span", "p3d-deposit__soon-h",
+                "SANDBOX"),
+            this._el("span", "t sm",
+                "Sandbox test deposit only. Test funds " +
+                "have no cash value, payouts and real " +
+                "money are off. Do not send real crypto " +
+                "to a sandbox address."));
+        banner.appendChild(words);
+        return banner;
+    }
+
     // ---- step 1: amount ----
     renderForm(error = null) {
         const root = this.element;
         root.replaceChildren();
-        root.appendChild(this._el("h2", "h p3d-deposit__title", "Deposit USDT · TRC-20"));
+        root.appendChild(this._el("h2", "h p3d-deposit__title",
+            this.sandbox
+                ? "Sandbox test deposit USDT · TRC-20"
+                : "Deposit USDT · TRC-20"));
+        if (this.sandbox) {
+            root.appendChild(this._sandboxBanner());
+        }
         if (this.note) {
             root.appendChild(this._el("p", "t sm m p3d-deposit__note", this.note));
         }
@@ -644,7 +676,13 @@ export default class DepositView {
         const root = this.element;
         const d = this.deposit;
         root.replaceChildren();
-        root.appendChild(this._el("h2", "h p3d-deposit__title", "Send exactly"));
+        root.appendChild(this._el("h2", "h p3d-deposit__title",
+            this.sandbox
+                ? "SANDBOX - send test funds exactly"
+                : "Send exactly"));
+        if (this.sandbox) {
+            root.appendChild(this._sandboxBanner());
+        }
         // payAmount is the provider's figure as a string ("25.0");
         // without it, the intent's own amount (formatUsdt already
         // says "USDT" - this used to print "25 USDT USDT").

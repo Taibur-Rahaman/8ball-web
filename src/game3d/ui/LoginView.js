@@ -26,6 +26,10 @@ import {
     captureRefFromLocation, clearStoredRef
 } from "../../network/affiliateRef.js";
 import { protoRoot, svgIcon, soonTag } from "./protoPage.js";
+import {
+    normalizeMoneyRails, moneyLive as railsMoneyLive,
+    sandboxDepositOpen, moneyStatusLine
+} from "./moneyCopy.js";
 
 const STYLE_ID = "pool3d-login-style";
 
@@ -1447,9 +1451,44 @@ export default class LoginView {
         this.socialConsentInput.setAttribute("id", "p3d-social-consent");
         const consentLabel = el("label", "p3d-check");
         consentLabel.setAttribute("for", "p3d-social-consent");
+        // Step506 defect10: Terms and Privacy are real
+        // links in the 18+ label (was plain text here,
+        // unlike the register label). Each opens the
+        // Terms/privacy page on its own tab; tapping a
+        // link never ticks the box.
+        const consentLink = (text, tab) => {
+            const link = el("a", "p3d-check__terms", text);
+            link.setAttribute("href", `#${tab}`);
+            link.addEventListener("click", (event) => {
+                if (event && event.preventDefault) {
+                    event.preventDefault();
+                }
+                if (event && event.stopPropagation) {
+                    event.stopPropagation();
+                }
+                if (typeof this.onTerms === "function") {
+                    this.onTerms(tab);
+                } else {
+                    this._setMessage(
+                        "The Terms and Privacy Policy page " +
+                        "isn't available yet.", "info");
+                }
+            });
+            return link;
+        };
+        this.socialTermsLink = consentLink("Terms", "terms");
+        this.socialPrivacyLink =
+            consentLink("Privacy Policy", "privacy");
+        const consentText = el("span", "p3d-check__text");
+        consentText.append(
+            el("span", null,
+                "I\u2019m 18 or older and I accept the "),
+            this.socialTermsLink,
+            el("span", null, " and "),
+            this.socialPrivacyLink,
+            el("span", null, "."));
         consentLabel.append(this.socialConsentInput,
-            el("span", "p3d-check__text",
-                "I\u2019m 18 or older and I accept the Terms and Privacy Policy."));
+            consentText);
         this.socialEl.appendChild(consentLabel);
         this.socialButtons = {};
         this.socialEnabled = {};
@@ -1995,33 +2034,54 @@ export default class LoginView {
 
     }
 
-    /** True only when the server says BOTH money rails open. */
+    /** True only when both REAL rails are open (not sandbox). */
     _moneyLive() {
-        return Boolean(this.moneyRails) &&
-            this.moneyRails.depositsEnabled === true &&
-            this.moneyRails.payoutsEnabled === true;
+        return railsMoneyLive(this.moneyRails);
     }
 
     _subtitleCopy() {
-        return this._moneyLive()
-            ? "Sign in to play 8-ball for USDT against " +
-                "real players."
-            : "Sign in to play 8-ball against real " +
-                "players. Demo balances are not real " +
-                "money. Demo now: deposits and payouts " +
-                "are off.";
+        if (this._moneyLive()) {
+            return "Sign in to play 8-ball for USDT against " +
+                "real players.";
+        }
+        if (sandboxDepositOpen(this.moneyRails)) {
+            return "Sign in to play 8-ball against real " +
+                "players. " +
+                moneyStatusLine(this.moneyRails);
+        }
+        return "Sign in to play 8-ball against real " +
+            "players. Demo balances are not real " +
+            "money. Demo now: deposits and payouts " +
+            "are off.";
+    }
+
+    _registerSubtitleCopy() {
+        return "We\u2019ll email a code to confirm your " +
+            "address. " + (this.moneyRails
+                ? moneyStatusLine(this.moneyRails)
+                : "Demo now: deposits and payouts are off.");
     }
 
     _termsCopy() {
-        return this._moneyLive()
-            ? "18 and over only. Matches are played for " +
+        if (this._moneyLive()) {
+            return "18 and over only. Matches are played for " +
                 "real USDT. Google and Facebook only tell " +
                 "us " +
-                "your name and email; we never post for you."
-            : "18 and over only. Deposits and withdrawals " +
-                "are not open yet, and demo balances cannot " +
-                "be withdrawn. Google and Facebook only tell " +
-                "us your name and email; we never post for you.";
+                "your name and email; we never post for you.";
+        }
+        if (sandboxDepositOpen(this.moneyRails)) {
+            return "18 and over only. Sandbox test " +
+                "deposits are open; payouts and real money " +
+                "are off, and test funds cannot be " +
+                "withdrawn. Do not send real crypto to a " +
+                "sandbox address. Google and Facebook only " +
+                "tell us your name and email; we never " +
+                "post for you.";
+        }
+        return "18 and over only. Deposits and withdrawals " +
+            "are not open yet, and demo balances cannot " +
+            "be withdrawn. Google and Facebook only tell " +
+            "us your name and email; we never post for you.";
     }
 
     /**
@@ -2030,19 +2090,15 @@ export default class LoginView {
      * honest demo copy above.
      */
     setMoneyRails(rails) {
-        this.moneyRails = rails && typeof rails === "object"
-            ? {
-                depositsEnabled: rails.depositsEnabled === true,
-                payoutsEnabled: rails.payoutsEnabled === true
-            }
-            : null;
-        if (this.mode !== "register") {
-            if (this.subtitleEl) {
-                this.subtitleEl.textContent = this._subtitleCopy();
-            }
-            if (this.termsEl) {
-                this.termsEl.textContent = this._termsCopy();
-            }
+        this.moneyRails = normalizeMoneyRails(rails);
+        if (this.subtitleEl) {
+            this.subtitleEl.textContent =
+                this.mode === "register"
+                    ? this._registerSubtitleCopy()
+                    : this._subtitleCopy();
+        }
+        if (this.termsEl) {
+            this.termsEl.textContent = this._termsCopy();
         }
         return this._moneyLive();
     }
@@ -2065,8 +2121,7 @@ export default class LoginView {
         if (this.titleEl) this.titleEl.textContent =
             "Create your account";
         if (this.subtitleEl) this.subtitleEl.textContent =
-            "We\u2019ll email a code to confirm your address. " +
-            "Demo now: deposits and payouts are off.";
+            this._registerSubtitleCopy();
         if (this.orLabel) this.orLabel.textContent = "or with email";
         this._refreshSocialLabels();
         this._swapForms(this.form, this.registerForm);

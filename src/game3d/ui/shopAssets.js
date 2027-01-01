@@ -36,6 +36,23 @@ export const SHOP_FEATURED = Object.freeze([
       kind: "cue", badge: "badge_limited_demo",
       usdt: "25", action: "buy" }
 ].map(Object.freeze));
+// Step506 defect7: one price/action per item everywhere.
+// Balls/Cues tabs derive from Featured for shared items
+// (was: every ball 9 / every cue 12, so High Tide read
+// 12 on Featured and 9 on Balls, Polar Lance locked on
+// Featured but buyable on Cues, etc.). Tab-only items keep
+// their existing tab price.
+const featuredBySlug = new Map(
+    SHOP_FEATURED.map((item) => [item.slug, item]));
+const consistent = (item, fallbackUsdt) => {
+    const featured = featuredBySlug.get(item.slug);
+    if (!featured) {
+        return Object.freeze({ ...item, usdt: fallbackUsdt });
+    }
+    const { usdt, action } = featured;
+    return Object.freeze({ ...item, action,
+        ...(usdt ? { usdt } : {}) });
+};
 export const SHOP_BALLS = Object.freeze([
     ["Onyx", "onyx", "common", "ball_item_01", "equipped"],
     ["High Tide", "high_tide", "rare", "ball_item_02", "buy"],
@@ -44,9 +61,9 @@ export const SHOP_BALLS = Object.freeze([
         "buy"],
     ["Glacier", "glacier", "rare", "ball_item_05", "buy"],
     ["Verdant", "verdant", "epic", "ball_item_06", "buy"]
-].map(([name, slug, rarity, art, action]) => Object.freeze(
-    { name, slug, rarity, art, kind: "ball", action,
-      usdt: "9" })));
+].map(([name, slug, rarity, art, action]) =>
+    consistent({ name, slug, rarity, art, kind: "ball", action },
+        "9")));
 export const SHOP_CUES = Object.freeze([
     ["Maple", "maple", "common", "cue_display_01"],
     ["Tidal Fang", "tidal_fang", "rare", "cue_display_02"],
@@ -56,6 +73,13 @@ export const SHOP_CUES = Object.freeze([
     ["Polar Lance", "polar_lance", "rare", "cue_display_05"],
     ["Jade Viper", "jade_viper", "legendary",
         "cue_display_06"]
-].map(([name, slug, rarity, art]) => Object.freeze(
-    { name, slug, rarity, art, kind: "cue", action: "buy",
-      usdt: "12" })));
+].map(([name, slug, rarity, art]) =>
+    consistent({ name, slug, rarity, art, kind: "cue",
+        action: "buy" }, "12")));
+
+/** Step506 defect7: shop prices always read two decimals. */
+export function formatShopPrice(usdt) {
+    const value = Number(usdt);
+    return Number.isFinite(value)
+        ? `${value.toFixed(2)} USDT` : "Price not set yet";
+}

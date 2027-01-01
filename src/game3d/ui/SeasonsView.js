@@ -1106,8 +1106,10 @@ export default class SeasonsView {
         const me = this.me;
         // Step464: one derived state - chip/bar/cards agree
         // even if a stale tier string rides a fresh rating.
+        const meRating = me && Number.isFinite(me.rating) &&
+                me.rating > 0 ? me.rating : null;
         const tierState = seasonTierState(
-            me && me.tier, me && me.rating);
+            me && me.tier, meRating);
         const myTier = me ? tierState.tier : null;
 
         // ---- seasonHead: Step460F native pass hero ----
@@ -1132,11 +1134,13 @@ export default class SeasonsView {
             seasonLabel(this.season.seasonId));
         setVar(title, "--z", "2.2em");
         titleRow.append(title, protoTag(this.doc,
-            myTier ? `${tierName(myTier)} tier` : "This season", "g"));
+            myTier ? `Season tier ${tierName(myTier)}`
+                : "This season", "g"));
         headMid.appendChild(titleRow);
         headMid.appendChild(el("span", "sp-hero-note",
-            "At season end your visible rating resets to 1000. " +
-            "Rewards are paid for the tier you finish in."));
+            "At season end your visible rating resets to 1,000. " +
+            "Rewards are paid for the season tier you " +
+            "finish in. Season tier is not your rank."));
         heroTop.append(medallion, headMid);
         head.appendChild(heroTop);
         const trackRow = el("div", "sp-track-row");
@@ -1159,13 +1163,14 @@ export default class SeasonsView {
         head.appendChild(trackRow);
         const chipRow = el("div", "sp-chip-row");
         chipRow.appendChild(el("span", "sp-chip sp-chip--rating",
-            me && me.rating !== undefined && me.rating !== null
-                ? `${tierName(myTier)} · ${me.rating} rating` +
+            meRating !== null
+                ? `Rating ${meRating.toLocaleString("en-US")}` +
                     (tierState.nextTier
                         ? ` · ${tierState.toNext} to ` +
-                            tierName(tierState.nextTier)
-                        : " · top tier")
-                : "Rating resets to 1000 at season end"));
+                            `${tierName(tierState.nextTier)} ` +
+                            "season tier"
+                        : " · top season tier")
+                : "Rating —"));
         const ends = formatSeasonEnd(this.season.endsAt);
         const endsValue = el("span",
             "p3d-seasons__straight sp-chip sp-chip--ends",
@@ -1183,10 +1188,8 @@ export default class SeasonsView {
             "Season Pass · SOON — no pass to buy. " +
             "Tier rewards are free; finish in a tier to earn it. " +
             "Money is off — no payment is taken here."));
-        if (me && !this.meError) {
-            passRow.appendChild(protoTag(this.doc,
-                `Your tier: ${tierName(myTier)}`, "g"));
-        }
+        // Step506 (11): no second "Your tier" tag here - the
+        // hero already names the season tier once.
         this.bodyEl.appendChild(passRow);
         this.bodyEl.appendChild(
             protoSec(this.doc, "Tier rewards"));

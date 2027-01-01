@@ -62,6 +62,7 @@ import {
     SEASON_TOKEN_SRC, TIER_ORDER, tierBadgeSrc,
     seasonTierState, seasonRewardText, seasonLabel
 } from "./seasonAssets.js";
+import { sandboxDepositOpen } from "./moneyCopy.js";
 import {
     wrapVenueIndex, venueDragStep, venueWheelStep,
     venueTrackTransform, venueHintSeen, markVenueHintSeen,
@@ -490,11 +491,20 @@ export const protoPopupScreens = {
                 this.ic("lock", 7),
                 this.el("div", "c f1", [
                     this.el("span", "h",
-                        "Real deposits open soon",
+                        sandboxDepositOpen(state.moneyRails)
+                            ? "Sandbox test deposits are open"
+                            : "Real deposits open soon",
                         { style: { "--z": "2.2em" } }),
                     this.el("span", "t m",
-                        "Deposits are off. Nothing can be sent " +
-                        "yet, and no address exists.")
+                        sandboxDepositOpen(state.moneyRails)
+                            ? "Payouts and real money are " +
+                                "off; test funds have no " +
+                                "cash value. Do not send " +
+                                "real crypto to a sandbox " +
+                                "address."
+                            : "Deposits are off. Nothing " +
+                                "can be sent yet, and no " +
+                                "address exists.")
                 ], { style: { "--g": ".6em" } })
             ], { style: { "--g": "1.4em" } }),
             protoSwitchRow(doc,
@@ -557,8 +567,16 @@ export const protoPopupScreens = {
             rails.depositsEnabled
                 ? this.el("div", "c", [
                     this.el("div", "note k",
-                        "Deposits are on. Open the wallet " +
-                        "page for your deposit address."),
+                        sandboxDepositOpen(rails)
+                            ? "SANDBOX test deposits are " +
+                                "on. Open the wallet page " +
+                                "for your sandbox address. " +
+                                "Test funds have no cash " +
+                                "value; do not send real " +
+                                "crypto to a sandbox address."
+                            : "Deposits are on. Open the " +
+                                "wallet page for your " +
+                                "deposit address."),
                     this.btn("Open wallet page",
                         () => this.navigate("wallet"), "l w")
                 ], { style: { "--g": "1.1em" } })
@@ -615,7 +633,10 @@ export const protoPopupScreens = {
         const panes = [demoPane, depositPane, withdrawPane];
         const { tabsEl } = protoTabs(doc, [
             "Demo top-up",
-            "Deposit" + (rails.depositsEnabled ? "" : " Soon"),
+            sandboxDepositOpen(rails)
+                ? "Sandbox deposit"
+                : "Deposit" +
+                    (rails.depositsEnabled ? "" : " Soon"),
             "Withdraw" + (rails.payoutsEnabled ? "" : " Soon")
         ], panes, tab);
         const body = this.el("div", "c", [
@@ -2187,7 +2208,10 @@ export const protoPopupScreens = {
         // stale tier string can no longer fight the rating,
         // and the bar is within-band progress (not 0/25%
         // disagreement between home, modal and page).
-        const rating = me?.rating ?? stateSeason.rating ?? null;
+        const rawRating = me?.rating ??
+            stateSeason.rating ?? null;
+        const rating = Number.isFinite(rawRating) &&
+                rawRating > 0 ? rawRating : null;
         const ts = seasonTierState(
             me?.tier || stateSeason.tier, rating);
         const tier = (me || stateSeason.tier || rating !== null)
@@ -2216,7 +2240,8 @@ export const protoPopupScreens = {
                                 : "Season pass",
                             { style: { "--z": "2.2em" } }),
                         protoTag(this.doc,
-                            tier || "—", "g")
+                            tier ? `Season tier ${tier}` : "—",
+                            "g")
                     ], { style: { "--g": ".6em" } }),
                     this.el("span", "r", [
                         this.el("span", "br f1",
@@ -2226,12 +2251,13 @@ export const protoPopupScreens = {
                                     ts.fraction * 100)}%` } }),
                         this.el("span", "t sm m",
                             Number.isFinite(rating)
-                                ? `${num(rating)} rating` +
+                                ? `Rating ${num(rating)}` +
                                     (ts.nextTier
                                         ? ` · ${ts.toNext} to ` +
-                                            ts.nextTier
-                                        : " · top tier")
-                                : "— rating")
+                                            `${ts.nextTier} ` +
+                                            "season tier"
+                                        : " · top season tier")
+                                : "Rating —")
                     ], { style: { "--g": ".7em" } })
                 ], { style: { "--g": ".5em",
                     minWidth: "16em" } }),
@@ -2657,7 +2683,8 @@ export const protoPopupScreens = {
         });
         const resultsEl = this.el("div", "lst", [
             this.el("p", "t sm m",
-                "Search by username or UID (XXXX-XXXX) to add a friend.")
+                "No suggestions yet. Search by username " +
+                "or UID (XXXX-XXXX) to add a friend.")
         ]);
         const findPane = this.el("div", "pn", [
             this.el("div", "cin", [
@@ -2671,7 +2698,24 @@ export const protoPopupScreens = {
                                 const query =
                                     (searchInput.value || "")
                                         .trim();
-                                if (!query) return;
+                                if (!query) {
+                                    if (typeof resultsEl
+                                            .replaceChildren ===
+                                            "function") {
+                                        resultsEl
+                                            .replaceChildren();
+                                    } else {
+                                        resultsEl.children = [];
+                                    }
+                                    resultsEl.appendChild(
+                                        this.el("p", "t sm m",
+                                            "No suggestions " +
+                                            "yet. Search by " +
+                                            "username or UID " +
+                                            "(XXXX-XXXX) to " +
+                                            "add a friend."));
+                                    return;
+                                }
                                 const result =
                                     await this._call(() =>
                                         this.clients.friends
@@ -2686,9 +2730,41 @@ export const protoPopupScreens = {
                                     resultsEl.children = [];
                                 }
                                 if (!players.length) {
+                                    // Step506 defect5: a
+                                    // failed search is an
+                                    // error banner that
+                                    // wraps in flow, not
+                                    // "No players found"
+                                    // and not a clipped
+                                    // overlapping toast.
+                                    const failed =
+                                        !result || !result.ok;
                                     resultsEl.appendChild(
-                                        this.el("p", "t sm m",
-                                            "No players found."));
+                                        this.el("p",
+                                            failed ? "note" :
+                                                "t sm m",
+                                            failed
+                                                ? "Couldn't " +
+                                                    "search just " +
+                                                    "now. Check " +
+                                                    "your " +
+                                                    "connection " +
+                                                    "and try " +
+                                                    "again."
+                                                : "No players " +
+                                                    "found for " +
+                                                    "that search.",
+                                            failed ? {
+                                                attrs: {
+                                                    role: "alert"
+                                                },
+                                                style: {
+                                                    whiteSpace:
+                                                        "normal",
+                                                    overflowWrap:
+                                                        "anywhere"
+                                                }
+                                            } : undefined));
                                 }
                                 players.forEach((player) => {
                                     resultsEl.appendChild(

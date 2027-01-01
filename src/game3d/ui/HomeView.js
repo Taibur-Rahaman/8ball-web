@@ -38,6 +38,10 @@ import { paintAvatar, isAvatar } from "./avatars.js";
 import { DOCK_CSS_VARS } from "./PageNav.js";
 import { displayUid }
     from "../../../shared/identity/publicUid.js";
+import {
+    normalizeMoneyRails, sandboxDepositOpen,
+    moneyStatusLine
+} from "./moneyCopy.js";
 
 export const POOLHOME_ACTIONS = Object.freeze({
     "home": Object.freeze({ kind: "home", id: "play" }),
@@ -2315,22 +2319,35 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
         if (refs.heroEl && refs.heroEl.classList) {
             refs.heroEl.classList.toggle("fh-hero--zero", zero);
         }
+        const sandboxOpen =
+            sandboxDepositOpen(refs._moneyRails);
         if (zero) {
-            refs.heroSubEl.textContent = refs._depositReady
+            refs.heroSubEl.textContent = sandboxOpen
+                ? "Your balance is 0.00. Sandbox test " +
+                    "deposits are open - test funds have " +
+                    "no cash value, payouts and real " +
+                    "money are off."
+                : refs._depositReady
                 ? "Your balance is 0.00. Add funds " +
                     "to sit at a table."
                 : "Your demo balance is 0.00. Deposits " +
                     "are off - practice is free.";
-            refs.heroCtaEl.textContent = refs._depositReady
+            refs.heroCtaEl.textContent = sandboxOpen
+                ? "ADD TEST FUNDS"
+                : refs._depositReady
                 ? "ADD FUNDS" : "ADD FUNDS \u00b7 SOON";
             refs.heroEl.setAttribute?.("aria-label",
-                refs._depositReady
+                sandboxOpen
+                    ? "Add sandbox test funds"
+                    : refs._depositReady
                     ? "Add funds"
                     : "Add funds, soon. Deposits are off");
         } else {
             refs.heroSubEl.textContent = refs._moneyLive
                 ? "Winner takes the pot, minus the " +
                     `${refs._feeText || "10%"} fee.`
+                : sandboxOpen
+                ? moneyStatusLine(refs._moneyRails)
                 : "Demo beta - demo balance, no cash " +
                     "value. Practice is free.";
             if (refs.heroCtaEl.textContent !== "PLAY NOW") {
@@ -2383,14 +2400,24 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
             refs._moneyLive = state.moneyLive === true;
             paintZero();
         }
+        if ("moneyRails" in state) {
+            refs._moneyRails =
+                normalizeMoneyRails(state.moneyRails);
+            paintZero();
+        }
         if ("depositReady" in state) {
             const ready = state.depositReady === true;
-            refs.depositLabelEl.textContent =
-                ready ? "ADD FUNDS" : "DEPOSIT SOON";
+            const sandboxOpen = ready &&
+                sandboxDepositOpen(refs._moneyRails);
+            refs.depositLabelEl.textContent = sandboxOpen
+                ? "SANDBOX DEPOSIT"
+                : ready ? "ADD FUNDS" : "DEPOSIT SOON";
             refs.depositButton.setAttribute?.("aria-label",
-                ready ? "Add funds" : "Deposit soon");
+                sandboxOpen ? "Sandbox test deposit"
+                    : ready ? "Add funds" : "Deposit soon");
             refs.depositButton.setAttribute?.("title",
-                ready ? "Add funds" : "Deposit soon");
+                sandboxOpen ? "Sandbox test deposit"
+                    : ready ? "Add funds" : "Deposit soon");
             refs.depositButton.dataset.go =
                 ready ? "wallet-pop" : "deposit-soon";
             // Click handler reads this flag.
@@ -2470,7 +2497,7 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
                         .toLocaleString("en-US")} points`
                     : "— points";
             refs.leagueRatingEl.textContent =
-                Number.isFinite(lg.rating)
+                Number.isFinite(lg.rating) && lg.rating > 0
                     ? `${Number(lg.rating)
                         .toLocaleString("en-US")} rating`
                     : "— rating";
@@ -2491,15 +2518,15 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
             const tier = state.season.tierLabel &&
                 state.season.tierLabel !== "—"
                 ? state.season.tierLabel : null;
-            refs.seasonTierEl.textContent =
-                tier ? `Tier ${tier}` : "Tier —";
+            refs.seasonTierEl.textContent = tier
+                ? `Season tier ${tier}` : "Season tier —";
             const v = Number.isFinite(state.season.fraction)
                 ? Math.round(Math.max(0, Math.min(1,
                     state.season.fraction)) * 100)
                 : 0;
             refs.seasonFill.style.width = `${v}%`;
             gSeason.value.textContent =
-                tier || "—";
+                tier ? `Season tier ${tier}` : "—";
             gSeason.fill.style.width = `${v}%`;
         }
         if (state.collect) {

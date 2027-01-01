@@ -1234,10 +1234,17 @@ const formatNumber = (value) => {
 
 };
 
-/** The tier from the server's own rank object, else the shared ladder. */
+/** A real rating, or null: 0/null/unknown is never shown
+ * as rating 0 beside the 1,000 starting rating. */
+export const knownRating = (value) =>
+    Number.isFinite(value) && value > 0 ? value : null;
+
+/** The rank from the server's own rank object, else the
+ * shared ladder; null when the rating is unknown. */
 const tierOf = (entry) => (entry.rank && entry.rank.rank)
     ? entry.rank.rank
-    : RankManager.rankFor(entry.rating);
+    : knownRating(entry.rating) !== null
+        ? RankManager.rankFor(entry.rating) : null;
 
 /** "GOLD" -> "Gold": rank names in plain words. Pure. */
 export const plainRankName = (name) => {
@@ -1251,6 +1258,9 @@ export const plainRankName = (name) => {
  * and exactly how many points the next rank needs. Pure.
  */
 export function rankProgressText(rating) {
+    if (knownRating(rating) === null) {
+        return "Play a ranked match to get your first rank.";
+    }
     const d = RankManager.describe(rating);
     if (!d.next) {
         return `${plainRankName(d.rank.name)} is the top rank. ` +
@@ -1853,11 +1863,13 @@ export default class LeaderboardView {
             "cut gd pad c p3d-board__league p3d-board__yourrank");
         setVar(card, "--g", ".5em");
         const me = this.me;
-        const rating = me && Number.isFinite(Number(me.rating))
-            ? Number(me.rating) : null;
+        // Step506: Number(null) is 0 - that painted rating 0 /
+        // Bronze here while profile/home showed 1,000.
+        const rating = me ? knownRating(me.rating) : null;
 
         card.appendChild(el("span",
-            "p3d-board__ranklabel", "Your rank"));
+            "p3d-board__ranklabel",
+            "Your rank (skill ladder)"));
         if (rating === null) {
             card.appendChild(el("span",
                 "p3d-board__rankname", "No rank yet"));
@@ -1889,7 +1901,11 @@ export default class LeaderboardView {
                 "Your rank comes from your skill score: win " +
                 "ranked matches to gain points and climb, " +
                 "lose and points come off. Ranks go " +
-                "Bronze up to Champion."));
+                "Bronze up to Champion. Rank is not your " +
+                "season tier - the season tier (Bronze to " +
+                "Diamond) is on the Season Pass card, so " +
+                "Silver rank can sit beside Bronze season " +
+                "tier at rating 1,000."));
         }
         const ladder = el("div", "p3d-board__ladder");
         const currentId = rating === null ? null
@@ -2047,8 +2063,9 @@ export default class LeaderboardView {
         const sub = el("span", "t sm m p3d-board__step-sub",
             `Level ${entry.level ?? 1} · `);
         const tierEl = el("span", "p3d-board__tier",
-            `${plainRankName(tier.name)} rank`);
-        tierEl.style.color = tier.tone;
+            tier ? `${plainRankName(tier.name)} rank`
+                : "\u2014 rank");
+        if (tier) tierEl.style.color = tier.tone;
         sub.appendChild(tierEl);
         step.appendChild(sub);
 
@@ -2056,7 +2073,8 @@ export default class LeaderboardView {
             ? signedPoints(entry.points)
             : this.mode === "winnings"
                 ? formatTotalWon(entry.totalWinningsUnits)
-                : fmtNum(entry.rating);
+                : knownRating(entry.rating) !== null
+                    ? fmtNum(entry.rating) : "\u2014";
         const valueEl = el("span", "h lm p3d-board__pts", value);
         setVar(valueEl, "--z", place === 0 ? "2em" : "1.6em");
         step.appendChild(valueEl);
@@ -2088,7 +2106,8 @@ export default class LeaderboardView {
         const whoWrap = el("span", "r p3d-board__whowrap");
         setVar(whoWrap, "--g", ".7em");
         whoWrap.style.minWidth = "0";
-        whoWrap.appendChild(this._avatar(entry, tier.tone));
+        whoWrap.appendChild(this._avatar(entry,
+            tier ? tier.tone : null));
 
         const mid = el("span", "f1 c p3d-board__who");
         setVar(mid, "--g", ".25em");
@@ -2122,8 +2141,9 @@ export default class LeaderboardView {
         // column already says it, with a label).
         const sub = el("span", "p3d-board__sub");
         const tierEl = el("span", "p3d-board__tier",
-            `${plainRankName(tier.name)} rank`);
-        tierEl.style.color = tier.tone;
+            tier ? `${plainRankName(tier.name)} rank`
+                : "\u2014 rank");
+        if (tier) tierEl.style.color = tier.tone;
         sub.append(tierEl,
             el("span", null, ` · Level ${entry.level ?? 1}`));
         mid.appendChild(sub);
@@ -2140,7 +2160,7 @@ export default class LeaderboardView {
             // Week: skill score is its own labelled column,
             // not a bare number beside the name.
             node.appendChild(el("span", "p3d-board__skill",
-                Number.isFinite(Number(entry.rating))
+                knownRating(entry.rating) !== null
                     ? fmtNum(entry.rating) : "—"));
         }
 
@@ -2154,7 +2174,8 @@ export default class LeaderboardView {
             ? signedPoints(entry.points)
             : this.mode === "winnings"
                 ? formatTotalWon(entry.totalWinningsUnits)
-                : fmtNum(entry.rating);
+                : knownRating(entry.rating) !== null
+                    ? fmtNum(entry.rating) : "\u2014";
         const valueEl = el("span",
             "h lm p3d-board__rating" +
             (this.mode === "winnings" ? " go p3d-board__won" : ""),

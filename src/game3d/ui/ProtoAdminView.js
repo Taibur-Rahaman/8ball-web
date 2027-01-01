@@ -32,6 +32,10 @@
 // pattern as AffiliateClient.
 
 import { ensureProtoTheme } from "./protoTheme.js";
+import {
+    normalizeMoneyRails, sandboxDepositOpen,
+    moneyStatusLine
+} from "./moneyCopy.js";
 
 // Headless DOM stubs may lack dataset; the theme is decoration.
 const ensureProto = (doc) => {
@@ -325,6 +329,8 @@ export default class ProtoAdminView {
                 ? document : null)
         } = options;
         this.adminClient = adminClient;
+        this.moneyRails = normalizeMoneyRails(
+            options.moneyRails);
         this.onBack = onBack;
         this.doc = doc;
         this.config = null;
@@ -353,6 +359,13 @@ export default class ProtoAdminView {
             node.textContent = text;
         }
         return node;
+    }
+
+    /** Server rails word; copy follows it (Step506). */
+    setMoneyRails(rails) {
+        this.moneyRails = normalizeMoneyRails(rails);
+        if (this.element) this._render();
+        return this.moneyRails;
     }
 
     async _client() {
@@ -508,7 +521,7 @@ export default class ProtoAdminView {
         }
     }
 
-    _switchRow(name, sub) {
+    _switchRow(name, sub, checked = false) {
         const row = this._el("div", "p3d-admin__switchrow");
         const label = this._el("span", "c");
         label.append(
@@ -519,7 +532,8 @@ export default class ProtoAdminView {
         sw.disabled = true;
         sw.setAttribute?.("role", "switch");
         sw.setAttribute?.("aria-label", name);
-        sw.setAttribute?.("aria-checked", "false");
+        sw.setAttribute?.("aria-checked",
+            checked ? "true" : "false");
         row.append(label, sw);
         return row;
     }
@@ -763,7 +777,9 @@ export default class ProtoAdminView {
         this.element.appendChild(head);
         this.element.appendChild(el("p", "note",
             "Admin only. Fee and AI cap save to the live " +
-            "platform config. Deposits and payouts stay off."));
+            "platform config. " + (this.moneyRails
+                ? moneyStatusLine(this.moneyRails)
+                : "Deposits and payouts stay off.")));
 
         if (this.status) {
             const statusEl = el("div",
@@ -881,13 +897,33 @@ export default class ProtoAdminView {
         this.feeSaveButton = feeSave;
         this.feeSlider = feeSlider;
 
-        money.appendChild(this._switchRow("Deposits",
-            "Real USDT on TRC-20. Off - no admin switch " +
-            "exists yet, and deposits stay off until live " +
-            "payments are verified."));
+        const sandboxOpen =
+            sandboxDepositOpen(this.moneyRails);
+        money.appendChild(this._switchRow(
+            sandboxOpen ? "Sandbox test deposits"
+                : "Deposits",
+            sandboxOpen
+                ? "ON in sandbox (test USDT on TRC-20). " +
+                    "Real-money deposits are off, payouts " +
+                    "are off, test funds have no cash " +
+                    "value, and real crypto must not be " +
+                    "sent to a sandbox address. No admin " +
+                    "switch exists - env/code only."
+                : "Real USDT on TRC-20. Off - no admin " +
+                    "switch exists yet, and deposits stay " +
+                    "off until live payments are verified.",
+            sandboxOpen));
         money.appendChild(this._switchRow("Payouts",
-            "Withdrawal requests, reviewed by hand. Off - " +
-            "no admin switch exists yet."));
+            this.moneyRails &&
+                    this.moneyRails.payoutsEnabled &&
+                    !this.moneyRails.sandbox
+                ? "Withdrawal requests, reviewed by hand. " +
+                    "On - no admin switch exists yet."
+                : "Withdrawal requests, reviewed by hand. " +
+                    "Off - no admin switch exists yet.",
+            Boolean(this.moneyRails &&
+                this.moneyRails.payoutsEnabled &&
+                !this.moneyRails.sandbox)));
         money.appendChild(this._switchRow("Demo top-up",
             "Play money for testers. Controlled outside " +
             "this config - no admin switch exists yet."));

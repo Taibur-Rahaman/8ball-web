@@ -21,6 +21,9 @@ import {
 } from "./HomeView.js";
 import { glossyIconEl, settingsGearEl }
     from "./glossyIcons.js";
+import {
+    normalizeMoneyRails, sandboxDepositOpen
+} from "./moneyCopy.js";
 
 const STYLE_ID = "pool3d-currency-hud-style"; // MUST differ from GameplayHUD: same id meant whichever mounted first suppressed the other stylesheet (live B4 blank HUD, 18 Dec)
 
@@ -398,16 +401,13 @@ export default class CurrencyHud {
     /** Money rails feed: deposit wording fail-closed SOON
      *  until depositsEnabled is proven true. Never enables. */
     setMoneyRails(rails) {
-        this.moneyRails = rails && typeof rails === "object"
-            ? { depositsEnabled:
-                    rails.depositsEnabled === true,
-                payoutsEnabled:
-                    rails.payoutsEnabled === true }
-            : null;
+        this.moneyRails = normalizeMoneyRails(rails);
         const open = Boolean(this.moneyRails) &&
             this.moneyRails.depositsEnabled === true;
         this.depositButton?.setAttribute?.("aria-label",
-            open ? "Deposit" : "Deposit, coming soon");
+            sandboxDepositOpen(this.moneyRails)
+                ? "Sandbox test deposit"
+                : open ? "Deposit" : "Deposit, coming soon");
         if (this.depositButton?.dataset) {
             this.depositButton.dataset.soon =
                 open ? "false" : "true";

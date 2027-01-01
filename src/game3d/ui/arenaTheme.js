@@ -125,6 +125,7 @@ textarea:focus-visible, [role="button"]:focus-visible,
 #app.p3d-off-table > canvas,
 #app.p3d-off-table .p3d-english,
 #app.p3d-off-table .p3d-power,
+#app.p3d-off-table .p3d-power__label,
 /* SHOOT and fine-aim belong to the table too (2026-12-15):
    SHOOT was omitted and stayed over the lobby after practice. */
 #app.p3d-off-table .p3d-shoot,

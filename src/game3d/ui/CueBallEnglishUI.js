@@ -165,6 +165,7 @@ const CSS = `
  * see from receiving a pointer. */
 .p3d-english.p3d-hidden {
     opacity: 0;
+    visibility: hidden;
     pointer-events: none;
 }
 

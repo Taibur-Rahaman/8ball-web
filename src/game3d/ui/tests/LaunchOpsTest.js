@@ -62,8 +62,8 @@ const login = read("src/game3d/ui/LoginView.js");
 // Pin that structure instead of banning the words outright.
 check("C1 login promises real USDT only when both rails open",
     /_moneyLive\(\)/.test(login) &&
-    /depositsEnabled === true/.test(login) &&
-    /payoutsEnabled === true/.test(login) &&
+    /railsMoneyLive\(this\.moneyRails\)/.test(login) &&
+    /sandboxDepositOpen/.test(login) &&
     /Demo now: deposits and payouts/.test(login) &&
     /not real/.test(login));
 check("C2 terms agree: demo, no real money",

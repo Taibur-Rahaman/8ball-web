@@ -20,6 +20,8 @@ import { SUPPORTED_DEPOSIT_NETWORKS } from "../config/deposits.js";
 import { SUPPORTED_PAYOUT_NETWORKS }
     from "../payments/PayoutProviderContract.js";
 import { facebookConfig } from "./FacebookAuthService.js";
+import { describeMoneyRailsPosture }
+    from "../config/moneyRails.js";
 import WalletService from "./WalletService.js";
 import BonusWalletService from "./BonusWalletService.js";
 import MatchVoidService from "./MatchVoidService.js";
@@ -97,9 +99,19 @@ export function validateVoid(body) {
 }
 
 export function flagStatus(env = process.env) {
+    // Step506: same effective posture as the public
+    // money-rails endpoint - the live allowlists alone read
+    // deposits OFF while the sandbox test rail was open.
+    const rails = describeMoneyRailsPosture(env, {
+        liveDepositNetworks: SUPPORTED_DEPOSIT_NETWORKS,
+        livePayoutNetworks: SUPPORTED_PAYOUT_NETWORKS
+    });
     return {
-        depositsEnabled: SUPPORTED_DEPOSIT_NETWORKS.length > 0,
-        payoutsEnabled: SUPPORTED_PAYOUT_NETWORKS.length > 0,
+        depositsEnabled: rails.depositEnabled,
+        payoutsEnabled: rails.payoutEnabled,
+        sandbox: rails.sandbox,
+        realMoneyEnabled: !rails.sandbox &&
+            rails.depositEnabled && rails.payoutEnabled,
         depositNetworks: [...SUPPORTED_DEPOSIT_NETWORKS],
         payoutNetworks: [...SUPPORTED_PAYOUT_NETWORKS],
         facebookLoginEnabled: facebookConfig(env) !== null,

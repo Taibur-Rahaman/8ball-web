@@ -26,6 +26,9 @@ import {
 // BRONZE, and mixing them read as a contradiction.
 import { seasonTierState, TIER_ORDER }
     from "./seasonAssets.js";
+import {
+    normalizeMoneyRails, sandboxDepositOpen
+} from "./moneyCopy.js";
 
 // ============================================================
 // PROFILE VIEW
@@ -1129,6 +1132,16 @@ export default class ProfileView {
 
     /** Money rails from the shell; OFF = BUY\u00b7SOON. */
     setMoneyRails(rails) {
+        this.moneyRails = normalizeMoneyRails(rails);
+        if (this._page &&
+                typeof this._page.setMoneyRails ===
+                    "function") {
+            this._page.setMoneyRails(this.moneyRails);
+        }
+        if (this.walletTileSubEl) {
+            this.walletTileSubEl.textContent =
+                this._walletTileSub();
+        }
         const open = Boolean(rails &&
             rails.depositsEnabled === true);
         if (this.cueShop &&
@@ -1163,11 +1176,29 @@ export default class ProfileView {
     }
 
     _walletTileSub() {
+        // Step506 (11): the shell hands over a bare figure
+        // ("12.40", unit stripped in main3d) - the tile must
+        // put the USDT unit back, and must not say "deposit
+        // soon" while the sandbox test deposit rail is open.
         const usdt = this._balances && this._balances.usdt;
         const clean = typeof usdt === "string"
-            ? usdt.replace(/^\u2014\s*/, "") : "";
-        return clean && clean !== "USDT"
-            ? clean : "USDT \u00b7 deposit soon";
+            ? usdt.replace(/^\u2014\s*/, "").trim() : "";
+        const known = clean && clean !== "USDT" &&
+            /\d/.test(clean);
+        const amount = known
+            ? (/USDT\s*$/i.test(clean)
+                ? clean : `${clean} USDT`)
+            : "\u2014 USDT";
+        if (sandboxDepositOpen(this.moneyRails)) {
+            return `${amount} \u00b7 sandbox test funds`;
+        }
+        if (this.moneyRails &&
+                this.moneyRails.depositsEnabled === true) {
+            return amount;
+        }
+        return known
+            ? `${amount} \u00b7 deposit soon`
+            : "USDT \u00b7 deposit soon";
     }
 
     /**
@@ -1621,7 +1652,9 @@ export default class ProfileView {
 
         const rank = (p.rank && p.rank.rank)
             ? p.rank.rank
-            : RankManager.rankFor(p.rating);
+            : (Number.isFinite(p.rating) && p.rating > 0
+                ? RankManager.rankFor(p.rating)
+                : null);
 
         const nameRow = el("span", "r wr");
         setVar(nameRow, "--g", ".6em");
@@ -1629,7 +1662,8 @@ export default class ProfileView {
             p.username || "Player");
         setVar(this.nameEl, "--z", "3em");
         this.badgeEl = el(
-            "span", "tg g p3d-profile__badge", rank.name);
+            "span", "tg g p3d-profile__badge",
+            rank ? `RANK ${rank.name}` : "RANK \u2014");
         // Step458C: .tg.g is a gold fill; rank.tone text
         // on it was gold-on-gold (blank pill). Dark ink
         // from the tag rule reads at every rank tone.
@@ -1645,10 +1679,17 @@ export default class ProfileView {
         }
         info.appendChild(nameRow);
 
+        // Step506: rating shown once here in grouped form;
+        // 0/null/unknown is a dash, never "RATING 0" beside
+        // a 1,000 starting rating elsewhere.
+        const ratingText = Number.isFinite(p.rating) &&
+                p.rating > 0
+            ? Number(p.rating).toLocaleString("en-US")
+            : "\u2014";
         this.metaEl = el(
             "span",
             "t sm m p3d-profile__meta",
-            `LEVEL ${level}  ·  RATING ${p.rating ?? "—"}`
+            `LEVEL ${level}  \u00b7  RATING ${ratingText}`
         );
         info.appendChild(this.metaEl);
 
@@ -2238,25 +2279,35 @@ export default class ProfileView {
         section.appendChild(protoSec(this.doc, "CURRENT RANK"));
 
         // The band layout comes from RankManager - never from a
-        // threshold retyped here.
-        const rank = p.rank || RankManager.describe(p.rating || 0);
+        // threshold retyped here. Step506: an unknown/0 rating
+        // is a dash, never BRONZE at RATING 0 (describe(0))
+        // beside the 1,000 starting rating shown elsewhere.
+        const knownRating = Number.isFinite(p.rating) &&
+            p.rating > 0;
+        const rank = (p.rank && p.rank.rank &&
+                Number.isFinite(p.rank.rating) &&
+                p.rank.rating > 0)
+            ? p.rank
+            : knownRating
+                ? RankManager.describe(p.rating) : null;
 
         const name = el(
-            "div", "h p3d-profile__name", rank.rank.name);
+            "div", "h p3d-profile__name",
+            rank ? rank.rank.name : "\u2014");
         setVar(name, "--z", "2.2em");
 
-        name.style.color = rank.rank.tone;
+        if (rank) name.style.color = rank.rank.tone;
 
         section.appendChild(name);
 
         const bar = el("div", "br p3d-bar");
         setVar(bar, "--v",
-            `${Math.round((rank.progress || 0) * 100)}%`);
+            `${Math.round(((rank && rank.progress) || 0) * 100)}%`);
 
         this.rankFillEl = el("i", "p3d-bar__fill");
 
         this.rankFillEl.style.width =
-            `${Math.round((rank.progress || 0) * 100)}%`;
+            `${Math.round(((rank && rank.progress) || 0) * 100)}%`;
 
         bar.appendChild(this.rankFillEl);
 
@@ -2264,14 +2315,18 @@ export default class ProfileView {
 
         const label = el("div", "r sb p3d-bar__label");
 
-        label.appendChild(
-            el("span", null, `RATING ${rank.rating}`));
+        label.appendChild(el("span", null, rank
+            ? `RATING ${Number(rank.rating)
+                .toLocaleString("en-US")}`
+            : "RATING \u2014"));
 
         this.nextRankEl = el(
             "span",
             null,
-            rank.next
-                ? `${rank.pointsToNext} TO ${rank.next.name}`
+            !rank
+                ? "PLAY A RANKED MATCH"
+                : rank.next
+                ? `${rank.pointsToNext} TO ${rank.next.name} RANK`
                 : "TOP OF THE LADDER"
         );
 
@@ -2301,9 +2356,11 @@ export default class ProfileView {
      *  Season read "BRONZE · 200 to Silver". */
     _buildSeasonPass(p) {
         const el = (t, c, x) => this._el(t, c, x);
+        const seasonRating = Number.isFinite(p.rating) &&
+                p.rating > 0 ? p.rating : null;
         const seasonTier = seasonTierState(
-            p.season && p.season.tier, p.rating);
-        const progress = Number.isFinite(p.rating)
+            p.season && p.season.tier, seasonRating);
+        const progress = seasonRating !== null
             ? seasonTier.fraction : null;
         const card = el(
             typeof this.onNavigate === "function"
@@ -2362,38 +2419,13 @@ export default class ProfileView {
             (seasonTier.nextTier &&
                 Number.isFinite(seasonTier.toNext)
                 ? ` ${seasonTier.toNext} rating to ` +
-                    `${seasonTier.nextTier}.`
+                    `${seasonTier.nextTier} season tier.`
                 : seasonTier.nextTier ? ""
                 : " Top season tier.")));
-        // Step466: chips are the 4 SEASON tiers
-        // (TIER_ORDER), GOT/NOW/NEXT around the derived
-        // season tier - not the 8-rank ladder.
-        const ladder = TIER_ORDER;
-        const bandIndex = seasonTier.index;
-        if (bandIndex >= 0 && ladder.length > 1) {
-            const chips = el("span",
-                "p3d-profile__tier-chips");
-            const chip = (band, state, index) => {
-                const node = el("span",
-                    "p3d-profile__tier-chip" +
-                    ` p3d-profile__tier-chip--${state}`);
-                node.append(
-                    el("span", "p3d-profile__chip-state",
-                        `${String(index + 1).padStart(2, "0")} · ` +
-                        `${state.toUpperCase()} `),
-                    el("span", "p3d-profile__chip-name",
-                        String(band).toUpperCase()));
-                chips.appendChild(node);
-            };
-            if (bandIndex > 0) {
-                chip(ladder[bandIndex - 1], "got", bandIndex - 1);
-            }
-            chip(ladder[bandIndex], "now", bandIndex);
-            if (bandIndex < ladder.length - 1) {
-                chip(ladder[bandIndex + 1], "next", bandIndex + 1);
-            }
-            card.appendChild(chips);
-        }
+        // Step506 (11): the GOT/NOW/NEXT tier chips repeated
+        // the season tier already named above (chip +
+        // SEASON TIER n/4 + earn line) - removed so the card
+        // states the tier and rating progress once.
         return card;
     }
 

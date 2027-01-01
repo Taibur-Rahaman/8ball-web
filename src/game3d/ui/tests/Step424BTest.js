@@ -78,8 +78,7 @@ check("C3 pot copy only behind moneyLive",
     home.includes("refs._moneyLive") &&
     home.includes('"moneyLive" in state') &&
     lobby.includes("moneyLive: this._moneyLive()") &&
-    lobby.includes("depositsEnabled === true &&") &&
-    lobby.includes("payoutsEnabled === true"));
+    lobby.includes("railsMoneyLive(this.moneyRails)"));
 check("C4 zero-balance hero names deposits off, practice free",
     home.includes('"Your demo balance is 0.00. Deposits "'));
 check("C5 lobby tagline REAL USDT only when money live",

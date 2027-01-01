@@ -377,6 +377,20 @@ export default class WalletClient {
         };
     }
 
+    /** Step506 defect8: own recent deposits incl. expired. */
+    static async listDeposits() {
+        const result = await WalletClient._authed(
+            "/payments/intents?limit=20");
+        if (!result.ok) {
+            return result;
+        }
+        const b = result.body || {};
+        if (b.success !== true || !Array.isArray(b.deposits)) {
+            return { ok: false, reason: "MALFORMED" };
+        }
+        return { ok: true, deposits: b.deposits };
+    }
+
     static async getDeposit(intentId) {
         const result = await WalletClient._authed(
             `/payments/intents/${encodeURIComponent(intentId)}`);

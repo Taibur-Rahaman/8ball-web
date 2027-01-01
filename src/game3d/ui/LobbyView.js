@@ -1,6 +1,10 @@
 import { modeArtSvg } from "./modeArt.js";
 // Step466: season tier derived from rating (one truth).
 import { seasonTierState } from "./seasonAssets.js";
+import {
+    normalizeMoneyRails, moneyLive as railsMoneyLive,
+    sandboxDepositOpen
+} from "./moneyCopy.js";
 import { SETTINGS_GEAR_SVG } from "./glossyIcons.js";
 import { formatUsdt } from "../../shared/money.js";
 
@@ -1695,14 +1699,6 @@ export default class LobbyView {
         // than issuing a second request.
         this._pending = null;
 
-        // Bumped by clearAccountState() on logout / session
-        // expiry. Every account-scoped refresh captures it and
-        // drops its answer if it changed in flight, so the
-        // previous player's balance, friends, badge or counts
-        // can never land on the next account's lobby (and the
-        // de-dupe slots are freed for that account's own read).
-        this._accountGeneration = 0;
-
         this.element = null;
 
         if (this.doc) {
@@ -2094,6 +2090,7 @@ export default class LobbyView {
             coins: state.coins,
             demo: state.demo,
             moneyLive: this._moneyLive(),
+            moneyRails: this.moneyRails,
             depositReady: Boolean(this.moneyRails &&
                 this.moneyRails.depositsEnabled === true &&
                 typeof this.onDeposit === "function"),
@@ -2502,14 +2499,10 @@ export default class LobbyView {
      */
     setMoneyRails(rails) {
 
-        this.moneyRails = rails && typeof rails === "object"
-            ? {
-                depositsEnabled: rails.depositsEnabled === true,
-                payoutsEnabled: rails.payoutsEnabled === true,
-                demoTopupEnabled:
-                    rails.demoTopupEnabled === true
-            }
-            : null;
+        // Step506: keep sandbox - dropping it made home
+        // claim deposits are off while the sandbox test
+        // deposit rail was open.
+        this.moneyRails = normalizeMoneyRails(rails);
 
         this._syncDepositButton();
         this._syncTagline();
@@ -2517,18 +2510,19 @@ export default class LobbyView {
 
     }
 
-    /** True only when the server says BOTH rails are open. */
+    /** True only when both REAL rails are open (not sandbox). */
     _moneyLive() {
-        return Boolean(this.moneyRails) &&
-            this.moneyRails.depositsEnabled === true &&
-            this.moneyRails.payoutsEnabled === true;
+        return railsMoneyLive(this.moneyRails);
     }
 
     _syncTagline() {
         if (this.taglineEl) {
             this.taglineEl.textContent = this._moneyLive()
                 ? "FIXED ENTRY PER VENUE · REAL USDT"
-                : "FIXED ENTRY PER VENUE · DEMO BETA";
+                : sandboxDepositOpen(this.moneyRails)
+                    ? "FIXED ENTRY PER VENUE · " +
+                        "SANDBOX TEST FUNDS"
+                    : "FIXED ENTRY PER VENUE · DEMO BETA";
         }
     }
 
@@ -2546,8 +2540,10 @@ export default class LobbyView {
         this.depositButton.className = ready
             ? "p3d-btn"
             : "p3d-btn p3d-btn--disabled";
-        this.depositButton.textContent =
-            ready ? "DEPOSIT" : "DEPOSIT SOON";
+        this.depositButton.textContent = ready
+            ? (sandboxDepositOpen(this.moneyRails)
+                ? "SANDBOX DEPOSIT" : "DEPOSIT")
+            : "DEPOSIT SOON";
         this.depositButton.disabled = !ready;
         if (this.demoBadgeEl) {
             this.demoBadgeEl.className = "p3d-home-demo" +
@@ -2561,10 +2557,14 @@ export default class LobbyView {
                 : "Shop. Deposits open soon");
         }
         if (typeof this.depositButton.setAttribute === "function") {
+            const depositWords = ready
+                ? (sandboxDepositOpen(this.moneyRails)
+                    ? "Sandbox test deposit" : "Deposit")
+                : "Deposits coming soon";
             this.depositButton.setAttribute("aria-label",
-                ready ? "Deposit" : "Deposits coming soon");
+                depositWords);
             this.depositButton.setAttribute("title",
-                ready ? "Deposit" : "Deposits coming soon");
+                depositWords);
         }
 
         if (ready) {
@@ -4643,8 +4643,6 @@ export default class LobbyView {
             return this._activityPending;
         }
 
-        const generation = this._accountGeneration;
-
         this._activityPending = (async () => {
 
             let next = null;
@@ -4652,10 +4650,6 @@ export default class LobbyView {
             try {
 
                 const result = await client.getActivity();
-
-                if (generation !== this._accountGeneration) {
-                    return null;
-                }
 
                 if (result && result.ok === true &&
                     Array.isArray(result.tables)) {
@@ -4690,14 +4684,8 @@ export default class LobbyView {
 
             } finally {
 
-                if (generation === this._accountGeneration) {
-                    this._activityPending = null;
-                }
+                this._activityPending = null;
 
-            }
-
-            if (generation !== this._accountGeneration) {
-                return null;
             }
 
             if (next) {
@@ -5191,7 +5179,8 @@ export default class LobbyView {
         this._syncProtoHome();
         if (!this.seasonButton) return;
         if (!season || typeof season !== "object" ||
-            !Number.isFinite(season.rating)) {
+            !Number.isFinite(season.rating) ||
+            season.rating <= 0) {
             this.seasonButton.className = "p3d-lobby__season";
             if (this.seasonLabelEl) {
                 this.seasonLabelEl.textContent = "SEASON PASS";
@@ -5208,10 +5197,12 @@ export default class LobbyView {
             season.tier, season.rating).tier;
         const { fraction, nextAt } = seasonProgress(season.rating);
         this.seasonLabelEl.textContent =
-            `SEASON PASS · ${tier}`;
+            `SEASON PASS · Season tier ${tier}`;
+        const ratingText = Number(season.rating)
+            .toLocaleString("en-US");
         this.seasonMetaEl.textContent = nextAt
-            ? `${season.rating} / ${nextAt} rating`
-            : `${season.rating} rating · top tier`;
+            ? `${ratingText} / ${nextAt.toLocaleString("en-US")} rating`
+            : `${ratingText} rating · top season tier`;
         if (this.seasonFillEl && this.seasonFillEl.style) {
             this.seasonFillEl.style.width =
                 `${Math.round(fraction * 100)}%`;
@@ -5298,17 +5289,11 @@ export default class LobbyView {
             return this._notificationPending;
         }
 
-        const generation = this._accountGeneration;
-
         this._notificationPending = (async () => {
 
             try {
 
                 const result = await client.list();
-
-                if (generation !== this._accountGeneration) {
-                    return null;
-                }
 
                 if (result && result.ok === true &&
                     Number.isInteger(result.unreadCount)) {
@@ -5322,16 +5307,12 @@ export default class LobbyView {
 
             } catch {
 
-                if (generation === this._accountGeneration) {
-                    this.setNotificationUnread(null);
-                }
+                this.setNotificationUnread(null);
                 return null;
 
             } finally {
 
-                if (generation === this._accountGeneration) {
-                    this._notificationPending = null;
-                }
+                this._notificationPending = null;
 
             }
 
@@ -5353,8 +5334,6 @@ export default class LobbyView {
             return this._friendsPending;
         }
 
-        const generation = this._accountGeneration;
-
         this._friendsPending = (async () => {
 
             let next = null;
@@ -5362,10 +5341,6 @@ export default class LobbyView {
             try {
 
                 const result = await client.getFriends();
-
-                if (generation !== this._accountGeneration) {
-                    return null;
-                }
 
                 if (result && result.ok === true &&
                     Array.isArray(result.friends)) {
@@ -5383,14 +5358,8 @@ export default class LobbyView {
 
             } finally {
 
-                if (generation === this._accountGeneration) {
-                    this._friendsPending = null;
-                }
+                this._friendsPending = null;
 
-            }
-
-            if (generation !== this._accountGeneration) {
-                return null;
             }
 
             this._friends = next;
@@ -5990,18 +5959,12 @@ export default class LobbyView {
             this.balanceEl.textContent = BALANCE_LOADING;
         }
 
-        const generation = this._accountGeneration;
-
         this._pending = (async () => {
 
             try {
 
                 const result =
                     await this.walletClient.getMyWallet();
-
-                if (generation !== this._accountGeneration) {
-                    return null;
-                }
 
                 if (result && result.ok && result.wallet) {
 
@@ -6022,17 +5985,13 @@ export default class LobbyView {
 
             } catch {
 
-                if (generation === this._accountGeneration) {
-                    this._showUnavailable();
-                }
+                this._showUnavailable();
 
                 return null;
 
             } finally {
 
-                if (generation === this._accountGeneration) {
-                    this._pending = null;
-                }
+                this._pending = null;
 
             }
 
@@ -6189,99 +6148,6 @@ export default class LobbyView {
      * No socket teardown, no ViewState change, no reload - all of
      * those belong to whoever owns the application.
      */
-    /**
-     * Forget everything that belonged to the signed-in
-     * account, in state AND in the DOM, so the next account
-     * on this device starts from dashes - never the previous
-     * player's name, UID, balance, coins, season, league,
-     * rewards, streak, friends, watch list, unread badge or
-     * admin entry. Bumping the generation also voids every
-     * account-scoped refresh still in flight (their answers
-     * are dropped on arrival) and freeing the de-dupe slots
-     * lets the next account's own reads run at once instead
-     * of joining the previous player's promise.
-     *
-     * Called by logout() below and by AppShell when the
-     * session expires server-side (revoked elsewhere), which
-     * reaches the sign-in screen without logout() running.
-     * Device-level state (money rails, fee figures) is not
-     * account state and stays.
-     */
-    clearAccountState() {
-
-        this._accountGeneration += 1;
-        this._pending = null;
-        this._friendsPending = null;
-        this._notificationPending = null;
-        this._activityPending = null;
-
-        this.selectedModeId = DEFAULT_MODE_ID;
-        this.activeVenueId = null;
-        this._lastPlay = null;
-
-        // Identity, including the header/footer/drawer DOM
-        // setIdentity() painted - nulling the fields alone
-        // left the previous name and UID on screen.
-        this._identity = null;
-        this._uid = null;
-        if (this.avatarEl) this.avatarEl.textContent = "8";
-        if (this.identityNameEl) {
-            this.identityNameEl.textContent = "8BALLX";
-        }
-        if (this.identityLevelEl) {
-            this.identityLevelEl.textContent = "PLAYER";
-        }
-        if (this.xpTextEl) this.xpTextEl.textContent = "— XP";
-        if (this.xpFillEl && this.xpFillEl.style) {
-            this.xpFillEl.style.width = "0%";
-        }
-        if (this.uidEl) this.uidEl.textContent = "UID —";
-        if (this.userEl) this.userEl.textContent = "Player";
-        if (this.drawer &&
-            typeof this.drawer.setIdentity === "function") {
-            this.drawer.setIdentity({});
-        }
-
-        // The admin reported-messages entry was revealed for
-        // THIS account's role; the next account starts hidden
-        // until its own probe says otherwise.
-        this.setAdminReportsVisible(false);
-
-        // Setters, not bare nulls: each repaints its DOM and
-        // the prototype home from the cleared state.
-        this.setCoins(null);
-        this.setSeasonProgress(null);
-        this.setStreak(null);
-        this.setLeague(null);
-        this.setRewardsState(null);
-        this.setNotificationUnread(null);
-
-        this._friends = null;
-        this._friendsSignature = null;
-        this._renderFriends();
-
-        this._watchMatches = null;
-        this._watchSignature = null;
-        this._renderWatch();
-
-        // The next player sees no counts until their own arrive.
-        this._activity = null;
-        this._online = null;
-        this._activityAt = null;
-        this._activityStale = false;
-        this._renderActivity();
-
-        this._showUnavailable();
-        this.setStatus("");
-
-        if (this.protoPopups) this.protoPopups.closeAll();
-        if (this.drawer) this.drawer.close();
-        this._syncProtoHome();
-
-        this.showModes();
-
-    }
-
     logout() {
 
         if (this.authClient &&
@@ -6291,7 +6157,30 @@ export default class LobbyView {
 
         }
 
-        this.clearAccountState();
+        this._showUnavailable();
+
+        this.setStatus("");
+
+        this.selectedModeId = DEFAULT_MODE_ID;
+        this.activeVenueId = null;
+        this._lastPlay = null;
+        this._identity = null;
+        this._uid = null;
+        this._coins = null;
+        this._season = null;
+        this._streakWords = null;
+        this._homeLeague = null;
+        this._homeRewards = null;
+        this._friends = null;
+        if (this.protoPopups) this.protoPopups.closeAll();
+        if (this.drawer) this.drawer.close();
+        this._syncProtoHome();
+
+        // The next player sees no counts until their own arrive.
+        this._activity = null;
+        this._renderActivity();
+
+        this.showModes();
 
         if (typeof this.onLogout === "function") {
             this.onLogout();

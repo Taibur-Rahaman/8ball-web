@@ -472,6 +472,12 @@ export default class ProtoPopups {
             this.el("span", null, String(message))
         ], { attrs: { role: "status" } });
         toast.style.pointerEvents = "none";
+        // Step506 defect5: long error toasts wrap inside
+        // the screen instead of clipping on one line.
+        toast.style.whiteSpace = "normal";
+        toast.style.overflowWrap = "anywhere";
+        toast.style.textAlign = "center";
+        toast.style.boxSizing = "border-box";
         this.element.appendChild(toast);
         this._toastEl = toast;
         clearTimeout(this._toastTimer);

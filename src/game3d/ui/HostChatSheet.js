@@ -15,19 +15,8 @@ export default class HostChatSheet {
       "background:#C6FF5A;color:#070A07;border:0;border-radius:999px;" +
       "padding:10px 16px;font:700 13px system-ui;cursor:pointer;" +
       "box-shadow:0 4px 18px rgba(198,255,90,.35)";
-    this.pill.className = "p3d-hostpill";
-    // Never over a table or its result (2027-01-01): on a phone it
-    // lay on the bottom-right pocket and the fine-aim button, then
-    // on REPLAY or HOME, and after a run of losses on "Take a
-    // break". Everywhere else it stays.
-    const away = d.createElement("style");
-    away.textContent = 'body:is([data-view="match"],' +
-      '[data-view="result"],[data-view="loss_care"])' +
-      " :is(.p3d-hostpill,.p3d-hostsheet){display:none!important}";
-    d.head?.append(away);
     this.pill.onclick = () => this.toggle();
     this.panel = d.createElement("section");
-    this.panel.className = "p3d-hostsheet";
     this.panel.setAttribute("role", "dialog");
     this.panel.setAttribute("aria-label", "8Ball Host AI assistant");
     this.panel.style.cssText = "position:fixed;right:12px;bottom:140px;z-index:61;" +
@@ -72,6 +61,21 @@ export default class HostChatSheet {
     row.append(this.input, send);
     this.panel.append(head, this.list, chips, row);
     d.body.append(this.pill, this.panel);
+    // Step506 defect6: navigation closes the panel. View
+    // changes close it via main3d's viewState seam; browser
+    // back/forward and Escape close it here too, so it never
+    // floats over the screen the player moved to.
+    const win = d.defaultView ||
+      (typeof window !== "undefined" ? window : null);
+    if (win && typeof win.addEventListener === "function") {
+      win.addEventListener("hashchange", () => this.close());
+      win.addEventListener("popstate", () => this.close());
+    }
+    if (typeof d.addEventListener === "function") {
+      d.addEventListener("keydown", (e) => {
+        if (e && e.key === "Escape" && this.openState) this.close();
+      });
+    }
   }
   _row(text, bot) {
     const r = this.doc.createElement("div"); r.textContent = text;
@@ -90,9 +94,10 @@ export default class HostChatSheet {
     else this._row("I can't answer right now. Try a topic above.", true);
   }
   toggle() { this.openState ? this.close() : this.open(); }
-  open() { this.openState = true; this.panel.style.display = "flex";
+  _syncAria() { this.pill.setAttribute("aria-expanded", String(this.openState)); }
+  open() { this.openState = true; this._syncAria(); this.panel.style.display = "flex";
     if (!this.list.children.length)
       this._row("Ask me about rules, Practice, Shop, Inventory, safety or your account.", true);
     this.input.focus(); }
-  close() { this.openState = false; this.panel.style.display = "none"; }
+  close() { this.openState = false; this._syncAria(); this.panel.style.display = "none"; }
 }

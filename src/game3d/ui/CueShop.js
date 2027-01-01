@@ -1,5 +1,7 @@
 import { slotUrl } from "./branding.js";
-import { formatUsdt } from "../../shared/money.js";
+import {
+    formatUsdt, purchaseDisplayUnits
+} from "../../shared/money.js";
 import { humanIdLabel } from "./resourceArt.js";
 import { paintCuePreview } from "./cuePainting.js";
 import { cuePalette } from "./cuePalettes.js";
@@ -1427,7 +1429,7 @@ export default class CueShop {
                 doomSkin && doomSkin.owned
                     ? "YOURS"
                     : doomSkin && doomSkin.priceUnits !== null
-                        ? `${formatUsdt(doomSkin.priceUnits)} · SOON`
+                        ? `${formatUsdt(doomSkin.priceUnits, { fixed2: true })} · SOON`
                         : "BUY · SOON");
             soon.type = "button";
             if (doomSkin && doomSkin.owned) {
@@ -1716,17 +1718,28 @@ export default class CueShop {
                 kv(`${confirmingSkin.name} cue`,
                     "Price not set yet");
             }
+            // Step506 defect7: insufficient balance is its
+            // own state - shortfall shown, BUY disabled,
+            // never an "After buying 0.00" clamp.
+            const { shortfallUnits, afterUnits } =
+                purchaseDisplayUnits(
+                    confirmingSkin.priceUnits || 0,
+                    this.balanceUnits);
             if (Number.isSafeInteger(this.balanceUnits)) {
                 kv("Your balance now",
                     formatUsdt(this.balanceUnits,
                         { fixed2: true }));
-                kv("After buying",
-                    confirmingSkin.priceUnits !== null
-                        ? formatUsdt(Math.max(0,
-                            this.balanceUnits -
-                            confirmingSkin.priceUnits),
-                            { fixed2: true })
-                        : "Shown when buying opens", true);
+                if (shortfallUnits > 0) {
+                    kv("Still needed",
+                        formatUsdt(shortfallUnits,
+                            { fixed2: true }), true);
+                } else {
+                    kv("After buying",
+                        confirmingSkin.priceUnits !== null
+                            ? formatUsdt(afterUnits,
+                                { fixed2: true })
+                            : "Shown when buying opens", true);
+                }
             }
             sheetMain.appendChild(rows);
             for (const note of [
@@ -1735,8 +1748,11 @@ export default class CueShop {
                 previewOnly
                     ? "Cue buying is not open yet - nothing " +
                         "can be charged. This is a preview."
-                    : "It's yours once the server confirms " +
-                        "the purchase, and it stays yours."]) {
+                    : shortfallUnits > 0
+                        ? cueMessage("INSUFFICIENT_BALANCE",
+                            { shortfallUnits })
+                        : "It's yours once the server confirms " +
+                            "the purchase, and it stays yours."]) {
                 const line = el("div", "b355c-cuebuy-note");
                 line.append(el("i", null, "✓"),
                     el("span", null, note));
@@ -1744,11 +1760,19 @@ export default class CueShop {
             }
             const buy = el("button", "b355c-cuebuy-buy",
                 previewOnly ? "BUY · SOON"
-                    : `BUY · ${formatUsdt(confirmingSkin.priceUnits)}`);
+                    : shortfallUnits > 0
+                        ? "NOT ENOUGH BALANCE"
+                        : `BUY · ${formatUsdt(
+                            confirmingSkin.priceUnits,
+                            { fixed2: true })}`);
             buy.type = "button";
             buy.disabled = this.busy || previewOnly ||
-                !this.purchasesEnabled;
-            if (previewOnly || !this.purchasesEnabled) {
+                !this.purchasesEnabled || shortfallUnits > 0;
+            if (shortfallUnits > 0) {
+                buy.setAttribute("data-insufficient", "true");
+            }
+            if (previewOnly || !this.purchasesEnabled ||
+                    shortfallUnits > 0) {
                 buy.setAttribute("aria-disabled", "true");
                 buy.setAttribute("data-surface",
                     "cue-buy-soon");
@@ -1756,8 +1780,11 @@ export default class CueShop {
             buy.setAttribute("aria-label", previewOnly
                 ? `Buy ${confirmingSkin.name} soon. ` +
                     "Cue buying is not open yet."
-                : `Confirm buying ${confirmingSkin.name} for ` +
-                    formatUsdt(confirmingSkin.priceUnits));
+                : shortfallUnits > 0
+                    ? cueMessage("INSUFFICIENT_BALANCE",
+                        { shortfallUnits })
+                    : `Confirm buying ${confirmingSkin.name} for ` +
+                        formatUsdt(confirmingSkin.priceUnits));
             buy.addEventListener("click", () => {
                 if (!previewOnly && this.purchasesEnabled) {
                     this.press(confirmingSkin.id);

@@ -102,3 +102,22 @@ export function netGain(totalPot, ownStake) {
     return Math.trunc(totalPot) - Math.trunc(ownStake);
 
 }
+
+/**
+ * Display-only purchase figures for a confirm sheet: how
+ * much more is needed (0 when the balance covers the
+ * price) and the balance after buying. The server still
+ * decides the purchase; this only labels the sheet.
+ * Step506 defect7: insufficient balance must show the
+ * shortfall instead of an "after buying 0.00" clamp.
+ */
+export function purchaseDisplayUnits(priceUnits, balanceUnits) {
+    if (!Number.isSafeInteger(priceUnits) ||
+            !Number.isSafeInteger(balanceUnits)) {
+        return { shortfallUnits: 0, afterUnits: null };
+    }
+    return {
+        shortfallUnits: Math.max(0, priceUnits - balanceUnits),
+        afterUnits: balanceUnits - priceUnits
+    };
+}

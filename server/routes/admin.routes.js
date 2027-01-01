@@ -110,7 +110,28 @@ export function createAdminRouter({ getLiveState, db = pool } = {}) {
         }
         const matches = [];
         if (live?.paidGameSessions instanceof Map) {
+            const seen = new Set();
             for (const s of live.paidGameSessions.values()) {
+                // Step506 defect9: "Matches live" counted
+                // every session still in memory - waiting,
+                // finished and board-gone residue included.
+                // Live = PLAYING, one row per match, and
+                // (when the board map is supplied) a board
+                // that exists and is not game-over.
+                if (!s || !s.matchId || seen.has(s.matchId)) {
+                    continue;
+                }
+                if (s.status && s.status !== "PLAYING") {
+                    continue;
+                }
+                if (live.poolGames instanceof Map) {
+                    const game = live.poolGames.get(s.matchId);
+                    if (!game || (game.rules &&
+                            game.rules.gameOver === true)) {
+                        continue;
+                    }
+                }
+                seen.add(s.matchId);
                 matches.push({
                     matchId: s.matchId,
                     mode: s.mode,
@@ -158,13 +179,13 @@ export function createAdminRouter({ getLiveState, db = pool } = {}) {
                            COALESCE(SUM(pot_amount) FILTER (WHERE finished_at > now() - interval '24 hours'),0)::bigint AS pot_24h
                       FROM matches`),
                 db.query(`
-                    SELECT COUNT(*) FILTER (WHERE status = 'ACTIVE')::int AS open,
+                    SELECT COUNT(*) FILTER (WHERE status = 'ACTIVE' AND expires_at > now())::int AS open,
                            COALESCE(SUM(amount) FILTER (WHERE type = 'DEPOSIT_CREDIT' AND created_at > now() - interval '24 hours'),0)::bigint AS credited_24h,
                            COALESCE(SUM(amount) FILTER (WHERE type = 'DEPOSIT_CREDIT'),0)::bigint AS credited_total
                       FROM (
-                          SELECT status, NULL::varchar AS type, NULL::bigint AS amount, created_at FROM deposit_intents
+                          SELECT status, NULL::varchar AS type, NULL::bigint AS amount, created_at, expires_at FROM deposit_intents
                           UNION ALL
-                          SELECT NULL, type, amount, created_at FROM wallet_transactions WHERE type = 'DEPOSIT_CREDIT'
+                          SELECT NULL, type, amount, created_at, NULL::timestamptz FROM wallet_transactions WHERE type = 'DEPOSIT_CREDIT'
                       ) t`),
                 db.query(`
                     SELECT COUNT(*) FILTER (WHERE status IN ('RESERVED','SUBMITTING','SUBMITTED','REVIEW_REQUIRED'))::int AS pending,
@@ -287,7 +308,10 @@ export function createAdminRouter({ getLiveState, db = pool } = {}) {
                             FROM match_players mp JOIN matches m ON m.id = mp.match_id
                            WHERE mp.user_id = $1
                            ORDER BY m.created_at DESC LIMIT 50`, [id]),
-                db.query(`SELECT id, status, amount::bigint AS amount, provider, network, pay_address,
+                db.query(`SELECT id,
+                                 CASE WHEN status = 'ACTIVE' AND expires_at <= now()
+                                      THEN 'EXPIRED' ELSE status END AS status,
+                                 amount::bigint AS amount, provider, network, pay_address,
                                  pay_amount, created_at, expires_at, consumed_at
                             FROM deposit_intents WHERE user_id = $1
                            ORDER BY created_at DESC LIMIT 20`, [id]),
@@ -418,10 +442,20 @@ export function createAdminRouter({ getLiveState, db = pool } = {}) {
         const params = [limit, offset];
         const where = [];
         if (typeof req.query.status === "string" && req.query.status) {
-            params.push(req.query.status.toUpperCase()); where.push(`d.status = $${params.length}`);
+            const wanted = req.query.status.toUpperCase();
+            if (wanted === "EXPIRED") {
+                where.push(`(d.status = 'EXPIRED' OR (d.status = 'ACTIVE' AND d.expires_at <= now()))`);
+            } else if (wanted === "ACTIVE") {
+                where.push(`(d.status = 'ACTIVE' AND d.expires_at > now())`);
+            } else {
+                params.push(wanted); where.push(`d.status = $${params.length}`);
+            }
         }
         const { rows } = await db.query(`
-            SELECT d.id, d.user_id, u.username, d.status, d.amount::bigint AS amount, d.currency,
+            SELECT d.id, d.user_id, u.username,
+                   CASE WHEN d.status = 'ACTIVE' AND d.expires_at <= now()
+                        THEN 'EXPIRED' ELSE d.status END AS status,
+                   d.amount::bigint AS amount, d.currency,
                    d.provider, d.provider_payment_id, d.network, d.pay_currency, d.pay_address,
                    d.pay_amount, d.created_at, d.expires_at, d.consumed_at,
                    COUNT(*) OVER()::int AS total

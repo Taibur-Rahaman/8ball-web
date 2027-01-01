@@ -12,6 +12,7 @@ import { SHOP_PAGES_CSS } from "./shopPagesStyle.js";
 import { ROYAL_CREST_CSS } from "./royalCrestStyle.js";
 import { ROYAL_CREST_SLOTS } from "./royalCrestAssets.js";
 import { EFFECTS, pictureUrl, placeholder } from "./shopPictures.js";
+import { formatShopPrice } from "./shopAssets.js";
 
 const STYLE_ID = "pool3d-shop-pages-style";
 
@@ -439,6 +440,11 @@ export default class ShopPages extends ShopView {
             });
 
             button.disabled = !main.onTap;
+            if (!main.onTap) {
+                button.setAttribute("aria-disabled", "true");
+                button.setAttribute("title",
+                    "Buying is not open yet");
+            }
             actions.appendChild(button);
         }
 
@@ -597,13 +603,15 @@ export default class ShopPages extends ShopView {
 
         const rarity = RARITIES.includes(item.rarity) ? item.rarity : null;
         const inUse = item.action === "equipped";
-        const price = !inUse && item.usdt ? `${item.usdt} USDT` : "";
+        const locked = item.action === "locked";
+        const price = !inUse && !locked && item.usdt
+            ? formatShopPrice(item.usdt) : "";
         const card = this._button(`shopx-card${rarity ? ` r-${rarity}` : ""}`, undefined, () => this._openItem(item));
 
         card.dataset.key = `${item.kind}:${item.name}`;
         card.setAttribute(
             "aria-label",
-            [item.name, `${rarity || ""} ${KIND_NAME[item.kind].toLowerCase()}`.trim(), inUse ? "in use" : price, inUse ? "" : "not open yet"]
+            [item.name, `${rarity || ""} ${KIND_NAME[item.kind].toLowerCase()}`.trim(), inUse ? "in use" : locked ? "locked" : price, inUse || locked ? "" : "not open yet"]
                 .filter(Boolean).join(", ")
         );
 
@@ -611,7 +619,9 @@ export default class ShopPages extends ShopView {
             this._itemPicture(item),
             this._el("span", "shopx-card__name", item.name),
             rarity ? this._rarity(rarity) : this._el("span", "shopx-card__line", item.line || ""),
-            inUse ? this._state("use", "IN USE") : this._state("soon", price ? `${price} · SOON` : "SOON")
+            inUse ? this._state("use", "IN USE")
+                : locked ? this._state("soon", "LOCKED")
+                : this._state("soon", price ? `${price} · SOON` : "SOON")
         );
 
         return card;
@@ -643,6 +653,7 @@ export default class ShopPages extends ShopView {
         }
 
         const inUse = item.action === "equipped";
+        const locked = item.action === "locked";
 
         this._openSheet({
             picture,
@@ -650,9 +661,15 @@ export default class ShopPages extends ShopView {
             line: item.rarity ? `${item.rarity} ${kind}` : kind,
             rows: inUse
                 ? [["On your table", "In use"]]
-                : [["Price", item.usdt ? `${item.usdt} USDT` : "Not set yet", Boolean(item.usdt)], ["Buying", "Not open yet"]],
-            note: inUse ? LOOKS_ONLY : `${LOOKS_ONLY} ${NOT_OPEN}`,
-            main: inUse ? null : { look: "gold", text: "BUY · SOON", onTap: null }
+                : locked
+                    ? [["State", "Locked"]]
+                    : [["Price", item.usdt ? formatShopPrice(item.usdt) : "Not set yet", Boolean(item.usdt)], ["Buying", "Not open yet"]],
+            note: inUse ? LOOKS_ONLY : locked
+                ? `${LOOKS_ONLY} This ${kind} is locked.`
+                : `${LOOKS_ONLY} ${NOT_OPEN}`,
+            main: inUse || locked ? null
+                : { look: "gold", text: item.action === "claim"
+                    ? "CLAIM · SOON" : "BUY · SOON", onTap: null }
         });
 
     }

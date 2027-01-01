@@ -7,6 +7,9 @@ import {
     protoSec, protoRow, protoEmpty, clearNode, fmtNum
 } from "./protoPage.js";
 import { swapIn } from "./motion.js";
+import {
+    normalizeMoneyRails, sandboxDepositOpen, moneyLive
+} from "./moneyCopy.js";
 
 // ============================================================
 // WALLET PANEL - HONEST ABOUT WHAT DOES NOT WORK YET
@@ -558,18 +561,19 @@ export default class WalletPanel {
 
     /** The server's word on the rails; only literal true is open. */
     setMoneyRails(rails) {
-        this.moneyRails = rails && typeof rails === "object"
-            ? {
-                depositsEnabled: rails.depositsEnabled === true,
-                payoutsEnabled: rails.payoutsEnabled === true,
-                // Wave24-C: demo gateway, separate from deposits.
-                demoTopupEnabled: rails.demoTopupEnabled === true
-            }
-            : null;
-        if (this._page && typeof this._page.setDemo ===
+        const previousSandbox =
+            sandboxDepositOpen(this.moneyRails);
+        this.moneyRails = normalizeMoneyRails(rails);
+        // Step506 defect8: title tag + balance pill follow
+        // the same rails word as the card tag below (was:
+        // demo-topup only, so sandbox showed no tag here
+        // while the pill said Sandbox/Demo).
+        if (this._page && typeof this._page.setMoneyRails ===
                 "function") {
-            this._page.setDemo(
-                this._railOpen("demoTopupEnabled"));
+            this._page.setMoneyRails(this.moneyRails);
+        } else if (this._page &&
+                typeof this._page.setDemo === "function") {
+            this._page.setDemo(Boolean(this._moneyTag()));
         }
         if (this.root && !this._deposit && !this._withdraw &&
             !this._limits) {
@@ -602,7 +606,11 @@ export default class WalletPanel {
                 // the door no longer matches the demo word.
                 (this._deposit.designOnly &&
                     Boolean(this._deposit.onDemoTopup) !==
-                        this._railOpen("demoTopupEnabled")))) {
+                        this._railOpen("demoTopupEnabled")) ||
+                Boolean(this._deposit.sandbox) !==
+                    sandboxDepositOpen(this.moneyRails) ||
+                previousSandbox !==
+                    sandboxDepositOpen(this.moneyRails))) {
             this.openDeposit();
         } else if (this._withdraw && this._body &&
                 Boolean(this._withdraw.designOnly) ===
@@ -624,6 +632,13 @@ export default class WalletPanel {
             this.moneyRails[which] === true;
     }
 
+    /** Step506 defect8: one Demo/Sandbox label, or null live. */
+    _moneyTag() {
+        if (moneyLive(this.moneyRails)) return null;
+        return sandboxDepositOpen(this.moneyRails)
+            ? "Sandbox" : "Demo";
+    }
+
     _depositAction() {
         if (!this._railOpen("depositsEnabled")) {
             return this._pendingAction(PENDING_SURFACE.DEPOSIT);
@@ -631,10 +646,15 @@ export default class WalletPanel {
         const button = this._el("button", "b w p3d-wallet__action");
         button.type = "button";
         button.setAttribute("data-surface", "deposit");
-        button.appendChild(
-            this._el("span", "p3d-wallet__action-label", "Deposit"));
-        button.appendChild(
-            this._el("span", "tg", "TRC-20"));
+        const sandboxOpen =
+            sandboxDepositOpen(this.moneyRails);
+        button.setAttribute("aria-label", sandboxOpen
+            ? "Sandbox test deposit" : "Deposit");
+        button.appendChild(this._el(
+            "span", "p3d-wallet__action-label",
+            sandboxOpen ? "Sandbox deposit" : "Deposit"));
+        button.appendChild(this._el("span", "tg",
+            sandboxOpen ? "SANDBOX" : "TRC-20"));
         button.addEventListener("click", () => this.openDeposit());
         return button;
     }
@@ -697,6 +717,7 @@ export default class WalletPanel {
             // path from the locked screen to a payment call.
             client: designOnly ? null : this.client,
             designOnly,
+            sandbox: sandboxDepositOpen(this.moneyRails),
             onDemoTopup: designOnly &&
                 this._railOpen("demoTopupEnabled")
                 ? () => this._runDemoTopup() : null,
@@ -705,7 +726,8 @@ export default class WalletPanel {
             // Step353 batch5: DepositPay title in shell.
             onDesignStep: (step) => this._setPageTitle(
                 step === 2 ? "Send USDT \u00b7 SOON"
-                    : "Deposit"),
+                    : sandboxDepositOpen(this.moneyRails)
+                        ? "Sandbox deposit" : "Deposit"),
             onBack: () => {
                 this._deposit.destroy();
                 this._deposit = null;
@@ -718,7 +740,9 @@ export default class WalletPanel {
         this._body.replaceChildren();
         this._deposit.mount(this._body);
         swapIn(this._body, "forward"); // Step455F
-        this._setPageTitle("Deposit");
+        this._setPageTitle(
+            sandboxDepositOpen(this.moneyRails)
+                ? "Sandbox deposit" : "Deposit");
         this._syncBack();
         this._focusSubViewBack();
         return this._deposit;
@@ -966,8 +990,11 @@ export default class WalletPanel {
         }
         usdtText.append(el("span", "lb", "CASH BALANCE"), usdtValue);
         usdtLeft.appendChild(usdtText);
-        if (this._railOpen("demoTopupEnabled")) {
-            usdtHead.append(usdtLeft, demoTag(this.doc));
+        const moneyTag = this._moneyTag();
+        if (moneyTag) {
+            const tag = demoTag(this.doc);
+            tag.textContent = moneyTag;
+            usdtHead.append(usdtLeft, tag);
         } else {
             usdtHead.appendChild(usdtLeft);
         }
@@ -1020,12 +1047,23 @@ export default class WalletPanel {
         usdtCard.appendChild(el("span", "t sm m p3d-wallet__reason",
             (this._railOpen("demoTopupEnabled")
                 ? "Demo USDT is play money. " : "") +
-            (this._railOpen("depositsEnabled")
+            (sandboxDepositOpen(this.moneyRails)
+                ? "Sandbox test deposits are open in " +
+                    "the wallet; test funds have no cash " +
+                    "value and real crypto must not be " +
+                    "sent to a sandbox address. "
+                : this._railOpen("depositsEnabled")
                 ? "Deposits are open in the wallet. "
                 : "Real deposits are not open yet. ") +
-            (this._railOpen("payoutsEnabled")
+            (this._railOpen("payoutsEnabled") &&
+                    !(this.moneyRails &&
+                        this.moneyRails.sandbox)
                 ? "Withdrawals are reviewed and sent by " +
                     "our team; the amount is held until then."
+                : this.moneyRails && this.moneyRails.sandbox &&
+                    this._railOpen("payoutsEnabled")
+                ? "Sandbox payouts are test-only; real " +
+                    "withdrawals are not open."
                 : "Withdrawals are not open yet.")));
         usdtCard.appendChild(el("span", "t sm m p3d-wallet__bonus-note",
             "Bonus is for playing only \u2014 it can never be " +
@@ -1197,6 +1235,7 @@ export default class WalletPanel {
                     return row.type.startsWith("MATCH_");
                 case "Deposit":
                     return row.type === "DEPOSIT" ||
+                        row.type === "DEPOSIT_INTENT" ||
                         row.type === "DEMO_TOPUP";
                 case "Withdraw":
                     return row.type === "WITHDRAW";
@@ -1352,6 +1391,59 @@ export default class WalletPanel {
                 history = toHistoryModel(result.transactions);
             }
 
+        }
+
+        // Step506 defect8: deposit intents join history -
+        // an expired sandbox deposit has no ledger row and
+        // was invisible. Confirmed deposits already have a
+        // ledger row, so only uncredited stages merge in
+        // (no double count, amount never shown as credit).
+        if (history && history.ok === true && this.client &&
+                typeof this.client.listDeposits === "function") {
+            const listed = await this.client.listDeposits()
+                .catch(() => null);
+            if (listed && listed.ok === true &&
+                    Array.isArray(listed.deposits)) {
+                const stageLabel = {
+                    EXPIRED: "Deposit · Expired",
+                    CANCELLED: "Deposit · Cancelled",
+                    AWAITING_PAYMENT:
+                        "Deposit · Awaiting payment",
+                    SEEN: "Deposit · Payment seen",
+                    OPENING: "Deposit · Opening"
+                };
+                const extra = listed.deposits
+                    .filter((d) => d && stageLabel[d.stage] &&
+                        Number.isSafeInteger(Number(d.amount)))
+                    .map((d) => Object.freeze({
+                        id: `deposit:${d.intentId}`,
+                        type: "DEPOSIT_INTENT",
+                        label: stageLabel[d.stage],
+                        direction: "DEBIT",
+                        amountUnits: Number(d.amount),
+                        amountText: twoDecimalUsdt(
+                            Number(d.amount)),
+                        occurredAt: d.createdAt || null,
+                        accountType: "CASH",
+                        description: d.stage === "EXPIRED"
+                            ? "Expired, not credited"
+                            : d.stage === "CANCELLED"
+                                ? "Cancelled, not credited"
+                                : "Not credited yet"
+                    }));
+                if (extra.length) {
+                    const rows = [...history.rows, ...extra]
+                        .sort((a, b) =>
+                            String(b.occurredAt || "")
+                                .localeCompare(
+                                    String(a.occurredAt || "")));
+                    history = Object.freeze({
+                        ok: true,
+                        rows: Object.freeze(rows),
+                        droppedCount: history.droppedCount || 0
+                    });
+                }
+            }
         }
 
         if (this.rewardsClient &&

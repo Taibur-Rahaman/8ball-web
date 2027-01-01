@@ -101,7 +101,7 @@ section("B. a loaded profile renders the server's figures");
         (view.avatarEl.children || []).some(
             (c) => String(c.src || "").includes("avatar-player-you")));
 
-    check("B6 the rating renders", text.includes("1372"));
+    check("B6 the rating renders", text.includes("1,372"));
     check("B7 the level renders", text.includes("LEVEL 3"));
     check("B8 the rank badge renders", text.includes("GOLD"));
 
@@ -124,7 +124,7 @@ section("B. a loaded profile renders the server's figures");
     check("B13 the player's own UID renders, labelled",
         Boolean(view.uidEl) &&
         // Step214: UID once (was duplicated), Copy label beside.
-        text.split("UID A3F90C1B").length === 2 && // Step456D: one UID form, no colon
+        text.split("UID A3F9-0C1B").length === 2 && // Step456D: one UID form, no colon
         text.includes("Copy"));
 }
 
@@ -369,7 +369,7 @@ section("F. sensitive fields are never rendered");
     }
 
     check("F2 the legitimate fields still render",
-        text.includes("PlayerOne") && text.includes("1372"));
+        text.includes("PlayerOne") && text.includes("1,372"));
 
     // The structural reason: nothing iterates the payload.
     const source = await (await import("node:fs/promises"))

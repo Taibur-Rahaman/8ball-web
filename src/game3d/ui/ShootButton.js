@@ -83,6 +83,7 @@ const CSS = `
    compound selector outranks the base pointer-events rule. */
 .p3d-shoot.p3d-hidden {
     opacity: 0;
+    visibility: hidden;
     pointer-events: none;
 }
 .p3d-shoot--disabled {

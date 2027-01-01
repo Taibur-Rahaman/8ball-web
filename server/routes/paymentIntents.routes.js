@@ -7,6 +7,7 @@ import {
 import {
     openDeposit as realOpenDeposit,
     describeDeposit,
+    listDeposits,
     RAIL_ERROR
 } from "../payments/DepositRailService.js";
 import {
@@ -222,6 +223,23 @@ export function createPaymentIntentsRouter(deps = {}) {
 
     });
 
+
+    // Step506 defect8: own deposit history (incl. expired
+    // sandbox intents, which have no ledger row).
+    router.get("/intents", authenticate, async (req, res) => {
+        try {
+            const deposits = await listDeposits(req.userId, {
+                limit: req.query.limit
+            });
+            return res.json({ success: true, deposits });
+        } catch (error) {
+            console.error(
+                "[payments] deposit list failed:", error.message);
+            return res.status(500).json({
+                success: false, error: "INTENT_LIST_FAILED"
+            });
+        }
+    });
 
     router.get("/intents/:id", authenticate, async (req, res) => {
 

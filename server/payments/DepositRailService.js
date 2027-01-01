@@ -247,14 +247,7 @@ export async function describeDeposit(userId, intentId, options = {}) {
     }
 
     const row = found.rows[0];
-
-    const stage =
-        row.status === "CONSUMED" ? "CONFIRMED"
-        : row.status === "CANCELLED" ? "CANCELLED"
-        : row.status === "EXPIRED" || row.is_expired ? "EXPIRED"
-        : row.event_count > 0 ? "SEEN"
-        : row.pay_address ? "AWAITING_PAYMENT"
-        : "OPENING";
+    const stage = depositStage(row);
 
     return {
         intentId: row.id,
@@ -270,6 +263,59 @@ export async function describeDeposit(userId, intentId, options = {}) {
         createdAt: row.created_at
     };
 
+}
+
+/** Player-facing stage for one intent row (expiry wins). */
+export function depositStage(row) {
+    return row.status === "CONSUMED" ? "CONFIRMED"
+        : row.status === "CANCELLED" ? "CANCELLED"
+        : row.status === "EXPIRED" || row.is_expired ? "EXPIRED"
+        : row.event_count > 0 ? "SEEN"
+        : row.pay_address ? "AWAITING_PAYMENT"
+        : "OPENING";
+}
+
+/**
+ * Step506 defect8: the player's own recent deposits, for
+ * wallet history. An expired/cancelled intent writes no
+ * ledger row, so history built from the ledger alone hid
+ * it entirely. No pay address/reference leaves here -
+ * history needs amount, stage and dates only.
+ */
+export async function listDeposits(userId, options = {}) {
+    const db = options.pool ?? pool;
+    const limit = Math.min(50, Math.max(1,
+        Number.parseInt(options.limit, 10) || 20));
+    const found = await db.query(
+        `
+        SELECT
+            i.id, i.status, i.currency, i.amount,
+            i.expires_at, i.created_at, i.network,
+            i.pay_currency,
+            (i.expires_at <= NOW()) AS is_expired,
+            (
+                SELECT COUNT(*)::int FROM payment_events e
+                WHERE e.deposit_intent_id = i.id
+            ) AS event_count,
+            (i.pay_address IS NOT NULL) AS pay_address
+        FROM deposit_intents i
+        WHERE i.user_id = $1
+        ORDER BY i.created_at DESC
+        LIMIT $2
+        `,
+        [userId, limit]
+    );
+    return found.rows.map((row) => ({
+        intentId: row.id,
+        stage: depositStage(row),
+        status: row.status,
+        amount: String(row.amount),
+        currency: row.currency,
+        network: row.network,
+        payCurrency: row.pay_currency,
+        expiresAt: row.expires_at,
+        createdAt: row.created_at
+    }));
 }
 
 export default openDeposit;

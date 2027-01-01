@@ -158,6 +158,7 @@ const CSS = `
 .p3d-power.p3d-hidden,
 .p3d-power__label.p3d-hidden {
     opacity: 0;
+    visibility: hidden;
     pointer-events: none;
 }
 

@@ -31,7 +31,7 @@ import {
 } from "../../../shared/badges/badgeCatalogue.js";
 
 import { shopArt, SHOP_TABS, SHOP_FEATURED, SHOP_BALLS,
-    SHOP_CUES } from "./shopAssets.js";
+    SHOP_CUES, formatShopPrice } from "./shopAssets.js";
 const TABS = SHOP_TABS;
 
 const STYLE_ID = "pool3d-shop-style";
@@ -391,7 +391,7 @@ const CSS = `
   0 8px 22px rgba(120,200,40,.18)}
 .px.b328-shop .pn>.gd2>.cut.p3d-shop__tile--inuse::after,
 .px.b328-shop .pn>.gd2>.cut.p3d-shop__tile--featured::after{
- content:"✓";position:absolute;top:6px;right:6px;
+ content:"\\2713";position:absolute;top:6px;right:6px;
  width:20px;height:20px;border-radius:50%;display:grid;
  place-items:center;font-size:12px;font-weight:800;
  color:#0b0f05;background:#c6ff5a;z-index:2;
@@ -983,7 +983,7 @@ h.textContent = "Shop";
             item.action !== "locked";
         if (priced) {
             foot.appendChild(el("span", "s475-price",
-                `${item.usdt} USDT`));
+                formatShopPrice(item.usdt)));
         }
         const actText = item.action === "buy" ? "BUY · DEMO"
             : item.action === "claim" ? "CLAIM · DEMO"

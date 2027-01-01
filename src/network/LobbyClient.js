@@ -114,7 +114,11 @@ export function toMoneyRails(payload) {
         depositsEnabled: payload.depositsEnabled,
         payoutsEnabled: payload.payoutsEnabled,
         // Wave24-C demo topup; absent on older servers = off.
-        demoTopupEnabled: payload.demoTopupEnabled === true
+        demoTopupEnabled: payload.demoTopupEnabled === true,
+        // Step506: sandbox test deposits are not real money;
+        // the flag must reach the copy (it was dropped here,
+        // so every surface kept saying deposits are off).
+        sandbox: payload.sandbox === true
     };
 
 }

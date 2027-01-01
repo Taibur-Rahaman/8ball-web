@@ -104,7 +104,11 @@ const entry = (row, index) => ({
     username: row.username,
     avatar: typeof row.avatar === "string" ? row.avatar : null,
     level: Number(row.level) || 1,
-    rating: Number(row.rating) || 0,
+    // Step506: unknown rating is null (dash), never 0
+    // beside the 1,000 starting rating.
+    rating: Number.isFinite(Number(row.rating)) &&
+            Number(row.rating) > 0
+        ? Number(row.rating) : null,
     points: Number(row.points) || 0,
     played: Number(row.played) || 0,
     wins: Number(row.wins) || 0,

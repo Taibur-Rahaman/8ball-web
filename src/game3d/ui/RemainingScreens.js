@@ -1310,22 +1310,22 @@ export class BlockedView extends RemainingPage {
  * remaining Sir/legal fills live in
  * docs/LEGAL_BETA_FILLS_STEP445C.md, not user-facing. */
 export const TERMS_SECTIONS = Object.freeze([
-    ["1. Beta status: demo only",
-        "This is a beta/staging demo service. Deposits are OFF and payouts are OFF, no real-money play is offered, and any demo balance, coin, credit or prize has no cash value and cannot be withdrawn, exchanged or transferred for money. Real-money play, if it ever opens, will need updated terms published in the app and accepted by you before any deposit; nothing in this beta text promises that it will open."],
+    ["1. Beta status: sandbox test only",
+        "This is a beta/staging service. Sandbox test deposits are open. Deposits are OFF and payouts are OFF for real money: no real-money play is offered, and any sandbox test funds, demo balance, coin, credit or prize has no cash value and cannot be withdrawn, exchanged or transferred for money. Do not send real crypto to a sandbox address. Real-money play, if it ever opens, will need updated terms published in the app and accepted by you before any real deposit; nothing in this beta text promises that it will open."],
     ["2. Who may play: age and place",
-        "You must be at least 18 years old to use this beta, or older where the law where you live requires a higher age. Because money is off, this beta does not offer real-money play in any country or region. Do not use a VPN or false details to get around an age or place restriction that applies to you. Ticking the 18+ box when you create an account is your declaration that you meet the age requirement."],
+        "You must be at least 18 years old to use this beta, or older where the law where you live requires a higher age. Because real money is off, this beta does not offer real-money play in any country or region. Do not use a VPN or false details to get around an age or place restriction that applies to you. Ticking the 18+ box when you create an account is your declaration that you meet the age requirement."],
     ["3. Your account",
         "One account per person. Keep your sign-in details safe; activity under your account is your responsibility. Tell us through Message support in the app at once if you think someone else is using your account. We may suspend or close an account that breaks these beta terms, and we will say why unless the law stops us. You can ask us to review a suspension or closure through Message support."],
-    ["4. Matches, entries and demo balances",
-        "In beta matches, any entry, pot, prize or fee shown is in demo balance only and moves no real money. The exact demo entry and demo prize are shown before you enter. The server runs every shot and decides the result. If a match is cancelled or void under the game rules (for example both players disconnect and do not return within 120 seconds), demo entries are returned and no demo fee is taken. Practice against a labelled computer opponent is free and moves no money; computer opponents are never placed undisclosed in paid matches, and there are no paid matches while money is off."],
+    ["4. Matches, entries and test balances",
+        "In beta matches, any entry, pot, prize or fee shown is in sandbox test funds or demo balance only and moves no real money. The exact test entry and test prize are shown before you enter. The server runs every shot and decides the result. If a match is cancelled or void under the game rules (for example both players disconnect and do not return within 120 seconds), test entries are returned and no test fee is taken. Practice against a labelled computer opponent is free and moves no money; computer opponents are never placed undisclosed in paid matches, and there are no real-money paid matches while real money is off."],
     ["5. Fair play",
         "Play fairly. You must not cheat, use exploits or bugs for advantage, use automated tools or bots to play for you except where the game itself provides and labels them, collude with another player, play against yourself on a second account, interfere with another player's game, or try to disrupt or gain unauthorised access to the service. We keep server records of matches and may void a match, remove a demo prize, or suspend or close accounts where these rules are broken. You can ask for a review through Message support."],
     ["6. Responsible play",
-        "Money is off in this beta, so you cannot deposit or lose real money here. Limits and time check still help you manage play: lowering a deposit limit applies at once, and raising or removing one waits 24 hours. A time check reminds you how long you have been playing. You can ask to be excluded from play for a set period through Message support (self-exclusion request); staff action the request and confirm it, and an exclusion cannot be ended early. If play stops feeling like a game, take a break and consider contacting a responsible-play help organisation in your country."],
+        "Real money is off in this beta, so you cannot deposit or lose real money here. Sandbox test deposits use test funds with no cash value; do not send real crypto to a sandbox address. Limits and time check still help you manage play: lowering a deposit limit applies at once, and raising or removing one waits 24 hours. A time check reminds you how long you have been playing. You can ask to be excluded from play for a set period through Message support (self-exclusion request); staff action the request and confirm it, and an exclusion cannot be ended early. If play stops feeling like a game, take a break and consider contacting a responsible-play help organisation in your country."],
     ["7. Deposits, withdrawals and refunds",
-        "Deposits are OFF and payouts are OFF in this beta. There is nothing to deposit, withdraw or refund, and demo balances have no cash value. Do not send money to anyone claiming they can unlock deposits, withdrawals or prizes for this beta. If real-money play ever opens, the payment provider, fees, limits, withdrawal checks and refunds rules will be stated in updated terms before any deposit is accepted."],
+        "Sandbox test deposits are open in this beta. Deposits are OFF and payouts are OFF for real money: there is nothing real to withdraw or refund, and sandbox test funds and demo balances have no cash value. Do not send real crypto to a sandbox address, and do not send money to anyone claiming they can unlock real deposits, withdrawals or prizes for this beta. If real-money play ever opens, the payment provider, fees, limits, withdrawal checks and refunds rules will be stated in updated terms before any real deposit is accepted."],
     ["8. Identity, KYC and anti-money-laundering checks",
-        "While money is off, we do not ask for payment or identity documents for demo play, and you should not send identity documents through chat or support. We may still ask you to confirm account details to protect your account or investigate abuse, and we may refuse or close an account where information is false. Any KYC and anti-money-laundering checks needed for real-money play would be explained in updated terms and privacy information before deposits open."],
+        "While real money is off, we do not ask for payment or identity documents for sandbox test or demo play, and you should not send identity documents through chat or support. We may still ask you to confirm account details to protect your account or investigate abuse, and we may refuse or close an account where information is false. Any KYC and anti-money-laundering checks needed for real-money play would be explained in updated terms and privacy information before real deposits open."],
     ["9. Chat and conduct",
         "Be respectful. Do not harass, threaten or abuse other players, and do not post spam, scams, personal data of others, or unlawful content. We may remove content and suspend or close accounts for conduct that breaks this section. Blocking a player hides their chat; it does not stop matchmaking."],
     ["10. Closing or deleting your account",
@@ -1341,15 +1341,15 @@ export const TERMS_SECTIONS = Object.freeze([
  * public/privacy.html. Same honesty rule as terms. */
 export const PRIVACY_SECTIONS = Object.freeze([
     ["1. Who is responsible for your data",
-        "This beta is run as a staging/demo service with deposits and payouts off. We have not published a separate privacy mailbox for the beta: questions about this policy or your data go through Message support in the app, from the account concerned where possible. If real-money play ever opens, updated privacy information naming the responsible operator and privacy contact will be published before deposits are accepted."],
+        "This beta is run as a staging service. Sandbox test deposits are open, payouts are off and real money is off; test funds have no cash value and you must not send real crypto to a sandbox address. We have not published a separate privacy mailbox for the beta: questions about this policy or your data go through Message support in the app, from the account concerned where possible. If real-money play ever opens, updated privacy information naming the responsible operator and privacy contact will be published before real deposits are accepted."],
     ["2. Information we collect",
-        "Account: username, email address, password hash, age declaration (18+ tick and when), and sign-in provider identifiers if you use Google or Facebook sign-in (basic profile only; we never receive that password). Gameplay: matches, results, ratings, leaderboard entries, friends, chat and reports, and demo wallet balances and ledger entries. Technical: IP address, device/browser information and server logs. Support: messages you send us. While deposits and payouts are off, we do not collect payment card numbers, bank details or identity documents for demo play, and you should not send them through chat or support."],
+        "Account: username, email address, password hash, age declaration (18+ tick and when), and sign-in provider identifiers if you use Google or Facebook sign-in (basic profile only; we never receive that password). Gameplay: matches, results, ratings, leaderboard entries, friends, chat and reports, and sandbox test/demo wallet balances and ledger entries. Technical: IP address, device/browser information and server logs. Support: messages you send us. While payouts and real money are off, we do not collect payment card numbers, bank details or identity documents for sandbox test or demo play, and you should not send them through chat or support."],
     ["3. How we use it",
         "To create and run your account and matches; to operate demo balances, entries and prizes; to enforce fair play, age restrictions and responsible-play limits; to answer support requests; to keep the service secure and fix faults; and to meet legal duties that apply to us. We use your information only for those purposes: running the service you asked to use, keeping it secure and fair, answering you, and meeting those legal duties. We do not sell your personal information and do not use it for third-party advertising."],
     ["4. Who we share it with",
-        "Only as needed to run the service: the hosting and infrastructure providers that run the app and its database; sign-in providers you choose (Google/Facebook, under their own policies); and authorities where the law requires it. While money is off, no payment or identity-check provider receives your data for demo play. Other players see your username (masked as first 3 characters plus ### in match contexts), avatar, ratings and match results."],
+        "Only as needed to run the service: the hosting and infrastructure providers that run the app and its database; sign-in providers you choose (Google/Facebook, under their own policies); and authorities where the law requires it. While real money is off, no real-money payment or identity-check provider receives your data for sandbox test or demo play; the sandbox deposit provider processes test-deposit requests only. Other players see your username (masked as first 3 characters plus ### in match contexts), avatar, ratings and match results."],
     ["5. How long we keep it",
-        "Account and gameplay data while your account is active. After a deletion request is completed, data is deleted or anonymised except records we must keep for security, legal or accounting reasons. Support, chat, match and server-log records are kept only as long as needed for safety, dispute handling, security and fixing faults, then deleted or anonymised. Demo balances have no cash value and are not money owed to you after deletion."],
+        "Account and gameplay data while your account is active. After a deletion request is completed, data is deleted or anonymised except records we must keep for security, legal or accounting reasons. Support, chat, match and server-log records are kept only as long as needed for safety, dispute handling, security and fixing faults, then deleted or anonymised. Sandbox test funds and demo balances have no cash value and are not money owed to you after deletion."],
     ["6. Your rights and deleting your account",
         "You may ask to access, correct or delete your personal data, or object to or restrict some uses, through Message support in the app or the delete request in Account settings. Sending a request does not delete anything by itself; staff check identity, open matches and legal holds, then confirm once deletion is done. We will answer as promptly as we reasonably can and tell you if we need more information to verify the account."],
     ["7. Children",
@@ -1371,7 +1371,10 @@ export class TermsPrivacyView extends RemainingPage {
         if (this.doc) this.refresh();
     }
 
-    refresh() {
+    refresh(tab) {
+        if (tab === "terms" || tab === "privacy") {
+            this._tab = tab;
+        }
         if (!this.bodyEl) return;
         // Step444E: switching Terms<->Privacy threw away
         // the reader's place (scroll 400 -> 0). Keep one
@@ -1458,9 +1461,11 @@ export class TermsPrivacyView extends RemainingPage {
             "Shown masked in match contexts: first 3 " +
             "characters plus ###", this._chip("abc###")));
         facts.appendChild(this._row("Money in staging",
-            "Deposits and payouts are off; demo balances " +
-            "have no cash value", this._chip("SOON",
-                "paused")));
+            "Sandbox test deposits are open; payouts " +
+            "and real money are off; test funds have " +
+            "no cash value. Do not send real crypto " +
+            "to a sandbox address.",
+            this._chip("SANDBOX", "paused")));
         side.appendChild(facts);
 
         const legal = this._el("div",
@@ -1486,9 +1491,10 @@ export class TermsPrivacyView extends RemainingPage {
 
         side.appendChild(this._el("p", "t sm m p3d421-note",
             this._tab === "terms"
-                ? "Terms of Use \u2014 beta demo terms. " +
-                    "Deposits and payouts are off and " +
-                    "demo balances have no cash value. " +
+                ? "Terms of Use \u2014 beta terms. " +
+                    "Sandbox test deposits are open; " +
+                    "payouts and real money are off and " +
+                    "test funds have no cash value. " +
                     "Full text at /terms.html."
                 : "Privacy Policy \u2014 beta demo. " +
                     "Questions go through Message " +

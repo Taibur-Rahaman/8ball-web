@@ -213,14 +213,25 @@ function createBallCanvas(number, striped) {
 
     }
 
-    // Two number discs on opposite sides, on the equator where
-    // equirectangular distortion is at its lowest so they stay
-    // circular.
+    // Number discs on the equator, where equirectangular
+    // distortion is at its lowest so they stay circular.
+    // Step506 defect12: practice balls read as numberless
+    // whenever the two opposite discs had rolled to the
+    // sides/underneath. Four discs at quarter turns keep a
+    // number facing the camera/top at any resting roll
+    // around the vertical, like the reference set.
     const radius = HEIGHT * NUMBER_DISC_RADIUS_FRACTION *
         (bigBallNumbers ? 1 : 0.72);
 
-    drawNumberCircle(ctx, WIDTH * 0.25, HEIGHT * 0.5, number, radius);
-    drawNumberCircle(ctx, WIDTH * 0.75, HEIGHT * 0.5, number, radius);
+    for (const u of [0, 0.25, 0.5, 0.75]) {
+        drawNumberCircle(ctx, WIDTH * u, HEIGHT * 0.5,
+            number, radius);
+        if (u === 0) {
+            // Seam wrap: the u=0 disc is half on each edge.
+            drawNumberCircle(ctx, WIDTH, HEIGHT * 0.5,
+                number, radius);
+        }
+    }
 
     return canvas;
 

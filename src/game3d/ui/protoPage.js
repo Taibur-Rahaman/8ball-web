@@ -764,19 +764,34 @@ export function protoTopBar(doc, options = {}) {
 
     // Step425A: pill reads "Demo 42 USDT" until BOTH money
     // rails open (Login/Home contract); default demo.
+    // Step506: sandbox test deposits open reads "Sandbox
+    // 42 USDT" / "USDT · SANDBOX", never SOON/demo-stale.
     let moneyLive = false;
+    let sandboxOpen = false;
     let lastUsdt = null;
     const paintUsdt = () => {
-        if (!lastUsdt) return;
-        usdtText.textContent = moneyLive ||
-            /^demo\b/i.test(lastUsdt)
+        if (!lastUsdt) {
+            usdtText.textContent = sandboxOpen
+                ? "USDT \u00b7 SANDBOX" : "USDT \u00b7 SOON";
+            return;
+        }
+        const bare = lastUsdt.replace(
+            /^(demo|sandbox)\s+/i, "");
+        usdtText.textContent = moneyLive
+            ? bare
+            : sandboxOpen ? `Sandbox ${bare}`
+            : /^demo\b/i.test(lastUsdt)
             ? lastUsdt : `Demo ${lastUsdt}`;
     };
     return {
         element, brand, walletButton, bellButton,
         usdtText, coinsText,
         setMoneyRails(rails) {
+            sandboxOpen = Boolean(rails) &&
+                rails.sandbox === true &&
+                rails.depositsEnabled === true;
             moneyLive = Boolean(rails) &&
+                rails.sandbox !== true &&
                 rails.depositsEnabled === true &&
                 rails.payoutsEnabled === true;
             paintUsdt();
@@ -791,7 +806,10 @@ export function protoTopBar(doc, options = {}) {
                         ? clean : `${clean} USDT`)
                     : null;
                 if (known) paintUsdt();
-                else usdtText.textContent = "USDT \u00b7 SOON";
+                else {
+                    lastUsdt = null;
+                    paintUsdt();
+                }
                 plus.style.display = known ? "" : "none";
             }
             if (typeof coins === "string" && coins) {
@@ -1019,6 +1037,10 @@ export function protoPage(doc, options = {}) {
         },
         setMoneyRails(rails) {
             const live = topBarParts.setMoneyRails(rails);
+            demoEl.textContent = rails &&
+                    rails.sandbox === true &&
+                    rails.depositsEnabled === true
+                ? "Sandbox" : "Demo";
             if (live) {
                 if (demoEl.parentNode) {
                     demoEl.parentNode.removeChild(demoEl);

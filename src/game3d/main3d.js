@@ -3806,10 +3806,15 @@ async function boot() {
         // below; declared here so the lifecycle seam can
         // stop its countdown on any exit path.
         let incomingChallengeView = null;
+        // Step506 defect6: assigned where the sheet is built;
+        // any successful navigation closes the AI HOST panel.
+        let hostChatSheet = null;
 
         viewState.show = (name) => {
 
             const shown = showView(name);
+
+            if (shown && hostChatSheet) hostChatSheet.close();
 
             // A practice game ends when its table leaves the screen
             // (2026-12-07), whatever took it away.
@@ -4751,7 +4756,7 @@ async function boot() {
                 trustNotifications();
             } else if (id === "terms" || id === "privacy") {
                 open(VIEW.TERMS_PRIVACY,
-                    () => termsPrivacyView.refresh());
+                    () => termsPrivacyView.refresh(id));
             }
         };
 
@@ -4916,8 +4921,7 @@ async function boot() {
         });
 
         // Step501 restored disclosed AI HOST support sheet (floating pill).
-        const hostChatSheet = new HostChatSheet({ chatClient: ChatClient });
-        void hostChatSheet;
+        hostChatSheet = new HostChatSheet({ chatClient: ChatClient });
 
         // Challenges (2026-12-12, WS1): the CoC-style board.
         // CHAT-HOOK (Worker D, 2026-12-12): onChallengePosted
@@ -7543,9 +7547,10 @@ async function boot() {
         loginView.onForgot = (typed) => forgotView.open({ email: typed });
         // Step 345: the 18+ line's Terms link opens the
         // in-app Terms and privacy page (was unwired).
-        loginView.onTerms = () => {
+        loginView.onTerms = (tab) => {
             if (openStep213Page) {
-                openStep213Page("terms", VIEW.LOGIN);
+                openStep213Page(tab === "privacy"
+                    ? "privacy" : "terms", VIEW.LOGIN);
             }
         };
 

@@ -56,10 +56,11 @@ check("5 number disc projects to ~55% of ball diameter",
 check("6 disc stays inside the stripe band",
     Math.sin(discAngle) < Math.cos(STRIPE_TOP * Math.PI));
 
-// 7. Two discs, opposite sides, on the equator (rotate with ball).
-check("7 two number discs on opposite sides of the equator",
-    /drawNumberCircle\(ctx, WIDTH \* 0\.25, HEIGHT \* 0\.5/.test(textures) &&
-    /drawNumberCircle\(ctx, WIDTH \* 0\.75, HEIGHT \* 0\.5/.test(textures));
+// 7. Step506 defect12: four discs at quarter turns on the
+// equator, so a number faces the camera at any resting roll.
+check("7 four number discs at quarter turns of the equator",
+    textures.includes("[0, 0.25, 0.5, 0.75]") &&
+    /drawNumberCircle\(ctx, WIDTH \* u, HEIGHT \* 0\.5/.test(textures));
 check("8 disc is white with bold condensed numerals",
     /ctx\.fillStyle = "#ffffff"/.test(textures) &&
     /Barlow Condensed/.test(textures));

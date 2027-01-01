@@ -436,6 +436,12 @@ const CSS = `
    with 38px disc, L columns invite|live+friends|games. */
 .px.p3d-friends .pbd{padding:2px 16px 28px}
 .px.p3d-friends .p3d-friends__status:empty{display:none}
+/* Step506 defect5: error/status is a real banner in flow -
+   wraps fully, sits above panes, never clipped or overlapped. */
+.px.p3d-friends .p3d-friends__status{position:relative;z-index:2;flex:none;box-sizing:border-box;max-width:100%;padding:10px 12px;border:1px solid var(--ln);border-radius:12px;background:rgba(13,18,13,.96);white-space:normal;overflow:visible;overflow-wrap:anywhere;line-height:1.45}
+.px.p3d-friends .p3d-friends__status--bad{color:#ff9a9a;border-color:rgba(255,122,122,.55);background:rgba(46,14,14,.96)}
+.px.p3d-friends .p3d-friends__status--good{color:var(--li);border-color:rgba(198,255,90,.45)}
+.px.p3d-friends .p3d-friends__suggested-empty{padding:14px;border:1px dashed var(--ln);border-radius:12px;color:var(--mu);font:600 13px/1.5 var(--fb);text-align:center;overflow-wrap:anywhere}
 .px.p3d-friends .p3d-friends__invite{padding:14px;gap:10px;
   border-radius:16px;background:linear-gradient(180deg,#161F16,#0D120D);
   border:1px solid var(--ln)}
@@ -883,6 +889,7 @@ export default class FriendsView {
         this.card.append(head, pst, body);
         this.element.appendChild(this.card);
         this._paintTabs();
+        this._renderResults();
         this._renderBody();
 
     }
@@ -1318,9 +1325,19 @@ export default class FriendsView {
 
     _renderResults() {
 
+        if (!this.resultsEl) return;
         this._clear(this.resultsEl);
 
         if (!this.results || !this.results.length) {
+            // Step506 defect5: "Suggested" always carries an
+            // honest empty state, never a bare heading.
+            this.resultsEl.appendChild(this._el("div",
+                "p3d-friends__empty p3d-friends__suggested-empty",
+                Array.isArray(this.results)
+                    ? "No players found for that search. " +
+                        "Try a different name or UID."
+                    : "No suggestions yet. Search by name " +
+                        "or UID (XXXX-XXXX) to add a friend."));
             return;
         }
 

@@ -106,6 +106,13 @@ export default class PoolBall {
         const map = getBallTexture(this.number,
             this.striped);
         this.material.map = map;
+        // Step506 defect12: a ball first drawn without a
+        // texture kept its flat hex colour, tinting the
+        // refreshed number texture into the ball colour.
+        if (map && this.material.color &&
+                typeof this.material.color.setHex === "function") {
+            this.material.color.setHex(0xffffff);
+        }
         this.material.needsUpdate = true;
     }
 

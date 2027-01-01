@@ -39,13 +39,18 @@ check("1 no [Sir/legal fill brackets user-facing",
     !userFacing.includes("arifmjaved5@gmail.com") &&
     !userFacing.includes("mailto:"));
 // 2 honest beta core in both surfaces
-check("2 beta demo + money OFF + no cash value",
+check("2 sandbox test open + payouts/real money OFF + no cash value",
     /beta demo terms/.test(termsHtml) &&
     /beta demo privacy/.test(privacyHtml) &&
+    termsText.includes("Sandbox test deposits are open") &&
     termsText.includes("Deposits are OFF") &&
     termsText.includes("payouts are OFF") &&
     termsText.includes("no cash value") &&
-    privacyText.includes("deposits and payouts off") &&
+    termsText.includes(
+        "Do not send real crypto to a sandbox address") &&
+    privacyText.includes("Sandbox test deposits are open") &&
+    privacyText.includes("payouts are off") &&
+    privacyText.includes("real money is off") &&
     privacyText.includes("no cash value"));
 check("3 18+ + no real-money anywhere while money off",
     termsText.includes("at least 18 years old") &&
