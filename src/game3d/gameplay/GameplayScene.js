@@ -78,6 +78,7 @@ import PocketCallUI from "../ui/PocketCallUI.js";
 import GameplayHUD from "../ui/GameplayHUD.js";
 import AimGuideSkin from "../ui/AimGuideSkin.js";
 import { CueHold, onCue } from "../ui/cueHold.js";
+import MouseAim from "../ui/mouseAim.js";
 import {
     applySeatNames,
     buildHudModel,
@@ -380,6 +381,10 @@ export default class GameplayScene {
 
         // The finger holding the cue, if one is (ui/cueHold.js).
         this._cueHold = null;
+
+        // When the cue follows the mouse and when it stays still
+        // (ui/mouseAim.js). Only ever used by a mouse.
+        this.mouseAim = new MouseAim();
 
         // The last power THIS player actually fired with. It is
         // the SHOOT button's default and what the power bar shows
@@ -3447,7 +3452,7 @@ export default class GameplayScene {
             return;
         }
 
-        this.input.onAim = (point, gesture) => {
+        this.input.onAim = (point, gesture, mouse) => {
 
             // A new finger: whether it holds the cue is decided
             // below, once it is known that it may aim at all.
@@ -3552,6 +3557,9 @@ export default class GameplayScene {
             // before. See ui/cueHold.js.
             if (gesture && gesture.touch) {
 
+                // A finger aims now: what the mouse held is let go.
+                this.mouseAim.reset();
+
                 if (gesture.start && onCue(ball, point, this.aim.direction)) {
                     this._cueHold = new CueHold();
                 }
@@ -3566,7 +3574,63 @@ export default class GameplayScene {
 
             }
 
+            // ---- A HELD AIM STAYS WHERE IT IS (2027-01-01) ----
+            if (mouse && !this.mouseAim.move(mouse, this.aim.getAngle(),
+                this.aim.prediction.ball !== null)) {
+                return;
+            }
+
             this.aim.aimAtPoint(ball, point);
+
+        };
+
+        // ---- THE MOUSE WENT TO A CONTROL (2027-01-01) ----
+        //
+        // On its way to the power bar the mouse took the cue along,
+        // and the shot went towards the bar. Once it is there the cue
+        // goes back to what the player had aimed at, and stays.
+        this.input.onAimAway = (mouse) => {
+
+            // The bar's own press must not take up a cue ball the
+            // mouse happened to pass over on its way.
+            this._lastAimPoint = null;
+
+            if (!this._mayTurnCue()) {
+                return;
+            }
+
+            const angle = this.mouseAim.leave(mouse);
+
+            if (angle !== null) {
+                this.aim.setAngle(angle);
+            }
+
+        };
+
+        // ---- ONE CLICK HOLDS THE AIM, THE NEXT LETS GO ----
+        //
+        // (2027-01-01) A press that wasn't pulled used to do nothing.
+        // `_clickHolds` is set by the press itself: a click that puts
+        // the cue ball down, or picks it up, is not about the aim.
+        this.input.onClick = (point, mouse) => {
+
+            const holds = this._clickHolds === true;
+
+            this._clickHolds = false;
+
+            if (!holds || !this._mayTurnCue()) {
+                return;
+            }
+
+            // Held: the aim is the one on the screen, to the hair, also
+            // after a trim with the fine-aim keys. Only a pen, which
+            // comes down without hovering first, still has to point
+            // the cue. Let go: the cue points at the mouse again.
+            const held = this.mouseAim.click();
+
+            if (!held || !(mouse && mouse.hovered)) {
+                this.aim.aimAtPoint(this.cueBall.getPosition(), point);
+            }
 
         };
 
@@ -3653,6 +3717,9 @@ export default class GameplayScene {
         // press (null from the power meter / keyboard).
         this.input.onPowerStart = (point) => {
 
+            // Whether a click with this press would be about the aim.
+            this._clickHolds = false;
+
             if (!this._humanMayAct()) {
                 return false;
             }
@@ -3702,8 +3769,11 @@ export default class GameplayScene {
                 this.shot.calledPocket === null) {
                 this._syncPocketCallUI();
                 this._refuseUncalledEight();
+                this._clickHolds = Boolean(point);
                 return false;
             }
+
+            this._clickHolds = Boolean(point);
 
             this.turn.beginPowering();
 
@@ -4294,6 +4364,21 @@ export default class GameplayScene {
             this.aim.englishY = this.shot.englishY;
         }
 
+        // A shot, a ball in hand or another turn: the next aim is a
+        // new one.
+        if (!this._mayTurnCue()) {
+            this.mouseAim.reset();
+        }
+
+    }
+
+    /**
+     * May the player at this screen turn the cue right now? The same
+     * questions input.onAim asks before it does.
+     */
+    _mayTurnCue() {
+        return this._humanMayAct() && this._localOnTurn() &&
+            this.turn.canAim();
     }
 
     /**
@@ -5318,7 +5403,8 @@ export default class GameplayScene {
                             .filter((n) => n >= 1 && n <= 15)
                         : null,
                     shotNotice: this._shotNoticeModel(),
-                    breakPlacement: this._mayGrabForBreak()
+                    breakPlacement: this._mayGrabForBreak(),
+                    aimHeld: this.mouseAim.held
                 })
             );
 

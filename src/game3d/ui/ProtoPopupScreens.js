@@ -2049,10 +2049,13 @@ export const protoPopupScreens = {
                 protoTag(doc, "Free · Unranked", "l"),
                 this.el("span", "t",
                     "30 s per shot"),
+                // The server seats a house computer in a paid match
+                // after this wait (server/bots/houseBots.js).
                 this.el("span", "t sm m",
                     "No USDT in, none out, no rating " +
-                    "change. The computer never plays in " +
-                    "money matches.")
+                    "change. In money matches, a house " +
+                    "computer can play if nobody joins " +
+                    "within 10 seconds.")
             ], { style: { "--g": ".5em" } }),
             this.img("robot-practice-cpu", {
                 width: "15em", height: "15em",

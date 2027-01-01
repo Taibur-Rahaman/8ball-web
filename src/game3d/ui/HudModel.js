@@ -282,6 +282,10 @@ export function buildHudModel(rules, extra = {}) {
         // (2026-12-08). Decided by the scene; only a hint is shown.
         breakPlacement = false,
 
+        // A click holds the aim, so the cue no longer follows the
+        // mouse (2027-01-01, ui/mouseAim.js). The strip says so.
+        aimHeld = false,
+
         // ---- HOW THIS PLAYER POINTS (2026-12-07) ----
         //
         // True once the player has touched the table. Only the
@@ -396,6 +400,7 @@ export function buildHudModel(rules, extra = {}) {
                 rules.currentPlayerId === localSeat),
         breakPlacement: breakPlacement === true && !rules.ballInHand,
         placementValid,
+        aimHeld: aimHeld === true && !rules.ballInHand,
         touch: Boolean(touch),
 
         // Passed straight through, deliberately unmodified. The

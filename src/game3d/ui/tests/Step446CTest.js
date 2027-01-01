@@ -195,7 +195,8 @@ check("C9 hand ordered, Hard nonzero, think time human-like",
         text.includes("Hard") &&
         text.includes("Human Model") &&
         text.includes("Free · Unranked") &&
-        text.includes("never plays in money matches"),
+        text.includes("a house computer can play if nobody " +
+            "joins within 10 seconds"),
         text.slice(0, 240));
     const navBtns = buttons(view.element).filter((b) =>
         b.getAttribute("data-nav"));

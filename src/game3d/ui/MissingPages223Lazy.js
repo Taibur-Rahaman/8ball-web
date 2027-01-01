@@ -538,9 +538,12 @@ export class PracticeView extends BasePage {
             this._el("span", "mp-tag mp-tag--lime",
                 "Free · Unranked"),
             this._el("span", "mp-note", "30 s per shot"),
+            // The server seats a house computer in a paid match
+            // after this wait (server/bots/houseBots.js).
             this._el("p", "mp-note",
                 "No USDT in, none out, no rating change. " +
-                "The computer never plays in money matches."));
+                "In money matches, a house computer can play " +
+                "if nobody joins within 10 seconds."));
         hero.appendChild(words);
         const robot = this._img(
             "robot-practice-cpu", "mp-robot");

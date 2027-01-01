@@ -23,6 +23,9 @@ const lobby = read("../LobbyView.js");
 const main = read("../../main3d.js");
 const venues = read("../ProtoVenues.js");
 const shell = read("../AppShell.js");
+const houseBots = read(root + "server/bots/houseBots.js");
+const practice = [read("../MissingPages223Lazy.js"), read("../ProtoPopupScreens.js")]
+    .map((file) => file.replace(/" \+\s*"/g, ""));
 const page = read("../FairPlayView.js");
 
 let passed = 0, failed = 0;
@@ -39,6 +42,16 @@ console.log("A. the figures are the server's");
 check("A1 30 seconds a shot", FAIR_FACTS.shotSeconds * 1000 === Number(/export const SHOT_CLOCK_MS = ([\d_]+);/.exec(shotClock)[1].replace(/_/g, "")));
 check("A2 three timeouts lose", FAIR_FACTS.timeoutsToLose === Number(/export const TIMEOUTS_TO_LOSE = (\d+);/.exec(shotClock)[1]));
 check("A3 120 seconds to come back", FAIR_FACTS.reconnectSeconds * 1000 === Number(/export const PLAYING_DISCONNECT_GRACE_MS = ([\d_]+);/.exec(grace)[1].replace(/_/g, "")));
+const wait = (name) => Number(new RegExp(`export const ${name} = ([\\d_]+);`).exec(houseBots)[1].replace(/_/g, ""));
+check("A3b how long a match waits for a player before a house computer may sit down",
+    FAIR_FACTS.houseWaitSeconds * 1000 === wait("HOUSE_BOT_FILL_WAIT_MS") &&
+    FAIR_FACTS.houseWaitSeconds * 1000 === wait("HOUSE_BOT_TOURNAMENT_FILL_WAIT_MS") &&
+    by.people.text.includes(`within ${FAIR_FACTS.houseWaitSeconds} seconds`), by.people.text);
+check("A3c the Practice page says the same, in both of its versions", practice.every((file) =>
+    file.includes(`In money matches, a house computer can play if nobody joins within ${FAIR_FACTS.houseWaitSeconds} seconds.`)));
+check("A3d while the server can seat it, no page says it never plays there",
+    /waitMs: HOUSE_BOT_FILL_WAIT_MS/.test(server) &&
+    ![all, ...practice].some((text) => /never (plays|seats)|real players only/i.test(text)));
 check("A4 the fee words come from the fee constant", platformFeePercentText() === `${PLATFORM_FEE_BPS / 100}%` && by.fee.title.includes(platformFeePercentText()));
 // RE-BASELINED 2026-12-14 (platform config, decision #6): the
 // fee is admin-changeable, so settlement no longer reads the
