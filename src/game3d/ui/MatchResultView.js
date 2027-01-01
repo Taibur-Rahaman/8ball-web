@@ -1188,7 +1188,12 @@ export default class MatchResultView {
         // two frames: the card is added and shown in the first
         win.requestAnimationFrame(() => win.requestAnimationFrame(() => {
 
-            if (this._coinToken !== token || this.prizeEl !== target) {
+            // Still the card they were meant for? The coins fly to the
+            // balance line since Wave 27, but only the prize cell was
+            // looked for here, so for two weeks no coin fell and none
+            // was heard (2027-01-01).
+            if (this._coinToken !== token || !target ||
+                (target !== this.balanceEl && target !== this.prizeEl)) {
                 return;
             }
 
