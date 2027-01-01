@@ -500,6 +500,8 @@ export default class FriendshipService {
             return fail("CANNOT_ADD_SELF");
         }
 
+        const blocked = await db.query(`SELECT 1 FROM chat_blocks WHERE (blocker_id=$1 AND blocked_id=$2) OR (blocker_id=$2 AND blocked_id=$1) LIMIT 1`,[userId,other.id]).catch(()=>({rows:[]}));
+        if(blocked.rows.length) return fail("BLOCKED");
         const friend = card(other);
 
         // Asking by name is the player changing their mind about a

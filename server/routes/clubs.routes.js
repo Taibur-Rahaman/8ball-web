@@ -357,8 +357,7 @@ export function createClubsRouter({
             return { ok: false, error: "INVALID_WINNER" };
         }
 
-        return clubs.recordChallengeResult(
-            req.params.id, req.body.winnerClubId);
+        return { ok:false, error:"RESULT_SERVER_ONLY" }; // Step497 anti-farm
 
     }));
 

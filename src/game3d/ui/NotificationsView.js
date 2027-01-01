@@ -1007,7 +1007,7 @@ export default class NotificationsView {
         return result;
     }
 
-    _prepend(notification) {
+    _prepend(notification) { if(notification&&this.items&&this.items.some(x=>x.id===notification.id)) return;
         // Newest first, capped at 50 like the server's list.
         this.notifications.unshift(notification);
         if (this.notifications.length > 50) {
