@@ -15,6 +15,7 @@ import {
 import InviteRewardService, {
     publicInviteOffer
 } from "../services/InviteRewardService.js";
+import {credentialStatus,setCredentials,loadCredentials} from "../services/NowPaymentsCredentialService.js";
 import AdminOpsService, { flagStatus, audit }
     from "../services/AdminOpsService.js";
 
@@ -75,7 +76,7 @@ const feeKindLabel = (kind) => FEE_KIND_LABELS[kind] ||
 
 export function createAdminRouter({ getLiveState, db = pool } = {}) {
 
-    const router = express.Router();
+    const router = express.Router(); loadCredentials(db);
     router.use(authenticate, requirePlatformAdmin({
         check: (userId) => isPlatformAdmin(userId, { db })
     }));
@@ -721,6 +722,8 @@ export function createAdminRouter({ getLiveState, db = pool } = {}) {
         });
     }));
 
+    router.get("/nowpayments", safe(async(req,res)=>res.json({success:true,...await credentialStatus(db)})));
+    router.put("/nowpayments", safe(async(req,res)=>{const r=await setCredentials(db,req.body,req.userId);if(!r.ok)return res.status(400).json({success:false,error:r.error});console.log(`[admin] ${req.userId} NOWPayments credentials changed: ${r.changed.join(",")||"none"}`);res.json({success:true,changed:r.changed,...await credentialStatus(db)})}));
     router.get("/config/audit", safe(async (req, res) => {
         const audit = await listPlatformConfigAudit(
             db, req.query.limit);

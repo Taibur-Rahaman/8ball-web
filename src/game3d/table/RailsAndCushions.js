@@ -473,7 +473,10 @@ export default class RailsAndCushions {
     });
     for (const cap of this.table._arenaTrim || []) {
       const from = cap.material;
-      if (!from || !from.isMeshStandardMaterial || from.userData.smoothOf) continue;
+      // Step496: wood caps (classic/polished venues, Claude
+      // FinalMatch) keep the rail timber itself - dimming a copy
+      // would turn the pocket surround into a dark inset plate.
+      if (!from || !from.isMeshStandardMaterial || from.userData.smoothOf || !(from.metalness > 0.4)) continue;
       // the plates at the middle pockets lie nearer the lamp
       const dim = cap.name === 'ArenaSidePlate' ? 0.27 : 0.42, key = `${from.uuid} ${dim}`;
       let copy = this.copies.get(key);

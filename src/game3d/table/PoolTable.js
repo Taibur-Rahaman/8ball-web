@@ -2829,7 +2829,12 @@ export default class PoolTable {
             );
 
             spot.rotation.x = -Math.PI / 2;
-            spot.position.set(0, 0.002, z);
+            // Step496: above the cloth-art overlay (y 0.0025,
+            // renderOrder 1), which was dimming the spots and the
+            // head string to invisibility on phones (Claude
+            // FinalMatch draws both plainly on the cloth).
+            spot.position.set(0, 0.0035, z);
+            spot.renderOrder = 2;
 
             this._add(spot, "Spot", false, false);
 
@@ -2838,14 +2843,14 @@ export default class PoolTable {
         const lineGeometry = this._geo(
             new THREE.PlaneGeometry(
                 TABLE.PLAY_WIDTH,
-                0.014
+                0.018
             )
         );
 
         const lineMaterial = this.materials.sight.clone();
 
         lineMaterial.transparent = true;
-        lineMaterial.opacity = 0.18;
+        lineMaterial.opacity = 0.30;
 
         this._headStringMaterial = lineMaterial;
 
@@ -2855,7 +2860,8 @@ export default class PoolTable {
         );
 
         line.rotation.x = -Math.PI / 2;
-        line.position.set(0, 0.0015, quarter);
+        line.position.set(0, 0.0035, quarter);
+        line.renderOrder = 2;
 
         this._add(line, "HeadString", false, false);
 
@@ -3112,13 +3118,16 @@ export default class PoolTable {
 
         // ---- the rail accent line ----
         // Arena caps: brass where the venue's trim is gold
-        // (premium styles, PRO upward), nickel below that.
+        // (premium styles, PRO upward). Below that the caps wear
+        // the rail timber (Step496, Claude FinalMatch: wood runs
+        // round every pocket, brown rim, no silver plate - the
+        // Step455A wood plate was being repainted silver here).
         const goldTrim = ["premium", "luxury", "elite"]
             .includes(decor.style);
         for (const mesh of this._arenaTrim || []) {
             mesh.material = goldTrim
                 ? this.materials.brass
-                : this.materials.silver;
+                : this.materials.railWood;
         }
 
         // ---- the band at the table's outer edge (2026-12-07) ----

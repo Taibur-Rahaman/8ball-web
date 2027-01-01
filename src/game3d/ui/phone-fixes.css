@@ -853,3 +853,16 @@ body[data-money=demo] .p3d-nc-top .p3d-nc-bal::before{content:"Demo";margin-righ
 #app#app .mp-page:has(.mp-grid--spin){justify-content:flex-start!important}
 #app#app .mp-page:has(.mp-grid--spin)>.mp-wrap{min-height:100%!important}
 }
+
+/* Step496 Claude FinalMatch table same-to-same (390x844 / 844x390 / PC):
+   portrait sound was a 26x18 icon in the top-right corner over the
+   heading row; it takes the empty row-2 rotate slot (rotate stays
+   hidden, Step460A) as a 40x38 Claude button. Spin is Claude's 46px
+   ball on phones (was 42). Beside EXIT is Claude's 68px wide, icon
+   and word in a row (was 50px stacked). PC power track stretches to
+   the SHOOT slot like Claude's stretching track (was capped 180px). */
+#app#app.p3d-board--phone-portrait.p3d-fit--roomy .p3d-hud .p3d-sound{top:calc(110px + var(--pt,0px))!important;left:auto!important;right:54px!important;width:40px!important;height:38px!important;border-radius:12px!important;background:#0F150F!important;border:1px solid #283528!important;color:#EEF1E8!important}
+#app#app.p3d-board--phone-portrait.p3d-fit--roomy .p3d-english{width:46px!important;height:46px!important;right:4px!important}
+#app#app.p3d-fit--beside .p3d-english{left:calc(var(--lc) - 23px)!important;width:46px!important;height:46px!important}
+#app#app.p3d-fit--beside .p3d-hud button.p3d-hud__exit{left:calc(var(--lc) - 34px)!important;width:68px!important;min-width:68px!important;flex-direction:row!important;gap:5px!important;font-size:12px!important}
+#app#app.p3d-board--pc-landscape .px.px.p3d-power{height:max(76px,calc(var(--pcbh) - 336px))!important}

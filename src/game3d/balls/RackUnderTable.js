@@ -6,7 +6,7 @@
 // It hangs on the end of the table a player breaks from, and stays there. So it's under the table when the phone is held
 // upright, and on the right of it when the phone is turned sideways or on a computer.
 //
-// The wires are made of the table's own trim (materials.silver), so they follow every venue: steel on one, gold on another.
+// The wires are dark bronze (Step496, Claude FinalMatch trough): a dark strip behind the rail, so the potted balls stand out in it.
 //
 // It builds on BallReturn.js, which keeps doing what it did: following the potted balls, the timing and the sounds.
 // Drawing only. No rule, no physics and no server message is touched.
@@ -135,7 +135,11 @@ export default class RackUnderTable extends BallReturn {
     geometry.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(into.normal), 3));
     geometry.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(into.uv), 2));
     geometry.setIndex(into.index);
-    const wires = new THREE.Mesh(geometry, materials.silver || new THREE.MeshStandardMaterial({ color: 0xc9c6bd, roughness: 0.3, metalness: 0.9 }));
+    // Step496 (Claude FinalMatch): the trough is a dark strip
+    // behind the rail, not bright silver wires - silver read as a
+    // white heating element beside/below the table and washed out
+    // the potted balls in it. Dark bronze, same geometry and roll.
+    const wires = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: 0x4a3421, roughness: 0.42, metalness: 0.55 }));
     wires.name = 'BallReturnWires';
     group.add(wires);
     return group;
@@ -168,10 +172,6 @@ export default class RackUnderTable extends BallReturn {
   _spot(u) {
     const p = this.pathAt(u);
     return { x: p.s * K, z: EDGE + RACK.OUT - p.w * K };
-  }
-
-  _heardAt(u) {
-    return this._spot(u);
   }
 
   _place(entry) {

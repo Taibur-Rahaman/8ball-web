@@ -424,7 +424,9 @@ export default class DepositView {
         this._amountUsdt = Number.isSafeInteger(options.suggestedUnits) &&
             options.suggestedUnits > 0
             ? Math.max(this.minUsdt, Math.ceil(options.suggestedUnits / 1_000_000))
-            : 25;
+            // Step496 (FinalDepositP): design amount is 20
+            // with presets 10/20/50/100, not 25/10/25/50/100.
+            : 20;
         this.note = typeof options.note === "string" ? options.note : null;
         // DESIGN ONLY (deposits off): see the header. The demo
         // top-up is the caller's existing demo gateway, or absent.
@@ -504,7 +506,7 @@ export default class DepositView {
         root.appendChild(box);
 
         const chips = this._el("div", "sg p3d-deposit__chips");
-        for (const v of [10, 25, 50, 100]) {
+        for (const v of [10, 20, 50, 100]) {
             const chip = this._el("button", "p3d-deposit__chip", `${v}`);
             chip.type = "button";
             chip.dataset.v = String(v);
@@ -555,7 +557,7 @@ export default class DepositView {
 
     /**
      * The primary button names the amount it opens an address for:
-     * "GET ADDRESS FOR 25 USDT". Without a valid amount it says what
+     * "GET ADDRESS FOR 20 USDT". Without a valid amount it says what
      * it does and the tap explains the minimum.
      */
     ctaText() {

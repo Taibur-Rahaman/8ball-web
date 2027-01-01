@@ -131,8 +131,8 @@ section("A. the button names the amount");
 {
     const { view } = mountView();
 
-    check("A1 the default form offers an address for 25 USDT",
-        cta(view).textContent === "GET ADDRESS FOR 25 USDT",
+    check("A1 the default form offers an address for 20 USDT (FinalDepositP)",
+        cta(view).textContent === "GET ADDRESS FOR 20 USDT",
         cta(view).textContent);
 
     const short = mountView({ suggestedUnits: usdt(47) }).view;
@@ -352,7 +352,7 @@ section("C. the tracker shows the server's stage, and only that");
     await plain.open(cta(plain));
 
     check("C13 without the provider's figure it shows the deposit's own amount, once",
-        first(plain.element, "p3d-wallet__total").textContent === "25 USDT",
+        first(plain.element, "p3d-wallet__total").textContent === "20 USDT",
         first(plain.element, "p3d-wallet__total").textContent);
 }
 

@@ -750,21 +750,17 @@ export function createClothArtTexture() {
     ctx.fillRect(-2, -2, 4, 4);
     ctx.restore();
 
-    // The roundel: ring, two arcs and a big 8.
+    // The roundel: one ring and a big 8 (Step496, Claude
+    // FinalMatch cloth: a single faint circle - the two outer
+    // side arcs read as a broken loading spinner on the cloth).
     // The overlay plane is the board's cloth rect, 286 units wide.
     const u = W / 286;
     ctx.save();
     ctx.translate(W / 2, H / 2);
-    ctx.strokeStyle = "rgba(255,255,255,0.08)";
+    ctx.strokeStyle = "rgba(255,255,255,0.10)";
     ctx.lineWidth = 3 * u;
     ctx.beginPath();
     ctx.arc(0, 0, 52 * u, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(-65 * u, -40 * u);
-    ctx.bezierCurveTo(-75 * u, -10 * u, -67 * u, 26 * u, -43 * u, 48 * u);
-    ctx.moveTo(65 * u, -40 * u);
-    ctx.bezierCurveTo(75 * u, -10 * u, 67 * u, 26 * u, 43 * u, 48 * u);
     ctx.stroke();
     ctx.fillStyle = "rgba(255,255,255,0.07)";
     ctx.font = `800 ${Math.round(56 * u)}px "Barlow Condensed", "Arial Narrow", sans-serif`;
