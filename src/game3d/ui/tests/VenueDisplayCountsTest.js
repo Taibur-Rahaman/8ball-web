@@ -8,6 +8,8 @@
 //
 // Run: node src/game3d/ui/tests/VenueDisplayCountsTest.js
 
+import fs from "node:fs";
+import { fileURLToPath } from "node:url";
 import { ProtoVenues } from "../ProtoVenuesLazy.js";
 import VenueDisplayCounts from "../venueDisplayCounts.js";
 import { makeDocument } from "./ProgressionUiTestSupport.js";
@@ -128,6 +130,17 @@ section("venue cards");
             p.waiting >= 50 && p.waiting <= 150));
 
     view.stopDisplayCountTimer();
+}
+
+section("production wiring");
+
+{
+    const mainSource = fs.readFileSync(
+        new URL("../../main3d.js", import.meta.url),
+        "utf8");
+    check("W1 main3d enables display counts for ProtoVenues",
+        /new ProtoVenues\(\{[\s\S]{0,240}displayCounts:\s*true/.test(
+            mainSource));
 }
 
 section("default behavior remains real activity");
