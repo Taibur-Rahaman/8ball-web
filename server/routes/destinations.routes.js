@@ -4,9 +4,9 @@ import authenticate from "../middleware/authenticate.js";
 import {
     createDestination,
     archiveDestination,
+    payoutDestinationNetworks,
     DESTINATION_ERROR
 } from "../payments/WithdrawalDestinationService.js";
-import { SUPPORTED_PAYOUT_NETWORKS } from "../payments/PayoutProviderContract.js";
 
 /**
  * /api/payments/destinations - a player's own payout addresses -
@@ -26,7 +26,12 @@ import { SUPPORTED_PAYOUT_NETWORKS } from "../payments/PayoutProviderContract.js
  * on 13 Dec 2026: SUPPORTED_PAYOUT_NETWORKS is empty, so
  * createDestination refuses every network at its supported rung
  * (NETWORK_NOT_SUPPORTED, answered 503 below) before any
- * validator runs and before any row is written. This route
+ * validator runs and before any row is written. The one
+ * exception is the gated sandbox posture (Step497 audit):
+ * payoutDestinationNetworks adds the sandbox env list only
+ * when NOWPAYMENTS_ENV=sandbox + payout flag + named sandbox
+ * networks, matching payout execution, so a sandbox payout
+ * address can be saved for testing. Live stays empty. This route
  * passes no allowlist, rail or db override - there is no
  * injection seam here for a caller to widen. Do NOT add a
  * network to the payout allowlist without Sir deciding so;
@@ -59,7 +64,7 @@ router.get("/destinations", authenticate, async (req, res) => {
         );
         return res.json({
             success: true,
-            networks: [...SUPPORTED_PAYOUT_NETWORKS],
+            networks: [...payoutDestinationNetworks()],
             destinations: rows.map(present)
         });
     } catch (error) {

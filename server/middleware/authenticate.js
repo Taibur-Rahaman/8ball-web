@@ -18,6 +18,11 @@ export function authenticate(req, res, next) {
 
         return res.status(401).json({
             success: false,
+            // Step497 audit: bespoke clients classify failures
+            // from payload.error; without it a dead session read
+            // as REQUEST_FAILED, never UNAUTHENTICATED.
+            error: "UNAUTHENTICATED",
+            code: "TOKEN_MISSING",
             message: "Missing bearer token."
         });
 
@@ -39,6 +44,7 @@ export function authenticate(req, res, next) {
 
         return res.status(401).json({
             success: false,
+            error: "UNAUTHENTICATED",
             code: expired
                 ? "TOKEN_EXPIRED"
                 : "TOKEN_INVALID",

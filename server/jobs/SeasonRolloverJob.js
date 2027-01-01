@@ -51,11 +51,16 @@
 // season is the coin_transactions row itself: one SEASON earn
 // per (user, seasonId), with reference_id = seasonId. Before
 // paying a player the job looks for that row; if it is there
-// the player is counted ALREADY_PAID, paid nothing, and only
-// has their rating reset (in case an earlier run paid and then
-// crashed before resetting). The check is the record — it
-// survives restarts, because Postgres holds it, and the job
-// keeps no in-memory state at all.
+// the player is counted ALREADY_PAID and paid nothing. Their
+// rating is NOT reset again (Step497 audit): the scheduler
+// ticks daily and on every boot, so re-resetting on the
+// ALREADY_PAID path wiped the new season's rating progress
+// every day. The production path pays and resets in one
+// transaction, so a paid row already implies the reset
+// committed with it; a rating above base on a re-run is new
+// season progress, not a missed reset. The check is the
+// record — it survives restarts, because Postgres holds it,
+// and the job keeps no in-memory state at all.
 //
 // Two runs at the same instant are serialised by a Postgres
 // advisory lock (one per season) when the caller hands in a
@@ -323,13 +328,13 @@ async function rolloverOn(handle, {
 
     // Badge + seasonal avatars for one finisher (see header).
     // Never throws; returns what was newly granted.
-    const grantCosmetics = async (plan) => {
+    const grantCosmetics = async (plan, tier = plan.tier) => {
 
         const granted = await BadgeService.grantSeasonalGuarded(
             handle, {
                 userId: plan.userId,
                 seasonId,
-                tier: plan.tier,
+                tier,
                 inTransaction
             });
 
@@ -351,7 +356,7 @@ async function rolloverOn(handle, {
     // feature existed, still notifies exactly once on the
     // re-run. No amount is carried: the notification says
     // the reward landed, never what it was.
-    const notifyReward = async (plan) => {
+    const notifyReward = async (plan, tier = plan.tier) => {
 
         if (!notifications ||
             typeof notifications.create !== "function") {
@@ -363,7 +368,7 @@ async function rolloverOn(handle, {
             kind: NOTIFICATION_KINDS.SEASON_REWARD,
             targetId: seasonId,
             seasonId,
-            tier: plan.tier,
+            tier,
             dedupeKey: seasonRewardDedupeKey(seasonId)
         };
 
@@ -441,33 +446,30 @@ async function rolloverOn(handle, {
 
         if (already.rows.length > 0) {
 
-            // Paid already, but the rating may not have been reset
-            // if the earlier run died between the grant and the
-            // reset. Finish that half now, without paying again.
-            await handle.query(
-                `
-                UPDATE users
-                SET rating = $2, updated_at = NOW()
-                WHERE id = $1
-                `,
-                [plan.userId, SEASON_BASE_RATING]);
+            // Paid already: never pay again, and never reset
+            // the rating again (see header - daily/boot ticks
+            // would wipe the new season). The finishing tier
+            // comes from the amount actually paid: plan.tier
+            // is recomputed from the CURRENT rating, which by
+            // re-run time is the new season's, so badge,
+            // avatars, frame and notification must all use
+            // the recovered tier, not plan.tier.
+            const finishingTier =
+                tierForSeasonCoins(already.rows[0].amount) ||
+                plan.tier;
 
             // Coins were paid by an earlier run; the badge /
             // avatars may not have been (a season rolled over
             // before migration 061). Idempotent either way.
-            const cosmetics = await grantCosmetics(plan);
+            const cosmetics = await grantCosmetics(
+                plan, finishingTier);
 
             // The frame may not have been granted either
-            // (a season paid before migration 073). The
-            // finishing tier comes from the amount actually
-            // paid - plan.tier is recomputed from the reset
-            // rating and would say Bronze for everyone.
+            // (a season paid before migration 073).
             const frameGranted = await grantFrame(
-                plan,
-                tierForSeasonCoins(already.rows[0].amount) ||
-                    plan.tier);
+                plan, finishingTier);
 
-            await notifyReward(plan);
+            await notifyReward(plan, finishingTier);
 
             alreadyPaid += 1;
 

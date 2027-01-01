@@ -272,7 +272,7 @@ check("4 production gate carries the pinned sizing",
 // ------------------------------------------------------------
 
 {
-    const { default: AuthService } =
+    const { default: AuthService, authRefusal } =
         await import("../services/AuthService.js");
     const { default: AuthController } =
         await import("../controllers/AuthController.js");
@@ -304,14 +304,17 @@ check("4 production gate carries the pinned sizing",
                 resReal.headers["Retry-After"]);
 
         AuthService.login = async () => {
-            throw new Error("Invalid credentials.");
+            // Step497: the real service tags credential refusals.
+            throw authRefusal("Invalid credentials.",
+                "INVALID_CREDENTIALS", 401);
         };
         const resWrong = fakeRes();
         await AuthController.login(reqFor("real_user"), resWrong);
         check("26 under the cap, wrong credentials still answer 401 as before",
             resWrong.statusCode === 401 &&
             JSON.stringify(resWrong.body) === JSON.stringify({
-                success: false, message: "Invalid credentials."
+                success: false, code: "INVALID_CREDENTIALS",
+                message: "Invalid credentials."
             }) &&
             resWrong.headers["Retry-After"] === undefined);
 

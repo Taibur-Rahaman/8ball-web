@@ -6,6 +6,29 @@ import {
     isSupportedNetwork,
     validateAddress
 } from "./NetworkRegistry.js";
+import { effectivePayoutNetworks }
+    from "../config/moneyRails.js";
+import { SUPPORTED_PAYOUT_NETWORKS }
+    from "./PayoutProviderContract.js";
+
+/**
+ * Networks a payout destination may be saved for (Step497
+ * audit). The live source allowlist (empty today - money
+ * OFF) PLUS the sandbox env list when, and only when, the
+ * triple gate in config/moneyRails.js is open
+ * (NOWPAYMENTS_ENV=sandbox + payout flag + named sandbox
+ * networks). Payout execution already honoured the sandbox
+ * list; destination creation did not, so a sandbox payout
+ * could never be tested end to end - the address could not
+ * be saved. In live mode effectivePayoutNetworks(env, [])
+ * is always empty, so this can never widen the live rail.
+ */
+export function payoutDestinationNetworks(env = process.env) {
+    return Object.freeze([...new Set([
+        ...SUPPORTED_PAYOUT_NETWORKS,
+        ...effectivePayoutNetworks(env, [])
+    ])]);
+}
 
 // ============================================================
 // WITHDRAWAL DESTINATIONS - OWNERSHIP, AND NOTHING ELSE
@@ -148,8 +171,16 @@ const text = (value, max) =>
  */
 export function validateDestination(request, {
     rail = "PAYOUT",
-    allowlist = undefined
+    allowlist = undefined,
+    env = process.env
 } = {}) {
+
+    // No explicit allowlist: the payout destination networks
+    // for this process (live source list + gated sandbox
+    // list). An injected allowlist still wins, for tests.
+    if (allowlist === undefined && rail === "PAYOUT") {
+        allowlist = payoutDestinationNetworks(env);
+    }
 
     if (!request || typeof request !== "object" ||
         Array.isArray(request)) {
@@ -293,7 +324,8 @@ export function validateDestination(request, {
 export async function createDestination(userId, request, {
     db = pool,
     rail = "PAYOUT",
-    allowlist = undefined
+    allowlist = undefined,
+    env = process.env
 } = {}) {
 
     // ---- NOTHING IS WRITTEN BEFORE THIS RETURNS TRUE ----
@@ -302,7 +334,7 @@ export async function createDestination(userId, request, {
     // and it is unreachable while validation refuses. A12 and A13
     // assert that against a real database rather than by reading.
     const validation = validateDestination(request,
-        { rail, allowlist });
+        { rail, allowlist, env });
 
     if (!validation.valid) {
         return { success: false, reason: validation.reason };

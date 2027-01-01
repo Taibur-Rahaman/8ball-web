@@ -107,6 +107,11 @@ const TYPE_LABEL = new Map([
     ["CHALLENGE_REFUND", "Challenge entry returned"],
     ["CHALLENGE_STREAK", "Challenge streak"],
     ["TOURNAMENT_ENTRY", "Tournament entry"],
+    // Step497 audit: EscrowService/TournamentService write
+    // these two; without labels the rows were dropped from
+    // Activity entirely (prize/refund money invisible).
+    ["TOURNAMENT_PRIZE", "Tournament prize"],
+    ["TOURNAMENT_REFUND", "Tournament entry returned"],
     ["MATCH_LOSS", "Match lost"],
     ["MATCH_STAKE", "Match entry"],
     ["SHOP_PURCHASE", "Shop purchase"],

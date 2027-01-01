@@ -5,7 +5,6 @@ import pool from "../config/database.js";
 import { passwordHashGate } from "./PasswordHashGate.js";
 import WalletService from "./WalletService.js";
 import AffiliateService from "./AffiliateService.js";
-import { TERMS_VERSION } from "../config/legal.js";
 import InviteRewardService from "./InviteRewardService.js";
 import { refreshDecision } from "./refreshTokenPolicy.js";
 import { isReservedUsername }
@@ -36,6 +35,25 @@ const USERNAME_PATTERN = /^[A-Za-z0-9_]{3,30}$/;
 // LoginView shows it beside the box (SAFE_REGISTER_MESSAGES there).
 export const AGE_CONFIRMATION_REQUIRED =
     "Please confirm you are 18 or older.";
+
+/**
+ * Step497 audit: login/refresh refusals carry their HTTP
+ * classification. Before this, AuthController answered 401 for
+ * EVERY login/refresh error - a missing password, a suspended
+ * account with the right password, and a database outage all
+ * read as "wrong credentials": the login throttle counted them
+ * as wrong passwords, and the client treated a refresh 401 as
+ * a dead session and logged the player out. Only a genuine
+ * credential/session refusal is 401 now; anything untagged is
+ * an internal error and the controller answers a generic 500.
+ */
+export function authRefusal(message, code, status) {
+    const error = new Error(message);
+    error.code = code;
+    error.status = status;
+    error.isAuthRefusal = true;
+    return error;
+}
 
 export default class AuthService {
 
@@ -252,7 +270,6 @@ export default class AuthService {
         password,
         country = null,
         ageConfirmed = false,
-        termsAccepted = false,
         userAgent = null,
         ipAddress = null,
         referralCode = null,
@@ -281,7 +298,7 @@ export default class AuthService {
 
         }
 
-        if (!password || password.length < 8) {
+        if (typeof password!=="string" || password.length < 8 || password.length>128) {
 
             throw new Error(
                 "Password must be at least 8 characters."
@@ -300,10 +317,6 @@ export default class AuthService {
 
             throw new Error(AGE_CONFIRMATION_REQUIRED);
 
-        }
-
-        if (termsAccepted !== true) {
-            throw new Error("You must accept the Terms and Privacy Policy.");
         }
 
         // Step 157 (2026-12-18): same pattern as Step 156's
@@ -388,20 +401,17 @@ export default class AuthService {
                     rating,
                     country,
                     age_confirmed_at,
-                    terms_accepted_at,
-                    terms_version,
                     created_at,
                     updated_at
                 )
-                VALUES ($1, $2, $3, 1, 0, 1000, $4, NOW(), NOW(), $5, NOW(), NOW())
+                VALUES ($1, $2, $3, 1, 0, 1000, $4, NOW(), NOW(), NOW())
                 RETURNING *
                 `,
                 [
                     username,
                     email.toLowerCase(),
                     passwordHash,
-                    country,
-                    TERMS_VERSION
+                    country
                 ]
             );
 
@@ -509,9 +519,9 @@ export default class AuthService {
 
         if (!identifier || !password) {
 
-            throw new Error(
-                "Email/username and password are required."
-            );
+            throw authRefusal(
+                "Email/username and password are required.",
+                "CREDENTIALS_REQUIRED", 400);
 
         }
 
@@ -558,15 +568,16 @@ export default class AuthService {
 
         if (!user || !passwordValid) {
 
-            throw new Error("Invalid credentials.");
+            throw authRefusal("Invalid credentials.",
+                "INVALID_CREDENTIALS", 401);
 
         }
 
         if (user.status && user.status !== "ACTIVE") {
 
-            throw new Error(
-                `Account is ${user.status.toLowerCase()}.`
-            );
+            throw authRefusal(
+                `Account is ${user.status.toLowerCase()}.`,
+                "ACCOUNT_NOT_ACTIVE", 403);
 
         }
 
@@ -585,15 +596,16 @@ export default class AuthService {
 
             if (!fresh) {
 
-                throw new Error("Invalid credentials.");
+                throw authRefusal("Invalid credentials.",
+                "INVALID_CREDENTIALS", 401);
 
             }
 
             if (fresh.status && fresh.status !== "ACTIVE") {
 
-                throw new Error(
-                    `Account is ${fresh.status.toLowerCase()}.`
-                );
+                throw authRefusal(
+                    `Account is ${fresh.status.toLowerCase()}.`,
+                    "ACCOUNT_NOT_ACTIVE", 403);
 
             }
 
@@ -659,7 +671,8 @@ export default class AuthService {
 
         if (!refreshToken) {
 
-            throw new Error("Refresh token is required.");
+            throw authRefusal("Refresh token is required.",
+                "REFRESH_TOKEN_REQUIRED", 401);
 
         }
 
@@ -675,7 +688,8 @@ export default class AuthService {
 
         } catch {
 
-            throw new Error("Invalid or expired refresh token.");
+            throw authRefusal("Invalid or expired refresh token.",
+                "REFRESH_TOKEN_INVALID", 401);
 
         }
 
@@ -702,7 +716,8 @@ export default class AuthService {
 
             if (!stored) {
 
-                throw new Error("Refresh token not recognised.");
+                throw authRefusal("Refresh token not recognised.",
+                    "REFRESH_TOKEN_INVALID", 401);
 
             }
 
@@ -759,9 +774,9 @@ export default class AuthService {
 
                 await client.query("COMMIT");
 
-                throw new Error(
-                    "Refresh token reuse detected. All sessions revoked."
-                );
+                throw authRefusal(
+                    "Refresh token reuse detected. All sessions revoked.",
+                    "REFRESH_TOKEN_REUSE", 401);
 
             }
 
@@ -769,13 +784,15 @@ export default class AuthService {
 
                 // Logged out / reset / admin-revoked. Refuse this
                 // token only - never the player's other sessions.
-                throw new Error("Invalid or expired refresh token.");
+                throw authRefusal("Invalid or expired refresh token.",
+                "REFRESH_TOKEN_INVALID", 401);
 
             }
 
             if (decision === "expired") {
 
-                throw new Error("Refresh token has expired.");
+                throw authRefusal("Refresh token has expired.",
+                "REFRESH_TOKEN_EXPIRED", 401);
 
             }
 
@@ -792,15 +809,16 @@ export default class AuthService {
 
             if (!user) {
 
-                throw new Error("User no longer exists.");
+                throw authRefusal("User no longer exists.",
+                "REFRESH_TOKEN_INVALID", 401);
 
             }
 
             if (user.status && user.status !== "ACTIVE") {
 
-                throw new Error(
-                    `Account is ${user.status.toLowerCase()}.`
-                );
+                throw authRefusal(
+                    `Account is ${user.status.toLowerCase()}.`,
+                    "ACCOUNT_NOT_ACTIVE", 403);
 
             }
 

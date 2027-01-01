@@ -859,6 +859,14 @@ let gameHaptics = null;
 let soundToggle = null;
 let settingsView = null;
 let accountPreferences = null;
+// The account the copy above belongs to. It is only ever
+// applied, merged into or replaced while that same account
+// is signed in: after a logout or an account switch the
+// previous player's account choices (orientation, sound,
+// allowWatch, board design, alerts) must not govern the
+// next player until their own copy arrives. The device
+// copy below is device-local by design and stays.
+let accountPreferencesUserId = null;
 let localPreferences = null;
 let effectivePreferences = null;
 let appliedOrientation = null;
@@ -1038,6 +1046,29 @@ function requestOrientation(orientation, options = {}) {
 
 }
 
+/**
+ * The account copy, only while its owner is the signed-in
+ * account. Signed out, or a different account now signed
+ * in, the copy is forgotten (not merely ignored) so it can
+ * never resurface for a later player on this device.
+ */
+function currentAccountPreferences() {
+
+    if (!accountPreferences) {
+        return null;
+    }
+
+    if (!AuthClient.userId ||
+            accountPreferencesUserId !== AuthClient.userId) {
+        accountPreferences = null;
+        accountPreferencesUserId = null;
+        return null;
+    }
+
+    return accountPreferences;
+
+}
+
 function applyEffectivePreferences(options = {}) {
 
     if (!localPreferences) {
@@ -1045,7 +1076,7 @@ function applyEffectivePreferences(options = {}) {
     }
 
     effectivePreferences = resolvePreferences({
-        account: accountPreferences,
+        account: currentAccountPreferences(),
         local: localPreferences,
         device: readDeviceFacts(window)
     });
@@ -1213,7 +1244,7 @@ if (typeof window !== "undefined" &&
             ...localPreferences, soundVolume: value
         });
         writeLocalPreferences();
-        if (accountPreferences) {
+        if (currentAccountPreferences()) {
             accountPreferences = normalizePreferences({
                 ...accountPreferences, soundVolume: value
             });
@@ -1263,8 +1294,9 @@ function changePreference(patch) {
     writeLocalPreferences();
 
     // The account copy would otherwise win the read order
-    // with the old value until the sync answers.
-    if (accountPreferences) {
+    // with the old value until the sync answers. Only the
+    // signed-in account's own copy is merged into.
+    if (currentAccountPreferences()) {
         accountPreferences = normalizePreferences({
             ...accountPreferences, ...patch
         });
@@ -1300,11 +1332,22 @@ function changePreference(patch) {
         return;
     }
 
+    // Bound to the account that made the change: if it
+    // signed out (or another account signed in) while the
+    // PATCH was in flight, its answer is that account's
+    // copy and must not become the next player's.
+    const patchUserId = AuthClient.userId;
+
     PreferencesClient.patch(patch).then((result) => {
+
+        if (AuthClient.userId !== patchUserId) {
+            return;
+        }
 
         if (result && result.ok) {
             accountPreferences =
                 normalizePreferences(result.preferences);
+            accountPreferencesUserId = patchUserId;
             applyEffectivePreferences();
             if (settingsView) {
                 settingsView.setStatus("Saved to your account.");
@@ -1337,22 +1380,40 @@ function changePreference(patch) {
 function refreshAccountPreferences() {
 
     if (!AuthClient.accessToken) {
+        // Signed out: no account copy may stay in charge.
+        accountPreferences = null;
+        accountPreferencesUserId = null;
         return Promise.resolve(null);
     }
 
+    // Bound to the account signed in when the read began:
+    // an answer that lands after a logout / account switch
+    // belongs to the previous player and is dropped, never
+    // applied over the next player's settings.
+    const refreshUserId = AuthClient.userId;
+
     return PreferencesClient.retryPending()
         .then((retry) => {
+
+            if (AuthClient.userId !== refreshUserId) {
+                return null;
+            }
 
             if (retry && retry.ok && retry.preferences) {
                 // The retry's answer IS the fresh account
                 // copy; a GET would only re-read it.
                 accountPreferences =
                     normalizePreferences(retry.preferences);
+                accountPreferencesUserId = refreshUserId;
                 applyEffectivePreferences();
                 return retry;
             }
 
             return PreferencesClient.get().then((result) => {
+
+                if (AuthClient.userId !== refreshUserId) {
+                    return null;
+                }
 
                 if (result && result.ok) {
                     accountPreferences = normalizePreferences({
@@ -1360,6 +1421,7 @@ function refreshAccountPreferences() {
                         ...(PreferencesClient.pendingPatch() ||
                             {})
                     });
+                    accountPreferencesUserId = refreshUserId;
                     applyEffectivePreferences();
                 }
 
@@ -1606,22 +1668,6 @@ function matchUsername(userId) {
 
 }
 
-/** A seat's display name for reconnect notices: disclosed House Computer
- *  stays clear, human opponents stay masked. */
-function matchDisplayName(userId) {
-
-    const players = Array.isArray(network.matchPlayers)
-        ? network.matchPlayers : [];
-    const seat = players.find((p) => p && p.userId === userId);
-    if (!seat || typeof seat.username !== "string" || !seat.username) {
-        return null;
-    }
-    return seat.houseBot === true
-        ? seat.username
-        : maskUsername(seat.username);
-
-}
-
 /** The other seat's masked name, or null when unknown. */
 function opponentSeatName() {
 
@@ -1629,14 +1675,9 @@ function opponentSeatName() {
         ? network.matchPlayers : [];
     const seat = players.find(
         (p) => p && p.userId && p.userId !== AuthClient.userId);
-    if (!seat || typeof seat.username !== "string" || !seat.username) {
-        return null;
-    }
-    // A disclosed House Computer seat keeps its clear label; human
-    // opponents stay masked first3+### as before.
-    return seat.houseBot === true
-        ? seat.username
-        : maskUsername(seat.username);
+    return seat && typeof seat.username === "string" &&
+            seat.username
+        ? maskUsername(seat.username) : null;
 
 }
 
@@ -2418,9 +2459,9 @@ function bindTerminalReturn() {
             watching) {
             return;
         }
-        const name = matchDisplayName(payload.playerId);
+        const name = matchUsername(payload.playerId);
         reconnectOverlay.showOpponent({
-            name: name || null,
+            name: name ? maskUsername(name) : null,
             prizeUnits: currentPrizeUnits(),
             deadline: deadlineClientMs(payload)
         });
@@ -2439,9 +2480,9 @@ function bindTerminalReturn() {
                 watching) {
                 return;
             }
-            const name = matchDisplayName(payload.playerId);
+            const name = matchUsername(payload.playerId);
             reconnectOverlay.showOpponent({
-                name: name || null,
+                name: name ? maskUsername(name) : null,
                 prizeUnits: currentPrizeUnits(),
                 deadline: deadlineClientMs(payload)
             });
@@ -3138,11 +3179,6 @@ async function startEngine(container) {
             gameSound = new SoundEngine({
                 spriteUrl: TABLE_SPRITE_URL, coinsUrl: COINS_URL
             });
-            // A hit is heard from where it is seen: the camera knows
-            // how the table lies on this screen (2027-01-01).
-            const seen = pool.camera.position.clone();
-            gameSound.panOf = (x, z) =>
-                seen.set(x, 0, z).project(pool.camera).x;
             // Haptics: a buzz on every pot (double for a scratch) and a
             // faint tap on the strike, where the phone can vibrate.
             // Module scope since Settings (2026-12-15): the
@@ -5581,7 +5617,6 @@ async function boot() {
                     await import("./ui/ProtoVenuesLazy.js");
                 return new ProtoVenues({
                     activityClient: LobbyClient,
-                    displayCounts: true,
                     onBack: () => {
                         stopVenuesActivity();
                         viewState.show(VIEW.LOBBY);
@@ -6426,13 +6461,8 @@ async function boot() {
              */
             setOpponent(name, rating = null, myRating = null,
                     level = null, extra = null) {
-                // Disclosed House Computer seat: show its one clear
-                // label as-is, never masked into a human-looking tag.
-                const isHouseBot = Boolean(extra && extra.houseBot === true);
                 protoMatchmaking.setOpponent(
-                    isHouseBot
-                        ? (name || "House Computer")
-                        : (maskUsername(name) || "OPPONENT"),
+                    maskUsername(name) || "OPPONENT",
                     rating, myRating, level, extra);
             },
 
@@ -6445,10 +6475,6 @@ async function boot() {
             setFound(found) {
 
                 protoMatchmaking.setFound(found === true);
-                if (found === true && lobbyView &&
-                    typeof lobbyView.refreshActivity === "function") {
-                    lobbyView.refreshActivity();
-                }
 
                 // ---- AN OPPONENT WHO NEVER ARRIVES (2026-12-07) ----
                 //
@@ -7294,15 +7320,6 @@ async function boot() {
             lobbyView,
             searchingView
         });
-
-        // Keep the lobby's real playing/waiting counts fresh after
-        // matchmaking changes and match start/end, not only on the poll.
-        shell.onActivityChanged = () => {
-            if (lobbyView &&
-                typeof lobbyView.refreshActivity === "function") {
-                lobbyView.refreshActivity();
-            }
-        };
 
         // Play hands straight to the shell, which owns the
         // SEARCHING lifecycle. The stake comes from the room the

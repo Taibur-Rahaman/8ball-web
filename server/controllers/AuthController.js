@@ -51,6 +51,39 @@ function sendBusy(res, error) {
 }
 
 /**
+ * Step497 audit: a tagged auth refusal (AuthService.authRefusal)
+ * keeps its own status - 400 missing fields, 401 wrong
+ * credentials/dead refresh token, 403 suspended account.
+ * Anything else is an internal failure: generic 500, no
+ * internal message leaked, and never a 401 the login throttle
+ * would count as a wrong password or the client would read as
+ * a dead session.
+ */
+function sendAuthFailure(res, error, unavailableMessage) {
+
+    if (error && error.isAuthRefusal === true &&
+        Number.isInteger(error.status)) {
+
+        return res.status(error.status).json({
+            success: false,
+            code: error.code || null,
+            message: error.message
+        });
+
+    }
+
+    console.error("[auth] internal failure:",
+        error && error.message);
+
+    return res.status(500).json({
+        success: false,
+        code: "AUTH_UNAVAILABLE",
+        message: unavailableMessage
+    });
+
+}
+
+/**
  * Sends an authentication result, with the refresh token moved
  * out of the body and into cookies.
  *
@@ -123,7 +156,6 @@ export default class AuthController {
                 password,
                 country,
                 ageConfirmed,
-                termsAccepted,
                 referralCode,
                 deviceId
             } = req.body || {};
@@ -146,7 +178,6 @@ export default class AuthController {
                 // The 18+ box. Only a JSON true counts; AuthService
                 // refuses the account otherwise.
                 ageConfirmed: ageConfirmed === true,
-                termsAccepted: termsAccepted === true,
                 referralCode: presentedRef || null,
                 referralSource: presentedRef === cookieRef &&
                     presentedRef
@@ -199,12 +230,8 @@ export default class AuthController {
                 return sendBusy(res, error);
             }
 
-            // 401 rather than 400: the request was well-formed,
-            // the credentials were not accepted.
-            return res.status(401).json({
-                success: false,
-                message: error.message
-            });
+            return sendAuthFailure(res, error,
+                "Sign-in is unavailable right now. Try again.");
 
         }
 
@@ -229,10 +256,9 @@ export default class AuthController {
 
         } catch (error) {
 
-            return res.status(401).json({
-                success: false,
-                message: error.message
-            });
+            return sendAuthFailure(res, error,
+                "Session refresh is unavailable right now. " +
+                "Try again.");
 
         }
 

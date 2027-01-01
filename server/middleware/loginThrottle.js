@@ -103,14 +103,25 @@ export function createLoginThrottle({
 
     }
 
-    function recordFailure(key) {
+    /**
+     * Step497 audit: reserve the attempt BEFORE the login runs.
+     * Counting only on response finish left a concurrency hole:
+     * a parallel burst (the password-hash gate queues up to 68)
+     * all passed blockedFor before any 401 landed, so one
+     * account could be tried far past MAX in a single wave.
+     * The reservation is settled from the reply: a 401 keeps it
+     * (a real wrong password), a success wipes the slate, and
+     * anything else (400/403/429/5xx - not a credential verdict)
+     * hands it back.
+     */
+    function reserve(key) {
 
         const time = now();
         const entry = failures.get(key);
 
         if (entry && time < entry.resetAt) {
             entry.count += 1;
-            return entry.count;
+            return entry;
         }
 
         if (failures.size >= maxKeys) {
@@ -123,9 +134,10 @@ export function createLoginThrottle({
             failures.delete(failures.keys().next().value);
         }
 
-        failures.set(key, { count: 1, resetAt: time + windowMs });
+        const fresh = { count: 1, resetAt: time + windowMs };
+        failures.set(key, fresh);
 
-        return 1;
+        return fresh;
 
     }
 
@@ -163,17 +175,47 @@ export function createLoginThrottle({
 
         }
 
-        // Counted from the reply the login itself gives: 401 is a
-        // wrong name or password. A success wipes the slate.
-        res.on("finish", () => {
+        const entry = reserve(key);
 
-            if (res.statusCode === 401) {
-                recordFailure(key);
-            } else if (res.statusCode >= 200 && res.statusCode < 300) {
-                failures.delete(key);
+        // Settled from the reply the login itself gives: 401 is
+        // a wrong name or password and keeps the reservation. A
+        // success wipes the slate. Any other status hands the
+        // reservation back - it was not a credential verdict.
+        // Identity-checked: a window that rolled over (or a
+        // success that cleared the map) while this request was
+        // in flight must not let its settle touch a newer entry.
+        let settled = false;
+        const settle = (finished) => {
+
+            if (settled) {
+                return;
+            }
+            settled = true;
+
+            if (failures.get(key) !== entry) {
+                return;
             }
 
-        });
+            // Only a FINISHED 2xx is a success: a hung-up
+            // request still carries the default statusCode 200,
+            // and must hand its reservation back, not wipe the
+            // slate for the failures before it.
+            if (finished && res.statusCode >= 200 &&
+                res.statusCode < 300) {
+                failures.delete(key);
+            } else if (!finished || res.statusCode !== 401) {
+                entry.count -= 1;
+                if (entry.count <= 0) {
+                    failures.delete(key);
+                }
+            }
+
+        };
+
+        res.on("finish", () => settle(true));
+        // A client that hangs up mid-login never finishes; its
+        // reservation must not squat on the account either.
+        res.on("close", () => settle(false));
 
         return next();
 

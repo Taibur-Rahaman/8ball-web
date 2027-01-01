@@ -1169,6 +1169,19 @@ export default class AppShell {
 
         }
 
+        // Expiry reaches LOGIN without LobbyView.logout()
+        // ever running, so the lobby must forget the ended
+        // account here - otherwise the next sign-in on this
+        // device opens on the previous player's identity,
+        // balance, friends and badge.
+        if (this.lobbyView &&
+            typeof this.lobbyView.clearAccountState ===
+                "function") {
+
+            this.lobbyView.clearAccountState();
+
+        }
+
         this._connectRequested = false;
         this._socketBound = false;
         this._enteredLobby = false;
@@ -1250,6 +1263,17 @@ export default class AppShell {
         this._bootInProgress = false;
         this._clearBootTimer();
         this._clearRestoreTimer();
+
+        // LobbyView.logout() already cleared the account
+        // state; clearing again is idempotent and covers any
+        // caller that reaches here without it.
+        if (this.lobbyView &&
+            typeof this.lobbyView.clearAccountState ===
+                "function") {
+
+            this.lobbyView.clearAccountState();
+
+        }
 
         // Manual logout must end the session SERVER-side too,
         // not just clear this tab: revoke the refresh token and
