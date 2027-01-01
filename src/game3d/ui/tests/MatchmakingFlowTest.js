@@ -1108,13 +1108,9 @@ section("no new protocol, no client-supplied identity");
     // verified handshake, never the payload. The exact-set
     // assertion below is what actually holds the line; this only
     // says which families exist.
-    // Widened for the disclosed House Computer paid fallback: the
-    // client only accepts/declines an offer the server made; the
-    // server seats, prices and runs the match. No client identity
-    // or money value travels with either event (matchId only).
     check("P2 no invented event name was added",
         emitted.every(
-            (e) => /^(matchmaking|paidMatch|tournament|botMatch|houseBot)/.test(e)),
+            (e) => /^(matchmaking|paidMatch|tournament|botMatch)/.test(e)),
         JSON.stringify(emitted));
 
     // The negative half, stated explicitly: the legacy events must
@@ -1145,7 +1141,6 @@ section("no new protocol, no client-supplied identity");
         JSON.stringify([...new Set(emitted)].sort()) ===
         JSON.stringify([
             "botMatch:activity", "botMatch:result",
-            "houseBot:accept", "houseBot:decline",
             "matchmaking:cancel", "matchmaking:join",
             "matchmaking:resume",
             "paidMatch:ready",

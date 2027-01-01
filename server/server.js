@@ -328,15 +328,13 @@ import {
     replayBotFillForResume,
     BOT_FILL_SWEEP_MS
 } from "./bots/botMatchmaking.js";
-// Disclosed House Computer fallback: paid 1v1 offers after 10s and
+// Disclosed House Computer fallback: paid 1v1 auto-seat after 10s and
 // knockout bracket fill. Bots are identified server-side by their
 // @8ball.bot email domain and always shown as "House Computer".
 import {
     HOUSE_BOT_DISPLAY_NAME,
-    HOUSE_BOT_SKILL_LABEL,
     HOUSE_BOT_FILL_WAIT_MS,
     HOUSE_BOT_TOURNAMENT_FILL_WAIT_MS,
-    HOUSE_BOT_RETRY_MS,
     HOUSE_BOT_OFFER_SWEEP_MS,
     HOUSE_BOT_PLAY_TICK_MS,
     HOUSE_BOT_BASE_WIN_PCT,
@@ -351,8 +349,7 @@ import {
 } from "./bots/houseBots.js";
 import { createHouseBotPlay } from "./bots/houseBotPlay.js";
 import {
-    listPaidHouseOfferCandidates,
-    getWaitingPaidMatchForHuman,
+    listPaidHouseAutoSeatCandidates,
     listOpenTournamentsForHouseFill,
     listWaitingTournamentBotMatches
 } from "./bots/houseFallback.js";
@@ -3352,10 +3349,6 @@ async function refreshHouseBotIds(force = false) {
     }
 }
 
-// matchId -> { botId, offeredAt } for the paid 1v1 offer in flight.
-const houseBotOffers = new Map();
-// matchIds the waiting player explicitly declined: no re-offer.
-const houseBotDeclined = new Set();
 // Serialises the server-side start of a bot-containing match.
 const houseBotStartingMatches = new Set();
 
@@ -5483,185 +5476,16 @@ io.on("connection", (socket) => {
     );
 
     // =========================================================
-    // HOUSE COMPUTER FALLBACK - paid 1v1, disclosed
+    // HOUSE COMPUTER FALLBACK - paid 1v1, disclosed, automatic
     // =========================================================
     //
-    // After HOUSE_BOT_FILL_WAIT_MS with no human opponent the
-    // server offers the waiting player a seat against a clearly
-    // labelled "House Computer" (houseBot:offer). Nothing is
-    // seated until they send houseBot:accept; houseBot:decline
-    // suppresses further offers for that match and keeps them
-    // waiting. On accept the bot is seated through the same
-    // joinPaidMatch escrow path a human uses, marked READY, and
-    // the room receives the normal matchmaking:update JOINED, so
-    // the human's paidMatch:ready starts the game through the
-    // existing authoritative start block.
-
-    socket.on("houseBot:accept", async (data) => {
-
-        const matchId = data && typeof data.matchId === "string"
-            ? data.matchId : null;
-
-        const userId = socket.data.userId;
-
-        if (!matchId || !userId) {
-            return;
-        }
-
-        try {
-
-            const waiting = await getWaitingPaidMatchForHuman(
-                pgPool, matchId, userId);
-
-            const eligible = waiting &&
-                waiting.is_seated === true &&
-                waiting.status === "WAITING" &&
-                waiting.mode === "1V1" &&
-                Number(waiting.entry_fee) > 0 &&
-                !waiting.tournament_id &&
-                !waiting.challenge_id &&
-                Number(waiting.player_count) === 1;
-
-            if (!eligible) {
-                socket.emit("houseBot:offerClosed", {
-                    matchId,
-                    reason: "NO_LONGER_AVAILABLE"
-                });
-                return;
-            }
-
-            const pick = await pickAvailableHouseBotForStake(pgPool, {
-                entryFeeUnits: Number(waiting.entry_fee),
-                excludeUserIds: [userId]
-            });
-
-            if (!pick.ok) {
-                socket.emit("houseBot:offerClosed", {
-                    matchId,
-                    reason: pick.reason === "LOW_BANKROLL"
-                        ? "HOUSE_UNAVAILABLE"
-                        : "NO_LONGER_AVAILABLE"
-                });
-                return;
-            }
-
-            const bot = pick.bot;
-
-            try {
-                await MatchService.joinPaidMatch(matchId, bot.id, 2);
-            } catch (joinError) {
-                console.warn(
-                    `[house-bot] seat refused match=${matchId}: ` +
-                    (joinError && joinError.message));
-                socket.emit("houseBot:offerClosed", {
-                    matchId,
-                    reason: "NO_LONGER_AVAILABLE"
-                });
-                return;
-            }
-
-            houseBotOffers.delete(matchId);
-            houseBotIdSet.add(bot.id);
-
-            // Bot is READY before the seated update goes out, so
-            // the human's paidMatch:ready sees allPlayersReady and
-            // the existing start block starts the game.
-            try {
-                await MatchService.readyAndCheckMatch(matchId, bot.id);
-            } catch (readyError) {
-                console.error(
-                    `[house-bot] bot ready failed match=${matchId}: ` +
-                    (readyError && readyError.message));
-            }
-
-            const rows = await MatchService.getPlayers(matchId);
-
-            const seated = rows.map((p) => {
-                const isBot = p.house_bot === true;
-                return {
-                    userId: p.user_id,
-                    username: isBot ? HOUSE_BOT_DISPLAY_NAME : p.username,
-                    rating: isBot ? null
-                        : (Number.isInteger(p.rating) ? p.rating : null),
-                    level: isBot ? null
-                        : (Number.isInteger(p.level) ? p.level : null),
-                    avatar: isBot ? null
-                        : (typeof p.avatar === "string" ? p.avatar : null),
-                    houseBot: isBot
-                };
-            });
-
-            emitToMatch(matchId, "matchmaking:update", {
-                matchId,
-                action: "JOINED",
-                houseBot: true,
-                players: seated
-            });
-
-            console.log(
-                `[house-bot] seat accepted match=${matchId} ` +
-                `bot=${bot.id} seat=2`
-            );
-
-        } catch (error) {
-
-            console.error(
-                `[house-bot] accept error match=${matchId}: ` +
-                (error && error.message));
-
-            socket.emit("houseBot:offerClosed", {
-                matchId,
-                reason: "FAILED"
-            });
-
-        }
-
-    });
-
-    socket.on("houseBot:decline", async (data) => {
-
-        const matchId = data && typeof data.matchId === "string"
-            ? data.matchId : null;
-
-        const userId = socket.data.userId;
-
-        if (!matchId || !userId) {
-            return;
-        }
-
-        try {
-
-            const mine = await pgPool.query(
-                `
-                SELECT 1 FROM match_players
-                WHERE match_id = $1 AND user_id = $2
-                `,
-                [matchId, userId]
-            );
-
-            if (mine.rows.length === 0) {
-                return;
-            }
-
-            houseBotDeclined.add(matchId);
-            houseBotOffers.delete(matchId);
-
-            emitToMatch(matchId, "houseBot:offerClosed", {
-                matchId,
-                reason: "DECLINED"
-            });
-
-            console.log(`[house-bot] declined match=${matchId}`);
-
-        } catch (error) {
-
-            console.error(
-                `[house-bot] decline error match=${matchId}: ` +
-                (error && error.message));
-
-        }
-
-    });
+    // No client event seats a house bot. The fallback sweeper
+    // (sweepHouseBotAutoSeats) seats a funded, clearly labelled
+    // "House Computer" automatically after 10 seconds with no
+    // human opponent, through the same joinPaidMatch escrow path
+    // a human uses, then emits the normal matchmaking:update
+    // JOINED with houseBot: true so the waiting player's ready
+    // handshake starts the game.
 
     // =========================================================
     // BOT MATCH RESULT (2026-12-13)
@@ -9139,9 +8963,10 @@ function startBotFillSweeper() {
 // One timer drives the disclosed fallback for PAID play only:
 //
 //   * paid 1v1: after 10s with no human, the waiting player is
-//     OFFERED a seat against a labelled House Computer. The bot
-//     is seated only if the player accepts (houseBot:accept);
-//     declining keeps them waiting for a human.
+//     automatically seated against a funded, clearly labelled
+//     "House Computer" through the normal joinPaidMatch escrow
+//     path and ready handshake. No prompt or client event is
+//     involved; the seat label is the disclosure.
 //   * knockout: an open tournament with at least one human and
 //     empty seats after 10s is filled with funded house bots
 //     through TournamentService.register; once full it starts
@@ -9156,48 +8981,39 @@ let houseFallbackTimer = null;
 let houseFallbackRunning = false;
 let houseBotMatchResolving = new Set();
 
-function houseBotOfferPayload(candidate) {
-    return {
-        matchId: candidate.match_id,
-        label: HOUSE_BOT_DISPLAY_NAME,
-        skillLabel: HOUSE_BOT_SKILL_LABEL,
-        stakeUnits: Number(candidate.entry_fee),
-        retryInMs: HOUSE_BOT_RETRY_MS,
-        // Player-facing disclosure for this PAID house offer. (Named
-        // `notice` because practice bot matches carry no disclosure
-        // field at all - BotMatchmakingTest pins that rule.)
-        notice:
-            "The House Computer is a computer opponent, not a " +
-            "human player. Same stake, same rules and the same " +
-            "server-run play. Decline to keep waiting for a human."
-    };
+function shapeHouseBotSeatedPlayers(rows) {
+    return rows.map((p) => {
+        const isBot = p.house_bot === true;
+        return {
+            userId: p.user_id,
+            username: isBot ? HOUSE_BOT_DISPLAY_NAME : p.username,
+            rating: isBot ? null
+                : (Number.isInteger(p.rating) ? p.rating : null),
+            level: isBot ? null
+                : (Number.isInteger(p.level) ? p.level : null),
+            avatar: isBot ? null
+                : (typeof p.avatar === "string" ? p.avatar : null),
+            houseBot: isBot
+        };
+    });
 }
 
-async function sweepHouseBotOffers() {
+async function sweepHouseBotAutoSeats() {
 
-    const candidates = await listPaidHouseOfferCandidates(pgPool, {
+    const candidates = await listPaidHouseAutoSeatCandidates(pgPool, {
         waitMs: HOUSE_BOT_FILL_WAIT_MS
     });
-
-    const live = new Set(candidates.map((c) => c.match_id));
-    const now = Date.now();
 
     for (const candidate of candidates) {
 
         const matchId = candidate.match_id;
+        const humanId = candidate.human_id;
 
-        if (houseBotDeclined.has(matchId)) {
-            continue;
-        }
-
-        // Only offer to a player who is actually here to answer.
-        if (!onlinePlayers[candidate.human_id]) {
-            continue;
-        }
-
-        const prior = houseBotOffers.get(matchId);
-
-        if (prior && now - prior.offeredAt < HOUSE_BOT_RETRY_MS) {
+        // Only seat while the waiting human is actually connected:
+        // they still have to pass the normal ready handshake, and
+        // a disconnected wait belongs to the normal reaper/refund
+        // path. Never seat a bot into an abandoned search.
+        if (!onlinePlayers[humanId]) {
             continue;
         }
 
@@ -9205,58 +9021,66 @@ async function sweepHouseBotOffers() {
 
             const pick = await pickAvailableHouseBotForStake(pgPool, {
                 entryFeeUnits: Number(candidate.entry_fee),
-                excludeUserIds: [candidate.human_id]
+                excludeUserIds: [humanId]
             });
 
-            // No funded bot available: keep waiting, never offer
+            // No funded bot available: keep waiting, never seat
             // something the house cannot cover.
             if (!pick.ok) {
                 continue;
             }
 
-            emitToMatch(
-                matchId,
-                "houseBot:offer",
-                houseBotOfferPayload(candidate)
-            );
+            const bot = pick.bot;
 
-            houseBotOffers.set(matchId, {
-                botId: pick.bot.id,
-                offeredAt: now
+            try {
+                await MatchService.joinPaidMatch(matchId, bot.id, 2);
+            } catch (joinError) {
+                // A human may have joined first, or the match was
+                // cancelled/reaped between query and lock. The join
+                // transaction is the authority; try again next tick
+                // only if the match is still a one-human wait.
+                console.warn(
+                    `[house-bot] auto-seat refused match=${matchId}: ` +
+                    (joinError && joinError.message));
+                continue;
+            }
+
+            houseBotIdSet.add(bot.id);
+
+            // Bot is READY before the seated update goes out, so
+            // the human's ready reply sees allPlayersReady and the
+            // existing authoritative start block starts the game.
+            try {
+                await MatchService.readyAndCheckMatch(matchId, bot.id);
+            } catch (readyError) {
+                console.error(
+                    `[house-bot] bot ready failed match=${matchId}: ` +
+                    (readyError && readyError.message));
+            }
+
+            const rows = await MatchService.getPlayers(matchId);
+            const seated = shapeHouseBotSeatedPlayers(rows);
+
+            emitToMatch(matchId, "matchmaking:update", {
+                matchId,
+                action: "JOINED",
+                houseBot: true,
+                players: seated
             });
 
             console.log(
-                `[house-bot] offered match=${matchId} ` +
-                `level=${HOUSE_BOT_SKILL_LABEL}`
+                `[house-bot] auto-seated match=${matchId} ` +
+                `bot=${bot.id} seat=2`
             );
 
         } catch (error) {
 
             console.error(
-                `[house-bot] offer failed match=${matchId}: ` +
+                `[house-bot] auto-seat failed match=${matchId}: ` +
                 (error && error.message));
 
         }
 
-    }
-
-    // A match that stopped being a paid one-human wait (started,
-    // cancelled, or joined by a human) closes any open prompt.
-    for (const matchId of [...houseBotOffers.keys()]) {
-        if (live.has(matchId)) {
-            continue;
-        }
-        houseBotOffers.delete(matchId);
-        emitToMatch(matchId, "houseBot:offerClosed", {
-            matchId,
-            reason: "NO_LONGER_AVAILABLE"
-        });
-    }
-
-    for (const matchId of [...houseBotDeclined]) {
-        if (!live.has(matchId)) {
-            houseBotDeclined.delete(matchId);
-        }
     }
 
 }
@@ -9554,7 +9378,7 @@ async function runHouseFallbackOnce(label) {
         await refreshHouseBotIds();
 
         try {
-            await sweepHouseBotOffers();
+            await sweepHouseBotAutoSeats();
         } catch (error) {
             console.error(
                 `[house-bot] offer sweep ${label} crashed: ` +
@@ -9635,9 +9459,6 @@ function stopHouseFallbackSweepers() {
     if (houseBotPlayRunner) {
         houseBotPlayRunner.stop();
     }
-
-    houseBotOffers.clear();
-    houseBotDeclined.clear();
 
 }
 

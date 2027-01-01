@@ -20,11 +20,6 @@ export default class NetworkManager {
         this.onMatchmakingError = null;
         this.onMatchmakingCancelled = null;
         this.onMatchmakingResumed = null;
-        // Disclosed House Computer fallback (paid 1v1): server offers a
-        // labelled house seat after 10s; the player may accept or decline.
-        this.onHouseBotOffer = null;
-        this.onHouseBotOfferClosed = null;
-
         this.onPaidMatchUpdate = null;
         this.onPaidGameStarted = null;
         this.onPaidMatchError = null;
@@ -238,23 +233,6 @@ export default class NetworkManager {
 
             }
         );
-
-        // ---- HOUSE COMPUTER FALLBACK (paid 1v1, disclosed) ----
-        //
-        // The server offers a clearly labelled house opponent after a
-        // wait. Nothing is seated until the player accepts; declining
-        // keeps the search waiting for a human. No money moves here.
-        this.socket.on("houseBot:offer", (data) => {
-            if (this.onHouseBotOffer) {
-                this.onHouseBotOffer(data);
-            }
-        });
-
-        this.socket.on("houseBot:offerClosed", (data) => {
-            if (this.onHouseBotOfferClosed) {
-                this.onHouseBotOfferClosed(data);
-            }
-        });
 
         // =====================================================
         // TOURNAMENT EVENTS
@@ -582,41 +560,6 @@ export default class NetworkManager {
         this.socket.emit(
             "tournament:unsubscribe", { tournamentId });
 
-        return true;
-
-    }
-
-    /**
-     * Accept the disclosed House Computer fallback for the waiting paid 1v1.
-     * The server verifies the caller is the lone waiting human and seats the
-     * bot through the normal escrow path; the usual JOINED/ready flow follows.
-     */
-    acceptHouseBot(matchId) {
-
-        const id = matchId || this.matchId;
-
-        if (!this.socket || !id) {
-            return false;
-        }
-
-        this.socket.emit("houseBot:accept", { matchId: id });
-        return true;
-
-    }
-
-    /**
-     * Decline the disclosed House Computer fallback and keep waiting for a
-     * human. No money moves; the server suppresses further offers for this match.
-     */
-    declineHouseBot(matchId) {
-
-        const id = matchId || this.matchId;
-
-        if (!this.socket || !id) {
-            return false;
-        }
-
-        this.socket.emit("houseBot:decline", { matchId: id });
         return true;
 
     }

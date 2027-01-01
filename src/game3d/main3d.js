@@ -6430,15 +6430,6 @@ async function boot() {
                     rating, myRating, level, extra);
             },
 
-            /** Disclosed House Computer offer shown on the search screen. */
-            setHouseBotOffer(offer) {
-                protoMatchmaking.setHouseBotOffer(offer);
-            },
-
-            clearHouseBotOffer() {
-                protoMatchmaking.clearHouseBotOffer();
-            },
-
             /**
              * Both seats are filled. Informational only - the
              * table still opens on the server's paidGame:started,

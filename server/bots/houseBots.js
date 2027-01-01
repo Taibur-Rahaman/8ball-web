@@ -8,13 +8,9 @@
 
 export const HOUSE_BOT_EMAIL_DOMAIN = '@8ball.bot';
 
-// How long a paid queue waits for a human before the house offer goes out.
+// How long a paid queue waits for a human before the House Computer is
+// automatically seated, and how often the fallback sweeps run.
 export const HOUSE_BOT_FILL_WAIT_MS = 10_000;
-
-// How long to wait before re-sending an unanswered offer (the player can
-// still accept or decline at any time), and how often the fallback sweeps run.
-export const HOUSE_BOT_OFFER_TTL_MS = 45_000;
-export const HOUSE_BOT_RETRY_MS = 15_000;
 export const HOUSE_BOT_OFFER_SWEEP_MS = 2_000;
 
 // Knockout fallback: how long a human-entered tournament waits for more
@@ -33,9 +29,7 @@ export const HOUSE_BOT_PLACE_MAX_MS = 2_000;
 // Disclosed paid house play uses the practice AI's adaptive scale (calibrated
 // in practice: skill 0 Easy, 0.5 Medium, 1.0 ~Hard with AI win ~70%, 1.45
 // near-strongest but never the exact PRO hand). Never PRO.
-export const HOUSE_BOT_AI_LEVEL = 'MODEL_MEDIUM';
 export const HOUSE_BOT_ADAPTIVE_LEVEL = 'ADAPTIVE_30';
-export const HOUSE_BOT_SKILL_LABEL = 'Adaptive';
 
 // ---- Adaptive house strength (transparent, global) ----
 //

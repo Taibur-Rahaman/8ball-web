@@ -19,10 +19,10 @@ export const HOUSE_BOT_EMAIL_LIKE = "%@8ball.bot";
  * Paid 1v1 WAITING matches with exactly one seated human, no bot
  * seated, and nobody else left to join for at least `waitMs`.
  *
- * One row per match. The caller checks online presence and the
- * per-process decline/offer state.
+ * One row per match. The caller checks online presence before
+ * auto-seating a clearly labelled House Computer.
  */
-export async function listPaidHouseOfferCandidates(pool, {
+export async function listPaidHouseAutoSeatCandidates(pool, {
     waitMs = 10_000,
     limit = 50
 } = {}) {
@@ -59,34 +59,6 @@ export async function listPaidHouseOfferCandidates(pool, {
         [HOUSE_BOT_EMAIL_LIKE, waitMs, limit]
     );
     return r.rows;
-}
-
-/**
- * One human's waiting status in a single paid match: used by
- * houseBot:accept to confirm the caller is the lone waiting human
- * before a bot is seated.
- */
-export async function getWaitingPaidMatchForHuman(pool, matchId, userId) {
-    const r = await pool.query(
-        `
-        SELECT m.id,
-               m.mode,
-               m.status,
-               m.entry_fee,
-               m.tournament_id,
-               m.challenge_id,
-               (SELECT COUNT(*)::int FROM match_players x
-                 WHERE x.match_id = m.id) AS player_count,
-               EXISTS (
-                   SELECT 1 FROM match_players mine
-                   WHERE mine.match_id = m.id AND mine.user_id = $2
-               ) AS is_seated
-        FROM matches m
-        WHERE m.id = $1
-        `,
-        [matchId, userId]
-    );
-    return r.rows[0] || null;
 }
 
 /**
