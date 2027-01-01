@@ -61,6 +61,7 @@
 // needs it; the public shape carries none for a client to
 // filter on) and never enters the payload.
 
+import { displayUid } from "../../shared/identity/publicUid.js";
 let io = null;
 
 // Optional membership check, set once by server.js:
@@ -212,12 +213,12 @@ export function announceClubMessage(clubId, message,
             id: message.id,
             username: typeof message.username === "string"
                 ? message.username : null,
-            // Step455D: author public UID, exact shape only.
-            // Field order matches ChatService publicMessage
-            // (announced message equals the history row).
-            publicUid: typeof message.publicUid === "string" &&
-                    /^[0-9A-F]{8}$/.test(message.publicUid)
-                ? message.publicUid : null,
+            // Step455D/502: author public UID, display
+            // form XXXX-XXXX only (canonical also accepted
+            // and re-formatted). Field order matches
+            // ChatService publicMessage (announced message
+            // equals the history row).
+            publicUid: displayUid(message.publicUid),
             body: message.body,
             kind: typeof message.kind === "string" &&
                     message.kind !== ""

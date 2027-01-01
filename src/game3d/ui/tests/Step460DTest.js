@@ -90,8 +90,8 @@ check("4 invisible table-name chars refused",
 
 // 5 UID shape standing guard
 check("5 UID 8 capital hex in place",
-    PUBLIC_UID_PATTERN.test(displayUid("a3f90c1b")) &&
-    displayUid("a3f9 0c1b") === "A3F90C1B" &&
+    PUBLIC_UID_PATTERN.test(normalizePublicUid(displayUid("a3f90c1b"))) &&
+    displayUid("a3f9 0c1b") === "A3F9-0C1B" &&
     normalizePublicUid("zzzzzzzz") === null &&
     normalizePublicUid("a3f90c1") === null);
 

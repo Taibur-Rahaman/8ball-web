@@ -341,12 +341,12 @@ views.players = async () => {
   const s = state.players;
   const p = await api(`/admin/players?q=${encodeURIComponent(s.q)}&status=${s.status}&limit=50&offset=${s.offset}`);
   main.innerHTML = `<div class="head"><div><h2>Players</h2><div class="sub">${p.total} accounts</div></div>
-    <div class="tools"><input id="pq" aria-label="Search username or email" placeholder="Search username or email" value="${esc(s.q)}">
+    <div class="tools"><input id="pq" aria-label="Search username, email or UID" placeholder="Search username, email or UID (XXXX-XXXX)" value="${esc(s.q)}">
     <select id="ps" aria-label="Filter players by status"><option value="">All statuses</option><option ${s.status==="ACTIVE"?"selected":""}>ACTIVE</option><option ${s.status==="SUSPENDED"?"selected":""}>SUSPENDED</option></select>
     <button class="btn sm" id="pgo">Search</button></div></div>
   <div class="card">${table([
     {h:"", f:r=>`<span class="dot ${r.online?"on":""}"></span>`},
-    {h:"Player", f:r=>`<span class="link" onclick="openPlayer('${r.id}')">${esc(r.username)}</span><br><span style="color:var(--ink3);font-size:12px">${esc(r.email)}</span>`},
+    {h:"Player", f:r=>`<span class="link" onclick="openPlayer('${r.id}')">${esc(r.username)}</span>${r.publicUid?`<br><span style="color:var(--ink3);font-size:12px">UID ${esc(r.publicUid)}</span>`:""}<br><span style="color:var(--ink3);font-size:12px">${esc(r.email)}</span>`},
     {h:"Status", f:r=>tag(r.status)}, {h:"Country", f:r=>esc(r.country||"—")},
     {h:"Level", f:r=>r.level}, {h:"Rating", f:r=>r.rating},
     {h:"Available", r:1, f:r=>`<span class="usdt">${usdt(r.available)}</span>`}, {h:"Locked", r:1, f:r=>`<span class="usdt">${usdt(r.locked)}</span>`},

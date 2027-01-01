@@ -2,9 +2,12 @@
 // PUBLIC UID (Step452H, Sir 2026-12-28)
 // ============================================================
 //
-// The player-facing UID is 8 hexadecimal digits, ALL CAPITAL
-// (e.g. "A3F90C1B") - short enough to read out, type and
-// remember, unlike the internal account id.
+// The player-facing UID is 8 hexadecimal digits, ALL CAPITAL,
+// DISPLAYED grouped 4-hyphen-4 (e.g. "A3F9-0C1B", Sir
+// 2027-01-01) so it is easy to memorize/read out. Storage
+// stays canonical 8 chars, no hyphen. Every input/search/
+// lookup accepts BOTH forms (and spaces, any case): input
+// is normalized by stripping hyphen/spaces before matching.
 //
 // ---- STORAGE / MAPPING ----
 // users.id stays the internal UUID primary key; nothing that
@@ -25,8 +28,18 @@
 // which matches the stored UID except for the rare probed
 // collision rows; the server value always wins when present.
 
-/** The one true shape of a public UID. */
+/** The one true STORED shape of a public UID (canonical). */
 export const PUBLIC_UID_PATTERN = /^[0-9A-F]{8}$/;
+
+/** The one true DISPLAY shape: XXXX-XXXX. */
+export const PUBLIC_UID_DISPLAY_PATTERN =
+    /^[0-9A-F]{4}-[0-9A-F]{4}$/;
+
+/** Canonical 8-char UID -> "XXXX-XXXX" display form. */
+export function formatPublicUid(value) {
+    const uid = normalizePublicUid(value);
+    return uid ? `${uid.slice(0, 4)}-${uid.slice(4)}` : null;
+}
 
 const HEX8 = /^[0-9a-f]{8}$/i;
 const HEX32 = /^[0-9a-f]{32}$/i;
@@ -48,8 +61,9 @@ function cleanUidText(value) {
 }
 
 /**
- * Any UID-ish value -> the 8-digit capital hex display form,
- * or null when it carries no hex identity at all.
+ * Any UID-ish value -> the canonical 8-digit capital hex
+ * form (no hyphen; storage/matching), or null when it
+ * carries no hex identity at all.
  * Accepts: stored public UID (any case), old full UUID,
  * old 32-hex form. Spaces/hyphen grouping typed by a player
  * ("a3f9 0c1b") is tolerated for the 8-digit form.
@@ -95,11 +109,17 @@ export function uppercaseUidTyping(value) {
         ? value.toUpperCase() : value;
 }
 
-/** First candidate that yields a display UID, else null. */
+/**
+ * First candidate that yields a UID, in DISPLAY form
+ * "XXXX-XXXX" (Sir 2027-01-01), else null. Every surface
+ * that shows a UID goes through here; every input path
+ * normalizes the hyphen away again (normalizePublicUid /
+ * classifyUidQuery), so copy-paste of the shown form works.
+ */
 export function displayUid(...candidates) {
 
     for (const c of candidates) {
-        const uid = normalizePublicUid(c);
+        const uid = formatPublicUid(c);
         if (uid) return uid;
     }
     return null;

@@ -34,7 +34,7 @@ check("refresh/rerender/load use swap",
     /this\._swapLayer\(entry\)/.test(screens));
 // Challenge-create search: UID form, uppercase, Enter.
 check("challenge search UID/uppercase/enter",
-    /Name or 8-digit UID/.test(screens) &&
+    /Name or UID/.test(screens) &&
     /Search players by name or UID/.test(screens) &&
     /uppercaseUidTyping\(\s*\n?\s*node\?\.value/.test(screens) &&
     /ev\.key === "Enter"/.test(screens) &&
@@ -57,10 +57,10 @@ check("leagueEntry publicUid",
     leagueEntry({ id: "b7c8d9e0-1111-4111-8111-111111111111",
         position: 1, username: "Pla###",
         publicUid: "B7C8D9E0", played: 10, wins: 6 })
-        .publicUid === "B7C8D9E0" &&
+        .publicUid === "B7C8-D9E0" &&
     leagueEntry({ id: "a3f90c1b-1111-4111-8111-111111111111",
         position: 2, username: "Rah###", played: 4, wins: 1 })
-        .publicUid === "A3F90C1B");
+        .publicUid === "A3F9-0C1B");
 // Clubs: UID capital in member rows, no lowercase slice.
 check("clubs member UID capital",
     /UID \$\{memberUid\}/.test(clubs) &&

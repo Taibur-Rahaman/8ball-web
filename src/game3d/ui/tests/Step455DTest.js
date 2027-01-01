@@ -96,7 +96,7 @@ check("13 clubs chat row UID + live shape keeps it",
 check("14 server chat shape publicUid, UUID never leaves",
     /publicUid: row\.user_id/.test(chatSvc) &&
     /displayUid\(row\.public_uid, row\.publicUid,/.test(chatSvc) &&
-    /\^\[0-9A-F\]\{8\}\$/.test(clubNotifier));
+    /publicUid: displayUid\(message\.publicUid\)/.test(clubNotifier));
 // Functional: posted + history message carries capital UID.
 const rows = [];
 const store = {
@@ -124,9 +124,9 @@ const posted = await svc.postMessage({
     text: "gg everyone" });
 const history = await svc.listRecent({
     viewerId: "a3f90c1b-1111-4111-8111-111111111111" });
-check("15 chat message publicUid B7C8D9E0, no UUID",
-    posted.ok && posted.message.publicUid === "B7C8D9E0" &&
-    history.messages[0].publicUid === "B7C8D9E0" &&
+check("15 chat message publicUid B7C8-D9E0, no UUID",
+    posted.ok && posted.message.publicUid === "B7C8-D9E0" &&
+    history.messages[0].publicUid === "B7C8-D9E0" &&
     !JSON.stringify(posted.message)
         .includes("b7c8d9e0-1111"),
     JSON.stringify(posted.message || posted));

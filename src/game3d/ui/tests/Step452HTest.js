@@ -55,8 +55,8 @@ check("A5 non-hex / empty / non-string -> null",
     normalizePublicUid(null) === null &&
     normalizePublicUid(12345678) === null);
 check("A6 displayUid: stored wins over derived",
-    displayUid("BEEFCAFE", UUID) === "BEEFCAFE" &&
-    displayUid(null, UUID) === "A3F90C1B" &&
+    displayUid("BEEFCAFE", UUID) === "BEEF-CAFE" &&
+    displayUid(null, UUID) === "A3F9-0C1B" &&
     displayUid(null, "nope") === null);
 check("A7 pattern is exactly 8 capital hex",
     PUBLIC_UID_PATTERN.test("A3F90C1B") &&
@@ -109,7 +109,7 @@ const ROW = {
     const r = await FriendshipService.search(db, ME, "a3f90c1b");
     const q = db.calls[0];
     check("C1 search by 8-hex UID (lowercase typed) hits",
-        r.ok && r.players[0].publicUid === "A3F90C1B" &&
+        r.ok && r.players[0].publicUid === "A3F9-0C1B" &&
         q.params[3] === "A3F90C1B" && q.params[4] === null,
         JSON.stringify(q.params));
     check("C2 exact UID ranks before username prefix",
@@ -176,12 +176,12 @@ const ROW = {
     });
     await view.refresh();
     const text = allText(view.element);
-    check("E1 profile shows UID A3F90C1B once",
-        text.split("UID A3F90C1B").length === 2, text.slice(0, 200));
+    check("E1 profile shows UID A3F9-0C1B once",
+        text.split("UID A3F9-0C1B").length === 2, text.slice(0, 200));
     view.uidEl.click();
     await new Promise((r) => setTimeout(r, 10));
-    check("E2 tap copies exactly the 8-hex UID + feedback",
-        copied === "A3F90C1B" &&
+    check("E2 tap copies exactly the XXXX-XXXX UID + feedback",
+        copied === "A3F9-0C1B" &&
         allText(view.uidEl).includes("Copied"),
         String(copied));
     check("E3 fixture profile carries publicUid",

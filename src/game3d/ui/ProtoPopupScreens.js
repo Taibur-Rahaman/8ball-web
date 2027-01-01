@@ -2657,7 +2657,7 @@ export const protoPopupScreens = {
         });
         const resultsEl = this.el("div", "lst", [
             this.el("p", "t sm m",
-                "Search by username or 8-digit UID to add a friend.")
+                "Search by username or UID (XXXX-XXXX) to add a friend.")
         ]);
         const findPane = this.el("div", "pn", [
             this.el("div", "cin", [
@@ -3520,7 +3520,7 @@ export const protoPopupScreens = {
                     this.el("input", "in p3d-nc-search", null, {
                         attrs: {
                             type: "search",
-                            placeholder: "Name or 8-digit UID",
+                            placeholder: "Name or UID",
                             "aria-label":
                                 "Search players by name or UID",
                             autocomplete: "off",

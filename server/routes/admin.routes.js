@@ -17,6 +17,8 @@ import InviteRewardService, {
 } from "../services/InviteRewardService.js";
 import {credentialStatus,setCredentials,loadCredentials} from "../services/NowPaymentsCredentialService.js";
 import {twoFactorStatus,setupTwoFactor,enableTwoFactor,disableTwoFactor,requireAdminTwoFactor} from "../services/AdminTwoFactorService.js";
+import { classifyUidQuery, displayUid }
+    from "../../shared/identity/publicUid.js";
 import AdminOpsService, { flagStatus, audit }
     from "../services/AdminOpsService.js";
 
@@ -222,10 +224,22 @@ export function createAdminRouter({ getLiveState, db = pool } = {}) {
         const status = typeof req.query.status === "string" ? req.query.status.toUpperCase() : "";
         const params = [limit, offset];
         const where = [];
-        if (q) { params.push(`%${q}%`); where.push(`(u.username ILIKE $${params.length} OR u.email ILIKE $${params.length})`); }
+        if (q) {
+            // Step502: admin search accepts UID XXXX-XXXX
+            // or XXXXXXXX (normalized), plus username/email.
+            const uidQ = classifyUidQuery(q);
+            params.push(`%${q}%`);
+            const like = params.length;
+            let cond = `(u.username ILIKE $${like} OR u.email ILIKE $${like}`;
+            if (uidQ && uidQ.kind === "public") {
+                params.push(uidQ.uid);
+                cond += ` OR u.public_uid = $${params.length}`;
+            }
+            where.push(cond + ")");
+        }
         if (status) { params.push(status); where.push(`u.status = $${params.length}`); }
         const { rows } = await db.query(`
-            SELECT u.id, u.username, u.email, u.status, u.country, u.level, u.rating,
+            SELECT u.id, u.public_uid, u.username, u.email, u.status, u.country, u.level, u.rating,
                    u.created_at, u.last_login_at,
                    COALESCE(w.available_balance,0)::bigint AS available,
                    COALESCE(w.locked_balance,0)::bigint AS locked,
@@ -241,7 +255,8 @@ export function createAdminRouter({ getLiveState, db = pool } = {}) {
             success: true,
             total: rows[0]?.total ?? 0, limit, offset,
             players: rows.map((r) => ({
-                id: r.id, username: r.username, email: r.email, status: r.status,
+                id: r.id, publicUid: displayUid(r.public_uid, r.id),
+                username: r.username, email: r.email, status: r.status,
                 country: r.country, level: r.level, rating: r.rating,
                 createdAt: r.created_at, lastLoginAt: r.last_login_at,
                 available: num(r.available), locked: num(r.locked),
@@ -257,7 +272,7 @@ export function createAdminRouter({ getLiveState, db = pool } = {}) {
         }
         const [user, wallet, tx, matches, deposits, withdrawals, authorities] =
             await Promise.all([
-                db.query(`SELECT id, username, email, status, country, level, exp, rating,
+                db.query(`SELECT id, public_uid, username, email, status, country, level, exp, rating,
                                  avatar, created_at, last_login_at
                             FROM users WHERE id = $1`, [id]),
                 db.query(`SELECT available_balance::bigint AS available, locked_balance::bigint AS locked
@@ -295,7 +310,8 @@ export function createAdminRouter({ getLiveState, db = pool } = {}) {
         res.json({
             success: true,
             player: {
-                id: u.id, username: u.username, email: u.email, status: u.status,
+                id: u.id, publicUid: displayUid(u.public_uid, u.id),
+                username: u.username, email: u.email, status: u.status,
                 country: u.country, level: u.level, exp: u.exp, rating: u.rating,
                 avatar: u.avatar, createdAt: u.created_at, lastLoginAt: u.last_login_at,
                 online: live.online.some((o) => o.userId === u.id),

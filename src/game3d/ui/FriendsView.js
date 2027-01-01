@@ -1086,7 +1086,7 @@ export default class FriendsView {
                     // The old full UID is not the 8-digit
                     // form; never echo it back as "the UID".
                     ? "No player has that old UID."
-                    : `No player has UID ${uidQuery.uid}.`
+                    : `No player has UID ${displayUid(uidQuery.uid)}.`
                 : `No player names start with "${query}".`);
 
         return this.results;

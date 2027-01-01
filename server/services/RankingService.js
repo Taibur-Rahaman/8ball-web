@@ -4,7 +4,7 @@ import RankManager from "../../src/ranking/RankManager.js";
 import { recordMatchResults } from "./SkillPointService.js";
 import { starUsername } from "../../shared/identity/starUsername.js";
 import { maskUsername } from "../../shared/identity/maskUsername.js";
-import { displayUid }
+import { displayUid, classifyUidQuery }
     from "../../shared/identity/publicUid.js";
 import {
     PARTNER_BADGE_LABEL
@@ -1151,8 +1151,12 @@ export default class RankingService {
      */
     static async getPlayerWeekly(db, username, now = new Date()) {
 
+        // Step502: profile lookup accepts username OR UID
+        // in either form (XXXX-XXXX or XXXXXXXX).
+        const uidQuery = classifyUidQuery(username);
         if (typeof username !== "string" ||
-                !/^[A-Za-z0-9_]{3,30}$/.test(username)) {
+                (!/^[A-Za-z0-9_]{3,30}$/.test(username) &&
+                 !uidQuery)) {
             return null;
         }
         const d = new Date(Date.UTC(now.getUTCFullYear(),
@@ -1181,9 +1185,13 @@ export default class RankingService {
                 AND m.status = 'FINISHED'
                 AND m.finished_at >= $2
               WHERE lower(u.username) = lower($1)
+                 OR ($3::text IS NOT NULL
+                     AND u.public_uid = $3)
               GROUP BY u.id, u.username, u.rating,
                      u.preferences`,
-            [username, d]);
+            [username, d,
+             uidQuery && uidQuery.kind === "public"
+                 ? uidQuery.uid : null]);
         if (!rows.length) return null;
         return {
             username: rows[0].username,

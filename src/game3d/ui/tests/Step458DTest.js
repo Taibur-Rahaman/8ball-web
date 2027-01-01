@@ -86,7 +86,7 @@ check("9 UID normalise/classify capital 8-hex",
     classifyUidQuery("a3f9 0c1b")?.uid === "A3F90C1B" &&
     classifyUidQuery("a3f90c1b123456789abcdef012345678")
         ?.kind === "legacy" &&
-    displayUid("garbage", "a3f90c1b") === "A3F90C1B" &&
+    displayUid("garbage", "a3f90c1b") === "A3F9-0C1B" &&
     normalizePublicUid("zzzzzzzz") === null);
 
 // 10 Knockout direct 4/8/16, 1v1 distinct (source guard;
