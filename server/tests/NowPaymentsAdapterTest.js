@@ -865,8 +865,11 @@ check("H4d the outbound amount is a DECIMAL built from the " +
             }
         });
 
-        return sent.price_amount === "25.5" &&
-            sent.price_currency === "USDT" &&
+        // Step504: numeric amounts, lowercase price code,
+        // pay_amount pinned to the same USDT figure.
+        return sent.price_amount === 25.5 &&
+            sent.pay_amount === 25.5 &&
+            sent.price_currency === "usdt" &&
             sent.pay_currency === "usdttrc20";
 
     })(),
@@ -896,7 +899,7 @@ check("H4e a whole amount carries no decimal point",
             }
         });
 
-        return sent.price_amount === "25";
+        return sent.price_amount === 25;
 
     })());
 

@@ -371,10 +371,29 @@ export function normalise(rawBody) {
         return { valid: false, reason: literal.reason };
     }
 
-    const money = decimalTokensToUnits(literal.literal);
+    let money = decimalTokensToUnits(literal.literal);
 
     if (!money.valid) {
         return { valid: false, reason: money.reason };
+    }
+
+    // Step504: a "waiting" IPN carries actually_paid 0. The
+    // envelope amount must be positive or ingestion refuses
+    // the event (400) and the provider retries a notice we
+    // simply needed to acknowledge. For a NON-final status
+    // only, fall back to pay_amount (the expected figure);
+    // finalised stays false, so nothing can credit from it,
+    // and the finished IPN promotes the row with the real
+    // actually_paid amount.
+    if (money.units === 0 && !isCreditable(providerStatus)) {
+        const expected = readAmountLiteral(text, "pay_amount");
+        if (expected.ok) {
+            const expectedMoney =
+                decimalTokensToUnits(expected.literal);
+            if (expectedMoney.valid && expectedMoney.units > 0) {
+                money = expectedMoney;
+            }
+        }
     }
 
     // ---- ASSET AND NETWORK COME FROM DIFFERENT FIELDS ----

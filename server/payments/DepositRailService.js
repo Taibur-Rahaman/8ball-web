@@ -74,10 +74,16 @@ export async function openDeposit(userId, request, options = {}) {
     const networks = options.networks ??
         effectiveDepositNetworks(env, SUPPORTED_DEPOSIT_NETWORKS);
 
+    // Step504: the wallet UI posts {amount, currency} with no
+    // network. depositNetwork(env) reads the LIVE allowlist
+    // (empty), so sandbox deposits died NETWORK_UNSUPPORTED
+    // even with the sandbox rail on. Default to the sole
+    // effective network, exactly like NowPaymentsGateway.
     const network = typeof request?.network === "string" &&
         request.network.trim() !== ""
         ? request.network.trim().toUpperCase()
-        : depositNetwork(env);
+        : depositNetwork(env) ??
+            (networks.length === 1 ? networks[0] : null);
 
     if (!network || !isSupportedNetwork(network, networks)) {
         return { success: false, reason: RAIL_ERROR.NETWORK_UNSUPPORTED };

@@ -401,8 +401,8 @@ export function createNowPaymentsPayoutProvider({
                         // Exact decimal via text; JSON.stringify of
                         // this Number prints the same decimal for
                         // <=6dp values in safe range.
-                        amount: Number(unitsToDecimalText(request.amount)),
-                        extra_id: null
+                        amount: Number(unitsToDecimalText(request.amount))
+                        // Step504: extra_id omitted, not null.
                     }]
                 }
             });
@@ -415,7 +415,9 @@ export function createNowPaymentsPayoutProvider({
             const batchId = result.body?.id;
             const first = Array.isArray(result.body?.withdrawals)
                 ? result.body.withdrawals[0] : null;
-            const reference = first?.id ?? batchId;
+            // Step504: reference is the BATCH id - status() and
+            // verifyBatch() address /v1/payout/<batchId>.
+            const reference = batchId ?? first?.id;
             if (reference === undefined || reference === null ||
                 String(reference) === "") {
                 // Accepted but unreadable: it may exist.

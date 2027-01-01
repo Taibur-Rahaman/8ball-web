@@ -42,6 +42,7 @@
 import {
     API_BASE_URL,
     apiBaseUrl,
+    isSandbox,
     API_KEY_HEADER,
     CREATE_PAYMENT_PATH,
     NOWPAYMENTS_ERROR,
@@ -82,12 +83,25 @@ import {
  * env value never has to know it.
  */
 export function ipnCallbackUrl(env = process.env) {
-    const origin = env.PUBLIC_API_ORIGIN;
-    if (typeof origin !== "string" || origin.trim() === "") {
-        return null;
+    // Step504: explicit full-URL override first, then the
+    // public origin, then - sandbox ONLY - the staging origin.
+    // Without any of these the create call carried no
+    // ipn_callback_url and, with no dashboard default set,
+    // IPNs never arrived and deposits never credited.
+    const explicit = env.NOWPAYMENTS_IPN_CALLBACK_URL;
+    if (typeof explicit === "string" &&
+        explicit.trim().startsWith("https://")) {
+        return explicit.trim();
     }
-    return origin.trim().replace(/\/+$/, "") +
-        "/api/payments/webhook";
+    const origin = env.PUBLIC_API_ORIGIN;
+    if (typeof origin === "string" && origin.trim() !== "") {
+        return origin.trim().replace(/\/+$/, "") +
+            "/api/payments/webhook";
+    }
+    if (isSandbox(env)) {
+        return "https://staging.8ballx.site/api/payments/webhook";
+    }
+    return null;
 }
 
 export const REQUEST_TIMEOUT_MS = 10_000;
@@ -288,8 +302,16 @@ export async function createPayment(request, options = {}) {
                     [API_KEY_HEADER]: key
                 },
                 body: JSON.stringify({
-                    price_amount: priceAmount,
-                    price_currency: SUPPORTED_DEPOSIT_ASSET,
+                    // Step504: provider docs price in lowercase
+                    // codes ("usd") and numeric amounts; pinning
+                    // pay_amount to the same USDT figure keeps
+                    // actually_paid == intent amount on an exact
+                    // payment, which the exact-amount credit
+                    // boundary requires.
+                    price_amount: Number(priceAmount),
+                    price_currency:
+                        SUPPORTED_DEPOSIT_ASSET.toLowerCase(),
+                    pay_amount: Number(priceAmount),
                     pay_currency: payCurrency,
                     order_id: orderId,
                     order_description: "8 Ball Pool Arena deposit",

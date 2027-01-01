@@ -360,7 +360,7 @@ section("E. submit happy path (mocked fetch)");
     const result = await provider.submit(request(10_500_000));
     check("E1 accepted -> SUBMITTED (never PAID), contract-valid",
         result.outcome === PAYOUT_OUTCOME.SUBMITTED &&
-        result.providerReference === "wd-1" &&
+        result.providerReference === "batch-1" && // Step504 batch id
         validateSubmissionResult(result) === true);
 
     check("E2 auth then payout, correct endpoints",
