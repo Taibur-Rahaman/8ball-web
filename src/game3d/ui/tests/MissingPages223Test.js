@@ -444,7 +444,8 @@ console.log("H. Step 247 practice full page (A7 dedupe: spin already a page)");
         text.includes("Free · Unranked") &&
         text.includes("30 s per shot") &&
         text.includes("No USDT in, none out") &&
-        text.includes("never plays in money matches") &&
+        text.includes("a house computer can play if nobody " +
+            "joins within 10 seconds") &&
         !/human opponent/i.test(text), text.slice(0, 300));
     check("H4 robot art via slotUrl, back head present",
         slots(view.element).includes("robot-practice-cpu") &&

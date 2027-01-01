@@ -4155,6 +4155,13 @@ export default class GameplayHUD {
                 bad = false;
             }
 
+        } else if (model.aimHeld) {
+
+            // The cue stopped following the mouse: say why, and how
+            // to get it back (2027-01-01).
+            text = "AIM HELD";
+            hint = "Click the table to aim again";
+
         } else if (model.isBreak) {
 
             text = "BREAK";
