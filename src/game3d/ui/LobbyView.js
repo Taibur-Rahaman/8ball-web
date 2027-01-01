@@ -1699,6 +1699,14 @@ export default class LobbyView {
         // than issuing a second request.
         this._pending = null;
 
+        // Bumped by clearAccountState() on logout / session
+        // expiry. Every account-scoped refresh captures it and
+        // drops its answer if it changed in flight, so the
+        // previous player's balance, friends, badge or counts
+        // can never land on the next account's lobby (and the
+        // de-dupe slots are freed for that account's own read).
+        this._accountGeneration = 0;
+
         this.element = null;
 
         if (this.doc) {
@@ -4643,6 +4651,8 @@ export default class LobbyView {
             return this._activityPending;
         }
 
+        const generation = this._accountGeneration;
+
         this._activityPending = (async () => {
 
             let next = null;
@@ -4650,6 +4660,10 @@ export default class LobbyView {
             try {
 
                 const result = await client.getActivity();
+
+                if (generation !== this._accountGeneration) {
+                    return null;
+                }
 
                 if (result && result.ok === true &&
                     Array.isArray(result.tables)) {
@@ -4684,8 +4698,14 @@ export default class LobbyView {
 
             } finally {
 
-                this._activityPending = null;
+                if (generation === this._accountGeneration) {
+                    this._activityPending = null;
+                }
 
+            }
+
+            if (generation !== this._accountGeneration) {
+                return null;
             }
 
             if (next) {
@@ -5289,11 +5309,17 @@ export default class LobbyView {
             return this._notificationPending;
         }
 
+        const generation = this._accountGeneration;
+
         this._notificationPending = (async () => {
 
             try {
 
                 const result = await client.list();
+
+                if (generation !== this._accountGeneration) {
+                    return null;
+                }
 
                 if (result && result.ok === true &&
                     Number.isInteger(result.unreadCount)) {
@@ -5307,12 +5333,16 @@ export default class LobbyView {
 
             } catch {
 
-                this.setNotificationUnread(null);
+                if (generation === this._accountGeneration) {
+                    this.setNotificationUnread(null);
+                }
                 return null;
 
             } finally {
 
-                this._notificationPending = null;
+                if (generation === this._accountGeneration) {
+                    this._notificationPending = null;
+                }
 
             }
 
@@ -5334,6 +5364,8 @@ export default class LobbyView {
             return this._friendsPending;
         }
 
+        const generation = this._accountGeneration;
+
         this._friendsPending = (async () => {
 
             let next = null;
@@ -5341,6 +5373,10 @@ export default class LobbyView {
             try {
 
                 const result = await client.getFriends();
+
+                if (generation !== this._accountGeneration) {
+                    return null;
+                }
 
                 if (result && result.ok === true &&
                     Array.isArray(result.friends)) {
@@ -5358,8 +5394,14 @@ export default class LobbyView {
 
             } finally {
 
-                this._friendsPending = null;
+                if (generation === this._accountGeneration) {
+                    this._friendsPending = null;
+                }
 
+            }
+
+            if (generation !== this._accountGeneration) {
+                return null;
             }
 
             this._friends = next;
@@ -5959,12 +6001,18 @@ export default class LobbyView {
             this.balanceEl.textContent = BALANCE_LOADING;
         }
 
+        const generation = this._accountGeneration;
+
         this._pending = (async () => {
 
             try {
 
                 const result =
                     await this.walletClient.getMyWallet();
+
+                if (generation !== this._accountGeneration) {
+                    return null;
+                }
 
                 if (result && result.ok && result.wallet) {
 
@@ -5985,13 +6033,17 @@ export default class LobbyView {
 
             } catch {
 
-                this._showUnavailable();
+                if (generation === this._accountGeneration) {
+                    this._showUnavailable();
+                }
 
                 return null;
 
             } finally {
 
-                this._pending = null;
+                if (generation === this._accountGeneration) {
+                    this._pending = null;
+                }
 
             }
 
@@ -6148,6 +6200,99 @@ export default class LobbyView {
      * No socket teardown, no ViewState change, no reload - all of
      * those belong to whoever owns the application.
      */
+    /**
+     * Forget everything that belonged to the signed-in
+     * account, in state AND in the DOM, so the next account
+     * on this device starts from dashes - never the previous
+     * player's name, UID, balance, coins, season, league,
+     * rewards, streak, friends, watch list, unread badge or
+     * admin entry. Bumping the generation also voids every
+     * account-scoped refresh still in flight (their answers
+     * are dropped on arrival) and freeing the de-dupe slots
+     * lets the next account's own reads run at once instead
+     * of joining the previous player's promise.
+     *
+     * Called by logout() below and by AppShell when the
+     * session expires server-side (revoked elsewhere), which
+     * reaches the sign-in screen without logout() running.
+     * Device-level state (money rails, fee figures) is not
+     * account state and stays.
+     */
+    clearAccountState() {
+
+        this._accountGeneration += 1;
+        this._pending = null;
+        this._friendsPending = null;
+        this._notificationPending = null;
+        this._activityPending = null;
+
+        this.selectedModeId = DEFAULT_MODE_ID;
+        this.activeVenueId = null;
+        this._lastPlay = null;
+
+        // Identity, including the header/footer/drawer DOM
+        // setIdentity() painted - nulling the fields alone
+        // left the previous name and UID on screen.
+        this._identity = null;
+        this._uid = null;
+        if (this.avatarEl) this.avatarEl.textContent = "8";
+        if (this.identityNameEl) {
+            this.identityNameEl.textContent = "8BALLX";
+        }
+        if (this.identityLevelEl) {
+            this.identityLevelEl.textContent = "PLAYER";
+        }
+        if (this.xpTextEl) this.xpTextEl.textContent = "— XP";
+        if (this.xpFillEl && this.xpFillEl.style) {
+            this.xpFillEl.style.width = "0%";
+        }
+        if (this.uidEl) this.uidEl.textContent = "UID —";
+        if (this.userEl) this.userEl.textContent = "Player";
+        if (this.drawer &&
+            typeof this.drawer.setIdentity === "function") {
+            this.drawer.setIdentity({});
+        }
+
+        // The admin reported-messages entry was revealed for
+        // THIS account's role; the next account starts hidden
+        // until its own probe says otherwise.
+        this.setAdminReportsVisible(false);
+
+        // Setters, not bare nulls: each repaints its DOM and
+        // the prototype home from the cleared state.
+        this.setCoins(null);
+        this.setSeasonProgress(null);
+        this.setStreak(null);
+        this.setLeague(null);
+        this.setRewardsState(null);
+        this.setNotificationUnread(null);
+
+        this._friends = null;
+        this._friendsSignature = null;
+        this._renderFriends();
+
+        this._watchMatches = null;
+        this._watchSignature = null;
+        this._renderWatch();
+
+        // The next player sees no counts until their own arrive.
+        this._activity = null;
+        this._online = null;
+        this._activityAt = null;
+        this._activityStale = false;
+        this._renderActivity();
+
+        this._showUnavailable();
+        this.setStatus("");
+
+        if (this.protoPopups) this.protoPopups.closeAll();
+        if (this.drawer) this.drawer.close();
+        this._syncProtoHome();
+
+        this.showModes();
+
+    }
+
     logout() {
 
         if (this.authClient &&
@@ -6157,30 +6302,7 @@ export default class LobbyView {
 
         }
 
-        this._showUnavailable();
-
-        this.setStatus("");
-
-        this.selectedModeId = DEFAULT_MODE_ID;
-        this.activeVenueId = null;
-        this._lastPlay = null;
-        this._identity = null;
-        this._uid = null;
-        this._coins = null;
-        this._season = null;
-        this._streakWords = null;
-        this._homeLeague = null;
-        this._homeRewards = null;
-        this._friends = null;
-        if (this.protoPopups) this.protoPopups.closeAll();
-        if (this.drawer) this.drawer.close();
-        this._syncProtoHome();
-
-        // The next player sees no counts until their own arrive.
-        this._activity = null;
-        this._renderActivity();
-
-        this.showModes();
+        this.clearAccountState();
 
         if (typeof this.onLogout === "function") {
             this.onLogout();
