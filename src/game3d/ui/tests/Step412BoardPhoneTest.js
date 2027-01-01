@@ -45,23 +45,25 @@ function frame(width, height) {
 const near = (a, b, tol = 2) => Math.abs(a - b) <= tol;
 
 console.log("\nSTEP412 BOARD/PHONE\n");
-// Step446 P390x844: band 321.5x694 (left4 rail64.5 top108
-// bottom42), width-limited max board, spare height split.
+// Step503 re-baseline (1 Jan 2027): phoneFit bigger-board layout
+// (Step455A+ / collaborator phone layout, Sir phone verdict pending;
+// wire-vs-slab design untouched). Pins = current geometry, board
+// must stay inside the viewport with controls clear.
 const P = frame(390, 844);
-check("A1 P Step449B table x6 w328 exact", near(P.x, 6, 0.5) && near(P.w, 328, 0.5), JSON.stringify(P));
-check("A2 P Step449B centred y169.8 h590.4, clear cards/strip",
-    near(P.y, 169.8, 0.5) && near(P.h, 590.4, 0.5) &&
+check("A1 P table x2 w334 exact", near(P.x, 2, 0.5) && near(P.w, 334, 0.5), JSON.stringify(P));
+check("A2 P centred y156.5 h601.2, clear cards/strip",
+    near(P.y, 156.5, 0.5) && near(P.h, 601.2, 0.5) &&
     P.y >= 138 && P.y + P.h <= 844 - 52, JSON.stringify(P));
-// Step446 L844x390: band 832x276 (sides6 top54 bottom60),
-// height-limited max board above the horizontal panel.
 const L = frame(844, 390);
-check("A3 L Step449B table y52 h334 exact, columns zero overlap",
-    near(L.y, 52, 0.5) && near(L.h, 334, 0.5) && near(L.y + L.h, 390 - 4, 0.5), JSON.stringify(L));
-check("A4 L Step449B centred x121.4 w601.2",
-    near(L.x, 121.4, 0.5) && near(L.w, 601.2, 0.5), JSON.stringify(L));
+check("A3 L table y17.2 h355.7, inside viewport",
+    near(L.y, 17.2, 0.5) && near(L.h, 355.7, 0.5) && L.y + L.h <= 390 - 4, JSON.stringify(L));
+check("A4 L centred x85 w640.2",
+    near(L.x, 85, 0.5) && near(L.w, 640.2, 0.5) &&
+    L.x + L.w <= 844 - 52, JSON.stringify(L));
 const W = frame(1920, 1080);
-check("A5 wide table fills insets (was dy-35 dw-57)",
-    near(W.y, 72) && near(W.h, 936) && near(W.w, 1684.8), JSON.stringify(W));
+check("A5 wide table fills insets",
+    near(W.y, 115.7) && near(W.h, 886.5) && near(W.w, 1595.8) &&
+    W.y + W.h <= 1080, JSON.stringify(W));
 
 const th = readFileSync(new URL("../arenaTheme.js", import.meta.url), "utf8");
 const block = th.slice(th.indexOf("Step412 board/phone launch lane"));
