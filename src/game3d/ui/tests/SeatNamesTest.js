@@ -140,7 +140,7 @@ section("G. the wiring: server roster -> client seats");
     const players = session.slice(0, session.indexOf("status: \"PLAYING\""));
     check("G3 createPaidGameSession copies the username onto each seat",
         /username: player\.house_bot === true/.test(players) &&
-        /HOUSE_BOT_DISPLAY_NAME/.test(players) &&
+        /houseBotDisplayName\(player\.public_uid\)/.test(players) &&
         /typeof player\.username === "string"/.test(players));
 
     const scene = read("src/game3d/gameplay/GameplayScene.js");

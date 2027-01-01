@@ -1507,7 +1507,7 @@ export default class GlobalChatView {
             node.setAttribute?.("data-house-bot", "true");
         }
         const avatarFallback = isHouseBot
-            ? "AI"
+            ? "H"
             : (message.username || "P").slice(0, 1).toUpperCase();
         const av = this._el("span",
             "cut avw" + (isHouseBot ? " p3d-chat__avatar--bot" : ""),
@@ -1555,16 +1555,23 @@ export default class GlobalChatView {
         const whoRow = this._el("span", "p3d-chat__who");
         whoRow.appendChild(name);
         if (isHouseBot) {
-            const botChip = this._el("span",
-                "p3d-chat__bot-badge",
-                typeof message.botLabel === "string" &&
-                    message.botLabel.trim()
-                    ? message.botLabel.trim()
-                    : "AI");
-            botChip.setAttribute?.("aria-label",
-                "Automated House Computer account");
-            botChip.title = "Automated House Computer account";
-            whoRow.appendChild(botChip);
+            // The server name already carries the non-removable
+            // "HOUSE <UID>" prefix. Only add a chip for a payload
+            // whose name does not visibly contain its label.
+            const botLabel = typeof message.botLabel === "string"
+                ? message.botLabel.trim()
+                : "";
+            const name = typeof message.username === "string"
+                ? message.username.toUpperCase()
+                : "";
+            if (botLabel && !name.includes(botLabel.toUpperCase())) {
+                const botChip = this._el("span",
+                    "p3d-chat__bot-badge", botLabel);
+                botChip.setAttribute?.("aria-label",
+                    "Automated House Computer account");
+                botChip.title = "Automated House Computer account";
+                whoRow.appendChild(botChip);
+            }
         }
         if (Number.isFinite(message.rating)) {
             whoRow.appendChild(this._el("span",

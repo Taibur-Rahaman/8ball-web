@@ -39,12 +39,12 @@ const view = new GlobalChatView({
 const at = new Date().toISOString();
 const botMessage = {
     id: "house-1",
-    username: "Liam Carter [AI]",
+    username: "HOUSE 28EC800B",
     body: "nice shot!",
     kind: "message",
     createdAt: at,
     houseBot: true,
-    botLabel: "AI",
+    botLabel: "HOUSE",
     publicUid: null,
     avatar: null,
     rating: null
@@ -55,15 +55,16 @@ const botNames = findByClass(botNode, "p3d-chat__name");
 const botBadges = findByClass(botNode, "p3d-chat__bot-badge");
 const botAvatars = findByClass(botNode, "p3d-chat__avatar--bot");
 
-check("H1 bot row renders server label",
-    allText(botNode).includes("Liam Carter [AI]"),
+check("H1 bot row renders HOUSE UID label",
+    allText(botNode).includes("HOUSE 28EC800B"),
     allText(botNode));
 check("H2 bot row has house modifier",
     findByClass(botNode, "p3d-chat__msg--house-bot").length === 1);
-check("H3 AI badge renders",
-    botBadges.length === 1 && botBadges[0].textContent === "AI");
-check("H4 bot avatar uses AI fallback",
-    botAvatars.length === 1 && botAvatars[0].textContent === "AI");
+check("H3 redundant HOUSE chip is suppressed because name is labelled",
+    botBadges.length === 0,
+    botBadges.map((n) => n.textContent).join(","));
+check("H4 bot avatar uses House fallback",
+    botAvatars.length === 1 && botAvatars[0].textContent === "H");
 check("H5 bot name is not a profile button",
     botNames.length === 1 && botNames[0].tagName === "SPAN",
     botNames.map((n) => n.tagName).join(","));

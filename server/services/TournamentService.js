@@ -3231,9 +3231,9 @@ export default class TournamentService {
         const result = await db.query(
             `
             SELECT tp.seed, tp.status, tp.registered_at,
-                   u.id,
+                   u.id, u.public_uid,
                    CASE WHEN lower(u.email) LIKE '%@8ball.bot'
-                        THEN 'House Computer'
+                        THEN 'HOUSE ' || u.public_uid
                         ELSE u.username END AS username,
                    (lower(u.email) LIKE '%@8ball.bot') AS house_bot
             FROM tournament_players tp

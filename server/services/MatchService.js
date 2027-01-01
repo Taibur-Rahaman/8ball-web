@@ -993,8 +993,9 @@ static async readyAndCheckMatch(
         const result = await pool.query(
             `
             SELECT mp.*,
+                   u.public_uid,
                    CASE WHEN lower(u.email) LIKE '%@8ball.bot'
-                        THEN 'House Computer'
+                        THEN 'HOUSE ' || u.public_uid
                         ELSE u.username END AS username,
                    CASE WHEN lower(u.email) LIKE '%@8ball.bot'
                         THEN NULL

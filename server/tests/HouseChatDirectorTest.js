@@ -199,8 +199,16 @@ section("E ChatService public identity override");
 
 {
     const accountsById = new Map([
-        ["bot-1", { username: "Liam Carter", house_bot: true }],
-        ["human-1", { username: "Real Player", house_bot: false }]
+        ["bot-1", {
+            username: "Liam Carter",
+            public_uid: "A1B2C3D4",
+            house_bot: true
+        }],
+        ["human-1", {
+            username: "Real Player",
+            public_uid: "H0M4N001",
+            house_bot: false
+        }]
     ]);
     const inserted = [];
     const store = {
@@ -231,12 +239,12 @@ section("E ChatService public identity override");
         text: "nice shot!"
     });
     check("E1 house message posts", posted.ok === true, posted.error);
-    check("E2 public username is labelled",
-        posted.message.username === "Liam Carter [AI]",
+    check("E2 public username is HOUSE plus public UID",
+        posted.message.username === "HOUSE A1B2C3D4",
         posted.message.username);
     check("E3 house flag and label are present",
         posted.message.houseBot === true &&
-        posted.message.botLabel === "AI");
+        posted.message.botLabel === "HOUSE");
     check("E4 public profile fields are stripped",
         posted.message.publicUid === null &&
         posted.message.avatar === null &&
@@ -283,6 +291,7 @@ section("F history rows receive the same override");
                     id: "hist-bot",
                     user_id: "bot-1",
                     username: "Noah Bennett",
+                    public_uid: "B2C3D4E5",
                     body: "gg",
                     kind: "message",
                     created_at: new Date(),
@@ -311,8 +320,8 @@ section("F history rows receive the same override");
     const bot = history.messages.find((m) => m.id === "hist-bot");
     const human = history.messages.find((m) => m.id === "hist-human");
 
-    check("F1 history bot name is labelled",
-        bot.username === "Noah Bennett [AI]", bot.username);
+    check("F1 history bot name is HOUSE plus UID",
+        bot.username === "HOUSE B2C3D4E5", bot.username);
     check("F2 history bot profile fields stripped",
         bot.houseBot === true &&
         bot.publicUid === null &&

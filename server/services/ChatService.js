@@ -106,6 +106,7 @@
 import { UNITS_PER_USDT, formatUsdt } from "../../src/shared/money.js";
 import { maskUsername } from "../../shared/identity/maskUsername.js";
 import { displayUid } from "../../shared/identity/publicUid.js";
+import { houseBotDisplayName } from "../bots/houseBots.js";
 
 export const CHAT_CHANNEL_GLOBAL = "global";
 export const CHAT_MAX_BODY = 200;
@@ -307,24 +308,14 @@ export function worldChatCanPost(account) {
 }
 
 // Automated House Chat accounts are real @8ball.bot users (same
-// server-side marker as the paid House Computer seats), but their
-// World Chat identity is always labelled. The suffix is added to
-// the PUBLIC username, not only to a badge, so an older/cached
-// client that ignores the new flag still cannot render the row as
-// an ordinary human player. The database username is never renamed.
-export const HOUSE_CHAT_PUBLIC_SUFFIX = " [AI]";
-
+// server-side marker as the paid House Computer seats). Their public
+// identity is "HOUSE <public UID>", not the human-style database
+// username. The HOUSE prefix is part of the name itself so an
+// older/cached client that ignores the flag still cannot render the
+// row as an ordinary human player. The database username is never
+// renamed.
 export function isHouseChatAuthor(row) {
     return row?.house_bot === true || row?.houseBot === true;
-}
-
-export function houseChatPublicUsername(username) {
-    const base = typeof username === "string" && username.trim()
-        ? username.trim()
-        : "House Computer";
-    return base.endsWith(HOUSE_CHAT_PUBLIC_SUFFIX)
-        ? base
-        : `${base}${HOUSE_CHAT_PUBLIC_SUFFIX}`;
 }
 
 // Starter profanity list, free and local - no paid moderation
@@ -375,7 +366,7 @@ function publicMessage(row) {
     const message = {
         id: row.id,
         username: houseBot
-            ? houseChatPublicUsername(row.username)
+            ? houseBotDisplayName(row.public_uid || row.publicUid)
             : (row.username || null),
         // Step455D: author public UID. Stored value wins;
         // otherwise derive the seed form from the internal
@@ -418,7 +409,7 @@ function publicMessage(row) {
     };
     if (houseBot) {
         message.houseBot = true;
-        message.botLabel = "AI";
+        message.botLabel = "HOUSE";
     }
     return message;
 }
@@ -866,9 +857,11 @@ export class ChatService {
         }
 
         // Force the disclosed public identity even if a store join
-        // omitted the marker or returned profile fields.
+        // omitted the marker or returned profile fields. The public
+        // UID is used in the "HOUSE <UID>" name; the internal UUID is
+        // still never placed in the public payload.
         row.house_bot = true;
-        row.public_uid = null;
+        row.public_uid = account.public_uid || null;
         row.featured_badge = null;
         row.avatar = null;
         row.rating = null;
@@ -1322,7 +1315,7 @@ export class PostgresChatStore {
     async getAccount(userId) {
         try {
             const { rows } = await this.db.query(
-                `SELECT u.username, u.created_at, u.matches_played, u.level,
+                `SELECT u.username, u.public_uid, u.created_at, u.matches_played, u.level,
                         u.avatar, u.rating, fb.featured_badge,
                         (lower(u.email) LIKE '%@8ball.bot') AS house_bot
                    FROM users u
@@ -1343,7 +1336,7 @@ export class PostgresChatStore {
                 throw error;
             }
             const { rows } = await this.db.query(
-                `SELECT username, created_at, matches_played, level,
+                `SELECT username, public_uid, created_at, matches_played, level,
                         avatar, rating,
                         (lower(email) LIKE '%@8ball.bot') AS house_bot
                    FROM users WHERE id = $1`,
@@ -1388,7 +1381,7 @@ export class PostgresChatStore {
             const { rows } = await this.db.query(
                 `SELECT cm.id, cm.user_id, cm.username, cm.body,
                         cm.kind, cm.match_id, cm.created_at,
-                        u.avatar, u.rating, fb.featured_badge,
+                        u.public_uid, u.avatar, u.rating, fb.featured_badge,
                         (lower(u.email) LIKE '%@8ball.bot') AS house_bot
                    FROM chat_messages cm
                    LEFT JOIN users u ON u.id = cm.user_id
@@ -1415,7 +1408,7 @@ export class PostgresChatStore {
             const { rows } = await this.db.query(
                 `SELECT cm.id, cm.user_id, cm.username, cm.body,
                         cm.kind, cm.match_id, cm.created_at,
-                        u.avatar, u.rating,
+                        u.public_uid, u.avatar, u.rating,
                         (lower(u.email) LIKE '%@8ball.bot') AS house_bot
                    FROM chat_messages cm
                    LEFT JOIN users u ON u.id = cm.user_id

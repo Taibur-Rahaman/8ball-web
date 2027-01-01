@@ -105,8 +105,20 @@ export async function saveHouseBotLearning(pool, state) {
   }
 }
 
-// The ONLY display name a house-computer seat may be shown under.
+// Fallback display name when a public UID is unavailable. The normal
+// public seat/chat label is "HOUSE <8-char public UID>"; the HOUSE
+// prefix is the non-removable disclosure marker.
 export const HOUSE_BOT_DISPLAY_NAME = 'House Computer';
+export const HOUSE_BOT_PUBLIC_PREFIX = 'HOUSE';
+
+export function houseBotDisplayName(publicUid) {
+  const uid = typeof publicUid === 'string'
+    ? publicUid.trim().toUpperCase()
+    : '';
+  return /^[0-9A-F]{8}$/.test(uid)
+    ? `${HOUSE_BOT_PUBLIC_PREFIX} ${uid}`
+    : HOUSE_BOT_DISPLAY_NAME;
+}
 
 export function isHouseBotEmail(email) {
   return typeof email === 'string' && email.toLowerCase().endsWith(HOUSE_BOT_EMAIL_DOMAIN);

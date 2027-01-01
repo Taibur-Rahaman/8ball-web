@@ -332,7 +332,6 @@ import {
 // knockout bracket fill. Bots are identified server-side by their
 // @8ball.bot email domain and always shown as "House Computer".
 import {
-    HOUSE_BOT_DISPLAY_NAME,
     HOUSE_BOT_FILL_WAIT_MS,
     HOUSE_BOT_TOURNAMENT_FILL_WAIT_MS,
     HOUSE_BOT_OFFER_SWEEP_MS,
@@ -344,6 +343,7 @@ import {
     pickHouseBotsForStakes,
     nextHouseBotStrength,
     houseBotStrengthToSkill,
+    houseBotDisplayName,
     loadHouseBotLearning,
     saveHouseBotLearning
 } from "./bots/houseBots.js";
@@ -3176,9 +3176,13 @@ function createPaidGameSession(match, players) {
             // Display only: the HUD names each seat with it.
             // Seats, turns and money are decided by userId and
             // seatNumber, never by a name. A house-computer seat
-            // is always the one disclosed label, never a username.
+            // is shown as the disclosed "HOUSE <public UID>" label,
+            // never its human-style database username.
             username: player.house_bot === true
-                ? HOUSE_BOT_DISPLAY_NAME
+                ? (typeof player.username === "string" &&
+                    /^HOUSE\s+[0-9A-F]{8}$/.test(player.username)
+                    ? player.username
+                    : houseBotDisplayName(player.public_uid))
                 : (typeof player.username === "string"
                     ? player.username
                     : null),
@@ -8990,7 +8994,12 @@ function shapeHouseBotSeatedPlayers(rows) {
         const isBot = p.house_bot === true;
         return {
             userId: p.user_id,
-            username: isBot ? HOUSE_BOT_DISPLAY_NAME : p.username,
+            username: isBot
+                ? (typeof p.username === "string" &&
+                    /^HOUSE\s+[0-9A-F]{8}$/.test(p.username)
+                    ? p.username
+                    : houseBotDisplayName(p.public_uid))
+                : p.username,
             rating: isBot ? null
                 : (Number.isInteger(p.rating) ? p.rating : null),
             level: isBot ? null
