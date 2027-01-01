@@ -13,9 +13,17 @@ import { localPointFor, localDeltaFor } from "../camera/presentationOrientation.
 // UI is added - there is no separate mouse code path to port.
 //
 // Emits:
-//   onAim(worldPoint, gesture) - pointer moved over the cloth;
-//                         gesture is TOUCH_START / TOUCH_MOVE for a
-//                         finger, undefined for a hovering mouse
+//   onAim(worldPoint, gesture, mouse) - pointer moved over the
+//                         cloth; gesture is TOUCH_START /
+//                         TOUCH_MOVE for a finger, undefined for a
+//                         mouse, which says where on the screen and
+//                         when instead: { x, y, at, from }
+//   onAimAway(mouse)    - the mouse is on a control beside the
+//                         table; it isn't aiming there
+//   onClick(worldPoint, mouse) - the mouse clicked the table
+//                         without pulling; mouse.hovered is false
+//                         when it came down out of nowhere, as a
+//                         pen does
 //   onPowerStart()      - press began
 //   onPower(value01)    - drag distance mapped to power
 //   onRelease(value01)  - released, take the shot
@@ -68,6 +76,62 @@ function isTouch(event) {
     return event.pointerType === "touch";
 }
 
+/** A press that moved less than this is a click, in px. */
+const CLICK_PIXELS = 6;
+
+/**
+ * Everything beside the table that is pressed, pulled or turned: the
+ * power bar and the spin ball say so with a role, the rest are
+ * buttons. What lies over the table and may be aimed through, the
+ * pocket rings, is marked with data-aim-through.
+ */
+const CONTROLS = "button, a, input, select, textarea, " +
+    "[role='button'], [role='slider'], [role='dialog']";
+
+/**
+ * Is the mouse on a control (2027-01-01)?
+ *
+ * The moves are heard on the window, so the cue followed a mouse to
+ * the power bar as well, and the shot went towards the bar.
+ */
+function onControl(event, table) {
+
+    const under = event.target;
+
+    if (!under || under === table ||
+        typeof under.closest !== "function") {
+        return false;
+    }
+
+    const control = under.closest(CONTROLS);
+
+    return Boolean(control) &&
+        !control.hasAttribute?.("data-aim-through");
+
+}
+
+/**
+ * Where the mouse is on the screen, when it got there, and when it
+ * set off: a slow screen gathers several moves into one event, and
+ * without the first of them a movement would look like a pause.
+ */
+function mouseOf(event) {
+
+    const at = Number.isFinite(event.timeStamp)
+        ? event.timeStamp : Date.now();
+    const first = typeof event.getCoalescedEvents === "function"
+        ? event.getCoalescedEvents()[0] : null;
+
+    return {
+        x: event.clientX,
+        y: event.clientY,
+        at,
+        from: first && Number.isFinite(first.timeStamp)
+            ? first.timeStamp : at
+    };
+
+}
+
 export default class InputController3D {
 
     /**
@@ -97,6 +161,11 @@ export default class InputController3D {
         this.mouseAimPointerId = null;
         this._aimDragOrigin = { x: 0, y: 0 };
         this._aimDragMovedPx = 0;
+
+        // Where the mouse last aimed from without a button down, and
+        // whether the press under way came down there.
+        this._hover = null;
+        this._pressHovered = false;
         this._touchOrigin = { x: 0, y: 0 };
         this._touchMovedPx = 0;
 
@@ -115,6 +184,8 @@ export default class InputController3D {
         this.power = 0;
 
         this.onAim = null;
+        this.onAimAway = null;
+        this.onClick = null;
         this.onPowerStart = null;
         this.onPower = null;
         this.onRelease = null;
@@ -218,12 +289,29 @@ export default class InputController3D {
      * One implementation, shared by the mouse hover path and the
      * touch drag path, so the two cannot diverge.
      */
-    _emitAim(clientX, clientY, gesture) {
+    _emitAim(clientX, clientY, gesture, mouse) {
 
         const point = this._worldPoint(clientX, clientY);
 
         if (point && this.onAim) {
-            this.onAim(point, gesture);
+            this.onAim(point, gesture, mouse);
+        }
+
+    }
+
+    /** The mouse clicked the table: pressed and let go, no pull. */
+    _emitClick(event) {
+
+        if (!event || event.type === "pointercancel" || !this.onClick) {
+            return;
+        }
+
+        const point = this._worldPoint(event.clientX, event.clientY);
+
+        if (point) {
+            this.onClick(point, {
+                ...mouseOf(event), hovered: this._pressHovered
+            });
         }
 
     }
@@ -288,6 +376,10 @@ export default class InputController3D {
         this.powerOrigin.x = event.clientX;
         this.powerOrigin.y = event.clientY;
 
+        this._pressHovered = this._hover !== null && Math.hypot(
+            event.clientX - this._hover.x,
+            event.clientY - this._hover.y) <= CLICK_PIXELS;
+
         // Step488: the scene answers the press. It gets the
         // cloth point (a placement click lands where it was
         // clicked, hover or no hover) and may return false to
@@ -309,7 +401,8 @@ export default class InputController3D {
             this._aimDragMovedPx = 0;
             this.power = 0;
 
-            this._emitAim(event.clientX, event.clientY);
+            this._emitAim(event.clientX, event.clientY,
+                undefined, mouseOf(event));
 
             return;
 
@@ -365,7 +458,8 @@ export default class InputController3D {
                         event.clientY - this._aimDragOrigin.y));
 
                 if (!isTouch(event)) {
-                    this._emitAim(event.clientX, event.clientY);
+                    this._emitAim(event.clientX, event.clientY,
+                        undefined, mouseOf(event));
                 }
 
             }
@@ -430,7 +524,29 @@ export default class InputController3D {
             return;
         }
 
-        this._emitAim(event.clientX, event.clientY);
+        // ---- NOR DOES A MOUSE AIM FROM A CONTROL (2027-01-01) ----
+        //
+        // The same fault, left over for the mouse. On the power bar,
+        // the spin ball or a button the mouse is using that control.
+        // And a button held down that was never pressed on the table
+        // belongs to the control it was pressed on, wherever the
+        // pull has taken it since.
+        if (event.buttons || onControl(event, this.element)) {
+
+            this._hover = null;
+
+            if (this.onAimAway) {
+                this.onAimAway(mouseOf(event));
+            }
+
+            return;
+
+        }
+
+        this._hover = { x: event.clientX, y: event.clientY };
+
+        this._emitAim(event.clientX, event.clientY,
+            undefined, mouseOf(event));
 
     }
 
@@ -485,6 +601,10 @@ export default class InputController3D {
                     });
                 }
 
+                if (movedPx <= CLICK_PIXELS) {
+                    this._emitClick(event);
+                }
+
             }
 
             return;
@@ -520,6 +640,8 @@ export default class InputController3D {
             if (this.onCancel) {
                 this.onCancel();
             }
+
+            this._emitClick(event);
 
             return;
 
