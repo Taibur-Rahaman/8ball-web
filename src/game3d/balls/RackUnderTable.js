@@ -6,7 +6,7 @@
 // It hangs on the end of the table a player breaks from, and stays there. So it's under the table when the phone is held
 // upright, and on the right of it when the phone is turned sideways or on a computer.
 //
-// The wires are dark bronze (Step496, Claude FinalMatch trough): a dark strip behind the rail, so the potted balls stand out in it.
+// The wires are made of the table's own trim (materials.silver), so they follow every venue: steel on one, gold on another.
 //
 // It builds on BallReturn.js, which keeps doing what it did: following the potted balls, the timing and the sounds.
 // Drawing only. No rule, no physics and no server message is touched.
@@ -135,39 +135,11 @@ export default class RackUnderTable extends BallReturn {
     geometry.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(into.normal), 3));
     geometry.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(into.uv), 2));
     geometry.setIndex(into.index);
-    // Step496 (Claude FinalMatch): the trough is a dark strip
-    // behind the rail, not bright silver wires - silver read as a
-    // white heating element beside/below the table and washed out
-    // the potted balls in it. Dark bronze, same geometry and roll.
-    // Step499 (Claude last board, racked.jpg/rackedL.jpg): no
-    // exposed wires at all - Claude shows only a solid dark slab
-    // peeking out behind the end rail. The wire channel geometry
-    // above stays as the ball path definition; it is not drawn.
-    geometry.dispose();
-    // Step498 (Claude FinalMatch world): the trough is a solid
-    // dark slab behind the rail (racked.jpg / rackedL.jpg), not
-    // exposed wires. A wood body under the wire channel, a darker
-    // groove the balls roll in, rounded ends. Drawing only: the
-    // path, timing and sounds above are untouched.
-    const slabMat = new THREE.MeshStandardMaterial({ color: 0x332115, roughness: 0.72, metalness: 0.08 });
-    const grooveMat = new THREE.MeshStandardMaterial({ color: 0x170d07, roughness: 0.9, metalness: 0.0 });
-    const x0 = STOP - BALL - 0.10, x1 = RACK.EXIT + 0.16;
-    const len = x1 - x0, cx = (x0 + x1) / 2;
-    const depth = RACK.OUT + BALL + 0.10, cz = -(RACK.OUT - depth) / 2 + 0.02;
-    const slab = new THREE.Mesh(new THREE.BoxGeometry(len, 0.16, depth), slabMat);
-    slab.name = 'BallReturnSlab';
-    slab.position.set(cx, -0.02, cz);
-    group.add(slab);
-    for (const x of [x0, x1]) {
-      const cap = new THREE.Mesh(new THREE.CylinderGeometry(depth / 2, depth / 2, 0.16, 24), slabMat);
-      cap.name = 'BallReturnSlabCap';
-      cap.position.set(x, -0.02, cz);
-      group.add(cap);
-    }
-    const groove = new THREE.Mesh(new THREE.BoxGeometry(len, 0.03, BALL * 2 + 0.06), grooveMat);
-    groove.name = 'BallReturnGroove';
-    groove.position.set(cx, 0.065, 0);
-    group.add(groove);
+    // Metal wires and nothing under them. The owner asked for this rack on 2026-12-31, and again on 2027-01-01 after a dark
+    // tray had taken its place. The tray in the older design pictures (racked.jpg, rackedL.jpg) isn't wanted: ask him first.
+    const wires = new THREE.Mesh(geometry, materials.silver || new THREE.MeshStandardMaterial({ color: 0xc9c6bd, roughness: 0.3, metalness: 0.9 }));
+    wires.name = 'BallReturnWires';
+    group.add(wires);
     return group;
   }
 
