@@ -92,8 +92,7 @@ const SAFE_REGISTER_MESSAGES = new Set([
     "A valid email address is required.",
     "Password must be at least 8 characters.",
     "An account with those details already exists.",
-    "Please confirm you are 18 or older.",
-    "That username is reserved."
+    "Please confirm you are 18 or older."
 ]);
 
 // Which box a safe server message belongs beside (2026-12-07). The
@@ -105,8 +104,7 @@ const REGISTER_MESSAGE_FIELD = new Map([
         "username"],
     ["A valid email address is required.", "email"],
     ["Password must be at least 8 characters.", "password"],
-    ["Please confirm you are 18 or older.",
-    "That username is reserved.", "age"]
+    ["Please confirm you are 18 or older.", "age"]
 ]);
 
 // What each box says when the page's own check stops it. Short, and
@@ -2232,6 +2230,7 @@ export default class LoginView {
             const result = await this.authClient.register(
                 username, email, password, {
                     ageConfirmed: true,
+                    termsAccepted: true,
                     referralCode: referralCode || null
                 });
 

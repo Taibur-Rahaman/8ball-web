@@ -194,6 +194,7 @@ try {
         email: `joined_${Date.now()}@test.invalid`,
         password: "correct horse battery",
         ageConfirmed: true,
+        termsAccepted: true,
         referralCode: code1.toLowerCase(),
         referralSource: "link",
         ipAddress: "203.0.113.7",
@@ -226,6 +227,7 @@ try {
         email: `unk_${Date.now()}@test.invalid`,
         password: "correct horse battery",
         ageConfirmed: true,
+        termsAccepted: true,
         referralCode: "ZZZZ9999",
         ipAddress: "198.51.100.9"
     });
@@ -277,6 +279,7 @@ try {
         email: `clu_${Date.now()}@test.invalid`,
         password: "correct horse battery",
         ageConfirmed: true,
+        termsAccepted: true,
         referralCode: code1,
         referralSource: "manual",
         ipAddress: "203.0.113.7",

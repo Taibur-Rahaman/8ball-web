@@ -1,0 +1,12 @@
+import fs from "node:fs";
+import { TERMS_VERSION, evaluateKycEligibility, KYC_STATUSES } from "../config/legal.js";
+let pass=0,fail=0; const check=(n,c)=>{c?pass++:fail++; console.log(c?"PASS":"FAIL",n)};
+const mig=fs.readFileSync(new URL("../../database/migrations/087_legal_terms_kyc.sql",import.meta.url),"utf8");
+const auth=fs.readFileSync(new URL("../services/AuthService.js",import.meta.url),"utf8");
+const terms=fs.readFileSync(new URL("../../public/terms.html",import.meta.url),"utf8");
+check("terms version matches page", terms.includes(TERMS_VERSION));
+check("migration terms+kyc", /terms_accepted_at/.test(mig)&&/kyc_status/.test(mig)&&/not_started/.test(mig));
+check("register requires terms", /termsAccepted !== true/.test(auth));
+check("kyc verified only", evaluateKycEligibility("verified").eligible && !evaluateKycEligibility("pending").eligible && !evaluateKycEligibility(null).eligible);
+check("kyc statuses", KYC_STATUSES.includes("expired"));
+console.log(`${pass}/${pass+fail}`); process.exit(fail?1:0);

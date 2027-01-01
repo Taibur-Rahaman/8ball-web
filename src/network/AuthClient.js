@@ -675,6 +675,7 @@ export default class AuthClient {
                 email,
                 password,
                 ageConfirmed: Boolean(options && options.ageConfirmed === true),
+                termsAccepted: Boolean(options && options.termsAccepted === true),
                 referralCode: (options && options.referralCode) ||
                     storedRef() || undefined,
                 deviceId: deviceId() || undefined

@@ -33,6 +33,10 @@ export const AGE_GATE_MODES = Object.freeze([
 ]);
 
 export const DEFAULT_MIN_AGE = 18;
+export const TERMS_VERSION = "beta-2027-01-01";
+export const KYC_STATUSES = Object.freeze(["not_started","pending","verified","rejected","expired"]);
+/** Real-money gate: verified KYC only, fail closed. */
+export function evaluateKycEligibility(status){return status==="verified"?{eligible:true,reason:"KYC_VERIFIED"}:{eligible:false,reason:"KYC_NOT_VERIFIED"};}
 
 /** Self-exclusion request durations offered, in days. */
 export const SELF_EXCLUSION_DAYS = Object.freeze(

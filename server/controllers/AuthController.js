@@ -123,6 +123,7 @@ export default class AuthController {
                 password,
                 country,
                 ageConfirmed,
+                termsAccepted,
                 referralCode,
                 deviceId
             } = req.body || {};
@@ -145,6 +146,7 @@ export default class AuthController {
                 // The 18+ box. Only a JSON true counts; AuthService
                 // refuses the account otherwise.
                 ageConfirmed: ageConfirmed === true,
+                termsAccepted: termsAccepted === true,
                 referralCode: presentedRef || null,
                 referralSource: presentedRef === cookieRef &&
                     presentedRef

@@ -5,6 +5,7 @@ import pool from "../config/database.js";
 import { passwordHashGate } from "./PasswordHashGate.js";
 import WalletService from "./WalletService.js";
 import AffiliateService from "./AffiliateService.js";
+import { TERMS_VERSION } from "../config/legal.js";
 import InviteRewardService from "./InviteRewardService.js";
 import { refreshDecision } from "./refreshTokenPolicy.js";
 import { isReservedUsername }
@@ -251,6 +252,7 @@ export default class AuthService {
         password,
         country = null,
         ageConfirmed = false,
+        termsAccepted = false,
         userAgent = null,
         ipAddress = null,
         referralCode = null,
@@ -279,7 +281,7 @@ export default class AuthService {
 
         }
 
-        if (typeof password!=="string" || password.length < 8 || password.length>128) {
+        if (!password || password.length < 8) {
 
             throw new Error(
                 "Password must be at least 8 characters."
@@ -298,6 +300,10 @@ export default class AuthService {
 
             throw new Error(AGE_CONFIRMATION_REQUIRED);
 
+        }
+
+        if (termsAccepted !== true) {
+            throw new Error("You must accept the Terms and Privacy Policy.");
         }
 
         // Step 157 (2026-12-18): same pattern as Step 156's
@@ -382,17 +388,20 @@ export default class AuthService {
                     rating,
                     country,
                     age_confirmed_at,
+                    terms_accepted_at,
+                    terms_version,
                     created_at,
                     updated_at
                 )
-                VALUES ($1, $2, $3, 1, 0, 1000, $4, NOW(), NOW(), NOW())
+                VALUES ($1, $2, $3, 1, 0, 1000, $4, NOW(), NOW(), $5, NOW(), NOW())
                 RETURNING *
                 `,
                 [
                     username,
                     email.toLowerCase(),
                     passwordHash,
-                    country
+                    country,
+                    TERMS_VERSION
                 ]
             );
 
