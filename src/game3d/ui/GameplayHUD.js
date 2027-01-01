@@ -1989,12 +1989,14 @@ const CSS = `
    is gone; the centre keeps only the heading/strip turn
    text. Each card's chip row is that player's tray:
    pocketed balls glossy with a bright ring first (pot
-   order), remaining balls dimmed but numbered, then an
-   "N IN · M LEFT" count. Same card style both sides. ---- */
+   order), then the remaining ones, a little quieter but in
+   their own colours (2027-01-01: they were grey, so solids
+   and stripes looked the same). Same card style both
+   sides. ---- */
 #app .px.px.p3d-hud .p3d-player__chips{align-items:center}
 #app .px.px.p3d-hud .p3d-chip--in{box-shadow:0 0 0 1.5px #C6FF5A,0 2px 5px rgba(0,0,0,.5)}
-#app .px.px.p3d-hud .p3d-chip--left{filter:saturate(.3) brightness(.58);opacity:.72;box-shadow:none}
-#app .px.px.p3d-hud .p3d-chip--eight-next{background:radial-gradient(circle at 32% 26%,rgba(255,255,255,.65) 0,rgba(255,255,255,0) 26%),radial-gradient(circle at 50% 50%,#FBF8EF 0 6.1px,rgba(0,0,0,0) 6.5px),#141414;color:#121212;box-shadow:0 0 0 1.5px #F2C230,0 2px 5px rgba(0,0,0,.5)}
+#app .px.px.p3d-hud .p3d-chip--left{filter:brightness(.84);box-shadow:none}
+#app .px.px.p3d-hud .p3d-chip--eight-next{box-shadow:0 0 0 1.5px #F2C230,0 2px 5px rgba(0,0,0,.5)}
 #app .px.px.p3d-hud .p3d-player__count{flex:none;font:800 11px/1 "Barlow Condensed","Barlow",system-ui,sans-serif;letter-spacing:.05em;color:#C6FF5A;white-space:nowrap;border:1px solid rgba(198,255,90,.45);border-radius:999px;padding:3px 6px;margin-left:2px}
 #app .px.px.p3d-hud .p3d-player__none{font:700 11px/1 "Barlow",system-ui,sans-serif;letter-spacing:.08em;color:#A9B2A2;white-space:nowrap}
 @media (orientation:landscape) and (max-height:700px){
@@ -2643,7 +2645,8 @@ export default class GameplayHUD {
             // honest empty note - never the centre tray.
             panel.chips.setAttribute("role", "img");
             panel.chips.setAttribute("aria-label", side.assigned
-                ? `Pocketed: ${side.pocketed.join(", ") || "none"}. ` +
+                ? `${group === GROUP.STRIPES ? "Stripes" : "Solids"}. ` +
+                  `Pocketed: ${side.pocketed.join(", ") || "none"}. ` +
                   `${side.remaining.length} left: ` +
                   `${side.remaining.join(", ") || "none"}` +
                   (eightNext ? ". 8-ball next" : "")

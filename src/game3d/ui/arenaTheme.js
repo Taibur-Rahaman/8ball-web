@@ -2777,17 +2777,27 @@ html,body{background:radial-gradient(90% 34% at 50% -4%,rgba(255,214,140,.11),rg
    status/group, prize/power/spin labels, strip hint, called
    cap, blocked SHOOT and FINE AIM all sit at >=11px in every
    layout; containers reflow instead of shrinking text:
-   - ball chip white disc grows 6.1px -> 7.6px radius so the
-     11px two-digit number stays on the disc (ball colours
-     unchanged, identification untouched);
+   - ball chips: see SMALL BALLS below;
    - FINE AIM wraps to two centred lines inside its 48px
      rail slot (one line at 11px needs ~64px and ran off the
      phone edge, Step452F), label lifted to top:-26px so the
      second line clears the button stack, no rotation;
    - count pill letter-spacing/padding trimmed, group word
      already ellipsises before it (Step461). */
-#app .px.p3d-hud .p3d-chip{font-size:11px;line-height:1;letter-spacing:0;background:radial-gradient(circle at 32% 26%,rgba(255,255,255,.65) 0,rgba(255,255,255,0) 26%),radial-gradient(circle at 50% 50%,#FBF8EF 0 7.6px,rgba(0,0,0,0) 8px),radial-gradient(circle at 46% 42%,rgba(0,0,0,0) 48%,rgba(0,0,0,.45) 100%),var(--chip,#F2C230)}
-#app .px.p3d-hud .p3d-chip--stripe{background:radial-gradient(circle at 32% 26%,rgba(255,255,255,.65) 0,rgba(255,255,255,0) 26%),radial-gradient(circle at 50% 50%,#FBF8EF 0 7.6px,rgba(0,0,0,0) 8px),linear-gradient(180deg,#F1ECDF 0,#F1ECDF 23%,var(--chip) 23%,var(--chip) 77%,#F1ECDF 77%,#F1ECDF 100%)}
+/* ---- SMALL BALLS (2027-01-01) ----
+   The owner: the cards must show which player has solids and which
+   has stripes. A ball is 14 to 19px here and an 11px number needs a
+   white disc of 15, so the disc had grown over the whole ball and
+   all fifteen were white. Now there's no disc. A solid is its colour
+   all over, a stripe is white with its colour across the middle, and
+   the number stands on the colour: white on the dark ones, near
+   black on yellow, orange and green. The colours are those of the
+   balls on the table (balls/BallTextures.js). */
+#app .px.p3d-hud .p3d-chip{--ball-look:var(--chip,#F2C230);font-size:11px;line-height:1;letter-spacing:0;color:#fff;text-shadow:0 0 2px rgba(0,0,0,.5);background:radial-gradient(circle at 33% 20%,rgba(255,255,255,.62) 0,rgba(255,255,255,0) 30%),radial-gradient(circle at 46% 40%,rgba(0,0,0,0) 54%,rgba(0,0,0,.38) 100%),var(--ball-look)}
+#app .px.p3d-hud .p3d-chip--stripe{--ball-look:linear-gradient(180deg,#FBF8EF 0,#FBF8EF 23%,var(--chip) 23%,var(--chip) 77%,#FBF8EF 77%,#FBF8EF 100%)}
+#app .px.p3d-hud .p3d-chip:is(.p3d-chip--1,.p3d-chip--9,.p3d-chip--5,.p3d-chip--13,.p3d-chip--6,.p3d-chip--14){color:#14110A;text-shadow:none}
+#app .px.p3d-hud .p3d-chip--8{--chip:#17181A}
+#app .px.p3d-hud .p3d-chip--just-potted::after{background:radial-gradient(circle at 35% 28%,rgba(255,255,255,.75) 0,rgba(255,255,255,0) 45%),var(--ball-look)}
 #app .px.p3d-hud .p3d-chip--potted{background:transparent;font-size:11px}
 #app .px.p3d-hud .p3d-player__count{font-size:11px;letter-spacing:0;padding:2px 5px}
 #app .px.p3d-hud .p3d-player__none{font-size:11px;letter-spacing:.02em}
