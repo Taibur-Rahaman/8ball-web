@@ -59,8 +59,8 @@ check("13 Inventory owned-only + equip actions preserved",
     pages.includes(".filter((item) => item.owned)") &&
     pages.includes("USE THIS AVATAR") && pages.includes("SHOW ON PROFILE") &&
     pages.includes("USE THIS CUE"));
-check("14 AI HOST chatbot removed, ShopPages still entry",
-    !main.includes("HostChatSheet") && main.includes('import("./ui/ShopPages.js")'));
+check("14 disclosed AI HOST chatbot restored (Step501), ShopPages still entry",
+    main.includes("HostChatSheet") && main.includes('import("./ui/ShopPages.js")'));
 
 console.log(`\n${passed} passed, ${failed} failed\n`);
 process.exit(failed ? 1 : 0);
