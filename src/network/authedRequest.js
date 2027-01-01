@@ -210,7 +210,12 @@ export async function authedRequest(path, {
                 // no error field at all.
                 reason: response.status === 401
                     ? "UNAUTHENTICATED"
-                    : reasonOf(payload)
+                    : reasonOf(payload),
+                // Step503: bespoke clients surfaced these; keep them.
+                ...((payload && payload.message)
+                    ? { message: payload.message } : {}),
+                ...((payload && payload.howToEarn)
+                    ? { howToEarn: payload.howToEarn } : {})
             };
 
         }

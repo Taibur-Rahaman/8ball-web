@@ -1,6 +1,7 @@
 import crypto from "crypto";
 
 import pool from "../config/database.js";
+import { TERMS_VERSION } from "../config/legal.js";
 import { isReservedUsername }
     from "../../shared/chat/reservedUsernames.js";
 import AuthService from "./AuthService.js";
@@ -424,7 +425,8 @@ export default class FacebookAuthService {
         db = pool,
         referralCode = null,
         ipAddress = null,
-        deviceId = null
+        deviceId = null,
+        consent = false
     } = {}) {
 
         const facebookId = String(profile && profile.id || "");
@@ -458,6 +460,13 @@ export default class FacebookAuthService {
 
         }
 
+        // Step503: new OAuth account needs 18+ + terms consent
+        // (checkbox before provider redirect, carried in signed
+        // state). Existing-account sign-in above is unaffected.
+        if (consent !== true) {
+            return { ok: false, error: "CONSENT_REQUIRED" };
+        }
+
         // No usable password: a random one nobody knows. The player
         // can set one later through "forgot password" if they gave
         // Facebook's email, or keep using Facebook.
@@ -488,9 +497,11 @@ export default class FacebookAuthService {
                 `
                 INSERT INTO users (
                     username, email, password_hash, level, exp, rating,
-                    facebook_id, created_at, updated_at
+                    facebook_id, age_confirmed_at, terms_accepted_at,
+                    terms_version, created_at, updated_at
                 )
-                SELECT $1::text, $2::text, $3::text, 1, 0, 1000, $4::text, NOW(), NOW()
+                SELECT $1::text, $2::text, $3::text, 1, 0, 1000, $4::text,
+                       NOW(), NOW(), $5::text, NOW(), NOW()
                 WHERE NOT EXISTS (
                     SELECT 1 FROM users WHERE LOWER(username) = LOWER($1::text)
                 )
@@ -498,7 +509,7 @@ export default class FacebookAuthService {
                 RETURNING id
                 `,
                 [username, email || `fb${facebookId}@facebook.invalid`,
-                    passwordHash, facebookId]
+                    passwordHash, facebookId, TERMS_VERSION]
             );
 
             if (made.rows.length) {

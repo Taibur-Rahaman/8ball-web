@@ -155,7 +155,7 @@ export function createGoogleAuthRouter({
 
         const nonce = crypto.randomBytes(16).toString("hex");
 
-        const state = signState(config, { n: nonce, l: link, e: now() + STATE_TTL_MS });
+        const state = signState(config, { n: nonce, l: link, c: req.query.consent === "1" ? 1 : 0, e: now() + STATE_TTL_MS });
 
         res.set("Cache-Control", "no-store");
         const ref = presentedRef(req);
@@ -215,12 +215,13 @@ export function createGoogleAuthRouter({
 
                 const signed = await service.signIn(profile, {
                     referralCode: cookies[REF_COOKIE] || null,
-                    ipAddress: req.ip || null
+                    ipAddress: req.ip || null,
+                    consent: state.c === 1
                 });
 
                 if (!signed.ok) {
                     return back(res, config,
-                        signed.error === "EMAIL_EXISTS" ? "email_exists" : "failed");
+                        signed.error === "EMAIL_EXISTS" ? "email_exists" : signed.error === "CONSENT_REQUIRED" ? "consent" : "failed");
                 }
 
                 outcome = { userId: signed.userId, word: signed.created ? "new" : "ok" };

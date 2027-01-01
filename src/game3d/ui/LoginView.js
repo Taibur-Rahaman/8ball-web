@@ -1439,6 +1439,18 @@ export default class LoginView {
         // ---- Google / Facebook: design only (see SOCIAL_PROVIDERS) ----
         // Outside both forms, so it shows under whichever is in use.
         this.socialEl = el("div", "p3d-login__social c");
+        // Step503: 18+ + terms consent before any OAuth redirect;
+        // server also refuses new-account creation without it.
+        this.socialConsentInput = el("input", "p3d-check__box");
+        this.socialConsentInput.type = "checkbox";
+        this.socialConsentInput.name = "social-consent";
+        this.socialConsentInput.setAttribute("id", "p3d-social-consent");
+        const consentLabel = el("label", "p3d-check");
+        consentLabel.setAttribute("for", "p3d-social-consent");
+        consentLabel.append(this.socialConsentInput,
+            el("span", "p3d-check__text",
+                "I\u2019m 18 or older and I accept the Terms and Privacy Policy."));
+        this.socialEl.appendChild(consentLabel);
         this.socialButtons = {};
         this.socialEnabled = {};
         // Unknown until the shell settles it from the status
@@ -1466,6 +1478,13 @@ export default class LoginView {
             this.socialPending[provider.id] = true;
             button.addEventListener("click", () => {
                 if (this.socialPending[provider.id]) {
+                    return;
+                }
+                if (this.socialEnabled[provider.id] &&
+                    !(this.socialConsentInput && this.socialConsentInput.checked)) {
+                    this._setMessage(
+                        "Please confirm you are 18 or older and accept " +
+                        "the Terms and Privacy Policy first.", "info");
                     return;
                 }
                 if (this.socialEnabled[provider.id] &&

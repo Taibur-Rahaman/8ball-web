@@ -51,16 +51,11 @@
 // season is the coin_transactions row itself: one SEASON earn
 // per (user, seasonId), with reference_id = seasonId. Before
 // paying a player the job looks for that row; if it is there
-// the player is counted ALREADY_PAID and paid nothing. Their
-// rating is NOT reset again (Step497 audit): the scheduler
-// ticks daily and on every boot, so re-resetting on the
-// ALREADY_PAID path wiped the new season's rating progress
-// every day. The production path pays and resets in one
-// transaction, so a paid row already implies the reset
-// committed with it; a rating above base on a re-run is new
-// season progress, not a missed reset. The check is the
-// record — it survives restarts, because Postgres holds it,
-// and the job keeps no in-memory state at all.
+// the player is counted ALREADY_PAID, paid nothing, and only
+// has their rating reset (in case an earlier run paid and then
+// crashed before resetting). The check is the record — it
+// survives restarts, because Postgres holds it, and the job
+// keeps no in-memory state at all.
 //
 // Two runs at the same instant are serialised by a Postgres
 // advisory lock (one per season) when the caller hands in a
@@ -328,13 +323,13 @@ async function rolloverOn(handle, {
 
     // Badge + seasonal avatars for one finisher (see header).
     // Never throws; returns what was newly granted.
-    const grantCosmetics = async (plan, tier = plan.tier) => {
+    const grantCosmetics = async (plan) => {
 
         const granted = await BadgeService.grantSeasonalGuarded(
             handle, {
                 userId: plan.userId,
                 seasonId,
-                tier,
+                tier: plan.tier,
                 inTransaction
             });
 
@@ -356,7 +351,7 @@ async function rolloverOn(handle, {
     // feature existed, still notifies exactly once on the
     // re-run. No amount is carried: the notification says
     // the reward landed, never what it was.
-    const notifyReward = async (plan, tier = plan.tier) => {
+    const notifyReward = async (plan) => {
 
         if (!notifications ||
             typeof notifications.create !== "function") {
@@ -368,7 +363,7 @@ async function rolloverOn(handle, {
             kind: NOTIFICATION_KINDS.SEASON_REWARD,
             targetId: seasonId,
             seasonId,
-            tier,
+            tier: plan.tier,
             dedupeKey: seasonRewardDedupeKey(seasonId)
         };
 
@@ -446,30 +441,33 @@ async function rolloverOn(handle, {
 
         if (already.rows.length > 0) {
 
-            // Paid already: never pay again, and never reset
-            // the rating again (see header - daily/boot ticks
-            // would wipe the new season). The finishing tier
-            // comes from the amount actually paid: plan.tier
-            // is recomputed from the CURRENT rating, which by
-            // re-run time is the new season's, so badge,
-            // avatars, frame and notification must all use
-            // the recovered tier, not plan.tier.
-            const finishingTier =
-                tierForSeasonCoins(already.rows[0].amount) ||
-                plan.tier;
+            // Paid already, but the rating may not have been reset
+            // if the earlier run died between the grant and the
+            // reset. Finish that half now, without paying again.
+            await handle.query(
+                `
+                UPDATE users
+                SET rating = $2, updated_at = NOW()
+                WHERE id = $1
+                `,
+                [plan.userId, SEASON_BASE_RATING]);
 
             // Coins were paid by an earlier run; the badge /
             // avatars may not have been (a season rolled over
             // before migration 061). Idempotent either way.
-            const cosmetics = await grantCosmetics(
-                plan, finishingTier);
+            const cosmetics = await grantCosmetics(plan);
 
             // The frame may not have been granted either
-            // (a season paid before migration 073).
+            // (a season paid before migration 073). The
+            // finishing tier comes from the amount actually
+            // paid - plan.tier is recomputed from the reset
+            // rating and would say Bronze for everyone.
             const frameGranted = await grantFrame(
-                plan, finishingTier);
+                plan,
+                tierForSeasonCoins(already.rows[0].amount) ||
+                    plan.tier);
 
-            await notifyReward(plan, finishingTier);
+            await notifyReward(plan);
 
             alreadyPaid += 1;
 
@@ -600,6 +598,43 @@ async function rolloverOn(handle, {
  * Short name for the scheduler and the CLI. Same function, same
  * signature: runRollover(db, { seasonId }).
  */
+
+/** Finished season ids oldest->newest within lookback (Step503). */
+export function finishedSeasonIds(now = Date.now(), lookbackMonths = 12) {
+    const ids = [];
+    const d = new Date(now);
+    for (let i = lookbackMonths; i >= 1; i -= 1) {
+        ids.push(seasonIdFor(new Date(Date.UTC(
+            d.getUTCFullYear(), d.getUTCMonth() - i, 1))));
+    }
+    return ids;
+}
+
+/**
+ * Multi-month downtime catch-up: roll every finished season in
+ * the lookback window oldest first. Each run is idempotent, so
+ * already-paid seasons pay nothing and a missed older season's
+ * reward is no longer lost when only the latest was targeted.
+ */
+export async function runSeasonRolloverCatchUp(db, {
+    now = Date.now(), lookbackMonths = 12, seasonId: _latest, ...rest
+} = {}) {
+    const seasons = [];
+    for (const seasonId of finishedSeasonIds(now, lookbackMonths)) {
+        seasons.push(await runSeasonRollover(db,
+            { seasonId, now, ...rest }));
+    }
+    const sum = (k) => seasons.reduce((a, r) => a + (r[k] || 0), 0);
+    return {
+        ok: seasons.every((r) => r.ok !== false),
+        seasonId: previousSeasonId(now),
+        seasons,
+        players: sum("players"), paid: sum("paid"),
+        alreadyPaid: sum("alreadyPaid"), failed: sum("failed"),
+        totalCoins: sum("totalCoins")
+    };
+}
+
 export const runRollover = runSeasonRollover;
 
 export default runSeasonRollover;

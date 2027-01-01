@@ -1,6 +1,7 @@
 import crypto from "crypto";
 
 import pool from "../config/database.js";
+import { TERMS_VERSION } from "../config/legal.js";
 import { isReservedUsername }
     from "../../shared/chat/reservedUsernames.js";
 import AuthService from "./AuthService.js";
@@ -387,7 +388,8 @@ export default class GoogleAuthService {
         db = pool,
         referralCode = null,
         ipAddress = null,
-        deviceId = null
+        deviceId = null,
+        consent = false
     } = {}) {
 
         const googleId = String(profile && profile.id || "");
@@ -431,6 +433,13 @@ export default class GoogleAuthService {
 
         }
 
+        // Step503: new OAuth account needs 18+ + terms consent
+        // (checkbox before provider redirect, carried in signed
+        // state). Existing-account sign-in above is unaffected.
+        if (consent !== true) {
+            return { ok: false, error: "CONSENT_REQUIRED" };
+        }
+
         // No usable password: a random one nobody knows. The player
         // can set one later through "forgot password" if they gave
         // Google's verified email, or keep using Google.
@@ -461,11 +470,12 @@ export default class GoogleAuthService {
                 `
                 INSERT INTO users (
                     username, email, password_hash, level, exp, rating,
-                    google_id, email_verified_at, created_at, updated_at
+                    google_id, email_verified_at, age_confirmed_at,
+                    terms_accepted_at, terms_version, created_at, updated_at
                 )
                 SELECT $1::text, $2::text, $3::text, 1, 0, 1000, $4::text,
                        CASE WHEN $5::boolean THEN NOW() ELSE NULL END,
-                       NOW(), NOW()
+                       NOW(), NOW(), $6::text, NOW(), NOW()
                 WHERE NOT EXISTS (
                     SELECT 1 FROM users WHERE LOWER(username) = LOWER($1::text)
                 )
@@ -473,7 +483,7 @@ export default class GoogleAuthService {
                 RETURNING id
                 `,
                 [username, email || placeholderEmail(googleId),
-                    passwordHash, googleId, Boolean(email)]
+                    passwordHash, googleId, Boolean(email), TERMS_VERSION]
             );
 
             if (made.rows.length) {

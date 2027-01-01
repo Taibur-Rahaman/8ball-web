@@ -64,7 +64,8 @@ export function createLoginThrottle({
     windowMs = LOGIN_THROTTLE_WINDOW_MS,
     maxKeys = LOGIN_THROTTLE_MAX_KEYS,
     now = () => Date.now(),
-    env = process.env
+    env = process.env,
+    resolveKey = null
 } = {}) {
 
     const { enabled } = rateLimitConfig(env);
@@ -141,13 +142,22 @@ export function createLoginThrottle({
 
     }
 
-    function middleware(req, res, next) {
+    async function middleware(req, res, next) {
 
         if (!enabled) {
             return next();
         }
 
-        const key = accountKey(req.body);
+        let key = accountKey(req.body);
+
+        // Step503: email + username of SAME account share bucket.
+        if (key) {
+            try {
+                const resolved = resolveKey
+                    ? await resolveKey(key) : null;
+                if (resolved) key = resolved;
+            } catch { /* raw key still counts */ }
+        }
 
         if (!key) {
             return next();

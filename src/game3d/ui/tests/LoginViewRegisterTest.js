@@ -490,6 +490,10 @@ section("H. Google and Facebook buttons: pending, then settled");
         google.disabled === false &&
         google.attributes["aria-busy"] === "false" &&
         label(facebook) === "f Facebook Soon");
+    // Step503: consent checkbox first, then tap hands over.
+    google.fire("click");
+    check("H7c0 tap without consent is blocked", socials.length === 0);
+    view.socialConsentInput.checked = true;
     google.fire("click");
     check("H7c ...and a tap hands 'google' to the shell",
         socials.length === 1 && socials[0] === "google");

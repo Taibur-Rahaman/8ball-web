@@ -5,6 +5,7 @@ import accountHandlers from "../controllers/AccountController.js";
 import authenticate from "../middleware/authenticate.js";
 import { requireCsrf } from "../middleware/csrf.js";
 import { createLoginThrottle } from "../middleware/loginThrottle.js";
+import pool from "../config/database.js";
 
 const router = express.Router();
 
@@ -31,7 +32,15 @@ router.post("/register", AuthController.register);
 // Wrong passwords are counted per account as well as per address
 // (2026-12-08, middleware/loginThrottle.js): ten in fifteen minutes
 // and that account's login is refused for the rest of the window.
-export const loginThrottle = createLoginThrottle();
+export const loginThrottle = createLoginThrottle({
+    // Step503: email + username of same account share one bucket.
+    resolveKey: async (key) => {
+        const r = await pool.query(
+            "SELECT id FROM users WHERE LOWER(email) = $1 OR LOWER(username) = $1 LIMIT 1",
+            [key]);
+        return r.rows.length ? `uid:${r.rows[0].id}` : null;
+    }
+});
 
 router.post("/login", loginThrottle, AuthController.login);
 

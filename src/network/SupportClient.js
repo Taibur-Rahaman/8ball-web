@@ -1,5 +1,4 @@
-import { API_BASE } from "./apiConfig.js";
-import AuthClient from "./AuthClient.js";
+import { authedRequest } from "./authedRequest.js";
 
 // ============================================================
 // SUPPORT CLIENT - report a problem (Step 213)
@@ -30,8 +29,6 @@ import AuthClient from "./AuthClient.js";
 // human `message` when it sent one (validation, rate limit),
 // ready to show as-is.
 
-const REQUEST_TIMEOUT_MS = 15000;
-
 /** The categories the server accepts, with player-facing words. */
 export const PROBLEM_CATEGORIES = Object.freeze([
     Object.freeze({ id: "match", label: "A match" }),
@@ -44,70 +41,9 @@ export const PROBLEM_CATEGORIES = Object.freeze([
 /** Message bounds the server enforces (migration 079). */
 export const PROBLEM_MESSAGE_MAX = 1000;
 
-async function request(path, { method = "GET", body } = {}) {
-
-    const token = AuthClient.accessToken;
-
-    if (!token) {
-        return { ok: false, reason: "UNAUTHENTICATED" };
-    }
-
-    const controller = typeof AbortController !== "undefined"
-        ? new AbortController()
-        : null;
-
-    const timer = controller
-        ? setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
-        : null;
-
-    try {
-
-        const response = await fetch(`${API_BASE}${path}`, {
-            method,
-            headers: {
-                "Content-Type": "application/json",
-                Authorization: `Bearer ${token}`
-            },
-            body: body ? JSON.stringify(body) : undefined,
-            signal: controller ? controller.signal : undefined
-        });
-
-        const payload = await response.json().catch(() => null);
-
-        if (!response.ok || !payload || !payload.success) {
-
-            return {
-                ok: false,
-                status: response.status,
-                reason: (payload && payload.error) || "REQUEST_FAILED",
-                // The server's human reason (validation, the
-                // hourly rate limit), when it sent one.
-                ...((payload && payload.message)
-                    ? { message: payload.message }
-                    : {})
-            };
-
-        }
-
-        return { ok: true, ...payload };
-
-    } catch (error) {
-
-        return {
-            ok: false,
-            reason: error && error.name === "AbortError"
-                ? "TIMEOUT"
-                : "NETWORK"
-        };
-
-    } finally {
-
-        if (timer) {
-            clearTimeout(timer);
-        }
-
-    }
-
+// Step503: shared 401 refresh-retry (authedRequest).
+function request(path, options = {}) {
+    return authedRequest(path, options);
 }
 
 const SupportClient = {

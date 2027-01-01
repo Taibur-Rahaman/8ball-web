@@ -7,73 +7,11 @@
 // server's. Every call resolves to {ok, ...} or {ok: false, reason}
 // and never throws.
 
-import { API_BASE } from "./apiConfig.js";
-import AuthClient from "./AuthClient.js";
+import { authedRequest } from "./authedRequest.js";
 
-const REQUEST_TIMEOUT_MS = 15000;
-
-async function request(path, { method = "GET", body } = {}) {
-
-    const token = AuthClient.accessToken;
-
-    if (!token) {
-        return { ok: false, reason: "UNAUTHENTICATED" };
-    }
-
-    const controller = typeof AbortController !== "undefined"
-        ? new AbortController()
-        : null;
-
-    const timer = controller
-        ? setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
-        : null;
-
-    try {
-
-        const response = await fetch(`${API_BASE}${path}`, {
-            method,
-            headers: {
-                "Content-Type": "application/json",
-                Authorization: `Bearer ${token}`
-            },
-            body: body ? JSON.stringify(body) : undefined,
-            signal: controller ? controller.signal : undefined
-        });
-
-        const payload = await response.json().catch(() => null);
-
-        if (!response.ok || !payload || !payload.success) {
-
-            return {
-                ok: false,
-                status: response.status,
-                reason: (payload && payload.error) || "REQUEST_FAILED",
-                shortfallUnits: payload && Number.isSafeInteger(payload.shortfallUnits)
-                    ? payload.shortfallUnits
-                    : null
-            };
-
-        }
-
-        return { ok: true, ...payload };
-
-    } catch (error) {
-
-        return {
-            ok: false,
-            reason: error && error.name === "AbortError"
-                ? "TIMEOUT"
-                : "NETWORK"
-        };
-
-    } finally {
-
-        if (timer) {
-            clearTimeout(timer);
-        }
-
-    }
-
+// Step503: shared 401 refresh-retry (authedRequest).
+function request(path, options = {}) {
+    return authedRequest(path, options);
 }
 
 const id = (skinId) => encodeURIComponent(String(skinId || ""));

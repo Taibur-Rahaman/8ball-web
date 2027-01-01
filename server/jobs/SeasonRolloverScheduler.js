@@ -59,7 +59,7 @@
 // finishes. The refusal is counted and reported.
 
 import {
-    runSeasonRollover, previousSeasonId
+    runSeasonRolloverCatchUp, previousSeasonId
 } from "./SeasonRolloverJob.js";
 
 import { WORKER, enterWorker } from "../lifecycle/WorkerTracker.js";
@@ -151,7 +151,7 @@ export function startSeasonRolloverScheduler({
     configured = SEASON_ROLLOVER_SCHEDULE_CONFIGURED,
     intervalMs = SEASON_ROLLOVER_SCHEDULE_INTERVAL_MS,
     db = null,
-    runJob = (handle, opts) => runSeasonRollover(handle, opts),
+    runJob = (handle, opts) => runSeasonRolloverCatchUp(handle, opts),
     timerFactory = null
 } = {}) {
 
@@ -237,7 +237,7 @@ export function startSeasonRolloverScheduler({
  */
 export async function runScheduledSeasonRollover({
     db = null,
-    runJob = (handle, opts) => runSeasonRollover(handle, opts),
+    runJob = (handle, opts) => runSeasonRolloverCatchUp(handle, opts),
     manualInvocation = false
 } = {}) {
 
@@ -288,9 +288,7 @@ export async function runScheduledSeasonRollover({
         // The tick always targets the most recently finished
         // season. The job is idempotent, so ticks after the
         // season is paid are no-ops that report ALREADY_PAID.
-        const result = await runJob(db, {
-            seasonId: previousSeasonId()
-        });
+        const result = await runJob(db, { seasonId: previousSeasonId() });
 
         state.completed += 1;
 
