@@ -391,7 +391,7 @@ const CSS = `
   0 8px 22px rgba(120,200,40,.18)}
 .px.b328-shop .pn>.gd2>.cut.p3d-shop__tile--inuse::after,
 .px.b328-shop .pn>.gd2>.cut.p3d-shop__tile--featured::after{
- content:"\\2713";position:absolute;top:6px;right:6px;
+ content:"✓";position:absolute;top:6px;right:6px;
  width:20px;height:20px;border-radius:50%;display:grid;
  place-items:center;font-size:12px;font-weight:800;
  color:#0b0f05;background:#c6ff5a;z-index:2;

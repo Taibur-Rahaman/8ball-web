@@ -823,8 +823,8 @@ const CSS = `
 .p3d-result__detail-fold{border:1px solid #283528;border-radius:14px;background:linear-gradient(180deg,#161f16,#0d120d);padding:0 14px}
 .p3d-result__detail-fold>summary{cursor:pointer;list-style:none;min-height:38px;display:flex;align-items:center;justify-content:space-between;font:800 12px/1 "Barlow Condensed",sans-serif;letter-spacing:.12em;color:#a9b2a2}
 .p3d-result__detail-fold>summary::-webkit-details-marker{display:none}
-.p3d-result__detail-fold>summary::after{content:"\\25be";color:#c6ff5a;font-size:14px}
-.p3d-result__detail-fold[open]>summary::after{content:"\\25b4"}
+.p3d-result__detail-fold>summary::after{content:"▾";color:#c6ff5a;font-size:14px}
+.p3d-result__detail-fold[open]>summary::after{content:"▴"}
 .p3d-result__detail-fold[open]{padding-bottom:14px}
 .p3d-result__detail-fold .p3d-result__grid{margin-top:2px}
 @media (min-width:700px){
@@ -882,6 +882,50 @@ const CSS = `
  .p3d-result__kv{line-height:1.35}
  .px.p3d-result .p3d-result__balance-amt{font-size:18px}
  .p3d-result__detail-fold>summary{min-height:29px}
+}
+
+/* ---- CLEAR OF THE TOP BAR (2027-01-01) ----
+   The bar with the balance and the bell (CurrencyHud, 71px) lies
+   over the top of this page. It hid the venue and the upper half
+   of YOU WON, so the page now starts below it. The rows of the
+   prize card give back most of that height, and the buttons stay
+   about where the thumb knows them. */
+.px.p3d-result .p3d-over__card{padding-top:81px}
+.px.p3d-result .p3d-result__youget .p3d-result__kv{padding:4px 0}
+@media (max-width:699px){
+ .px.p3d-result .p3d-result__verdict{margin-top:0}
+}
+/* A low phone: everything up to HOME without scrolling. The line
+   about today no longer sticks to the edge there: it lay on the
+   buttons. */
+@media (max-width:699px) and (max-height:720px){
+ .px.p3d-result .p3d-over__card{padding-top:77px}
+ .px.p3d-result .pn.on{gap:6px}
+ .px.p3d-result .p3d-result__venue{display:none}
+ .px.p3d-result .p3d-result__verdict{font-size:42px}
+ .px.p3d-result .p3d-result__youget{padding:7px 13px;margin-top:2px}
+ .px.p3d-result .p3d-result__youget .p3d-result__kv{padding:0}
+ .px.p3d-result .p3d-result__cell{padding:5px 9px}
+ .px.p3d-result .p3d-result__bestshot{padding:6px 12px}
+ .px.p3d-result .p3d-result__actions{gap:6px}
+ .px.p3d-result .p3d-result__consent{display:none}
+ .px.p3d-result .p3d-result__today{position:static}
+}
+@media (orientation:portrait) and (max-width:699px){
+ .px.p3d-result .p3d-result__body--void{min-height:calc(100dvh - 107px)}
+}
+/* Two columns: the confetti had no place of its own in the grid and
+   fell on MATCH DETAILS. It belongs to YOU WON. */
+@media (min-width:700px){
+ .px.p3d-result .p3d-result__confetti{grid-area:venue;width:100%}
+}
+/* A phone held sideways has no such room. There the bar stays away
+   from this page: what it covered was the prize. The balance is on
+   the card. */
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-result .p3d-over__card{padding-top:8px}
+ .px.p3d-result .p3d-result__youget .p3d-result__kv{padding:0}
+ body[data-view="result"] .p3d-chud{display:none!important}
 }
 
 `;

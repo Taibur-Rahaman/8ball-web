@@ -13,6 +13,7 @@ import { GROUP } from "../game/GameState.js";
 import { TURN_PHASE, SHOT_CLOCK_WARNING_SECONDS } from "../network/TurnClock.js";
 import { ensureProtoTheme } from "./protoTheme.js";
 import { maskUsername } from "../../../shared/identity/maskUsername.js";
+import { STAY_MS } from "./TableStay.js";
 // Headless DOM stubs may lack dataset; the theme is decoration.
 const ensureProto = (doc) => {
     try {
@@ -374,6 +375,29 @@ const CSS = `
 .p3d-banner--bad     .p3d-banner__title { color: #ff8a72; }
 .p3d-banner--good    .p3d-banner__title { color: #8fe3a8; }
 .p3d-banner--neutral .p3d-banner__title { color: #ecd9a8; }
+
+/* A decided match, still in sight (2027-01-01): there is nothing to
+   leave any more, and the server has closed the chat. */
+.p3d-hud--over .p3d-hud__exit,
+.p3d-hud--over .p3d-hud__phrases { visibility: hidden !important; }
+/* Its words stay for seconds, where a shot's are gone in one: no
+   ring across them, and room for a long name. */
+#app .px.p3d-hud .p3d-banner.p3d-banner--over {
+    width: max-content !important;
+    max-width: min(560px, calc(100vw - 84px));
+}
+#app .px.p3d-hud .p3d-banner.p3d-banner--over .p3d-banner__burst { display: none; }
+#app .px.p3d-hud .p3d-banner.p3d-banner--over .p3d-banner__title { max-width: none !important; }
+#app .px.p3d-hud .p3d-banner.p3d-banner--over.p3d-banner--long .p3d-banner__title {
+    font-size: 26px; white-space: normal; text-align: center;
+}
+/* A tablet held upright: over the middle of the table, as on a
+   phone. Without this they lay across the top rail. */
+@media (orientation: portrait) and (min-width: 701px) {
+    #app .px.p3d-hud .p3d-banner.p3d-banner--over {
+        top: 46% !important; left: calc((100dvw - 54px) / 2) !important;
+    }
+}
 
 /* ---- state strip (break / open table / ball in hand) ---- */
 .p3d-strip {
@@ -2177,6 +2201,33 @@ export default class GameplayHUD {
         // setPracticeMode).
         this._practice = null;
 
+        // ---- THE END OF A GAME (2027-01-01) ----
+        //
+        // The owner: "after win stay minimum 5 seconds at the
+        // table." When a game is over the table first says so in
+        // big words and stays in sight; see _noteOver.
+        this.stayMs = Number.isFinite(options.stayMs)
+            ? options.stayMs : STAY_MS;
+
+        /** Told once per game: { won } - true, false, or null for
+         *  somebody who is only watching. */
+        this.onOver = options.onOver || null;
+
+        /** A match, or one that is watched: see setMatchTable. */
+        this._matchTable = false;
+
+        /** When this table learned the game was over, or null. */
+        this._overAt = null;
+
+        /** The last game's end, still standing in the rules. */
+        this._overIsOld = false;
+
+        /** Why it ended, when no ball did it ("OPPONENT LEFT"). */
+        this._overWhy = null;
+
+        /** Somebody else says who won now: see endIsToldElsewhere. */
+        this._overTold = false;
+
         // What was potted as of the last render, and which balls
         // went in since (see _notePotted).
         this._pottedBefore = new Set();
@@ -3607,6 +3658,10 @@ export default class GameplayHUD {
 
     openExitSheet(stakeText = null) {
         if (!this.exitEl) return;
+        // The match is decided: there is nothing left to forfeit,
+        // and the result is on its way.
+        if (this._overAt !== null && this._matchTable &&
+            !this._practice) return;
         // A watcher has no stake to be reminded of.
         if (stakeText !== null && !this._watching) this.exitStakeEl.textContent = stakeText;
         this._paintExitRows();
@@ -3800,6 +3855,7 @@ export default class GameplayHUD {
             return;
         }
 
+        this._noteOver(model);
         this._notePotted(model);
         this._renderPlayers(model);
         this._renderMobileBallPanel(model);
@@ -4254,6 +4310,129 @@ export default class GameplayHUD {
             mode === "small" || mode === "off" ? mode : "full";
     }
 
+    /**
+     * ---- A MATCH HAS A RESULT PAGE OF ITS OWN ----
+     *
+     * True at the table of a match against somebody, or one that is
+     * watched: main3d opens the result page after the stay, so the
+     * card here never comes up. False for practice, whose card is
+     * the result. Called when a match starts, so whatever the rules
+     * still say then is the end of the game before.
+     *
+     * @param {boolean} on
+     */
+    setMatchTable(on) {
+
+        this._matchTable = on === true;
+        this._overAt = null;
+        this._overIsOld = true;
+        this._overWhy = null;
+        this._overTold = false;
+
+        this.root?.classList?.toggle("p3d-hud--over", false);
+
+    }
+
+    /**
+     * The result has come up over this table - the card of a watched
+     * match does - so the big words make way for it.
+     */
+    endIsToldElsewhere() {
+        this._overTold = true;
+    }
+
+    /** Why the match ended when no shot ended it, in a few words. */
+    setOverReason(text) {
+        this._overWhy = typeof text === "string" && text ? text : null;
+    }
+
+    /** Notes the moment a game ends, and the moment a new one runs. */
+    _noteOver(model) {
+
+        if (!model.gameOver) {
+
+            this._overIsOld = false;
+
+            if (this._overAt !== null) {
+                this._overAt = null;
+                this._overWhy = null;
+                this._overTold = false;
+                this.root.classList.toggle("p3d-hud--over", false);
+            }
+
+            return;
+
+        }
+
+        if (this._overAt !== null || this._overIsOld) {
+            return;
+        }
+
+        this._overAt = Date.now();
+
+        // Someone may have been asking "leave this match?".
+        this.closeExitSheet();
+
+        this.root.classList.toggle("p3d-hud--over",
+            this._matchTable && !this._practice);
+
+        if (typeof this.onOver === "function") {
+            this.onOver({ won: this._localWon(model) });
+        }
+
+    }
+
+    /** Did the player at this screen win? null: only watching. */
+    _localWon(model) {
+
+        if (!Number.isInteger(model.winner)) {
+            return null;
+        }
+
+        if (this._practice) {
+            return model.winner !== this._practice.computerSeat;
+        }
+
+        return Number.isInteger(model.localSeat)
+            ? model.winner === model.localSeat : null;
+
+    }
+
+    /** Is the card up? Only after the table has been looked at. */
+    _cardIsUp(model) {
+
+        return Boolean(model.gameOver) && this._overAt !== null &&
+            (Boolean(this._practice) || !this._matchTable) &&
+            Date.now() - this._overAt >= this.stayMs;
+
+    }
+
+    /** The big words over the table between the last shot and the
+     *  result, or null. */
+    _endMessage(model) {
+
+        if (this._overAt === null || this._overTold ||
+            this._cardIsUp(model)) {
+            return null;
+        }
+
+        const won = this._localWon(model);
+
+        return {
+            title: won ? "YOU WON" : this._winnerLine(model),
+            detail: this._overWhy || (model.foul
+                ? `${won ? "Opponent's foul" : "Foul"}: ${model.foulLabel}`
+                : (model.lastShotPotted.includes(8)
+                    ? "8-BALL POCKETED" : "Match over")),
+            tone: won === false ? "neutral" : "good",
+            level: won ? 4 : 0,
+            key: "over",
+            // Until the result takes its place.
+            ms: 600_000
+        };
+
+    }
+
     _renderBanner(model) {
 
         let message = buildShotMessage(model);
@@ -4264,6 +4443,18 @@ export default class GameplayHUD {
             message.tone === "good" &&
             (message.level || 0) >= 1) {
             message = null;
+        }
+
+        // Who won is no celebration: it is said in every setting.
+        message = this._endMessage(model) || message;
+
+        // The words of a finished game go with it: the card is up,
+        // or a new game has started.
+        if (this._bannerKey === "over" && !(message &&
+            message.key === "over")) {
+            this._bannerKey = null;
+            this._bannerUntil = 0;
+            this.bannerEl.classList.remove("p3d-banner--show");
         }
 
         // Key on the shot number so the same message on a later
@@ -4292,8 +4483,12 @@ export default class GameplayHUD {
                 `p3d-banner p3d-banner--show ` +
                 `p3d-banner--${message.tone} ` +
                 `p3d-banner--level${message.level || 0}` +
+                (message.key === "over" ? " p3d-banner--over" +
+                    (message.title.length > 13
+                        ? " p3d-banner--long" : "") : "") +
                 (this._celebrationMode === "small" &&
-                    message.tone === "good"
+                    message.tone === "good" &&
+                    message.key !== "over"
                     ? " p3d-banner--small" : "");
 
         }
@@ -4312,9 +4507,32 @@ export default class GameplayHUD {
 
     }
 
+    /** Who won, in words: for the banner and for the card. */
+    _winnerLine(model) {
+
+        // In practice the line is about the person and the
+        // computer, not two names: "YOU WIN" reads better than the
+        // player's own name followed by WINS.
+        const practice = this._practice;
+
+        return practice && Number.isInteger(model.winner)
+            ? (model.winner === practice.computerSeat
+                ? (practice.discloseComputer === false
+                    ? (model.winnerName
+                        ? `${model.winnerName.toUpperCase()} WINS`
+                        : "OPPONENT WINS")
+                    : "COMPUTER WINS")
+                : "YOU WON")
+            : (model.winnerName ? `${model.winnerName.toUpperCase()} WINS` : "GAME OVER");
+
+    }
+
     _renderGameOver(model) {
 
-        this._set("over", model.gameOver, (v) => {
+        // The card comes after the table has been looked at, and
+        // not at all where the result has a page of its own.
+        this._set("over", model.gameOver &&
+            this._cardIsUp(model), (v) => {
 
             this.overEl.classList.toggle("p3d-over--show", v);
 
@@ -4347,21 +4565,9 @@ export default class GameplayHUD {
             return;
         }
 
-        // In practice the line is about the person and the
-        // computer, not two names: "YOU WIN" reads better than the
-        // player's own name followed by WINS.
         const practice = this._practice;
-        const winnerLine = practice && Number.isInteger(model.winner)
-            ? (model.winner === practice.computerSeat
-                ? (practice.discloseComputer === false
-                    ? (model.winnerName
-                        ? `${model.winnerName.toUpperCase()} WINS`
-                        : "OPPONENT WINS")
-                    : "COMPUTER WINS")
-                : "YOU WON")
-            : (model.winnerName ? `${model.winnerName.toUpperCase()} WINS` : "GAME OVER");
 
-        this._set("winner", winnerLine, (v) => {
+        this._set("winner", this._winnerLine(model), (v) => {
 
             this.overWinner.textContent = v;
 
