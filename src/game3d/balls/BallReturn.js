@@ -854,6 +854,12 @@ export default class BallReturn {
 
     }
 
+    /** Where in the room a ball at `u` is heard from. */
+    _heardAt(u) {
+        const at = this.pathAt(u);
+        return { x: at.s, z: this.z + at.w };
+    }
+
     /** Puts a ball's copy where its `u` says, without turning it. */
     _place(entry) {
 
@@ -908,7 +914,8 @@ export default class BallReturn {
                 entry.mesh.visible = this.visual;
                 entry.rollId = ++this._rollSeq;
 
-                this._sound("rackRoll", this.rollTime(entry.u, target), C.SPEED, entry.rollId);
+                this._sound("rackRoll", this.rollTime(entry.u, target), C.SPEED, entry.rollId,
+                    { from: this._heardAt(entry.u), to: this._heardAt(target) });
                 continue;
 
             }
@@ -944,7 +951,7 @@ export default class BallReturn {
                         entry.v = 0;
 
                         this._sound("rackEnd", entry.rollId);
-                        this._sound("rackClick", speed, entry.slot > 0);
+                        this._sound("rackClick", speed, entry.slot > 0, this._heardAt(limit));
                         continue;
 
                     }

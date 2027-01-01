@@ -62,7 +62,7 @@ export function planDrop(hole, start, speed, r) {
   const out = toTable(hole), mouth = out.corner ? DROP.MOUTH : DROP.WIDE;
   const path = [];
   let x = start.x - hole.x, z = start.z - hole.z, y = Math.max(0, start.y ?? r), vx = speed.x, vz = speed.z, vy = 0;
-  let edgeAt = null, leaving = false, t = 0;
+  let edgeAt = null, leaving = false, t = 0, knock = null, floor = null;
   ({ vx, vz } = intoMouth(x, z, vx, vz, hole, r));
   // too slow to reach the edge by itself in time: it tips in
   const pace = Math.hypot(vx, vz);
@@ -101,6 +101,8 @@ export function planDrop(hole, start, speed, r) {
       const push = inside < 0 ? r - inside : r - gap, into = vx * px + vz * pz + vy * py;
       if (open) { x += px * push; z += pz * push; y += py * push; } else { const to = Math.max(d + inside - r, d - SOFT); x = ux * to; z = uz * to; }
       if (into < 0) {
+        // the first real touch of the wall is what a player hears (audio/ImpactListener.js)
+        if (!open && knock === null && into < -0.5) knock = { at: t, speed: -into };
         if (open) { vx -= px * into; vz -= pz * into; vy -= py * into; } else {
           // straight on it loses most of its speed, along the wall a little of it
           const back = -(ux * vx + uz * vz) * (1 + DROP.KNOCK), along = (ux * vz - uz * vx) * (into < -0.25 ? 1 - DROP.SCRAPE : 0);
@@ -109,10 +111,10 @@ export function planDrop(hole, start, speed, r) {
       }
     }
     if (y > r) { y = r; vy = Math.min(0, vy); }
-    if (y <= DROP.BOTTOM) { y = DROP.BOTTOM; vy = vy < -2.2 ? -vy * 0.16 : 0; const k = 1 - DROP.DRAG * STEP; vx *= k; vz *= k; }
+    if (y <= DROP.BOTTOM) { if (floor === null) floor = { at: t, speed: -vy }; y = DROP.BOTTOM; vy = vy < -2.2 ? -vy * 0.16 : 0; const k = 1 - DROP.DRAG * STEP; vx *= k; vz *= k; }
   }
   path.push(x + hole.x, y, z + hole.z);
-  return { path, step: STEP * KEEP, end: t };
+  return { path, step: STEP * KEEP, end: t, knock: knock || floor };
 }
 
 /** How bright the back wall is at the edge of the hole, seen from its middle. `way` is the cosine to the way to the table. */
@@ -341,7 +343,9 @@ export default class PocketDrop {
       const speed = { x: Number.isFinite(record.vx) ? record.vx : 0, z: Number.isFinite(record.vz) ? record.vz : 0 };
       // a ball that is still in this pocket makes room
       for (const other of this.drops.values()) if (other.index === index) other.pace = 2.2;
-      this.drops.set(ball, { index, plan: planDrop(hole, start, speed, ball.radius), t: 0, pace: 1, x: start.x, z: start.z, turned: ball.mesh.quaternion.clone() });
+      const plan = planDrop(hole, start, speed, ball.radius);
+      record.knock = plan.knock;                      // for the ear: when it meets the back of the pocket, and how fast
+      this.drops.set(ball, { index, plan, t: 0, pace: 1, x: start.x, z: start.z, turned: ball.mesh.quaternion.clone() });
     }
   }
 

@@ -1,55 +1,82 @@
-8BALL ARENA - table sounds (table-sounds-v2.mp3)
+8BALLX - table sounds (table-sounds-v3.mp3)
 
-Every take in table-sounds-v2.mp3 was cut from a recording that its
+Every take in table-sounds-v3.mp3 was cut from a recording that its
 author released into the public domain under Creative Commons Zero
 (CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/).
 CC0 asks for no credit; these are listed so the source of each sound
-can always be traced. Downloaded from freesound.org on 2026-12-07.
+can always be traced. Downloaded from freesound.org on 2026-12-07,
+those for the rack on 2027-01-01.
 
-table-sounds-v1.mp3 is the same file without the rolling loop at
-its end, kept for pages still open on the version before it.
+Both files in this folder belong in the repository. A build made
+without them still works, but plays sounds made by the page instead
+of the recordings (src/game3d/audio/madeSounds.js).
 
-Cue strike (5 takes)
-  "S02-22 Billiards cue stick hits ball.wav" by craigsmith
-  https://freesound.org/s/675330/
+The break (3 takes)
+  "pool_break.wav" by reg7783
+  https://freesound.org/s/204187/
+  "Pool balls.wav" by bsumusictech
+  https://freesound.org/s/62331/
 
-Ball on ball (5 hard takes, 2 soft)
-  "Billiard Ball percussive hits.wav" by Cymeon
-  https://freesound.org/s/245397/
-  "biljart.WAV"
+Cue (3 full strokes, 3 soft ones)
+  "BILLIARD pool shots- CsG.wav" by csaszi
+  https://freesound.org/s/350918/
+  "pool_break.wav" by reg7783
+  https://freesound.org/s/204187/
+
+Ball on ball (5 hard, 6 at playing pace, 5 soft)
+  "Pool balls.wav" by bsumusictech
+  https://freesound.org/s/62331/
+  "BILLIARD pool shots- CsG.wav" by csaszi
+  https://freesound.org/s/350918/
+  "pool_break.wav" by reg7783
+  https://freesound.org/s/204187/
+
+Cushion (5 takes)
+  "biljart.WAV" by aifoon
   https://freesound.org/s/332472/
-  "Billiards.wav" by 13FPanska_Marval_Lukas
-  https://freesound.org/s/379327/
-
-Cushion (2 takes)
-  "pool-ball-bounce-off-rail.wav"
+  "BILLIARD pool shots- CsG.wav" by csaszi
+  https://freesound.org/s/350918/
+  "pool-ball-bounce-off-rail.wav" by mccarthy@bedmas.com
   https://freesound.org/s/42364/
-  "biljart.WAV"
-  https://freesound.org/s/332472/
 
-Pocket (3 takes)
-  "B_1 pool ball falling.wav" by Yarmonics
-  https://freesound.org/s/441857/
+Pocket (4 takes)
   "Inside_Pool_Table.WAV" by AmberdeMeillon
   https://freesound.org/s/443057/
+
+Rolling along the rack (3 takes, each a ball's whole way)
+  "rolling wood ball field recording" by Garuda1982
+  https://freesound.org/s/425833/
+  "Object_Rolls_Inside_Plastic_Pipe.wav" by gokalp_gonen
+  https://freesound.org/s/640585/
+  The roll is sent through the ring of a real metal rack, knocked on
+  once, and of a wire rack:
+  "Contact Microphone on Metallic Drying Rack Impacts" by JavierZumer
+  https://freesound.org/s/418452/
+  "Glide over Cooling Rack" by Erbsland-Music
+  https://freesound.org/s/634128/
+  It slows as the ball on the screen does, and a small knock falls
+  where the ball passes a link of the wires. Nothing is looped, and
+  the unevenness of the recordings is kept: it is what is heard as
+  rolling.
+
+End of the rack (3 takes on a ball, 1 on the wires)
+  soft ball-on-ball takes and a cushion take from the recordings
+  above, answered by the same metal rack and wires
 
 Button tick (1 take)
   "Wood_Block_Percussion_Ui_Click_1" by SignatureSoundsOrg
   https://freesound.org/s/882366/
 
-Rack roll (1 loop, v2 only)
-  "Golfballs rolling on Wooden Surface.wav" by juanstrydom2002
-  https://freesound.org/s/655042/
-  A 2.2 s stretch, its level evened out and its two ends crossfaded
-  into a seamless loop. The game plays it a little slower, so it is
-  closer to a heavier pool ball.
+Processing: cut to single hits; the noise of the room lowered and
+low rumble under the balls taken out; where the next hit in the
+recording came too soon, the end of the take goes on with the room of
+a clean hit from the same recording; the cushion, pocket and cue
+lifted a little where a phone's small speaker can play them; the very
+top of each hit rounded; levels set against each other; joined into
+one mono 48 kHz MP3 sprite. The clip positions live in
+src/game3d/audio/SoundEngine.js (TABLE_SPRITE_CLIPS).
 
-Processing: cut to single hits, room noise between hits lowered,
-short fades, levels evened, joined into one mono 48 kHz MP3 sprite.
-The clip positions live in src/game3d/audio/SoundEngine.js
-(TABLE_SPRITE_CLIPS, and TABLE_SPRITE_LOOPS for the loop).
-
-Coins on the result card (coins-v1.mp3)
+Coins on the result card (coins-v2.mp3)
   "Coins Being Poured" by TheWoodlandNomad (CC0 1.0)
   https://freesound.org/s/363089/
   2.45 s cut from the pour (1.40 s to 3.85 s of the 128 kbps

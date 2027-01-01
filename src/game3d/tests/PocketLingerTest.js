@@ -285,18 +285,18 @@ section("E. the sound of it");
     sound.unlock();
     sound.pocket(6);
 
-    const roll = made.find((m) => m.loop === true);
+    const heard = () => made.filter((m) => m.t !== undefined).length;
 
     // Step488: no under-table roll from pocket() - it overlapped the
     // rack's own roll. BallReturn's rackRoll, started as the ball
     // emerges from the entry hood, is the single rolling sound.
-    check("E1 a pot plays the drop alone, no roll loop",
-        !roll && made.length > 0);
+    check("E1 a pot plays the drop alone, no roll",
+        heard() === 1);
 
     sound.ctx.currentTime += 1;
     sound.rackRoll(1.2, 2, 1);
-    check("E2 the rack's roll is the one rolling loop, ended on stop",
-        made.some((m) => m.loop === true) && sound.rackEnd(1) === true);
+    check("E2 the rack's roll is the one rolling sound, ended on stop",
+        heard() === 2 && sound.rackEnd(1) === true);
 }
 
 console.log(`\n  ${passed} passed, ${failed} failed\n`);

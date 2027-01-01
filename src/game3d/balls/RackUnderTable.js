@@ -170,6 +170,10 @@ export default class RackUnderTable extends BallReturn {
     return { x: p.s * K, z: EDGE + RACK.OUT - p.w * K };
   }
 
+  _heardAt(u) {
+    return this._spot(u);
+  }
+
   _place(entry) {
     const p = this._spot(entry.u);
     entry.mesh.position.set(p.x, this.y, p.z);

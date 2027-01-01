@@ -132,12 +132,12 @@ console.log("E. the sound");
         const ok = new SoundEngine({ AudioContextImpl: null, storage: null, coinsUrl: COINS_URL,
             fetch: (u) => { asked = u; return { ok: true, arrayBuffer: async () => new ArrayBuffer(8) }; } });
         ok.ctx = { decodeAudioData: (bytes, yes) => yes({ duration: 2.45 }) };
-        check("E13 it loads from /sounds/coins-v1.mp3", (await ok.loadCoins()) === true && asked === "/sounds/coins-v1.mp3" && ok.coinBuffer.duration === 2.45);
+        check("E13 it loads from /sounds/coins-v2.mp3", (await ok.loadCoins()) === true && asked === "/sounds/coins-v2.mp3" && ok.coinBuffer.duration === 2.45);
     }
     const { existsSync, statSync } = await import("node:fs");
-    const file = path.join(here, "../../../../public/sounds/coins-v1.mp3");
+    const file = path.join(here, "../../../../public/sounds/coins-v2.mp3");
     check("E14 the file ships, and is small", existsSync(file) && statSync(file).size > 10000 && statSync(file).size < 60000);
-    check("E15 its source is written down", /coins-v1\.mp3/.test(readFileSync(path.join(here, "../../../../public/sounds/CREDITS.txt"), "utf8")));
+    check("E15 its source is written down", /coins-v2\.mp3/.test(readFileSync(path.join(here, "../../../../public/sounds/CREDITS.txt"), "utf8")));
     const main = readFileSync(path.join(here, "../../main3d.js"), "utf8");
     check("E16 the app gives the engine the recording", /coinsUrl: COINS_URL/.test(main));
     check("E7 the app plays it through the game's sound engine", /onCoins: \(\) => \{\s*if \(gameSound\) \{\s*gameSound\.coins\(\);/.test(main));

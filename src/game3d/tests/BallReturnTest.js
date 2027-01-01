@@ -34,7 +34,7 @@ import * as THREE from "three";
 import BallReturn, { BALL_RETURN } from "../balls/BallReturn.js";
 import { BALL_RADIUS } from "../physics/PhysicsConstants.js";
 import { TABLE, TABLE_VISUAL } from "../table/PoolTable.js";
-import SoundEngine, { TABLE_SPRITE_LOOPS } from "../audio/SoundEngine.js";
+import SoundEngine, { TABLE_SPRITE_CLIPS } from "../audio/SoundEngine.js";
 
 let passed = 0;
 let failed = 0;
@@ -409,9 +409,9 @@ section("F. the rack's sounds");
     sound.unlock();
 
     const ok = sound.rackRoll(1.4, 3, 7);
-    const loop = made.find((m) => m.loop === true);
-    check("F1 rackRoll: a looped noise, from now, for the trip",
-        ok === true && loop && Math.abs(loop.t - 1.005) < 1e-9 && sound._rolls.has(7));
+    const trip = made.filter((m) => m.t !== undefined).pop();
+    check("F1 rackRoll: one whole trip along the rack, from now, and no loop",
+        ok === true && trip && !trip.loop && Math.abs(trip.t - 1.005) < 1e-9 && trip.duration > 3.8 && sound._rolls.has(7));
 
     const before = made.length;
     check("F2 rackEnd stops that roll now, fading, and forgets it",
@@ -431,11 +431,12 @@ section("F. the rack's sounds");
     sound.ctx.currentTime += 1;
     const pocketAt = made.length;
     sound.pocket(8);
-    check("F5 pocket() plays no roll loop - the rack owns rolling sound",
-        !made.slice(pocketAt).some((m) => m.loop === true));
+    const dropped = made.slice(pocketAt).filter((m) => m.t !== undefined);
+    check("F5 pocket() plays the drop and no roll - the rack owns rolling sound",
+        dropped.length === 1 && dropped[0].duration < 1);
 
     // The owner asked for a real rolling sound: once the recordings
-    // have loaded, the roll is a recording of a ball rolling on wood.
+    // have loaded, the roll is a recording of a ball on its way.
     sound.setMuted(false);
     sound.ctx.currentTime += 1;
     const recording = { sampleRate: 8000, length: 8000 * 12, getChannelData: () => new Float32Array(8000 * 12) };
@@ -443,10 +444,9 @@ section("F. the rack's sounds");
     const at = made.length;
     sound.rackRoll(1.4, 3, 9);
     const rolled = made.slice(at).filter((m) => m.t !== undefined);
-    check("F6 with the recordings loaded, the rack's roll is the recorded loop, not noise",
-        rolled.length === 1 && rolled[0].buffer === recording && rolled[0].loop === true &&
-        rolled[0].loopStart === TABLE_SPRITE_LOOPS.roll[0] && sound._rolls.has(9) &&
-        sound._rolls.get(9).lfo === null);
+    check("F6 with the recordings loaded, the rack's roll is one of the recorded trips",
+        rolled.length === 1 && rolled[0].buffer === recording && !rolled[0].loop &&
+        TABLE_SPRITE_CLIPS.roll.some(([start]) => start === rolled[0].offset) && sound._rolls.has(9));
     const stopsBefore = made.filter((m) => m.stop !== undefined).length;
     check("F7 and the ball stopping ends it",
         sound.rackEnd(9) === true && made.filter((m) => m.stop !== undefined).length === stopsBefore + 1);

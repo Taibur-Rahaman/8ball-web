@@ -13,10 +13,13 @@ import { readFileSync } from "node:fs";
 import SoundEngine, {
     loudness,
     TABLE_SPRITE_CLIPS,
-    TABLE_SPRITE_LOOPS,
     TABLE_SPRITE_URL
 } from "../../audio/SoundEngine.js";
-import ImpactListener, { IMPACT_THRESHOLD } from "../../audio/ImpactListener.js";
+import { MADE, makeCloth, RACK_LINKS } from "../../audio/madeSounds.js";
+import { RACK } from "../../balls/RackUnderTable.js";
+import { BALL_RETURN } from "../../balls/BallReturn.js";
+import { BALL_RADIUS } from "../../physics/PhysicsConstants.js";
+import ImpactListener, { IMPACT_THRESHOLD, meets } from "../../audio/ImpactListener.js";
 import SoundToggle from "../SoundToggle.js";
 import Haptics, { PATTERNS } from "../../audio/Haptics.js";
 import { tapTarget, installTapFeedback } from "../../audio/tapFeedback.js";
@@ -68,10 +71,10 @@ function fakeAudio() {
             return node({ type: "sine", frequency: param(), start() {}, stop() {} });
         }
         createBiquadFilter() { made.filters += 1; return node({ type: "", frequency: param(), Q: param() }); }
-        createBufferSource() { made.sources += 1; return node({ buffer: null, start() {} }); }
+        createBufferSource() { made.sources += 1; return node({ buffer: null, start() {}, stop() {} }); }
         createBuffer(ch, len) {
             const data = new Float32Array(len);
-            return { getChannelData: () => data };
+            return { length: len, getChannelData: () => data };
         }
     }
     return { FakeContext, made };
@@ -401,15 +404,15 @@ section("D. wiring");
 
     // Since 2026-12-07 (later) one audio file is fetched: the sprite
     // of public-domain table recordings. Nothing else, and never an
-    // <audio> element. v2 adds the rack's rolling loop.
+    // <audio> element.
     const engine = readFileSync(new URL("../../audio/SoundEngine.js", import.meta.url), "utf8");
     // Two since 2026-12-08: the coin recording for the result card
     // is its own small file, so the sprite's offsets stay untouched.
     check("D3 the engine fetches two files, the table sprite and the coins, and never builds an <audio>",
         !/new Audio\(/.test(engine) &&
         (engine.match(/"\/sounds\/[a-z0-9-]+\.mp3"/g) || []).length === 2 &&
-        /export const COINS_URL = "\/sounds\/coins-v1\.mp3";/.test(engine) &&
-        TABLE_SPRITE_URL === "/sounds/table-sounds-v2.mp3");
+        /export const COINS_URL = "\/sounds\/coins-v2\.mp3";/.test(engine) &&
+        TABLE_SPRITE_URL === "/sounds/table-sounds-v3.mp3");
 
     const main = readFileSync(new URL("../../main3d.js", import.meta.url), "utf8");
     check("D4 the game hands the engine that sprite",
@@ -425,7 +428,7 @@ function decodingAudio({ lateBy = 0, failDecode = false } = {}) {
     const base = fakeAudio();
     const played = [];
     const RATE = 8000;
-    const total = Math.ceil(11.3 * RATE);
+    const total = Math.ceil(18.2 * RATE);
     const data = new Float32Array(total);
     for (const takes of Object.values(TABLE_SPRITE_CLIPS)) {
         for (const [start] of takes) {
@@ -479,11 +482,13 @@ const near = (a, b) => Math.abs(a - b) < 1e-6;
 
     check("E2 the first tap fetches the sprite, once", net.calls.length === 1 && net.calls[0] === TABLE_SPRITE_URL);
 
-    // Before it has decoded, the synthesised sounds play.
+    // Before it has decoded, sounds made here play (madeSounds.js).
+    // RE-BASELINED 2027-01-01: they are takes too, not oscillators.
     const oscBefore = made.oscillators;
-    sound.clack(20);
-    check("E3 until the takes are ready, the synthesised clack plays",
-        made.oscillators > oscBefore && played.filter((x) => x.sprite).length === 0);
+    const ok3 = sound.clack(20);
+    check("E3 until the takes are ready, a clack made here plays - a take, no electronic tone",
+        ok3 === true && made.oscillators === oscBefore && played.length === 1 &&
+        played[0].sprite === false && played[0].duration > 0.2);
 
     await sound.loadSprite();
     await new Promise((done) => setTimeout(done, 0));
@@ -561,15 +566,21 @@ const near = (a, b) => Math.abs(a - b) < 1e-6;
 {
     // The file will not come: synthesis carries on, and it is asked
     // for twice at most however often the player taps.
-    const { Ctx, made } = decodingAudio();
+    const { Ctx, made, played } = decodingAudio();
     const net = fetchCounter(false);
     const sound = new SoundEngine({ AudioContextImpl: Ctx, storage: memoryStorage(), spriteUrl: TABLE_SPRITE_URL, fetch: net.f });
     sound.unlock();
     const ok1 = await sound.loadSprite();
     for (let k = 0; k < 5; k += 1) { sound.unlock(); await sound.loadSprite(); }
     const osc = made.oscillators;
-    check("E14 a missing file: no error, the synthesised sounds still play",
-        ok1 === false && sound.sprite === null && sound.clack(20) === true && made.oscillators > osc);
+    const from = played.length;
+    check("E14 a missing file: no error, and every table sound still plays, without one electronic tone",
+        ok1 === false && sound.sprite === null &&
+        [() => sound.strike(1), () => sound.strike(0.1), () => sound.clack(20), () => sound.clack(6), () => sound.clack(1),
+            () => sound.smash(20), () => sound.cushion(9), () => sound.pocket(7), () => sound.rackClick(1, false),
+            () => sound.rackClick(1, true), () => sound.rackRoll(2, 2.2, 1), () => sound.tap()]
+            .every((play) => { sound.ctx.currentTime += 1; return play() === true; }) &&
+        played.length === from + 12 && made.oscillators === osc);
     check("E15 and it is requested twice at most", net.calls.length === 2, String(net.calls.length));
 
     const bad = decodingAudio({ failDecode: true });
@@ -581,25 +592,227 @@ const near = (a, b) => Math.abs(a - b) < 1e-6;
 {
     // The shipped file and its credits.
     const root = new URL("../../../../", import.meta.url);
-    const mp3 = readFileSync(new URL("public/sounds/table-sounds-v2.mp3", root));
+    const isMp3 = (file) => file.subarray(0, 3).toString("latin1") === "ID3" ||
+        (file[0] === 0xff && (file[1] & 0xe0) === 0xe0);
+    // Both files live in the repository: a build made from it without
+    // them played electronic tones on the live game for days.
+    const mp3 = readFileSync(new URL(`public${TABLE_SPRITE_URL}`, root));
+    const coins = readFileSync(new URL("public/sounds/coins-v2.mp3", root));
     const credits = readFileSync(new URL("public/sounds/CREDITS.txt", root), "utf8");
-    const header = mp3.subarray(0, 3).toString("latin1");
-    check("E17 the sprite ships as an MP3 under 200 KB",
-        (header === "ID3" || (mp3[0] === 0xff && (mp3[1] & 0xe0) === 0xe0)) && mp3.length < 200 * 1024,
-        `${header} ${mp3.length}`);
+    check("E17 the sprite and the coins ship with the code, as MP3s, the sprite under 300 KB",
+        isMp3(mp3) && isMp3(coins) && mp3.length < 300 * 1024 && mp3.length > 100 * 1024 && coins.length > 20 * 1024,
+        `${mp3.length} ${coins.length}`);
     const ends = Object.values(TABLE_SPRITE_CLIPS).flat().map(([s0, d0]) => s0 + d0);
-    const [loopStart, loopLength] = TABLE_SPRITE_LOOPS.roll;
-    check("E18 every take ends before the rolling loop, and the loop inside the 11.24 s sprite",
-        Math.max(...ends) <= loopStart && loopStart + loopLength <= 11.24);
+    check("E18 every take ends inside the 30 s sprite", Math.max(...ends) <= 30.0, String(Math.max(...ends)));
+    check("E18b no take runs into the next one",
+        Object.values(TABLE_SPRITE_CLIPS).flat().sort((a, b) => a[0] - b[0])
+            .every(([s0, d0], i, all) => i === all.length - 1 || s0 + d0 < all[i + 1][0]));
     check("E19 the credits name every source recording, all CC0",
-        ["675330", "245397", "332472", "379327", "42364", "441857", "443057", "882366", "655042"]
+        ["204187", "62331", "350918", "332472", "42364", "443057", "882366", "425833", "640585", "418452", "634128"]
             .every((id) => credits.includes(`freesound.org/s/${id}/`)) &&
-        /CC0 1\.0/.test(credits) && /table-sounds-v2\.mp3/.test(credits));
+        /CC0 1\.0/.test(credits) && /table-sounds-v3\.mp3/.test(credits));
     const engine = readFileSync(new URL("../../audio/SoundEngine.js", import.meta.url), "utf8");
-    const align = engine.slice(engine.indexOf("_alignSprite(buffer) {"), engine.indexOf("_loop(kind"));
-    check("E20 the loop is not a take: the search for each take's hit never looks in it",
-        !Object.keys(TABLE_SPRITE_CLIPS).includes("roll") &&
-        /Object\.values\(TABLE_SPRITE_CLIPS\)/.test(align) && !/TABLE_SPRITE_LOOPS/.test(align));
+    const align = engine.slice(engine.indexOf("_alignSprite(buffer) {"), engine.indexOf("/** stop(), where the browser allows it"));
+    check("E20 a roll swells, it has no hit: the search for each take's hit leaves it out",
+        /Object\.entries\(TABLE_SPRITE_CLIPS\)/.test(align) && /if \(kind === "roll"\) \{\s*continue;/.test(align));
+}
+
+section("E2. soft to hard, from where it happens, on time (2027-01-01)");
+
+{
+    const { Ctx, played } = decodingAudio();
+    const sound = new SoundEngine({ AudioContextImpl: Ctx, storage: memoryStorage(), spriteUrl: TABLE_SPRITE_URL, fetch: fetchCounter().f });
+    sound.unlock();
+    await sound.loadSprite();
+    const kindOf = (play) => {
+        sound.ctx.currentTime += 1;
+        play();
+        const { offset } = played[played.length - 1];
+        return Object.keys(TABLE_SPRITE_CLIPS).find((k) => TABLE_SPRITE_CLIPS[k].some(([s0]) => near(s0, offset)));
+    };
+    check("E2.1 ball on ball has takes for a touch, for playing pace and for a hard hit",
+        kindOf(() => sound.clack(1.5)) === "kiss" && kindOf(() => sound.clack(6)) === "knock" && kindOf(() => sound.clack(18)) === "clack");
+    check("E2.2 a soft stroke and a full one are different takes, and so is the break",
+        kindOf(() => sound.strike(0.1)) === "stroke" && kindOf(() => sound.strike(0.9)) === "strike" && kindOf(() => sound.smash(30)) === "smash");
+    check("E2.3 the rack: a ball against a ball, and the first one against the end of the wires",
+        kindOf(() => sound.rackClick(1, true)) === "rack" && kindOf(() => sound.rackClick(1, false)) === "stop");
+    sound.ctx.currentTime += 1;
+    const now = sound.ctx.currentTime;
+    sound.pocket(9, null, 0.12);
+    check("E2.4 a pot is set for the moment the ball meets the back of the pocket",
+        near(played[played.length - 1].t, now + 0.125), String(played[played.length - 1].t - now));
+}
+
+{
+    // A browser that can place a sound, and a table that lies on its
+    // side: what is at the far end is heard on the right.
+    const { Ctx } = decodingAudio();
+    const pans = [];
+    class Wide extends Ctx {
+        createStereoPanner() { const p = { pan: { value: 0 }, connect() {} }; pans.push(p); return p; }
+        createDelay() { return { delayTime: { value: 0 }, connect() {} }; }
+    }
+    const sound = new SoundEngine({ AudioContextImpl: Wide, storage: memoryStorage(), spriteUrl: TABLE_SPRITE_URL, fetch: fetchCounter().f });
+    sound.unlock();
+    const walls = pans.length;
+    sound.clack(20, { x: 0, z: 4 });
+    const none = pans.length;
+    sound.panOf = (x, z) => z / 4;
+    sound.ctx.currentTime += 1; sound.clack(20, { x: 0, z: 4 });
+    sound.ctx.currentTime += 1; sound.clack(20, { x: 0, z: -4 });
+    const [right, left] = pans.slice(none).map((p) => p.pan.value);
+    check("E2.5 a hit is heard from where it is on the screen, and never from one ear alone",
+        walls === 4 && none === walls && right > 0.3 && right <= 0.6 && near(left, -right), JSON.stringify({ walls, right, left }));
+    sound.panOf = () => { throw new Error("no camera"); };
+    sound.ctx.currentTime += 1;
+    check("E2.6 a place that cannot be told is the middle, not silence", sound.clack(20, { x: 1, z: 1 }) === true);
+}
+
+{
+    // The cloth: one sound while anything rolls, over by itself.
+    const { Ctx, played } = decodingAudio();
+    const stops = [];
+    class Felt extends Ctx {
+        createBufferSource() { const s = super.createBufferSource(); const stop = s.stop.bind(s); s.stop = (t) => { stops.push(t); stop(t); }; return s; }
+    }
+    const sound = new SoundEngine({ AudioContextImpl: Felt, storage: memoryStorage() });
+    check("E2.7 nothing rolls: no sound, and no audio is started for it", sound.cloth(0) === false && sound.ctx === null);
+    sound.unlock();
+    const before = played.length;
+    for (let k = 0; k < 30; k += 1) { sound.cloth(8); sound.ctx.currentTime += 1 / 60; }
+    const t = sound.ctx.currentTime;
+    check("E2.8 half a second of rolling is one looped sound, told to end a second after the last call",
+        played.length === before + 1 && played[before].loop === true && Math.abs(stops[stops.length - 1] - (t + 1)) < 0.1, String(stops[stops.length - 1] - t));
+    const told = stops.length;
+    for (let k = 0; k < 30; k += 1) { sound.cloth(0); sound.ctx.currentTime += 1 / 60; }
+    check("E2.9 once the balls lie still, nothing keeps it alive", stops.length === told && played.length === before + 1);
+    sound.setMuted(true);
+    check("E2.10 muted: no cloth", sound.cloth(9) === false);
+}
+
+{
+    // What is made here follows the recordings: no note, a wave and a
+    // half, and a room that dies away.
+    const rate = 24000;
+    const all = Object.entries(MADE).flatMap(([kind, takes]) => takes.map((make) => ({ kind, x: make(rate, Math.random) })));
+    check("E2.11 every table sound can be made, none clips, none ends with a click",
+        ["smash", "strike", "stroke", "clack", "knock", "kiss", "cushion", "pocket", "stop", "tap"].every((k) => MADE[k] && MADE[k].length > 0) &&
+        all.every(({ x }) => x.every((v) => Number.isFinite(v) && Math.abs(v) <= 1) && Math.abs(x[x.length - 1]) < 0.002));
+    const clack = all.find((a) => a.kind === "clack").x;
+    const level = (from, to) => Math.sqrt(clack.slice(from * rate, to * rate).reduce((s, v) => s + v * v, 0) / ((to - from) * rate));
+    check("E2.12 a made clack is over in a thousandth of a second and the room is still there after a tenth",
+        level(0, 0.001) > 3.5 * level(0.02, 0.04) && level(0.02, 0.04) > level(0.1, 0.12) && level(0.1, 0.12) > 0.0005,
+        [level(0, 0.001), level(0.02, 0.04), level(0.1, 0.12)].map((v) => v.toFixed(4)).join(" "));
+    const cloth = makeCloth(rate, Math.random, 1);
+    check("E2.13 the cloth is a ring: its end runs into its start",
+        Math.abs(cloth[0] - cloth[cloth.length - 1]) < 0.15 && cloth.every((v) => Math.abs(v) <= 1));
+}
+
+{
+    // The listener: on time, from the right place, the scratch too.
+    const heard = [];
+    const sound = {
+        strike: (p, at) => heard.push(["strike", p, at]), clack: (s, at) => heard.push(["clack", s, at]),
+        cushion: (s, at) => heard.push(["cushion", s, at]), pocket: (s, at, wait) => heard.push(["pocket", s, at, wait]),
+        smash: (s, at) => heard.push(["smash", s, at]), cloth: (s) => heard.push(["cloth", s])
+    };
+    const hits = () => heard.filter((h) => h[0] !== "cloth");
+    const felt = [];
+    const cue = ball(0, 0, 3, 0, -6);
+    const one = ball(1, -2.3, 4.6, -4, 4);
+    const pockets = { pocketed: new Set(), animating: new Map() };
+    const scene = { rack: { balls: [cue, one] }, pockets };
+    const listener = new ImpactListener({ sound, haptics: { pocket: (s) => felt.push(s), strike() {} }, ballRadius: R, halfWidth: 2.4, halfLength: 4.8 });
+    listener.update(scene);
+    check("E2.14 the cloth hears how much is rolling", near(heard[0][1], Math.hypot(6, 4, 4)), JSON.stringify(heard));
+    heard.length = 0;   // a cue ball first seen rolling is a strike; not what is looked at here
+
+    // The game takes the body away and starts the drop; the drawn
+    // drop leaves the moment of the knock on the record a frame later.
+    const drop = { fromX: -2.4, fromZ: 4.7, elapsed: 0 };
+    pockets.animating.set(one, drop); one.body = null;
+    listener.update(scene);
+    const early = hits().length;
+    drop.knock = { at: 0.1, speed: 5.5 }; drop.elapsed = 1 / 60;
+    listener.update(scene);
+    const pot = hits()[0];
+    check("E2.15 a pot is heard at the knock against the back wall, as hard as that knock, from that pocket",
+        early === 0 && hits().length === 1 && pot[0] === "pocket" && pot[1] === 5.5 && near(pot[3], 0.1 - 1 / 60) && pot[2].x === -2.3 && pot[2].z === 4.6,
+        JSON.stringify(hits()));
+    pockets.animating.delete(one); pockets.pocketed.add(one);
+    listener.update(scene); listener.update(scene);
+    check("E2.16 and not a second time when the game counts it", hits().length === 1 && felt.length === 1);
+
+    // The cue ball: dropped and parked at rest far away, never counted.
+    cue.v = { x: 0, z: 0 }; cue.p = { x: 900, z: 900 };
+    pockets.animating.set(cue, { fromX: 2.5, fromZ: -4.9, elapsed: 0, isCueBall: true });
+    listener.update(scene); listener.update(scene);
+    pockets.animating.delete(cue);
+    listener.update(scene);
+    check("E2.17 a scratch is heard too, and buzzes twice as it should",
+        hits().length === 2 && hits()[1][0] === "pocket" && hits()[1][3] > 0 && felt[1] === true, JSON.stringify(hits()));
+    pockets.animating.set(cue, { fromX: 2.5, fromZ: -4.9, elapsed: 0, isCueBall: true });
+    listener.update(scene); listener.update(scene);
+    check("E2.18 and heard again the next time", hits().length === 3);
+}
+
+{
+    // Between two looks: a hit at playing speed is over, and the balls
+    // well apart, by the time the table is looked at again.
+    const heard = [];
+    const sound = {
+        strike: (p) => heard.push(["strike", p]), clack: (s) => heard.push(["clack", s]),
+        cushion: (s) => heard.push(["cushion", s]), pocket: () => heard.push(["pocket"])
+    };
+    const look = (balls) => {
+        heard.length = 0;
+        const scene = { rack: { balls: balls.map((b) => b.ball) }, pockets: { pocketed: new Set() } };
+        const listener = new ImpactListener({ sound, ballRadius: R, halfWidth: 2.4, halfLength: 4.8 });
+        listener.update(scene);
+        heard.length = 0;
+        for (const b of balls) { b.ball.p = b.then.p; b.ball.v = b.then.v; }
+        listener.update(scene);
+        return heard.map((h) => h[0]);
+    };
+    const at = (number, x, z, vx, vz, then) => ({ ball: ball(number, x, z, vx, vz), then: { p: { x: then[0], z: then[1] }, v: { x: then[2], z: then[3] } } });
+    // 18 u/s for a sixtieth of a second is 0.3: they met a third of the way.
+    const gap = 2 * R + 0.1;
+    check("E2.21 balls that met and parted between two looks are heard, once",
+        JSON.stringify(look([at(0, 0, gap, 0, -18, [0, 2 * R, 0, -0.4]), at(1, 0, 0, 0, 0, [0, -0.195, 0, -17.5])])) === '["clack"]', JSON.stringify(heard));
+    check("E2.22 the same next to a rail is still a ball, not the cushion",
+        JSON.stringify(look([at(0, 2.2, gap, 0, -18, [2.2, 2 * R, 0, -0.4]), at(1, 2.2, 0, 0, 0, [2.2, -0.195, 0, -17.5])])) === '["clack"]', JSON.stringify(heard));
+    check("E2.23 two balls that were never near each other are not a clack",
+        !look([at(1, -1.5, -4.5, 0, -10, [-1.5, -4.53, 0, 8]), at(2, 1.5, -4.5, 0, -10, [1.5, -4.53, 0, 8])]).includes("clack"));
+    check("E2.24 a fast ball is heard at a cushion it has already left",
+        JSON.stringify(look([at(1, 0, -4.55, 0, -20, [0, -4.46, 0, 17])])) === '["cushion"]', JSON.stringify(heard));
+    check("E2.25 struck into a ball close by: the cue and the ball, both",
+        JSON.stringify(look([at(0, 0, 2 * R + 0.02, 0, 0, [0, 2 * R, 0, -0.3]), at(1, 0, 0, 0, 0, [0, -0.1, 0, -9])]).sort()) === '["clack","strike"]', JSON.stringify(heard));
+    check("E2.26 meets(): coming, passing by, going apart, lying still",
+        Math.abs(meets(0, 1, 0, -10, 0.5, 1) - 0.05) < 1e-9 && meets(0.6, 1, 0, -10, 0.5, 1) === Infinity &&
+        meets(0, 1, 0, 10, 0.5, 1) === Infinity && meets(0, 1, 0, 0, 0.5, 1) === Infinity && meets(0, 1, 0, -10, 0.5, 0.01) === Infinity);
+}
+
+{
+    // The break: one crack, not five clacks at once.
+    const heard = [];
+    const sound = {
+        strike: () => heard.push("strike"), clack: () => heard.push("clack"), cushion: () => heard.push("cushion"),
+        pocket: () => heard.push("pocket"), smash: (s, at) => heard.push(["smash", s, at])
+    };
+    const cue = ball(0, 0, 2 * R + 0.01, 0, -22);
+    const pack = Array.from({ length: 6 }, (_, k) => ball(k + 1, ((k % 3) - 1) * 2 * R, -Math.floor(k / 3) * 2 * R));
+    const scene = { rack: { balls: [cue, ...pack] }, pockets: { pocketed: new Set() } };
+    const listener = new ImpactListener({ sound, ballRadius: R, halfWidth: 2.4, halfLength: 4.8 });
+    listener.update(scene);
+    heard.length = 0;
+    cue.v = { x: 0, z: -3 };
+    pack.forEach((b, k) => { b.v = { x: (k % 3) - 1, z: -4 - k }; });
+    listener.update(scene);
+    check("E2.19 the pack gives with one crack, as hard as the cue ball hit it",
+        heard.length === 1 && heard[0][0] === "smash" && near(heard[0][1], 19) && Number.isFinite(heard[0][2].x), JSON.stringify(heard));
+    pack[0].v = { x: 2, z: -4 }; pack[1].v = { x: -2, z: -5 };
+    listener.update(scene);
+    check("E2.20 two balls clicking apart afterwards are an ordinary clack", heard.length === 2 && heard[1] === "clack", JSON.stringify(heard));
 }
 
 section("F. a real ball rolling in the rack - single owner (Step488)");
@@ -612,7 +825,7 @@ section("F. a real ball rolling in the rack - single owner (Step488)");
     const later = () => { sound.ctx.currentTime += 1; };
     sound.unlock();
 
-    // Before the recordings have loaded: the synthesised roll.
+    // Before the recordings have loaded: a roll made here.
     const osc0 = made.oscillators;
     const at0 = played.length;
     sound.rackRoll(1.2, 2, 1);
@@ -621,20 +834,16 @@ section("F. a real ball rolling in the rack - single owner (Step488)");
     later();
     const atPocket = played.length;
     sound.pocket(8);
-    check("F1 until the recordings load, the rack's roll is synthesised " +
-        "and pocket() adds no roll loop",
-        made.oscillators > osc0 &&
-        rackPlayed.some((x) => x.loop) &&
-        played.slice(at0).every((x) => !x.sprite) &&
-        played.slice(atPocket).every((x) => !x.loop));
+    check("F1 until the recordings load, the rack's roll is made here, without an electronic tone, " +
+        "and pocket() adds no roll to it",
+        made.oscillators === osc0 && rackPlayed.length === 1 && near(rackPlayed[0].duration, 3.98) &&
+        played.slice(at0).every((x) => !x.sprite && !x.loop) &&
+        played.length === atPocket + 1 && played[atPocket].duration < 1);
 
     await sound.loadSprite();
 
-    const [loopStart, loopLength] = TABLE_SPRITE_LOOPS.roll;
-    const onLoop = (x) => Boolean(x) && x.sprite && x.loop === true &&
-        near(x.loopStart, loopStart + sound.sprite.shift) &&
-        near(x.loopEnd, loopStart + loopLength + sound.sprite.shift) &&
-        x.offset >= x.loopStart && x.offset < x.loopEnd;
+    const wholeTrip = (x) => Boolean(x) && x.sprite && !x.loop &&
+        TABLE_SPRITE_CLIPS.roll.some(([s0, d0]) => near(x.offset, s0 + sound.sprite.shift) && near(x.duration, d0));
 
     later();
     const osc1 = made.oscillators;
@@ -642,14 +851,13 @@ section("F. a real ball rolling in the rack - single owner (Step488)");
     const now = sound.ctx.currentTime;
     const rolled = sound.rackRoll(1.2, 2, 2);
     const roll = played[at1];
-    check("F2 once loaded, the rack's roll is the recording: the rolling loop, looped, from now",
-        rolled === true && played.length === at1 + 1 && onLoop(roll) && near(roll.t, now + 0.005),
+    check("F2 once loaded, the rack's roll is a recording of a whole trip, from its start, from now, and no loop",
+        rolled === true && played.length === at1 + 1 && wholeTrip(roll) && near(roll.t, now + 0.005),
         JSON.stringify(roll));
-    check("F3 played a touch slow, for a heavier ball than the recording's, and nothing synthesised",
-        roll.rate > 0.8 && roll.rate < 0.95 && made.oscillators === osc1, JSON.stringify(roll));
-    check("F4 it lasts the trip: stopped at its end, and the length given to start() means a loop can never run on",
-        near(roll.stoppedAt, roll.t + 1.2 + 0.12) && roll.duration >= 1.2 && roll.duration <= 2,
-        JSON.stringify(roll));
+    check("F3 at its own pace, so the links are heard when they are passed, and nothing synthesised",
+        roll.rate > 0.984 && roll.rate < 1.016 && made.oscillators === osc1, JSON.stringify(roll));
+    check("F4 it lasts the trip: a ball with less far to go is stopped sooner",
+        near(roll.stoppedAt, roll.t + 1.2 + 0.12), JSON.stringify(roll));
     sound.ctx.currentTime += 0.5;
     check("F5 rackEnd cuts it short when the ball stops",
         sound.rackEnd(2) === true && near(roll.stoppedAt, sound.ctx.currentTime + 0.08));
@@ -671,11 +879,71 @@ section("F. a real ball rolling in the rack - single owner (Step488)");
         sound.rackRoll(1, 3, 3) === false && sound.pocket(8) === false && played.length === at3 && !sound._rolls.has(3));
     sound.setMuted(false);
 
-    // Two rolls never start alike.
+    // Two rolls are never alike.
     later(); sound.rackRoll(1, 2, 4);
     later(); sound.rackRoll(1, 2, 5);
     const [a, b] = played.slice(-2);
-    check("F8 each roll starts from a different point in the loop", onLoop(a) && onLoop(b) && a.offset !== b.offset);
+    check("F8 two balls one after the other are two different rolls", wholeTrip(a) && wholeTrip(b) && a.offset !== b.offset);
+}
+
+{
+    // The roll is heard moving, from where the ball comes out to where it stops.
+    const { Ctx } = decodingAudio();
+    const moves = [];
+    class Wide extends Ctx {
+        createStereoPanner() {
+            return { connect() {}, pan: { value: 0, setValueAtTime(v) { moves.push(["from", v]); }, linearRampToValueAtTime(v, t) { moves.push(["to", v, t]); } } };
+        }
+    }
+    const sound = new SoundEngine({ AudioContextImpl: Wide, storage: memoryStorage(), panOf: (x) => x / 2.4 });
+    sound.unlock();
+    sound.ctx.currentTime += 1;
+    moves.length = 0;
+    const now = sound.ctx.currentTime;
+    sound.rackRoll(2, 2.2, 1, { from: { x: 1.8, z: 5.5 }, to: { x: -1.2, z: 5.5 } });
+    check("F9 it moves with the ball, and takes as long",
+        moves.length === 2 && near(moves[0][1], 0.375) && near(moves[1][1], -0.25) && near(moves[1][2], now + 0.005 + 2), JSON.stringify(moves));
+    sound.ctx.currentTime += 1;
+    check("F10 and without a place it still plays, from the middle", sound.rackRoll(2, 2.2, 2) === true && moves.length === 2);
+}
+
+{
+    // What was wrong with the loop (the owner: not realistic): it was even, as a hiss is. A ball on metal
+    // rails was measured at 2.5 to 3.4 dB from one 8 ms to the next, the loop at 1.4.
+    let seed = 7;
+    const made = MADE.roll[0](48000, () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; });
+    const step = 384;
+    const level = [];
+    for (let i = step * 40; i + step < made.length * 0.75; i += step) {
+        let sum = 0;
+        for (let k = 0; k < step; k += 1) { sum += made[i + k] ** 2; }
+        level.push(10 * Math.log10(sum / step + 1e-12));
+    }
+    const uneven = Math.sqrt(level.slice(15, -15).reduce((sum, v, i) => {
+        const around = level.slice(i, i + 31).reduce((x, y) => x + y, 0) / 31;
+        return sum + (v - around) ** 2;
+    }, 0) / (level.length - 30));
+    check("F11 the roll made here is as uneven as a real one", uneven > 2.3 && uneven < 5, uneven.toFixed(2));
+    const part = (from, to) => level.slice(Math.round(level.length * from), Math.round(level.length * to)).reduce((x, y, i, all) => x + y / all.length, 0);
+    // The rack's own measures (RackUnderTable.js), and a ball going along it.
+    const size = RACK.SIZE;
+    const ball = BALL_RADIUS * size;
+    const straight = RACK.EXIT - RACK.BEND;
+    const end = straight - 30 * ball - 0.2;
+    const first = (RACK.OUT + ball + 0.02 - RACK.BEND) / size + Math.PI / 2 * RACK.BEND / size;
+    const when = (way) => {
+        let u = 0; let v = BALL_RETURN.SPEED; let t = 0;
+        while (u < way) { v = Math.max(BALL_RETURN.MIN_SPEED, v - BALL_RETURN.DECEL / 2000); u += v / 2000; t += 1 / 2000; }
+        return t;
+    };
+    const passed = [];
+    for (let s0 = end + RACK.LINKS; s0 < straight + 0.01; s0 += RACK.LINKS) { passed.unshift(when(first + (straight - s0) / size)); }
+    check("F13 the links are heard when the ball on the screen passes them",
+        passed.length === RACK_LINKS.length && passed.every((t, i) => Math.abs(t - RACK_LINKS[i]) < 0.02),
+        JSON.stringify(passed.map((t) => +t.toFixed(3))));
+    const longest = when(first + (straight - end) / size);
+    check("F14 and a take outlasts the longest way there is", TABLE_SPRITE_CLIPS.roll.every(([, d0]) => d0 > longest + 0.1), longest.toFixed(2));
+    check("F12 and grows quieter as the ball slows", part(0, 0.25) - part(0.75, 1) > 4, (part(0, 0.25) - part(0.75, 1)).toFixed(1));
 }
 
 section("G. starting on an iPhone (2026-12-07)");
