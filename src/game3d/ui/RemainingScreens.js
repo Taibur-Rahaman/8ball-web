@@ -410,6 +410,17 @@ const CSS = `
  .px.p3d345-support .p3d345-card{padding:10px 14px}
  .px.p3d345-support .p3d345-row{min-height:40px}
 }
+/* Step496 other-pages audit (FinalTermsP): back-row-only
+   page, design back 46x46 at (16,14) and the title one
+   line at (72,24) 26 tall. The shared 28px title wrapped
+   TERMS AND / PRIVACY over two lines (68 tall), pushing
+   the back button down to y25. */
+.px.p3d345-terms .ptitle > .h{font-size:23px;
+ line-height:1.15;white-space:nowrap;min-width:0;
+ overflow:hidden;text-overflow:ellipsis}
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d345-terms .ptitle > .h{font-size:21px}
+}
 `;
 
 function ensureStyle(doc) {

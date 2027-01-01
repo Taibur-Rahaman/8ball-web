@@ -710,6 +710,38 @@ const CSS = `
 @media (prefers-reduced-motion:reduce){
  .px.b328-ko .b328-ko__tab,.px.b328-ko .b328-ko__carousel{
   animation:none!important;transition:none!important}}
+/* Step496 other-pages audit (FinalKnockoutsP/L): the head
+   row (back + title + MY BRACKET + close) measured wider
+   than the screen - close at x392-438 on 390 portrait,
+   x859-903 on 844 landscape, i.e. off-screen and
+   untappable, and back was a 49x38 labelled pill vs the
+   design 46x46 icon back at (16,85). Fit the row: icon
+   back, title may shrink, compact MY BRACKET, close
+   stays 44+ and inside the right edge. */
+.px.b328-ko .pt{gap:8px;box-sizing:border-box;width:100%}
+.px.b328-ko .pt .bk{width:46px;height:46px;min-width:46px;
+ min-height:46px;flex:none;padding:0}
+.px.b328-ko .pt .bk-label{position:absolute;width:1px;
+ height:1px;overflow:hidden;clip:rect(0 0 0 0);
+ white-space:nowrap}
+.px.b328-ko .pt .h{min-width:0;overflow:hidden;
+ text-overflow:ellipsis;white-space:nowrap}
+.px.b328-ko .b328-ko__mineslot{flex:none;min-width:0}
+.px.b328-ko .b328-ko__mine{padding:0 10px;font-size:12px;
+ white-space:nowrap}
+.px.b328-ko .b328-ko__close{margin-left:0;flex:none}
+@media (orientation:portrait){
+ /* 25px ellipsised to KNOCK... beside MY BRACKET+close;
+    design has no close, so the title gives the room. */
+ .px.b328-ko .pt{gap:6px}
+ .px.b328-ko .pt .h{font-size:22px}
+ .px.b328-ko .b328-ko__mine{padding:0 8px;font-size:11.5px}
+}
+@media (orientation:landscape) and (max-height:560px){
+ .px.b328-ko .pt{padding-left:14px}
+ .px.b328-ko .pt .bk{width:44px;height:44px;min-width:44px;
+  min-height:44px}
+}
 `;
 
 function ensureStyle(doc) {

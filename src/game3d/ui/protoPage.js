@@ -393,6 +393,26 @@ const SUPPLEMENT_CSS = `
    itself is applyPageNavInset (PageNav.js). */
 .px.ly.pg > .pbd { scroll-padding-bottom: 1.6em;
     padding-bottom: calc(max(20px, 1.4em) + env(safe-area-inset-bottom, 0px)); }
+/* Step496 other-pages audit (claude-139 chrome.json):
+   browse pages (Friends/Clubs, tab bar shown) draw the
+   back row higher than task pages - back 46x46 at
+   (16,74), title at (74,79) portrait, not the task
+   (16,85)/(74,91) the shared .ptitle padding gave
+   them. Notifications is a task page and keeps 85/91. */
+@media (orientation: portrait) {
+    .px.p3d-friends .ptitle, .px.p3d-clubs .ptitle {
+        padding-top: 3px; min-height: 59px; }
+    /* Clubs carries five tabs (Club Chat/Members/
+       Leaderboard/Find clubs...); equal-flex ellipsised
+       Leaderboard to ".eaderboard". Content-size them
+       and let the tray scroll sideways instead. */
+    .px.p3d-clubs .pst .tb { overflow-x: auto;
+        scrollbar-width: none; }
+    .px.p3d-clubs .pst .tb::-webkit-scrollbar {
+        display: none; }
+    .px.p3d-clubs .pst .tb button { flex: 1 0 auto;
+        padding: 0 12px; }
+}
 `;
 
 export function ensureProtoSupplement(doc) {

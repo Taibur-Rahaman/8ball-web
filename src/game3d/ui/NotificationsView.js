@@ -145,7 +145,13 @@ const CSS = `
     @supports (max-height: 100dvh) {
         .p3d-notifications__card { height: 100dvh; max-height: 100vh; }
     }
-    .p3d-notifications__title { font-size: 28px; }
+    /* Step496 (FinalNotificationsP): at 28px the title
+       measured 227px into the 194px left beside
+       Mark all read and ellipsised to NOTIFICATI...
+       Design title rect is 204.7 wide, one line. */
+    .px.p3d-notifications .ptitle > .h.p3d-notifications__title {
+        font-size: 25px; letter-spacing: 0;
+        white-space: nowrap; }
     .p3d-notifications .p3d-btn { min-height: 44px; }
 }
 
