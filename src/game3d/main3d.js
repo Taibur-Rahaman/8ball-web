@@ -71,7 +71,6 @@ import AppShell from "./ui/AppShell.js";
 import SpectatorResultView from "./ui/SpectatorResultView.js";
 import ChatDrawer from "./ui/ChatDrawer.js";
 import TableStay from "./ui/TableStay.js";
-import HostChatSheet from "./ui/HostChatSheet.js";
 import ChatClient from "../network/ChatClient.js";
 import DirectMessageClient from "../network/DirectMessageClient.js";
 // ChallengesBoard is LAZY since Step 259 (backlog A11
@@ -4017,15 +4016,10 @@ async function boot() {
         // below; declared here so the lifecycle seam can
         // stop its countdown on any exit path.
         let incomingChallengeView = null;
-        // Step506 defect6: assigned where the sheet is built;
-        // any successful navigation closes the AI HOST panel.
-        let hostChatSheet = null;
 
         viewState.show = (name) => {
 
             const shown = showView(name);
-
-            if (shown && hostChatSheet) hostChatSheet.close();
 
             // A practice game ends when its table leaves the screen
             // (2026-12-07), whatever took it away.
@@ -5130,9 +5124,6 @@ async function boot() {
                 }
             }
         });
-
-        // Step501 restored disclosed AI HOST support sheet (floating pill).
-        hostChatSheet = new HostChatSheet({ chatClient: ChatClient });
 
         // Challenges (2026-12-12, WS1): the CoC-style board.
         // CHAT-HOOK (Worker D, 2026-12-12): onChallengePosted
