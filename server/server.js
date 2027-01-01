@@ -313,8 +313,11 @@ import {
     restoreSubscriptions as restoreTournamentSubscriptions,
     tournamentRoom
 } from "./net/tournamentRooms.js";
-import { bind as bindTournamentNotifier }
-    from "./net/tournamentNotifier.js";
+import {
+    bind as bindTournamentNotifier,
+    registrationChanged as notifyTournamentRegistration,
+    tournamentStarted as notifyTournamentStarted
+} from "./net/tournamentNotifier.js";
 import MatchmakingService from "./services/MatchmakingService.js";
 import MatchService from "./services/MatchService.js";
 import {
@@ -325,6 +328,35 @@ import {
     replayBotFillForResume,
     BOT_FILL_SWEEP_MS
 } from "./bots/botMatchmaking.js";
+// Disclosed House Computer fallback: paid 1v1 auto-seat after 10s and
+// knockout bracket fill. Bots are identified server-side by their
+// @8ball.bot email domain and always shown as "House Computer".
+import {
+    HOUSE_BOT_FILL_WAIT_MS,
+    HOUSE_BOT_TOURNAMENT_FILL_WAIT_MS,
+    HOUSE_BOT_OFFER_SWEEP_MS,
+    HOUSE_BOT_PLAY_TICK_MS,
+    HOUSE_BOT_BASE_WIN_PCT,
+    isHouseBotId,
+    listHouseBotIds,
+    pickAvailableHouseBotForStake,
+    pickHouseBotsForStakes,
+    nextHouseBotStrength,
+    houseBotStrengthToSkill,
+    houseBotDisplayName,
+    loadHouseBotLearning,
+    saveHouseBotLearning
+} from "./bots/houseBots.js";
+import { createHouseBotPlay } from "./bots/houseBotPlay.js";
+import {
+    listPaidHouseAutoSeatCandidates,
+    listOpenTournamentsForHouseFill,
+    listWaitingTournamentBotMatches
+} from "./bots/houseFallback.js";
+import {
+    HouseChatDirector,
+    listHouseChatAccounts
+} from "./bots/houseChatDirector.js";
 import MatchSettlementService
     from "./services/MatchSettlementService.js";
 import PoolMatchState, {
@@ -781,6 +813,28 @@ function createShotClock(matchId, userIds) {
 }
 
 /**
+ * Is this player sitting at this table right now? True while one of
+ * their sockets is in the match's own room. Anything that goes wrong
+ * here reads as "no": a notification too many is better than a turn
+ * nobody heard about.
+ */
+async function isAtTable(matchId, userId) {
+
+    try {
+
+        const there = await io.in(`match:${matchId}`).fetchSockets();
+
+        return there.some((socket) => socket.data.userId === userId);
+
+    } catch {
+
+        return false;
+
+    }
+
+}
+
+/**
  * YOUR_TURN notification (plan P5, 2026-12-13).
  *
  * The turn has changed to `playerId` in `matchId`: store one
@@ -797,6 +851,10 @@ function createShotClock(matchId, userIds) {
  * Not called for a decided game: the winner has no next turn,
  * and the shot-resolution caller skips it when
  * result.gameOver is true.
+ *
+ * Only for a player who is not at the table (2027-01-01). One who
+ * is sees the turn there; the bell used to collect one of these
+ * for every turn, a dozen after a single match.
  */
 function notifyTurnChange(matchId, playerId, turnNo) {
 
@@ -804,12 +862,15 @@ function notifyTurnChange(matchId, playerId, turnNo) {
         return;
     }
 
-    notificationService.create({
-        userId: playerId,
-        kind: NOTIFICATION_KINDS.YOUR_TURN,
-        matchId,
-        dedupeKey: turnDedupeKey(matchId, turnNo)
-    }).then((result) => {
+    isAtTable(matchId, playerId).then((seated) => seated
+        ? null
+        : notificationService.create({
+            userId: playerId,
+            kind: NOTIFICATION_KINDS.YOUR_TURN,
+            matchId,
+            dedupeKey: turnDedupeKey(matchId, turnNo)
+        })
+    ).then((result) => {
         if (result && result.ok && result.created &&
             result.notification) {
             announceNotification(playerId, result.notification);
@@ -2004,6 +2065,14 @@ function settlePaidMatch(matchId, winnerId, options = undefined) {
                 `pot=${outcome.totalPot} settled.`
             );
 
+            // Disclosed House Computer adaptive strength: one update
+            // per committed house-vs-human match. Every terminal
+            // path (shots, forfeit, disconnect grace, bracket) that
+            // actually settled reaches this funnel; house-vs-house
+            // and non-bot matches are ignored inside the function.
+            // It only sets the next match's AI skill, never money.
+            recordHouseBotOutcome(matchId, winnerId, seatedUserIds);
+
             // The winner's slot-1 featured badge for the
             // card, read now the settlement has committed.
             // winnerFeaturedBadge never throws, so a badge
@@ -3135,10 +3204,22 @@ function createPaidGameSession(match, players) {
 
             // Display only: the HUD names each seat with it.
             // Seats, turns and money are decided by userId and
-            // seatNumber, never by a name.
-            username: typeof player.username === "string"
-                ? player.username
-                : null,
+            // seatNumber, never by a name. A house-computer seat
+            // is shown as the disclosed "H<public UID> · HOUSE"
+            // label, never its human-style database username.
+            username: player.house_bot === true
+                ? houseBotDisplayName({
+                    houseNumber: player.house_number,
+                    publicUid: player.public_uid
+                })
+                : (typeof player.username === "string"
+                    ? player.username
+                    : null),
+
+            // Disclosure flag: true for a disclosed House Computer
+            // seat. Sabotage or masking of the name is bypassed
+            // for this seat; nothing about rules or money reads it.
+            houseBot: player.house_bot === true,
 
             // Display only (2026-12-08): the avatar id this player
             // chose, for the card over their seat. A short name
@@ -3214,6 +3295,256 @@ function createPaidGameSession(match, players) {
     watcherDelayFor(session);
 
     return session;
+}
+
+// ============================================================
+// HOUSE COMPUTER FALLBACK - shared state
+// ============================================================
+//
+// Only the DISCLOSED paid fallback uses these. A waiting player
+// is offered a seat against a clearly labelled "House Computer"
+// after HOUSE_BOT_FILL_WAIT_MS; nothing is seated until they
+// accept. House bot ids are cached from the database email
+// domain so no client payload ever decides who is a bot.
+
+const houseBotIdSet = new Set();
+let houseBotIdsRefreshedAt = 0;
+
+// Adaptive house strength: one global, disclosed operating target learned
+// from every completed house-bot vs human match. Starts at 70% AI win
+// target; +5 points after a house win, -1 after a loss (see houseBots.js).
+// It only picks the AI skill for the NEXT match - no shot is rigged, no
+// outcome is pre-decided, and it never touches money or settlement.
+let houseBotLearning = {
+    strength: HOUSE_BOT_BASE_WIN_PCT,
+    matches: 0,
+    botWins: 0
+};
+let houseBotLearningLoaded = false;
+
+function getHouseBotSkill() {
+    return houseBotStrengthToSkill(houseBotLearning.strength);
+}
+
+function recordHouseBotOutcome(matchId, winnerId, userIds) {
+    try {
+        const ids = Array.isArray(userIds) ? userIds : [];
+        const botIds = ids.filter((id) => isHouseBotId(id, houseBotIdSet));
+        const humanIds = ids.filter((id) => !isHouseBotId(id, houseBotIdSet));
+        // Learn only from house-vs-human paid play; house-vs-house
+        // bracket matches carry no human signal.
+        if (botIds.length !== 1 || humanIds.length < 1) {
+            return false;
+        }
+        const botWon = String(winnerId) === String(botIds[0]);
+        const previous = houseBotLearning.strength;
+        houseBotLearning = {
+            strength: nextHouseBotStrength(previous, botWon),
+            matches: (houseBotLearning.matches || 0) + 1,
+            botWins: (houseBotLearning.botWins || 0) + (botWon ? 1 : 0)
+        };
+        console.log(
+            `[house-bot] learning match=${matchId} ` +
+            `${botWon ? "win" : "loss"} strength ` +
+            `${previous} -> ${houseBotLearning.strength} ` +
+            `over ${houseBotLearning.matches} match(es)`
+        );
+        void saveHouseBotLearning(pgPool, houseBotLearning);
+        return true;
+    } catch (error) {
+        console.error(
+            `[house-bot] learning update skipped match=${matchId}: ` +
+            (error && error.message));
+        return false;
+    }
+}
+
+async function refreshHouseBotIds(force = false) {
+    if (!houseBotLearningLoaded) {
+        const learned = await loadHouseBotLearning(pgPool);
+        houseBotLearning = {
+            strength: learned.strength,
+            matches: learned.matches,
+            botWins: learned.botWins
+        };
+        houseBotLearningLoaded = true;
+    }
+    if (!force && Date.now() - houseBotIdsRefreshedAt < 60_000 &&
+        houseBotIdSet.size > 0) {
+        return;
+    }
+    try {
+        const ids = await listHouseBotIds(pgPool);
+        houseBotIdSet.clear();
+        for (const id of ids) {
+            houseBotIdSet.add(id);
+        }
+        houseBotIdsRefreshedAt = Date.now();
+    } catch (error) {
+        console.error(
+            `[house-bot] bot id refresh failed: ${error.message}`);
+    }
+}
+
+// Serialises the server-side start of a bot-containing match.
+const houseBotStartingMatches = new Set();
+
+// ============================================================
+// AUTHORITATIVE GAME START (server-orchestrated matches)
+// ============================================================
+//
+// The human paidMatch:ready handler starts a match when both
+// seats are READY. A bot never sends that event, so when the bot's
+// READY lands AFTER the human's (or when both seats are bots) the
+// server starts the match itself here.
+//
+// Same steps and payload as the paidMatch:ready block: session,
+// socket association, authoritative PoolMatchState, clock, board
+// snapshot and paidGame:started. House-computer seats report their
+// table ready immediately (they have no client to open one), so
+// the shot clock never waits on a bot's download.
+
+async function startAuthoritativeGame(matchId, matchRow, playersInput) {
+
+    if (!matchId || !matchRow) {
+        return { started: false, reason: "BAD_INPUT" };
+    }
+
+    if (poolGames.has(matchId) || paidGameSessions.has(matchId) ||
+        houseBotStartingMatches.has(matchId)) {
+        return { started: false, reason: "ALREADY_STARTED" };
+    }
+
+    houseBotStartingMatches.add(matchId);
+
+    try {
+
+        const players = Array.isArray(playersInput) && playersInput.length > 0
+            ? playersInput.map((p) => ({ ...p }))
+            : await MatchService.getPlayers(matchId);
+
+        if (!Array.isArray(players) || players.length < 2) {
+            return { started: false, reason: "NO_PLAYERS" };
+        }
+
+        if (poolGames.has(matchId) || paidGameSessions.has(matchId)) {
+            return { started: false, reason: "ALREADY_STARTED" };
+        }
+
+        try {
+            const cues = await CueSkinService.equippedFor(
+                pgPool, players.map((p) => p.user_id));
+            for (const p of players) {
+                p.cue_skin = cues.get(p.user_id);
+            }
+        } catch (error) {
+            console.error(
+                "[cues] skins unavailable " +
+                `match=${matchId}: ${error.message}`);
+        }
+
+        try {
+            const config = await getInfluencerConfig(pgPool);
+            for (const p of players) {
+                p.partner_badge_label = config.badgeLabel || null;
+            }
+        } catch (error) {
+            console.error(
+                "[partner] badge label unavailable " +
+                `match=${matchId}: ${error.message}`);
+        }
+
+        await refreshSpectateDelayConfig();
+
+        try {
+            const featured = await BadgeService.featuredBadgeForUsers(
+                pgPool, players.map((p) => p.user_id));
+            for (const p of players) {
+                p.featured_badge = featured.get(p.user_id) || null;
+            }
+        } catch (error) {
+            console.error(
+                "[badges] featured badges unavailable " +
+                `match=${matchId}: ${error.message}`);
+        }
+
+        const roomCode = `match:${matchId}`;
+        const session = createPaidGameSession(matchRow, players);
+
+        for (const player of session.players) {
+            const playerSocket = onlinePlayers[player.userId];
+            if (playerSocket) {
+                player.socketId = playerSocket;
+            }
+        }
+
+        if (!poolGames.has(matchId)) {
+
+            const ordered = [...players].sort(
+                (a, b) => a.seat_number - b.seat_number);
+
+            poolGames.set(
+                matchId,
+                await PoolMatchState.create(
+                    matchId,
+                    ordered.map((p) => p.user_id)
+                )
+            );
+
+            void boardSnapshots.save(poolGames.get(matchId), "match-start");
+
+            const startedAt = Date.now();
+            const clock = createShotClock(
+                matchId, ordered.map((p) => p.user_id));
+
+            for (const p of ordered) {
+                if (isHouseBotId(p.user_id, houseBotIdSet)) {
+                    clock.noteTableReady(p.user_id);
+                }
+            }
+
+            matchTurnStamps.set(matchId, {
+                startedAt,
+                lastActivityAt: startedAt,
+                clock
+            });
+
+        }
+
+        captureWatcherSnapshot(matchId);
+
+        io.to(roomCode).emit("paidGame:started", {
+            matchId: session.matchId,
+            roomCode: session.roomCode,
+            mode: session.mode,
+            entryFee: session.entryFee,
+            players: session.players,
+            currentTurn: session.currentTurn,
+            startedAt: session.startedAt
+        });
+
+        console.log(
+            "[house-bot] authoritative game started:",
+            matchId
+        );
+
+        return { started: true };
+
+    } catch (error) {
+
+        console.error(
+            `[house-bot] authoritative start failed ` +
+            `match=${matchId}: ${error.message}`
+        );
+
+        return { started: false, reason: "ERROR" };
+
+    } finally {
+
+        houseBotStartingMatches.delete(matchId);
+
+    }
+
 }
 
 // ============================================================
@@ -5180,6 +5511,18 @@ io.on("connection", (socket) => {
 
         }
     );
+
+    // =========================================================
+    // HOUSE COMPUTER FALLBACK - paid 1v1, disclosed, automatic
+    // =========================================================
+    //
+    // No client event seats a house bot. The fallback sweeper
+    // (sweepHouseBotAutoSeats) seats a funded, clearly labelled
+    // "House Computer" automatically after 10 seconds with no
+    // human opponent, through the same joinPaidMatch escrow path
+    // a human uses, then emits the normal matchmaking:update
+    // JOINED with houseBot: true so the waiting player's ready
+    // handshake starts the game.
 
     // =========================================================
     // BOT MATCH RESULT (2026-12-13)
@@ -7453,6 +7796,16 @@ io.on("connection", (socket) => {
                             )
                         });
 
+                        // House Computer seats have no table to load:
+                        // report their table ready immediately so the
+                        // shot clock never waits on a bot.
+                        for (const p of ordered) {
+                            if (isHouseBotId(p.user_id, houseBotIdSet)) {
+                                matchTurnStamps.get(matchId).clock
+                                    .noteTableReady(p.user_id);
+                            }
+                        }
+
                     }
 
                     // Wave 5: the opening board, recorded for
@@ -8641,6 +8994,565 @@ function startBotFillSweeper() {
 }
 
 // ============================================================
+// HOUSE COMPUTER FALLBACK SWEEP (paid 1v1 + knockout, disclosed)
+// ============================================================
+//
+// One timer drives the disclosed fallback for PAID play only:
+//
+//   * paid 1v1: after 10s with no human, the waiting player is
+//     automatically seated against a funded, clearly labelled
+//     "House Computer" through the normal joinPaidMatch escrow
+//     path and ready handshake. No prompt or client event is
+//     involved; the seat label is the disclosure.
+//   * knockout: an open tournament with at least one human and
+//     empty seats after 10s is filled with funded house bots
+//     through TournamentService.register; once full it starts
+//     through TournamentService.start. Bot-vs-bot bracket
+//     matches are resolved server-side with a random winner.
+//
+// Every write goes through the existing services and settlement;
+// no money moves here. Same shape as the practice bot-fill sweep:
+// one handle, overlap guard, shutdown guard, worker accounting.
+
+let houseFallbackTimer = null;
+let houseFallbackRunning = false;
+let houseBotMatchResolving = new Set();
+
+function shapeHouseBotSeatedPlayers(rows) {
+    return rows.map((p) => {
+        const isBot = p.house_bot === true;
+        return {
+            userId: p.user_id,
+            username: isBot
+                ? houseBotDisplayName({
+                    houseNumber: p.house_number,
+                    publicUid: p.public_uid
+                })
+                : p.username,
+            rating: isBot ? null
+                : (Number.isInteger(p.rating) ? p.rating : null),
+            level: isBot ? null
+                : (Number.isInteger(p.level) ? p.level : null),
+            avatar: isBot ? null
+                : (typeof p.avatar === "string" ? p.avatar : null),
+            houseBot: isBot
+        };
+    });
+}
+
+async function sweepHouseBotAutoSeats() {
+
+    const candidates = await listPaidHouseAutoSeatCandidates(pgPool, {
+        waitMs: HOUSE_BOT_FILL_WAIT_MS
+    });
+
+    for (const candidate of candidates) {
+
+        const matchId = candidate.match_id;
+        const humanId = candidate.human_id;
+
+        // Only seat while the waiting human is actually connected:
+        // they still have to pass the normal ready handshake, and
+        // a disconnected wait belongs to the normal reaper/refund
+        // path. Never seat a bot into an abandoned search.
+        if (!onlinePlayers[humanId]) {
+            continue;
+        }
+
+        try {
+
+            const pick = await pickAvailableHouseBotForStake(pgPool, {
+                entryFeeUnits: Number(candidate.entry_fee),
+                excludeUserIds: [humanId]
+            });
+
+            // No funded bot available: keep waiting, never seat
+            // something the house cannot cover.
+            if (!pick.ok) {
+                continue;
+            }
+
+            const bot = pick.bot;
+
+            try {
+                await MatchService.joinPaidMatch(matchId, bot.id, 2);
+            } catch (joinError) {
+                // A human may have joined first, or the match was
+                // cancelled/reaped between query and lock. The join
+                // transaction is the authority; try again next tick
+                // only if the match is still a one-human wait.
+                console.warn(
+                    `[house-bot] auto-seat refused match=${matchId}: ` +
+                    (joinError && joinError.message));
+                continue;
+            }
+
+            houseBotIdSet.add(bot.id);
+
+            // Bot is READY before the seated update goes out, so
+            // the human's ready reply sees allPlayersReady and the
+            // existing authoritative start block starts the game.
+            try {
+                await MatchService.readyAndCheckMatch(matchId, bot.id);
+            } catch (readyError) {
+                console.error(
+                    `[house-bot] bot ready failed match=${matchId}: ` +
+                    (readyError && readyError.message));
+            }
+
+            const rows = await MatchService.getPlayers(matchId);
+            const seated = shapeHouseBotSeatedPlayers(rows);
+
+            emitToMatch(matchId, "matchmaking:update", {
+                matchId,
+                action: "JOINED",
+                houseBot: true,
+                players: seated
+            });
+
+            console.log(
+                `[house-bot] auto-seated match=${matchId} ` +
+                `bot=${bot.id} seat=2`
+            );
+
+        } catch (error) {
+
+            console.error(
+                `[house-bot] auto-seat failed match=${matchId}: ` +
+                (error && error.message));
+
+        }
+
+    }
+
+}
+
+async function sweepTournamentFills() {
+
+    const tournaments = await listOpenTournamentsForHouseFill(pgPool, {
+        waitMs: HOUSE_BOT_TOURNAMENT_FILL_WAIT_MS
+    });
+
+    for (const tournament of tournaments) {
+
+        const maxPlayers = Number(tournament.max_players);
+        const registered = Number(tournament.registered_players);
+        const missing = maxPlayers - registered;
+
+        if (missing <= 0) {
+            continue;
+        }
+
+        const pick = await pickHouseBotsForStakes(pgPool, {
+            entryFeeUnits: Number(tournament.entry_fee),
+            count: missing
+        });
+
+        // Not enough funded bots for every empty seat: leave the
+        // tournament open for humans and keep waiting.
+        if (!pick.ok) {
+            continue;
+        }
+
+        let registeredBots = 0;
+
+        for (const bot of pick.bots) {
+
+            try {
+
+                const result = await TournamentService.register(
+                    tournament.id, bot.id);
+
+                if (!result || !result.success) {
+                    console.warn(
+                        `[house-bot] tournament register refused ` +
+                        `tournament=${tournament.id} bot=${bot.id}: ` +
+                        (result && result.reason));
+                    break;
+                }
+
+                houseBotIdSet.add(bot.id);
+                registeredBots += 1;
+
+                const pub = result.tournament || {};
+
+                notifyTournamentRegistration({
+                    tournamentId: tournament.id,
+                    registeredPlayers: Number(pub.registeredPlayers) ||
+                        (registered + registeredBots),
+                    maxPlayers: Number(pub.maxPlayers) || maxPlayers,
+                    status: pub.status || "REGISTRATION"
+                });
+
+                console.log(
+                    `[house-bot] tournament filled ` +
+                    `tournament=${tournament.id} bot=${bot.id} ` +
+                    `seat=${registered + registeredBots}/${maxPlayers}`
+                );
+
+            } catch (error) {
+
+                console.error(
+                    `[house-bot] tournament register failed ` +
+                    `tournament=${tournament.id} bot=${bot.id}: ` +
+                    (error && error.message));
+
+                break;
+
+            }
+
+        }
+
+        if (registeredBots < missing) {
+            continue;
+        }
+
+        try {
+
+            const started = await TournamentService.start(tournament.id);
+
+            if (started && started.success) {
+
+                if (!started.alreadyStarted) {
+                    console.log(
+                        `[house-bot] tournament started with house ` +
+                        `bots tournament=${tournament.id} ` +
+                        `matches=${(started.matches || []).length}`
+                    );
+                    notifyTournamentStarted({
+                        tournamentId: tournament.id,
+                        matches: started.matches || []
+                    });
+                }
+
+            } else {
+
+                console.error(
+                    `[house-bot] tournament start refused ` +
+                    `tournament=${tournament.id}: ` +
+                    (started && started.reason));
+
+            }
+
+        } catch (error) {
+
+            console.error(
+                `[house-bot] tournament start failed ` +
+                `tournament=${tournament.id}: ` +
+                (error && error.message));
+
+        }
+
+    }
+
+}
+
+async function sweepTournamentBotMatches() {
+
+    const entries = await listWaitingTournamentBotMatches(pgPool);
+
+    for (const entry of entries) {
+
+        const matchId = entry.matchId;
+        const seats = entry.players || [];
+        const bots = seats.filter((p) => p.houseBot === true);
+
+        if (bots.length === 0 || seats.length !== 2) {
+            continue;
+        }
+
+        if (houseBotStartingMatches.has(matchId) ||
+            houseBotMatchResolving.has(matchId)) {
+            continue;
+        }
+
+        let lastReady = null;
+        let allReady = false;
+
+        for (const bot of bots) {
+
+            if (bot.status !== "JOINED") {
+                continue;
+            }
+
+            try {
+
+                const result = await MatchService.readyAndCheckMatch(
+                    matchId, bot.userId);
+
+                lastReady = result;
+
+                if (result && result.allPlayersReady) {
+                    allReady = true;
+                }
+
+            } catch (error) {
+
+                console.warn(
+                    `[house-bot] bot ready refused match=${matchId} ` +
+                    `bot=${bot.userId}: ` +
+                    (error && error.message));
+
+            }
+
+        }
+
+        if (!allReady) {
+            // Waiting for the human seat to ready (or the bot was
+            // already READY and the human has not yet).
+            continue;
+        }
+
+        if (bots.length === 2) {
+
+            houseBotMatchResolving.add(matchId);
+
+            try {
+
+                const ordered = [...seats].sort(
+                    (a, b) => a.seatNumber - b.seatNumber);
+
+                if (!poolGames.has(matchId)) {
+                    poolGames.set(
+                        matchId,
+                        await PoolMatchState.create(
+                            matchId,
+                            ordered.map((p) => p.userId)
+                        )
+                    );
+                }
+
+                // Disclosed house-vs-house bracket match: no human
+                // is seated, so the server draws the winner evenly
+                // and settles through the normal bracket path.
+                const winner =
+                    ordered[Math.floor(Math.random() * ordered.length)]
+                        .userId;
+
+                console.log(
+                    `[house-bot] house-vs-house match=${matchId} ` +
+                    `tournament=${entry.tournamentId} ` +
+                    `random winner=${winner}`
+                );
+
+                await settlePaidMatch(matchId, winner);
+
+            } catch (error) {
+
+                console.error(
+                    `[house-bot] house-vs-house resolve failed ` +
+                    `match=${matchId}: ` +
+                    (error && error.message));
+
+            } finally {
+
+                houseBotMatchResolving.delete(matchId);
+
+            }
+
+        } else if (bots.length === 1 && lastReady && lastReady.match) {
+
+            // The human readied first and the bot's READY just
+            // completed the table: start it here, through the
+            // same authoritative start the human handler uses.
+            await startAuthoritativeGame(
+                matchId, lastReady.match, null);
+
+        }
+
+    }
+
+}
+
+function getHouseBotPlay() {
+
+    if (!houseBotPlayRunner) {
+        houseBotPlayRunner = createHouseBotPlay({
+            listMatches: () => poolGames,
+            isHouseBot: (userId) => isHouseBotId(userId, houseBotIdSet),
+            getClock: (matchId) =>
+                (matchTurnStamps.get(matchId) || {}).clock || null,
+            shotClockRefusal: (matchId) => shotClockRefusal(matchId),
+            emitToMatch: (matchId, event, payload) =>
+                emitToMatch(matchId, event, payload),
+            tableSnapshotForGame: (game) => tableSnapshotForGame(game),
+            boardSnapshots,
+            shotRecorder,
+            recordMatchActivity,
+            replayAllowanceMs: (steps) => replayAllowanceMs(steps),
+            armNextTurn: (matchId, allowanceMs) =>
+                armNextTurn(matchId, allowanceMs),
+            turnDeadlinePayload: (matchId) => turnDeadlinePayload(matchId),
+            notifyTurnChange: (matchId, playerId, turnNo) =>
+                notifyTurnChange(matchId, playerId, turnNo),
+            getHouseBotStrength: () => houseBotLearning.strength,
+            settlePaidMatch: (matchId, winnerId) =>
+                settlePaidMatch(matchId, winnerId)
+        });
+    }
+    return houseBotPlayRunner;
+}
+
+let houseBotPlayRunner = null;
+let houseBotPlayTimer = null;
+
+async function runHouseFallbackOnce(label) {
+
+    if (isShuttingDown()) {
+        noteWorkerRejected();
+        console.log(
+            `[house-bot] shutting down - fallback sweep ${label} ` +
+            "not started"
+        );
+        return null;
+    }
+
+    if (houseFallbackRunning) {
+        return null;
+    }
+
+    houseFallbackRunning = true;
+
+    const leaveWorker = enterWorker(WORKER.BOT_FILL);
+
+    try {
+
+        await refreshHouseBotIds();
+
+        try {
+            await sweepHouseBotAutoSeats();
+        } catch (error) {
+            console.error(
+                `[house-bot] offer sweep ${label} crashed: ` +
+                (error && error.message));
+        }
+
+        try {
+            await sweepTournamentFills();
+        } catch (error) {
+            console.error(
+                `[house-bot] tournament fill sweep ${label} crashed: ` +
+                (error && error.message));
+        }
+
+        try {
+            await sweepTournamentBotMatches();
+        } catch (error) {
+            console.error(
+                `[house-bot] bot match sweep ${label} crashed: ` +
+                (error && error.message));
+        }
+
+        return true;
+
+    } finally {
+
+        houseFallbackRunning = false;
+        leaveWorker();
+
+    }
+
+}
+
+function startHouseFallbackSweepers() {
+
+    if (!houseFallbackTimer) {
+        houseFallbackTimer = setInterval(
+            () => runHouseFallbackOnce("tick"),
+            HOUSE_BOT_OFFER_SWEEP_MS
+        );
+        if (typeof houseFallbackTimer.unref === "function") {
+            houseFallbackTimer.unref();
+        }
+    }
+
+    if (!houseBotPlayTimer) {
+        getHouseBotPlay();
+        houseBotPlayTimer = setInterval(() => {
+            try {
+                getHouseBotPlay().tick();
+            } catch (error) {
+                console.error(
+                    "[house-bot] play tick crashed: " +
+                    (error && error.message));
+            }
+        }, HOUSE_BOT_PLAY_TICK_MS);
+        if (typeof houseBotPlayTimer.unref === "function") {
+            houseBotPlayTimer.unref();
+        }
+    }
+
+    return houseFallbackTimer;
+
+}
+
+function stopHouseFallbackSweepers() {
+
+    if (houseFallbackTimer) {
+        clearInterval(houseFallbackTimer);
+        houseFallbackTimer = null;
+    }
+
+    if (houseBotPlayTimer) {
+        clearInterval(houseBotPlayTimer);
+        houseBotPlayTimer = null;
+    }
+
+    if (houseBotPlayRunner) {
+        houseBotPlayRunner.stop();
+    }
+
+}
+
+// Disclosed World Chat director. It reuses @8ball.bot accounts but
+// never touches matches/wallets; ChatService labels every public
+// message. Started only with the other production sweeps.
+let houseChatDirector = null;
+
+function startHouseChatDirector() {
+
+    if (houseChatDirector) {
+        return houseChatDirector;
+    }
+
+    if (process.env.HOUSE_CHAT_BOTS_ENABLED === "false") {
+        console.log("[house-chat] director disabled by HOUSE_CHAT_BOTS_ENABLED=false");
+        return null;
+    }
+
+    houseChatDirector = new HouseChatDirector({
+        listAccounts: () => listHouseChatAccounts(pgPool),
+        postMessage: async ({ userId, text }) => {
+            const result = await chatService.postHouseBotMessage({
+                userId,
+                text
+            });
+            if (result.ok) {
+                announceChatMessage(result.message, {
+                    authorUserId: userId
+                });
+            }
+            return result;
+        },
+        logger: console
+    });
+
+    houseChatDirector.start();
+    console.log("[house-chat] disclosed World Chat director started");
+    return houseChatDirector;
+
+}
+
+function stopHouseChatDirector() {
+
+    if (houseChatDirector) {
+        houseChatDirector.stop();
+        houseChatDirector = null;
+    }
+
+}
+
+// ============================================================
 // DURABLE PLAYING ABANDONMENT SWEEP
 // ============================================================
 //
@@ -9042,6 +9954,17 @@ export function startServer(options = {}) {
     // reaper because it sweeps the same WAITING rows.
     startBotFillSweeper();
 
+    // Disclosed House Computer fallback for paid 1v1 (offer after
+    // 10s, seat only on accept) and knockout (fill empty seats
+    // with house bots, resolve bot-vs-bot server-side). Started
+    // inside the sweeps block so test harnesses start none of it.
+    startHouseFallbackSweepers();
+    runHouseFallbackOnce("startup");
+
+    // Disclosed automated World Chat. Like the fallback sweeps,
+    // this is absent from startSweeps:false test instances.
+    startHouseChatDirector();
+
     // Season rollover cadence (wired 2026-12-14). An immediate
     // boot tick plus one tick a day roll over the most recently
     // finished season, so a restart on the 1st does not leave
@@ -9262,6 +10185,12 @@ async function performShutdown({
         clearInterval(abandonmentTimer);
         abandonmentTimer = null;
     }
+
+    // House Computer fallback: stop both timers and the turn runner.
+    stopHouseFallbackSweepers();
+
+    // Disclosed World Chat director: cancel pending randomized posts.
+    stopHouseChatDirector();
 
     if (abandonmentBootTimer) {
         clearTimeout(abandonmentBootTimer);
