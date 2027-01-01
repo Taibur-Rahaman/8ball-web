@@ -1761,20 +1761,27 @@ const TID_B2 = "77777777-2222-4333-8444-555555555555";
     // Step422 connections: notification:new (challenge/
     // friend/club alerts, preference-gated) in the same
     // guard: eighteen binds, nineteen events.
+    // 2027-01-01 re-baseline: pool:chatRejected (a refused chat
+    // line, bound since Step460 but never listed here) and
+    // pool:playerForfeited (who gave the match up: the winner's
+    // table says so before the result page opens), both in the
+    // same guard: twenty binds.
     // pair is pinned by its literal array below because the
     // extraction only sees literal event names.
     const boundEvents = [...main.matchAll(
         /network\.socket\.on\("([^"]+)"/g)]
         .map((m) => m[1]).sort();
     check("V15b the only listeners are the terminal-return pair and the table's own extras",
-        socketBinds === 18 &&
+        socketBinds === 20 &&
         boundEvents.join(",") === [
             "connect", "disconnect", "match:liveMatch",
             "notification:new",
-            "pool:chatEligibility", "pool:chatText",
+            "pool:chatEligibility", "pool:chatRejected",
+            "pool:chatText",
             "pool:emote", "pool:gameOver", "pool:matchVoided",
             "pool:matchVoidedDetail",
-            "pool:playerDisconnected", "pool:playerReconnected",
+            "pool:playerDisconnected", "pool:playerForfeited",
+            "pool:playerReconnected",
             "pool:playerReconnectDeadline", "spectate:joined",
             "spectate:live", "spectate:refused",
             "spectate:watchers"
