@@ -70,6 +70,7 @@ import AppShell from "./ui/AppShell.js";
 // paths) queue and replay in lazyView, never dropped.
 import SpectatorResultView from "./ui/SpectatorResultView.js";
 import ChatDrawer from "./ui/ChatDrawer.js";
+import TableStay from "./ui/TableStay.js";
 import HostChatSheet from "./ui/HostChatSheet.js";
 import ChatClient from "../network/ChatClient.js";
 import DirectMessageClient from "../network/DirectMessageClient.js";
@@ -1749,6 +1750,188 @@ function deadlineClientMs(payload) {
 /** { matchId, origin, players } while only watching; else null. */
 let watching = null;
 
+// ---- THE LAST SHOT IS SEEN FIRST (2027-01-01) ----
+//
+// The owner: "after win stay minimum 5 seconds at the table." The
+// server says "match over" together with the shot that won it, so
+// that message waits here until the shot has been played and the
+// table has been looked at. See ui/TableStay.js. The scene hears it
+// through the same door (network.afterLastShot), so the match is
+// not taken down under the shot.
+
+/** Who walked away from which match: pool:playerForfeited. */
+let leftTheTable = null;
+
+/** The match whose end was heard at the table already. */
+let endHeardFor = null;
+
+const tableStay = new TableStay({
+    atTable: () => Boolean(gameplay && viewState &&
+        viewState.getCurrentView() === VIEW.MATCH),
+    playing: () => gameplay._isVisualShotActive(),
+    stays: (payload, shot) => {
+
+        const me = AuthClient.userId;
+
+        // The end of some other match, or the player who gave this
+        // one up: nothing here to look at.
+        if (payload.matchId !== network.matchId ||
+            (leftTheTable && leftTheTable.userId === me &&
+                leftTheTable.matchId === payload.matchId)) {
+            return false;
+        }
+
+        // Without a last shot - the other one left, or ran out of
+        // time - the winner stays to read why.
+        return shot || payload.winnerId === me;
+
+    },
+    onRest: (payload) => {
+
+        sayWhoWonAtTable(payload);
+
+        if (!watching && lostForMoney(payload) &&
+            payload.status !== "TOURNAMENT_ADVANCE") {
+            askAfterLoss(payload.matchId);
+        }
+
+    }
+});
+
+network.afterLastShot = (payload, go) => tableStay.after(payload, go);
+
+/** A settled match that this player lost. */
+function lostForMoney(payload) {
+    return payload.settled === true && Boolean(payload.winnerId) &&
+        Boolean(AuthClient.userId) &&
+        payload.winnerId !== AuthClient.userId;
+}
+
+/** What the page after a loss asks the server: { matchId, read }. */
+let afterLoss = null;
+
+/**
+ * Three answers decide what the loser sees next. They are asked for
+ * while the table is still in sight: asked for after it, the lobby
+ * stood there until they came.
+ */
+function askAfterLoss(matchId) {
+
+    if (!afterLoss || afterLoss.matchId !== matchId) {
+        afterLoss = {
+            matchId,
+            read: Promise.all([
+                ProfileClient.getHistory(10).catch(() => null),
+                ProfileClient.getYourGame().catch(() => null),
+                WalletClient.getMyWallet().catch(() => null)
+            ])
+        };
+    }
+
+    return afterLoss.read;
+
+}
+
+/**
+ * The balls have stopped and the match is decided: nothing may lie
+ * over the table now, and the table says who won. After a last shot
+ * it knows already, from that shot's own result. Where no shot ended
+ * the match, the server's word goes in by the same door.
+ */
+function sayWhoWonAtTable(payload) {
+
+    // Read before it is put away: is the other one missing?
+    const away = Boolean(reconnectOverlay &&
+        reconnectOverlay.variant === "opponent");
+
+    if (reconnectOverlay) {
+        reconnectOverlay.hide();
+    }
+
+    if (tournamentOverlay) {
+        tournamentOverlay.close();
+    }
+
+    if (!gameplay || gameplay.rules.gameOver === true) {
+        return;
+    }
+
+    if (gameplay.hud &&
+        typeof gameplay.hud.setOverReason === "function") {
+
+        // Only what this screen has seen happen. A match can also
+        // be decided while the player's own line was down.
+        const late = gameplay._timeoutNotice;
+        const left = away || (leftTheTable &&
+            leftTheTable.matchId === payload.matchId);
+
+        gameplay.hud.setOverReason(
+            late && late.forfeit === true && late.mine !== true
+                ? "Opponent ran out of time"
+                : (left ? "Opponent left the match" : null));
+
+    }
+
+    gameplay._reconcileRules({
+        gameOver: true,
+        winnerId: payload.winnerId,
+        players: (Array.isArray(network.matchPlayers)
+            ? network.matchPlayers : []).map((p) => ({
+            userId: p && p.userId,
+            seat: p && p.seatNumber
+        }))
+    });
+
+}
+
+/**
+ * The table of a match, played or watched, with nothing of the game
+ * before on it. Display only: the server's first snapshot brings
+ * everything that counts.
+ */
+function freshTable() {
+
+    // Each seat's avatar, from the roster the server sent with the
+    // match (2026-12-08).
+    paintSeatAvatars(network.matchPlayers);
+
+    // Its result has a page of its own, which opens after the stay.
+    if (gameplay.hud &&
+        typeof gameplay.hud.setMatchTable === "function") {
+        gameplay.hud.setMatchTable(true);
+    }
+
+    // A game that ended on a foul left its word standing, so the
+    // next match opened with FOUL across the table.
+    gameplay.rules.lastResult = null;
+    gameplay._timeoutNotice = null;
+
+}
+
+/**
+ * ---- THE NEXT MATCH WAITS FOR NOBODY ----
+ *
+ * A knockout's next match can start while the end of the last one
+ * is still in sight. That end is handed on now. It clears the match
+ * id and the roster NetworkManager has just written for the new
+ * match, so those are put back.
+ */
+function handOnTheLastEnd() {
+
+    if (!tableStay.active) {
+        return;
+    }
+
+    const next = network.matchId;
+    const nextRoster = network.matchPlayers;
+
+    tableStay.finish();
+
+    network.matchId = next;
+    network.matchPlayers = nextRoster;
+
+}
+
 /** Where the pending spectate:join came from: "friends"|"lobby". */
 let pendingWatchOrigin = "friends";
 
@@ -1937,7 +2120,7 @@ function beginWatching(payload) {
         players: payload.players
     };
 
-    paintSeatAvatars(network.matchPlayers);
+    freshTable();
 
     // Emote-only watchers (§9): the fixed phrases, no free text.
     if (emoteBar) {
@@ -2063,6 +2246,8 @@ function startNetworkMatch() {
     // if the player had exited, one tap re-enters.
     if (fullscreenHandle) { fullscreenHandle.rearm(); }
 
+    handOnTheLastEnd();
+
     // ---- MY OWN MATCH BEATS ONE I AM WATCHING ----
     //
     // A bracket match can start while this player is watching a
@@ -2143,9 +2328,7 @@ function startNetworkMatch() {
         AuthClient.userId
     );
 
-    // Each seat's avatar, from the roster the server sent with the
-    // match (2026-12-08). Display only.
-    paintSeatAvatars(network.matchPlayers);
+    freshTable();
 
     // Quick chat is for a table with another person at it.
     if (emoteBar) {
@@ -2421,6 +2604,9 @@ function bindTerminalReturn() {
     // when IT detects the drop, never earlier, so this
     // countdown can only understate the time left.
     network.socket.on("disconnect", () => {
+        // A decided match has nothing to reconnect to: its result
+        // is here already, and comes up now.
+        tableStay.finish();
         if (reconnectOverlay && network.matchId &&
             viewState &&
             viewState.getCurrentView() === VIEW.MATCH) {
@@ -2514,7 +2700,13 @@ function bindTerminalReturn() {
         });
     }
 
-    network.socket.on("pool:gameOver", (payload) => {
+    network.socket.on("pool:playerForfeited", (payload) => {
+        leftTheTable = payload && payload.matchId
+            ? { matchId: payload.matchId, userId: payload.userId }
+            : null;
+    });
+
+    network.socket.on("pool:gameOver", (payload) => tableStay.after(payload, () => {
 
         if (reconnectOverlay) reconnectOverlay.hide();
 
@@ -2530,6 +2722,14 @@ function bindTerminalReturn() {
                 (payload.settled === true || acceptsResult(payload))) {
 
                 const winner = matchUsername(payload.winnerId);
+
+                // This card comes up over the table itself, so the
+                // table's own words make way.
+                if (gameplay && gameplay.hud &&
+                    typeof gameplay.hud.endIsToldElsewhere ===
+                        "function") {
+                    gameplay.hud.endIsToldElsewhere();
+                }
 
                 if (spectatorResultView && spectatorResultView.show({
                     winnerName: winner,
@@ -2636,7 +2836,10 @@ function bindTerminalReturn() {
             const showResult = () => {
                 if (matchResultView.show(payload)) {
                     viewState.show(VIEW.RESULT);
-                    if (gameSound) {
+                    // Heard at the table already, if it was
+                    // seen there.
+                    if (gameSound &&
+                        endHeardFor !== payload.matchId) {
                         gameSound.chime(
                             matchResultView.won === true);
                     }
@@ -2711,21 +2914,14 @@ function bindTerminalReturn() {
             // shorter streak keeps the result card exactly
             // as before. Wins and pending settlements never
             // wait on this read.
-            const iLost = payload.settled === true &&
-                payload.winnerId &&
-                AuthClient.userId &&
-                payload.winnerId !== AuthClient.userId;
+            const iLost = lostForMoney(payload);
 
             if (!iLost || !lossCareView) {
                 showResult();
                 return;
             }
 
-            const read = Promise.all([
-                ProfileClient.getHistory(10).catch(() => null),
-                ProfileClient.getYourGame().catch(() => null),
-                WalletClient.getMyWallet().catch(() => null)
-            ]);
+            const read = askAfterLoss(payload.matchId);
             const timeout = new Promise((resolve) =>
                 setTimeout(() => resolve(null), 1500));
 
@@ -2778,7 +2974,7 @@ function bindTerminalReturn() {
                     } : null
                 });
                 viewState.show(VIEW.LOSS_CARE);
-                if (gameSound) {
+                if (gameSound && endHeardFor !== payload.matchId) {
                     gameSound.chime(false);
                 }
 
@@ -2786,7 +2982,7 @@ function bindTerminalReturn() {
 
         }
 
-    });
+    }));
 
     // A void has no winner, so there is no result to show. This
     // deliberately goes straight to the lobby.
@@ -3180,6 +3376,11 @@ async function startEngine(container) {
             gameSound = new SoundEngine({
                 spriteUrl: TABLE_SPRITE_URL, coinsUrl: COINS_URL
             });
+            // A hit is heard from where it is seen: the camera knows
+            // how the table lies on this screen (2027-01-01).
+            const seen = pool.camera.position.clone();
+            gameSound.panOf = (x, z) =>
+                seen.set(x, 0, z).project(pool.camera).x;
             // Haptics: a buzz on every pot (double for a scratch) and a
             // faint tap on the strike, where the phone can vibrate.
             // Module scope since Settings (2026-12-15): the
@@ -3274,6 +3475,16 @@ async function startEngine(container) {
                     onSendText: () => false
                 });
                 emoteBar.mount(gameplay.hud.root);
+
+                // The end of a game sounds where it is seen: at
+                // the table, with the words (2027-01-01). In
+                // practice too, which had no such sound at all.
+                gameplay.hud.onOver = ({ won }) => {
+                    endHeardFor = network.matchId || null;
+                    if (gameSound && won !== null) {
+                        gameSound.chime(won);
+                    }
+                };
 
                 // The shot clock's last five seconds tick
                 // (2026-12-08), on the player's own turn.

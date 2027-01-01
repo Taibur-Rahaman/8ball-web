@@ -15,8 +15,22 @@ export default class HostChatSheet {
       "background:#C6FF5A;color:#070A07;border:0;border-radius:999px;" +
       "padding:10px 16px;font:700 13px system-ui;cursor:pointer;" +
       "box-shadow:0 4px 18px rgba(198,255,90,.35)";
+    this.pill.className = "p3d-hostpill";
+    // Never over a table or its result (2027-01-01): on a phone it
+    // lay on the bottom-right pocket and the fine-aim button, then
+    // on REPLAY or HOME, and after a run of losses on "Take a
+    // break". Nor before signing in: it lay on "Forgot password?"
+    // and SIGN IN, and it can only answer a player who is signed
+    // in. Everywhere else it stays.
+    const away = d.createElement("style");
+    away.textContent = 'body:is([data-view="match"],' +
+      '[data-view="result"],[data-view="loss_care"],' +
+      '[data-view="login"])' +
+      " :is(.p3d-hostpill,.p3d-hostsheet){display:none!important}";
+    d.head?.append(away);
     this.pill.onclick = () => this.toggle();
     this.panel = d.createElement("section");
+    this.panel.className = "p3d-hostsheet";
     this.panel.setAttribute("role", "dialog");
     this.panel.setAttribute("aria-label", "8Ball Host AI assistant");
     this.panel.style.cssText = "position:fixed;right:12px;bottom:140px;z-index:61;" +
