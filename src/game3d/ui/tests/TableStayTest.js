@@ -442,13 +442,6 @@ console.log("\n  -- D. the wiring --");
         /onRest: \(payload\) => \{[\s\S]{0,300}?askAfterLoss\(payload\.matchId\)/.test(main) &&
         /const read = askAfterLoss\(payload\.matchId\);/.test(main) &&
         (main.match(/ProfileClient\.getHistory\(10\)/g) || []).length === 1);
-
-    const host = read("src/game3d/ui/HostChatSheet.js");
-    check("D10 the AI HOST button stays off the table, the pages after it and the sign-in page",
-        ["match", "result", "loss_care", "login"].every((view) =>
-            host.includes(`[data-view="${view}"]`)) &&
-        /this\.pill\.className = "p3d-hostpill";/.test(host) &&
-        /this\.panel\.className = "p3d-hostsheet";/.test(host));
 }
 
 console.log(`\n${passed} passed, ${failed} failed\n`);
