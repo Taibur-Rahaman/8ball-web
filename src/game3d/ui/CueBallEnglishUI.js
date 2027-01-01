@@ -1037,7 +1037,11 @@ export default class CueBallEnglishUI {
             }
         }
 
-        this._emit(event.clientX, event.clientY);
+        // Step500: no emit on press. A tap on the disc toggles
+        // the preset popup (see _onUp) - it used to ALSO set the
+        // spin to wherever the tap landed, so opening the presets
+        // silently changed the shot. The offset moves only once
+        // the finger actually drags (past the tap slop in _onMove).
 
     }
 
@@ -1054,6 +1058,12 @@ export default class CueBallEnglishUI {
             event.pointerId !== undefined &&
             event.pointerId !== this.pointerId
         ) {
+            return;
+        }
+
+        // Inside tap slop: still a tap, spin untouched.
+        if (Math.hypot(event.clientX - (this._downX ?? event.clientX),
+                event.clientY - (this._downY ?? event.clientY)) < 6) {
             return;
         }
 

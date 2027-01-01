@@ -731,9 +731,17 @@ export default class AimPowerUI {
             event.preventDefault();
         }
 
-        // A new press always (re)starts the charge, with this finger:
-        // an earlier finger whose lift was lost can never leave the
-        // meter stuck, and its later events no longer count.
+        // Step500: a second finger landing on the meter while the
+        // first is charging must not restart the charge at zero
+        // (the aiming finger brushing the rail killed the shot).
+        // Only the charging finger owns the gesture; a press after
+        // it lifts starts fresh, so a lost lift cannot stick it.
+        if (this.isCharging && this._pointerId !== null &&
+            event.pointerId !== undefined &&
+            event.pointerId !== this._pointerId) {
+            return;
+        }
+
         this.isCharging = true;
         this._pointerId = event.pointerId ?? null;
         this._startY = event.clientY;
