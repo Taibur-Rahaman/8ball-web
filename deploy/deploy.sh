@@ -65,6 +65,7 @@ fi
 test -f dist/index.html
 test -f dist/privacy.html
 test -f dist/terms.html
+test -f dist/data-deletion.html
 grep -rq "auth/google/start" dist/assets
 
 # Load DB config for the migrate step: it runs in this shell,

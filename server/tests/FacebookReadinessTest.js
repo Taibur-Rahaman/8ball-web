@@ -267,5 +267,29 @@ const nonceOf = (r) => {
     await new Promise((r) => link.server.close(r));
 }
 
+// Step500: Meta will not let the app go Live without a data
+// deletion path (instructions URL or callback). The public
+// instructions page must exist, be linked from privacy, ship
+// in the build (deploy.sh asserts it) and be named in
+// .env.example so Sir pastes the exact URL into Settings >
+// Basic.
+{
+    const fs = await import("fs");
+    const read = (rel) => fs.readFileSync(new URL(rel, import.meta.url), "utf8");
+    const page = read("../../public/data-deletion.html");
+    check("D1 data-deletion page: request steps + Facebook named",
+        /Request account deletion/.test(page) &&
+        /Facebook Login/.test(page) &&
+        /never receive or store your Facebook password/.test(page));
+    check("D2 privacy links the deletion page; sitemap lists it",
+        read("../../public/privacy.html").includes('href="/data-deletion.html"') &&
+        read("../../public/sitemap.xml")
+            .includes("https://staging.8ballx.site/data-deletion.html"));
+    check("D3 deploy asserts the page ships; env docs name the URL",
+        read("../../deploy/deploy.sh").includes("test -f dist/data-deletion.html") &&
+        read("../../.env.example")
+            .includes("https://staging.8ballx.site/data-deletion.html"));
+}
+
 console.log(`\n  ${passed} passed, ${failed} failed\n`);
 process.exitCode = failed === 0 ? 0 : 1;
