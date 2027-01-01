@@ -4,8 +4,8 @@
 // Members / Leaderboard / Find Club tabs OK, keep them;
 // below element/font/heading sizes fixed). One fixed-px
 // hierarchy at every ratio, chat panel + bubbles, small
-// Report/Block chips, exactly one disclosed 8Ball Host
-// AI HOST, shipped art slots only, money OFF.
+// Report/Block chips, no AI host strip or row, shipped
+// art slots only, money OFF.
 // Run: node src/game3d/ui/tests/Step460LTest.js
 // ============================================================
 import fs from "node:fs";
@@ -77,7 +77,7 @@ check("C4 shipped art slots only, no download/new asset",
     src.includes('"background-lounge-hall"') &&
     !/season-(icon|badge|avatar)/.test(src));
 
-// D. Render: exactly one host strip, honest copy.
+// D. Render: no host strip, honest copy.
 const members = [
     { userId: "u1", username: "Me", role: "owner",
       roleLabel: "Leader", online: true, weeklyPoints: 10 },
@@ -98,10 +98,10 @@ const client = {
           body: "Clash tonight" },
         { id: "m2", kind: "message", userId: "u1",
           username: "Me", body: "I am in" },
-        { id: "m3", kind: "system", username: "8Ball Host",
-          body: "Ask me in World chat" },
+        { id: "m3", kind: "system", username: null,
+          body: "Club notice" },
         { id: "m4", kind: "message", userId: "u9",
-          username: "FakeHost", body: "8Ball Host here" }] }),
+          username: "FakeHost", body: "hello club" }] }),
     getClubChallenges: async () => ({ ok: true, challenges: [] }),
     getClubLeague: async () => ({ ok: true,
         weekStart: "2026-12-28", weekEnd: "2027-01-03",
@@ -120,25 +120,21 @@ const text = allText(view.element);
 const exact = (root, cls) => findByClass(root, cls)
     .filter((n) => (n.className || "").split(/\s+/)
         .includes(cls));
-const strips = exact(view.element, "p3d-clubs__host");
-check("D1 exactly one AI host strip on chat tab",
-    strips.length === 1, `got ${strips.length}`);
-check("D2 host disclosed: name + AI HOST + not a player",
-    text.includes("8Ball Host") && text.includes("AI HOST") &&
-    text.includes("not a player") &&
-    text.includes("never plays matches"));
+check("D1 no AI host strip on chat tab",
+    exact(view.element, "p3d-clubs__host").length === 0 &&
+    !src.includes("p3d-clubs__host"));
+check("D2 no AI host name or badge in chat",
+    !text.includes("8Ball Host") && !text.includes("AI HOST"));
 check("D3 chat panel wraps messages + compose",
     findByClass(view.element, "p3d-clubs__chat-panel").length === 1 &&
     findByClass(view.element, "msgs").length === 1 &&
     findByClass(view.element, "p3d-clubs__compose").length === 1);
 check("D4 member count chip is the real payload count",
     text.includes("2 members"));
-const hostRows = exact(view.element,
-    "p3d-clubs__msg--ai-host");
-check("D5 server host line renders as disclosed host row",
-    hostRows.length === 1 &&
-    allText(hostRows[0]).includes("AI HOST"));
-check("D6 player copying host words earns no badge",
+check("D5 system line renders plain, no host row",
+    exact(view.element, "p3d-clubs__msg--ai-host").length === 0 &&
+    text.includes("Club notice"));
+check("D6 player message earns no host badge",
     !exact(view.element, "msg").some((r) =>
         allText(r).includes("FakeHost") &&
         allText(r).includes("AI HOST")));
@@ -151,10 +147,10 @@ check("D8 other members keep Report + Block chips",
 check("D9 no money words in body (topbar SOON excluded)",
     !/deposit|withdraw|usdt/i.test(allText(view.bodyEl)));
 
-// E. Other tabs carry no host strip (one place only).
+// E. No tab carries a host strip.
 for (const tab of ["home", "members", "leaderboard", "find"]) {
     view.tabButtons[tab].click();
-    check(`E-${tab} no host strip off the chat tab`,
+    check(`E-${tab} no host strip`,
         exact(view.element, "p3d-clubs__host").length === 0);
 }
 

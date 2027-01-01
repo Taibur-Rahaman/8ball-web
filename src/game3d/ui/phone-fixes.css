@@ -7,15 +7,6 @@
 #app#app{position:relative}
 }
 
-/* AI HOST steps aside while a match is on the screen: it lay on FINE AIM, ZOOM and the corner pocket.
-   #app carries p3d-off-table on every other page. */
-body>#app:not(.p3d-off-table)~[aria-label="Ask the 8Ball Host, an AI assistant"],
-body>#app:not(.p3d-off-table)~[aria-label="8Ball Host AI assistant"]{display:none!important}
-/* RANKS: AI HOST lay on your own points in the YOUR POSITION bar, which stays put; there it stands above the bar. */
-body:has(.p3d-board:not([style*="display: none"]) .p3d-board__youslot>*)>[aria-label="Ask the 8Ball Host, an AI assistant"]{bottom:calc(194px + env(safe-area-inset-bottom,0px))!important}
-@media (orientation:portrait){body:has(.p3d-board:not([style*="display: none"]) .p3d-board__youslot>*)>[aria-label="Ask the 8Ball Host, an AI assistant"]{bottom:calc(202px + env(safe-area-inset-bottom,0px))!important}}
-@media (orientation:portrait) and (min-width:700px){body:has(.p3d-board:not([style*="display: none"]) .p3d-board__youslot>*)>[aria-label="Ask the 8Ball Host, an AI assistant"]{bottom:calc(227px + env(safe-area-inset-bottom,0px))!important}}
-@media (orientation:landscape) and (max-height:560px){body:has(.p3d-board:not([style*="display: none"]) .p3d-board__youslot>*)>[aria-label="Ask the 8Ball Host, an AI assistant"]{bottom:calc(149px + env(safe-area-inset-bottom,0px))!important}}
 
 /* THE MATCH. phoneFit.js works out the biggest table each page can hold and puts the sizes on #app as --fit-…;
    the rules below set the cards and the buttons around it. They wait for its p3d-fit-- classes: without that script
@@ -574,19 +565,7 @@ html .p3d-tover:not(.p3d-tover--show) .p3d-tover__close{pointer-events:none!impo
 #app#app .home.fh{padding-bottom:calc(70px + env(safe-area-inset-bottom,0px))!important}
 @media (orientation:landscape){#app#app .home.fh{padding-bottom:calc(64px + env(safe-area-inset-bottom,0px))!important}}
 
-/* AI HOST: right above the menu (it took no notice of the home bar and lay on the menu), clear of the notch,
-   low down on pages without a menu, and above the two things that stay in its place: NEW CHALLENGE and the install card. */
-body>[aria-label="Ask the 8Ball Host, an AI assistant"]{right:max(14px,calc(env(safe-area-inset-right,0px) + 6px))!important;bottom:calc(80px + env(safe-area-inset-bottom,0px))!important}
-body[data-view=challenges]>[aria-label="Ask the 8Ball Host, an AI assistant"]{bottom:calc(144px + env(safe-area-inset-bottom,0px))!important}
-@media (orientation:portrait) and (max-width:900px){
-body[data-view=lobby]:has(.p3d-lobby__banner .p3d-install:not([style*="none"]))>[aria-label="Ask the 8Ball Host, an AI assistant"]{bottom:calc(175px + env(safe-area-inset-bottom,0px))!important}
-}
-@media (orientation:landscape){
-body>[aria-label="Ask the 8Ball Host, an AI assistant"],
-body[data-view=challenges]>[aria-label="Ask the 8Ball Host, an AI assistant"]{bottom:calc(70px + env(safe-area-inset-bottom,0px))!important}
-}
-body:is([data-view=wallet],[data-view=venues],[data-view=help],[data-view=match_history],[data-view=notifications],[data-view=tournament])>[aria-label="Ask the 8Ball Host, an AI assistant"]{bottom:calc(10px + env(safe-area-inset-bottom,0px))!important}
-/* and at the end of every page there is room for it, so the last button can be scrolled clear of it */
+/* room at the end of every page so the last button can be scrolled clear */
 @media (max-width:900px),(orientation:landscape) and (max-height:560px){
 #app#app .fh .fh-main{padding-bottom:52px!important;scroll-padding-bottom:52px!important}
 #app#app .p3d-lobby:has(.p3d-lobby__banner .p3d-install:not([style*="none"])) .fh .fh-main{padding-bottom:140px!important}
@@ -656,7 +635,6 @@ body:is([data-view=wallet],[data-view=venues],[data-view=help],[data-view=match_
 #app#app .ly.pg:not(.shopx) .ptop,
 #app#app .ly.pg:not(.shopx) .ptitle{padding-left:0!important;padding-right:0!important}
 #app#app .ly.pg:not(.shopx) .ptop{gap:8px!important}
-body:has(.p3d-board:not([style*="display: none"]) .p3d-board__youslot>*)>[aria-label="Ask the 8Ball Host, an AI assistant"]{bottom:calc(163px + env(safe-area-inset-bottom,0px))!important}
 }
 
 /* CHALLENGES, sideways: NEW CHALLENGE lay on the list and on the filters, which nobody could reach. It stands in the title
@@ -794,12 +772,11 @@ body:has(.p3d-board:not([style*="display: none"]) .p3d-board__youslot>*)>[aria-l
 
 /* The same on computers. */
 @media (orientation:landscape) and (min-height:561px),(orientation:portrait) and (min-width:700px){
-/* CHALLENGES: the end of the list, with the filters, lay behind NEW CHALLENGE; AI HOST lay on that button */
+/* CHALLENGES: the end of the list, with the filters, lay behind NEW CHALLENGE */
 #app#app .b328-chal .pt{flex-flow:row nowrap!important;align-items:center!important;justify-content:space-between!important}
 #app#app .b328-chal .pt .tb{margin:0!important}
 #app#app .b328-chal .pbd{padding-bottom:0!important}
 #app#app .b328-chal .pn.on{padding-bottom:190px!important}
-body[data-view=challenges]>[aria-label="Ask the 8Ball Host, an AI assistant"]{bottom:calc(144px + env(safe-area-inset-bottom,0px))!important}
 }
 @media (orientation:landscape) and (min-height:561px){
 /* KNOCKOUTS: the header was four lines high, with a bent back arrow */

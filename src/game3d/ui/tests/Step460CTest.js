@@ -1,28 +1,9 @@
-// Step460C cycle28 batch C: Human Model / AI host /
-// transitions regression on step459.
-// Self-found defects fixed + pinned:
-// 1 Host disclosure silences: "is human model paid/a
-//   human", "how much is human model", "do i pay for
-//   practice", "is the host human", "who is host" (help
-//   menu), "do bots play money matches", "is my opponent
-//   a bot" earned silence. Gate + who pattern widened,
-//   bot-disclosure intent added; chatter stays silent.
-// 2 Reversed host lookalikes "Host8Ball"/"HostAI"/
-//   "H0st8Ball" were registrable.
-// 3 Level caps were exact-string only: "pro"/" MODEL_PRO "
-//   crossed wire+audit verbatim; a lowercase adaptive
-//   maxLevel ("hard") silently dropped the ceiling.
-// 4 Dock rides on non-tab pages (Friends/Settings/...):
-//   dock tap from there pushed/popped while the pill slid
-//   lateral and stacked ancestors. Landing on a non-
-//   ancestor tab root now slides lateral + resets root;
-//   ancestor Back and home pop unchanged. Invalid forced
-//   direction falls back; ghost aria-hidden restored
-//   exactly.
+// Step460C cycle28 batch C: Human Model caps +
+// transitions regression on step459 (host checks removed
+// with the AI host; reserved-username protection kept).
 // Standing guards: caption exactly "Practice vs the
 // computer", Human Model disclosed/never paid/no 100%,
-// one "8Ball Host" + AI HOST badge, push/pop reverse,
-// reduced-motion instant. Money OFF.
+// push/pop reverse, reduced-motion instant. Money OFF.
 // Run: node src/game3d/ui/tests/Step460CTest.js
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -38,12 +19,8 @@ import { botMatchLevel, botMatchTag }
 import { createAdaptiveBot } from "../../bots/adaptiveBot.js";
 import { botFillLevel, publicBotOpponent }
     from "../../../../server/bots/botMatchmaking.js";
-import { isReservedAiHostUsername, AI_HOST_NAME,
-    AI_HOST_BADGE, isAiHostMessage }
-    from "../../../../shared/chat/aiHost.js";
-import { matchAiHostIntent, AI_HOST_INTENTS,
-    AI_HOST_WELCOME, AI_HOST_TIPS }
-    from "../../../../server/services/AiHostService.js";
+import { isReservedUsername }
+    from "../../../../shared/chat/reservedUsernames.js";
 
 const root = path.resolve(
     path.dirname(fileURLToPath(import.meta.url)), "../../../..");
@@ -67,13 +44,9 @@ check("1 caption exact, picker, seat, tag disclose computer",
         practiceLevel("PRO").description) &&
     /never paid/.test(practiceLevel("PRO").description) &&
     botMatchTag("PRO") === "Practice mode");
-check("2 no 100%/unbeatable claim in any host/practice copy",
+check("2 no 100%/unbeatable claim in practice copy",
     PRACTICE_LEVELS.every((l) =>
-        !/100%|unbeatable|always wins/i.test(l.description)) &&
-    [AI_HOST_WELCOME, ...AI_HOST_TIPS,
-        ...AI_HOST_INTENTS.map((i) => i.reply)]
-        .every((s) => s.length <= 200 &&
-            !/100%|unbeatable/i.test(s)));
+        !/100%|unbeatable|always wins/i.test(l.description)));
 
 // 3 caps canonicalise forged/legacy spellings
 check("3 PRO spellings cap to HARD both sides",
@@ -116,57 +89,14 @@ check("3 PRO spellings cap to HARD both sides",
         /aiLevel = botFillLevel\(aiLevel\)/.test(fill));
 }
 
-// 7 one AI HOST + lookalikes incl. reversed
-check("7 one 8Ball Host, badge only on system host rows",
-    AI_HOST_NAME === "8Ball Host" &&
-    AI_HOST_BADGE === "AI HOST" &&
-    isAiHostMessage({ kind: "system",
-        username: "8Ball Host" }) &&
-    !isAiHostMessage({ kind: "message",
-        username: "8Ball Host" }) &&
-    !isAiHostMessage({ kind: "message",
-        username: "8Ball Host", aiHost: true }) &&
-    !isAiHostMessage({ kind: "system", username: "Rafi_9" }));
-check("8 reversed/padded lookalikes reserved, normals free",
+// 8 reserved usernames incl. reversed, normals free
+check("8 reversed/padded reserved usernames refused, normals free",
     ["Host8Ball", "HostAI", "H0st8Ball", "HostAI99",
         "xHostAI", "xAIHostx", "8Ball_H0st"]
-        .every(isReservedAiHostUsername) &&
+        .every(isReservedUsername) &&
     ["Rafi_9", "HostKarim", "GhostBall", "GhostAisha",
         "BallHost99", "Aisha_7", "Hostess99", "Mina_Pots"]
-        .every((n) => !isReservedAiHostUsername(n)));
-
-// 9 host disclosure answers, chatter silent
-check("9 human-model paid/human/cost -> practice disclosure",
-    ["is human model paid?", "is human model a human?",
-        "how much is human model", "do i pay for practice",
-        "practice cost?", "human model cost",
-        "what is human model", "is practice free"]
-        .every((q) => matchAiHostIntent(q)?.id ===
-            "practice"));
-check("10 host identity -> who disclosure",
-    ["who is host", "who is the host?", "is the host human",
-        "is host a bot", "are you a real person"]
-        .every((q) => matchAiHostIntent(q)?.id === "who"));
-{
-    const reply = AI_HOST_INTENTS.find(
-        (i) => i.id === "bot-disclosure").reply;
-    check("11 bots/paid questions -> never-paid disclosure",
-        ["do bots play money matches",
-            "are bots in paid matches",
-            "is my opponent a bot",
-            "opponent human or bot?"]
-            .every((q) => matchAiHostIntent(q)?.id ===
-                "bot-disclosure") &&
-        /never play for money or entry fees/.test(reply) &&
-        /only in free Practice vs the computer/.test(reply) &&
-        reply.length <= 200, String(reply.length));
-}
-check("12 chatter still silent",
-    ["great practice game", "hello everyone",
-        "host the tournament", "human model is unbeatable lol",
-        "my opponent was a bot lol",
-        "what a great practice game"]
-        .every((q) => matchAiHostIntent(q) === null));
+        .every((n) => !isReservedUsername(n)));
 
 // 13 transitions: tab lateral incl. from non-tab dock pages
 check("13 dock landing lateral, ancestor/home pop kept",

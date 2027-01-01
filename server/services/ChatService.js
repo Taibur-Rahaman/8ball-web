@@ -106,7 +106,6 @@
 import { UNITS_PER_USDT, formatUsdt } from "../../src/shared/money.js";
 import { maskUsername } from "../../shared/identity/maskUsername.js";
 import { displayUid } from "../../shared/identity/publicUid.js";
-import { AI_HOST_NAME } from "../../shared/chat/aiHost.js";
 
 export const CHAT_CHANNEL_GLOBAL = "global";
 export const CHAT_MAX_BODY = 200;
@@ -383,15 +382,7 @@ function publicMessage(row) {
                 /^[a-z0-9-]{1,32}$/.test(row.avatar)
             ? row.avatar : null,
         rating: Number.isFinite(row.rating)
-            ? row.rating : null,
-        // Step456B AI Host: derived HERE, server-side, from
-        // the one identity a player can never hold - kind
-        // 'system' (postMessage refuses it from players) +
-        // the host name (a space, so registration refuses
-        // it). A player row can never carry aiHost:true,
-        // whatever its text says. See shared/chat/aiHost.js.
-        aiHost: (row.kind || "message") === "system" &&
-            row.username === AI_HOST_NAME
+            ? row.rating : null
     };
 }
 
@@ -607,6 +598,15 @@ export class ChatService {
                 }
             }
         }
+        // Retired named system rows (a named server voice
+        // that no longer exists) never reach history; plain
+        // system lines and legacy WINNER: cards still do.
+        visible = visible.filter((row) =>
+            !((row.kind || "message") === "system" &&
+                row.username &&
+                !(typeof row.body === "string" &&
+                    row.body.startsWith(
+                        WINNING_CARD_CHAT_PREFIX))));
         let canPost = true;
         let level = null;
         if (viewerId && typeof this.store.getAccount === "function") {
@@ -792,35 +792,6 @@ export class ChatService {
         return publicMessage(row);
     }
 
-    /**
-     * One AI Host line (Step456B). Server only, called by
-     * AiHostService with a canned body - never by a client,
-     * so a host row in history is proof the server posted
-     * it. Stored as kind 'system' under the one host name
-     * with userId null: no account, no UID, nothing to
-     * block/report (reportMessage already refuses every
-     * non-'message' kind), and no migration - 'system' is
-     * in the 051 kind CHECK. The body still runs through
-     * validateBody: a canned line that ever tripped a
-     * content rule would post nothing rather than break
-     * the rule the host itself announces. Returns the
-     * public message, or null when refused.
-     */
-    async postAiHostMessage(body) {
-        if (this.validateBody(body)) {
-            return null;
-        }
-        const row = await this.store.insertMessage({
-            userId: null,
-            username: AI_HOST_NAME,
-            body: body.trim(),
-            kind: "system"
-        });
-        if (!row) {
-            return null;
-        }
-        return publicMessage(row);
-    }
 
     /**
      * A challenge card (Worker D, 2026-12-12). Server only:

@@ -200,9 +200,13 @@ export const ROYAL_CREST_CSS = `
 #app .px.shopx.royal-crest .tb button.on { background: transparent; color: var(--rc-gold); box-shadow: inset 0 -3px 0 var(--rc-gold); }
 .shopx.royal-crest .shopx-card .shopx-pic { width: min(100%, 148px); aspect-ratio: 1; height: auto; margin-inline: auto; align-self: center; }
 .shopx.royal-crest .shopx-hero__avatar { height: 76%; top: 44%; }
-.px.P.shopx.royal-crest .pst .tb { overflow-x: hidden; }
-.px.P.shopx.royal-crest .pst .tb button { flex: 1 1 0; min-width: 0; padding: 0 2px; }
-#app .px.P.shopx.royal-crest .tb .tb__label { font-size: clamp(10.5px, 3.2vw, 14px) !important; white-space: normal; line-height: .95; text-align: center; }
+/* Step495: equal-flex tabs squeezed "Badges & Avatars" into
+   two lines at 390px. Content-sized tabs, one line, the bar
+   scrolls sideways instead of wrapping/truncating a label. */
+.px.P.shopx.royal-crest .pst .tb { overflow-x: auto; scrollbar-width: none; }
+.px.P.shopx.royal-crest .pst .tb::-webkit-scrollbar { display: none; }
+.px.P.shopx.royal-crest .pst .tb button { flex: 1 0 auto; min-width: max-content; padding: 0 4px; }
+#app .px.P.shopx.royal-crest .tb .tb__label { font-size: clamp(10.5px, 3.2vw, 14px) !important; white-space: nowrap; line-height: .95; text-align: center; }
 
 /* Step494: same Royal Crest dress on every remaining page/element.
    Inventory first, then Cues/Balls cards, detail sheet, empty states. */

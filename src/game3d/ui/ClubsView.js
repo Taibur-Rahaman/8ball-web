@@ -14,11 +14,6 @@ import {
     holdClubRoom,
     releaseClubRoom
 } from "./clubRoomMembership.js";
-// Step460L: the one disclosed AI host identity (shared
-// with Global Chat) + shipped design art slots.
-import {
-    AI_HOST_NAME, AI_HOST_BADGE, isAiHostMessage
-} from "../../../shared/chat/aiHost.js";
 import { slotUrl, guardBrandImage } from "./branding.js";
 
 // ============================================================
@@ -768,36 +763,12 @@ const CSS = `
 .px.p3d-clubs .p3d-clubs__body .p3d-clubs__select:focus{
  border-color:var(--li);outline:none;
  box-shadow:0 0 0 2px rgba(198,255,90,.25)}
-/* ---- chat: panel, bubbles, host, compose ---- */
+/* ---- chat: panel, bubbles, compose ---- */
 .px.p3d-clubs .p3d-clubs__body .p3d-clubs__chat-head{
  display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .px.p3d-clubs .p3d-clubs__body .p3d-clubs__rules{
  flex:1 1 100%;font:600 var(--cl-sub)/1.45 var(--fb);
  color:var(--mu)}
-.px.p3d-clubs .p3d-clubs__body .p3d-clubs__host{
- display:flex;align-items:center;gap:12px;
- padding:12px 14px;border-radius:16px;
- border:1px solid rgba(198,255,90,.38);
- border-left:3px solid var(--li);
- background:linear-gradient(90deg,
-  rgba(198,255,90,.1),rgba(198,255,90,.02) 60%),
-  #0D120D}
-.px.p3d-clubs .p3d-clubs__body .p3d-clubs__host-disc{
- width:40px;height:40px;min-width:40px;flex:none;
- border-radius:50%;display:grid;place-items:center;
- background:rgba(198,255,90,.16);
- border:1px solid rgba(198,255,90,.55);color:var(--li);
- font:800 12px/1 var(--fb);letter-spacing:.05em}
-.px.p3d-clubs .p3d-clubs__body .p3d-clubs__host-name{
- display:flex;align-items:center;gap:8px;flex-wrap:wrap;
- font:800 var(--cl-name)/1.2 var(--fb);color:var(--li)}
-.px.p3d-clubs .p3d-clubs__body .p3d-clubs__host-badge{
- display:inline-flex;align-items:center;height:19px;
- padding:0 8px;border-radius:999px;background:var(--li);
- color:#101408;font:800 11px/1 var(--fb);
- letter-spacing:.07em;white-space:nowrap}
-.px.p3d-clubs .p3d-clubs__body .p3d-clubs__host-sub{
- font:600 var(--cl-sub)/1.4 var(--fb);color:var(--mu)}
 .px.p3d-clubs .p3d-clubs__body .p3d-clubs__chat-panel{
  display:flex;flex-direction:column;gap:12px;
  padding:var(--cl-pad);border-radius:18px;
@@ -809,7 +780,6 @@ const CSS = `
   0 12px 26px rgba(0,0,0,.45)}
 @media (min-width:1000px){
  .px.p3d-clubs .p3d-clubs__body .p3d-clubs__chat-panel,
- .px.p3d-clubs .p3d-clubs__body .p3d-clubs__host,
  .px.p3d-clubs .p3d-clubs__body .p3d-clubs__chat-head{
   width:min(980px,100%);margin-inline:auto}}
 .px.p3d-clubs .p3d-clubs__body .msgs{
@@ -893,11 +863,7 @@ const CSS = `
   min-height:44px;min-width:78px}
  .px.p3d-clubs .p3d-clubs__body .msgs{gap:10px}
  .px.p3d-clubs .p3d-clubs__body .msg .avw{
-  width:34px;height:34px}
- .px.p3d-clubs .p3d-clubs__body .p3d-clubs__host{
-  padding:9px 12px}
- .px.p3d-clubs .p3d-clubs__body .p3d-clubs__host-disc{
-  width:34px;height:34px;min-width:34px}}
+  width:34px;height:34px}}
 /* ---- home clash race / members ---- */
 .px.p3d-clubs .p3d-clubs__body .p3d-clubs__race-row{
  display:flex;align-items:center;gap:10px;
@@ -1201,36 +1167,6 @@ export default class ClubsView {
         img.setAttribute?.("data-brand-slot", slot);
         guardBrandImage(img, slot, this.doc);
         return img;
-    }
-
-    /** Step460L: exactly ONE disclosed AI host strip on
-     *  the chat tab. The host is the single automated
-     *  "8Ball Host" from World/Global chat (shared
-     *  identity, AI HOST badge) - not a player, never a
-     *  match opponent, and no other AI persona is drawn
-     *  anywhere on this page. Club chat itself is the
-     *  members' own lines; the strip says so plainly. */
-    _hostStrip(el) {
-        const strip = el("div", "p3d-clubs__host");
-        strip.setAttribute?.("role", "note");
-        strip.setAttribute?.("aria-label",
-            `${AI_HOST_NAME}, ${AI_HOST_BADGE}: automated ` +
-            "host in World chat, not a player");
-        const disc = el("span", "p3d-clubs__host-disc", "AI");
-        disc.setAttribute?.("aria-hidden", "true");
-        const words = el("span", "c f1");
-        words.style.gap = "2px";
-        const nameRow = el("span", "p3d-clubs__host-name");
-        nameRow.append(
-            el("span", null, AI_HOST_NAME),
-            el("span", "p3d-clubs__host-badge",
-                AI_HOST_BADGE));
-        words.append(nameRow, el("span",
-            "p3d-clubs__host-sub",
-            "Automated World-chat host - not a player, " +
-            "never plays matches."));
-        strip.append(disc, words);
-        return strip;
     }
 
     _tabs() {
@@ -2512,31 +2448,6 @@ export default class ClubsView {
      */
     _chatRow(message) {
         const el = (t, c, x) => this._el(t, c, x);
-        // Step460L: a server host line (kind system + the
-        // one shared host name, isAiHostMessage) renders
-        // as the disclosed AI HOST card, Global parity -
-        // never as a player row, no Report/Block, no UID.
-        if (isAiHostMessage(message)) {
-            const row = el("div",
-                "msg p3d-clubs__msg p3d-clubs__msg--ai-host");
-            row.setAttribute?.("aria-label",
-                `${AI_HOST_NAME}, AI host message`);
-            const disc = el("span",
-                "p3d-clubs__host-disc", "AI");
-            disc.setAttribute?.("aria-hidden", "true");
-            const col = el("div", "c");
-            const head = el("span", "p3d-clubs__msg-head");
-            head.append(
-                el("span", "who p3d-clubs__name",
-                    AI_HOST_NAME),
-                el("span", "p3d-clubs__host-badge",
-                    AI_HOST_BADGE));
-            const node = el("span", "bub");
-            node.textContent = message.body;
-            col.append(head, node);
-            row.append(disc, col);
-            return row;
-        }
         if (message.kind === "system") {
             return el("div",
                 "sys p3d-clubs__msg " +
@@ -2899,8 +2810,7 @@ export default class ClubsView {
         // Step460L: game-like chat head (shipped
         // world-chat medallion + section title + the
         // real member count when the payload has it),
-        // rules as one slim line, then exactly one
-        // disclosed AI host strip.
+        // rules as one slim line.
         const chatHead = el("div", "p3d-clubs__chat-head");
         const medallion = el("span", "p3d-clubs__medallion p3d-club-emblem");
         medallion.style.width = "46px"; medallion.style.height = "46px";
@@ -2977,10 +2887,6 @@ export default class ClubsView {
         compose.append(this.chatInput, send);
         panel.appendChild(compose);
         this.bodyEl.appendChild(panel);
-        // Step460L: the one disclosed host strip sits
-        // under the chat panel so messages + compose are
-        // first on every ratio (landscape especially).
-        this.bodyEl.appendChild(this._hostStrip(el));
         // Latest message in view inside the panel list.
         const toBottom = () => {
             if (msgs) msgs.scrollTop = msgs.scrollHeight;

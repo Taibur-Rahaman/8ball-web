@@ -7,8 +7,8 @@ import WalletService from "./WalletService.js";
 import AffiliateService from "./AffiliateService.js";
 import InviteRewardService from "./InviteRewardService.js";
 import { refreshDecision } from "./refreshTokenPolicy.js";
-import { isReservedAiHostUsername }
-    from "../../shared/chat/aiHost.js";
+import { isReservedUsername }
+    from "../../shared/chat/reservedUsernames.js";
 
 import {
     ACCESS_TOKEN_SECRET,
@@ -266,8 +266,8 @@ export default class AuthService {
 
         }
 
-        // Step457B: no AI-Host lookalikes (8Ball_Host etc).
-        if (isReservedAiHostUsername(username)) {
+        // No official-looking reserved usernames.
+        if (isReservedUsername(username)) {
 
             throw new Error("That username is reserved.");
 

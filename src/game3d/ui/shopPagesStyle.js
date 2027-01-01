@@ -241,6 +241,11 @@ export const SHOP_PAGES_CSS = `
 .shopx .shopx-bar__line i { display: block; height: 100%; min-width: 7px; border-radius: 4px; background: linear-gradient(90deg, #a6e23a, #d9ff8c); }
 .shopx .shopx-groups { display: grid; gap: 12px; min-width: 0; }
 .shopx .shopx-group { display: grid; align-content: start; gap: 6px; min-width: 0; }
+/* Step495: head/tiles are grid items - min-width:auto let the
+   heading (title + hint + count) outgrow the group, pushing
+   the count outside the box (Boxes portrait, Seasons/Boxes PC). */
+.shopx .shopx-group > * { min-width: 0; }
+.shopx .shopx-head h3, .shopx .shopx-count { flex: none; }
 
 /* ------------------------------------------------ the sheet and the short message */
 .shopx .shopx-scrim { position: fixed; inset: 0; z-index: 230; display: grid; place-items: center; padding: 14px; background: rgba(4, 7, 4, .78); animation: shopx-in .16s ease-out; }

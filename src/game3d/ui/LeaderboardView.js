@@ -1736,7 +1736,16 @@ export default class LeaderboardView {
         this.youSlot.className =
             `p3d-board__youslot p3d-board__youslot--${this.mode}`;
 
-        if (!this.entries.length) {
+        // Step495: the Friends board always includes the
+        // viewer, so no-friends arrives as entries=[me].
+        // My row is pinned below and skipped in the list,
+        // which left a header + pager over zero rows.
+        // Treat "nobody else" as the empty state.
+        const myEntryId = this._myId();
+        const others = myEntryId
+            ? this.entries.filter((e) => e.id !== myEntryId)
+            : this.entries;
+        if (!others.length) {
             this.bodyEl.appendChild(this._buildInfoCard());
             this.bodyEl.appendChild(protoEmpty(this.doc, "trophy",
                 week ? "NO MATCHES FINISHED THIS WEEK YET"

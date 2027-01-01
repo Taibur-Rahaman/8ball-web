@@ -28,7 +28,7 @@ import { CHAT_ROOM, announceChatMessage } from "../net/chatNotifier.js";
 // reach them; a live message is filtered per socket by the
 // notifier, for the same reason.
 
-export function registerChatSocket(socket, { chatService, getOnlineCount = null, aiHost = null }) {
+export function registerChatSocket(socket, { chatService, getOnlineCount = null }) {
     if (!chatService) {
         throw new Error("registerChatSocket needs a chatService.");
     }
@@ -37,20 +37,6 @@ export function registerChatSocket(socket, { chatService, getOnlineCount = null,
 
     socket.on("chat:join", async () => {
         try {
-            // Step456B AI Host welcome: at most once per
-            // cooldown across the whole room (the service
-            // owns the clock), posted BEFORE history is read
-            // so the joining player sees it in history, and
-            // announced so players already in the room see
-            // it live. A host failure never blocks joining.
-            if (aiHost) {
-                try {
-                    const welcome = await aiHost.maybeWelcome();
-                    if (welcome) {
-                        announceChatMessage(welcome, {});
-                    }
-                } catch { /* host is best-effort */ }
-            }
             const history = await chatService.listRecent({
                 viewerId: socket.data.userId
             });
@@ -95,22 +81,6 @@ export function registerChatSocket(socket, { chatService, getOnlineCount = null,
             announceChatMessage(result.message, {
                 authorUserId: socket.data.userId
             });
-            // Step456B AI Host: only ever after a message the
-            // server ACCEPTED, only for an addressed/help
-            // intent, rate-limited inside the service. The
-            // reply is server speech (no author), so it
-            // reaches the whole room like a system line.
-            if (aiHost && result.message.kind === "message") {
-                try {
-                    const reply = await aiHost.maybeReply({
-                        userId: socket.data.userId,
-                        text: result.message.body
-                    });
-                    if (reply) {
-                        announceChatMessage(reply, {});
-                    }
-                } catch { /* host is best-effort */ }
-            }
         } catch (error) {
             console.error(
                 "[chat] send failed for user=" +

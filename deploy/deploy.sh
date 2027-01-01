@@ -92,27 +92,43 @@ for _ in 1 2 3 4 5 6 7 8 9 10; do
     if curl -fsS "$STATUS_URL"; then
         echo
         echo "Deploy $RELEASE OK"
-        # Retention (Step400, 2026-12-25): only AFTER health
-        # OK, prune old releases/backups so the VM disk never
-        # fills again (it hit 90%). Keep current + previous 2
-        # releases, newest 3 predeploy tarballs, newest 5
-        # deploy logs. Cleanup failure must NEVER fail the
-        # deploy or take live down: warn only.
+        # Retention (Step400, 2026-12-25; Step494 wiring,
+        # 2027-01-01): only AFTER health OK, prune old
+        # releases/backups so the VM disk never fills again
+        # (it hit 90%). Keep current + previous releases
+        # (default 3 total), newest 3 predeploy tarballs,
+        # newest 5 deploy logs. Cleanup failure must NEVER
+        # fail the deploy or take live down: warn only.
         #   CLEANUP_DRY_RUN=1  print plan, delete nothing
         #   CLEANUP_DISABLE=1  skip retention entirely
+        # Installed copy first (outside releases/, so pruning
+        # can never delete the pruner), release copy as
+        # fallback, invoked via bash: existence, not the
+        # exec bit, gates retention — snapshot pushes through
+        # the GitHub API can land files 100644, and git
+        # archive would then extract a non-executable script
+        # that the old -x gate silently skipped. One-time VM
+        # install (Sir's Chrome SSH, after a release carrying
+        # the script is live):
+        #   install -m 755 current/deploy/cleanup-old-releases.sh \
+        #       /var/www/8ball-web/cleanup-old-releases.sh
+        CLEANUP_SCRIPT="$APP_DIR/cleanup-old-releases.sh"
+        if [ ! -f "$CLEANUP_SCRIPT" ]; then
+            CLEANUP_SCRIPT="$RELEASE_DIR/deploy/cleanup-old-releases.sh"
+        fi
         if [ "${CLEANUP_DISABLE:-}" = "1" ]; then
             echo "cleanup: skipped (CLEANUP_DISABLE=1)"
-        elif [ -x "$RELEASE_DIR/deploy/cleanup-old-releases.sh" ]; then
+        elif [ -f "$CLEANUP_SCRIPT" ]; then
             CLEANUP_MODE="--apply"
             if [ "${CLEANUP_DRY_RUN:-}" = "1" ]; then
                 CLEANUP_MODE="--dry-run"
             fi
-            if ! "$RELEASE_DIR/deploy/cleanup-old-releases.sh" \
+            if ! bash "$CLEANUP_SCRIPT" \
                     "$CLEANUP_MODE" --app-dir "$APP_DIR"; then
                 echo "cleanup: WARNING retention failed; deploy stays live" >&2
             fi
         else
-            echo "cleanup: WARNING cleanup script missing in release; skipped" >&2
+            echo "cleanup: WARNING cleanup script missing; skipped" >&2
         fi
         exit 0
     fi

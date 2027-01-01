@@ -499,6 +499,10 @@ const CSS = `
  .p3d-settings__sec-privacy{grid-column:2;grid-row:5}
  .px.p3d-settings .p3d-settings__note,
  .px.p3d-settings .p3d-settings__status{grid-column:1/-1}
+}
+@media (min-width:900px) and (min-height:561px){
+ /* Step495: PC-only hide. Width alone also caught
+    landscape phones (912x420), removing Portrait there. */
  .px.p3d-settings .p3d-settings__orientation-portrait{
   display:none!important}
 }
@@ -529,6 +533,28 @@ const CSS = `
  .px.p3d-settings .pbd{padding-left:32px;padding-right:32px}
  .px.p3d-settings .p3d-settings__head{
   padding-left:32px;padding-right:32px}
+}
+
+/* Step495 minor-defect fixes (verified 390x844 / 912x420 /
+   1600x900): selected segment text was lime on lime
+   (proto .sg button.on tied/won on order); back label
+   overflowed its icon button onto the title; row labels
+   truncated ("Shot cele..."); landscape-phone orientation
+   row squeezed its hint to zero width under the dock. */
+#app .px.p3d-settings .p3d-settings__segment button[aria-checked="true"],
+#app .px.p3d-settings .p3d-settings__segment button.on{
+ color:#070a07}
+.px.p3d-settings .p3d-settings__backbtn .bk-label{display:none}
+.px.p3d-settings .p3d-settings__label{
+ white-space:normal;overflow:visible;text-overflow:clip}
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-settings .p3d-settings__row--stack{
+  flex-direction:column;align-items:stretch;gap:6px}
+ .px.p3d-settings .p3d-settings__row--stack
+  .p3d-settings__segment{width:100%}
+ .px.p3d-settings .p3d-settings__row--stack
+  .p3d-settings__segment button{flex:1 1 0;min-width:0;
+  padding:0 6px}
 }
 
 `;

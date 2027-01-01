@@ -715,7 +715,9 @@ export default class ChatDrawer {
     }
 
     /** B13: the same four tabs as a full page (prototype
-     *  chat-page). Back returns to the A20 drawer. */
+     *  chat-page). Step495: BACK leaves chat (close) - the
+     *  full page is the surface, so shrinking to the A20
+     *  drawer read as BACK not working. */
     setFullMode(on) {
         this.fullMode = Boolean(on);
         if (this.backButton) {
@@ -728,7 +730,7 @@ export default class ChatDrawer {
         }
         if (this.fullChatButton) {
             this.fullChatButton.textContent = this.fullMode
-                ? "Back to drawer" : "Open full chat";
+                ? "Close chat" : "Open full chat";
         }
         this._paintOpen();
     }
@@ -764,7 +766,7 @@ export default class ChatDrawer {
         this.backButton.type = "button";
         this.backButton.style.display = "none";
         this.backButton.addEventListener("click",
-            () => this.setFullMode(false));
+            () => this.close());
         this.titleEl = el("span", "h p3d-drawer__title", "CHAT");
         this.walletPill = this._walletPill();
         this.onlineEl = el("span", "p3d-drawer__online", "");
@@ -1049,13 +1051,15 @@ export default class ChatDrawer {
         // Step421C1: full page is the default surface, so
         // the footer label starts in sync with fullMode.
         this.fullChatButton = el("button", "b q w p3d-btn",
-            this.fullMode ? "Back to drawer" : "Open full chat");
+            this.fullMode ? "Close chat" : "Open full chat");
         this.fullChatButton.type = "button";
         this.fullChatButton.addEventListener("click", () => {
-            if (typeof this.onOpenFullChat === "function") {
+            if (this.fullMode) {
+                this.close();
+            } else if (typeof this.onOpenFullChat === "function") {
                 this.onOpenFullChat();
             } else {
-                this.setFullMode(!this.fullMode);
+                this.setFullMode(true);
             }
         });
         foot.appendChild(this.fullChatButton);

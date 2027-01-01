@@ -10,8 +10,8 @@ import {
 import RankingService, {
     MAX_PAGE_SIZE
 } from "../services/RankingService.js";
-import { isReservedAiHostUsername }
-    from "../../shared/chat/aiHost.js";
+import { isReservedUsername }
+    from "../../shared/chat/reservedUsernames.js";
 import BadgeService, {
     BADGE_ERROR
 } from "../services/BadgeService.js";
@@ -335,8 +335,8 @@ router.patch("/me", authenticate, async (req, res) => {
 
         }
 
-        // Step457B: rename cannot mint an AI-Host lookalike.
-        if (isReservedAiHostUsername(body.username)) {
+        // Rename cannot mint a reserved username.
+        if (isReservedUsername(body.username)) {
 
             return res.status(400).json({
                 success: false,

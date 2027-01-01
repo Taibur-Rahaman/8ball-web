@@ -1,21 +1,8 @@
-// Step459C cycle27 batch C: AI/host/transitions.
-// Self-found defects fixed + pinned:
-// 1 Human Model level (PRO) could be assigned to a free
-//   bot fill presenting a named opponent (server assign +
-//   nudge + adaptive step-up HARD->PRO), undisclosed.
-//   Capped at HARD in botMatchmaking, BotMatch and
-//   adaptiveBot; PRO plays only in disclosed Practice.
-// 2 Host: "what is human model", "is practice paid?",
-//   "can I play for money?", "who is the host?" earned
-//   silence/help-menu; "xAIHostx" was registrable.
-// 3 Transitions: dock tab -> dock tab popped like Back
-//   when the target was in history (pill slid lateral,
-//   page popped); tab hops stacked ancestors; the
-//   outgoing ghost stayed in the tab order (aria-hidden
-//   only, no inert).
-// Standing guards: Human Model disclosed computer, no
-// 100% claim, one AI HOST identity, push/pop exact
-// reverse, reduced-motion instant. Money OFF.
+// Step459C cycle27 batch C: Human Model caps +
+// transitions (host checks removed with the AI host;
+// reserved-username protection kept). Standing guards:
+// Human Model disclosed computer, no 100% claim, push/pop
+// exact reverse, reduced-motion instant. Money OFF.
 // Run: node src/game3d/ui/tests/Step459CTest.js
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -31,11 +18,8 @@ import { botMatchLevel, botMatchTag }
 import { createAdaptiveBot } from "../../bots/adaptiveBot.js";
 import { botFillLevel, publicBotOpponent }
     from "../../../../server/bots/botMatchmaking.js";
-import { isReservedAiHostUsername, AI_HOST_NAME,
-    AI_HOST_BADGE, isAiHostMessage }
-    from "../../../../shared/chat/aiHost.js";
-import { matchAiHostIntent, AI_HOST_INTENTS }
-    from "../../../../server/services/AiHostService.js";
+import { isReservedUsername }
+    from "../../../../shared/chat/reservedUsernames.js";
 
 const root = path.resolve(
     path.dirname(fileURLToPath(import.meta.url)), "../../../..");
@@ -104,50 +88,13 @@ check("3 bot fill level capped below Human Model",
         /maxLevel: PRACTICE_LEVEL\.HARD/.test(match));
 }
 
-// 7 single AI HOST identity + lookalikes
-check("7 one AI HOST, badge only on system host rows",
-    AI_HOST_NAME === "8Ball Host" &&
-    AI_HOST_BADGE === "AI HOST" &&
-    isAiHostMessage({ kind: "system",
-        username: "8Ball Host" }) &&
-    !isAiHostMessage({ kind: "message",
-        username: "8Ball Host" }) &&
-    !isAiHostMessage({ kind: "system", username: "Rafi_9" }));
-check("8 padded host lookalikes reserved, normal names free",
+// 8 reserved usernames, normal names free
+check("8 padded reserved usernames refused, normal names free",
     ["xAIHostx", "x8BallHostx", "AI_H0ST", "8Ball_H0st"]
-        .every(isReservedAiHostUsername) &&
+        .every(isReservedUsername) &&
     ["Rafi_9", "HostKarim", "GhostBall", "BallHost99",
         "Aisha_7", "Mina_Pots"].every(
-        (n) => !isReservedAiHostUsername(n)));
-
-// 9 host answers Human Model / paid / money / who
-check("9 human-model questions get disclosed practice reply",
-    matchAiHostIntent("what is human model")?.id ===
-        "practice" &&
-    matchAiHostIntent("how do I play human model")?.id ===
-        "practice" &&
-    matchAiHostIntent("is practice paid?")?.id ===
-        "practice" &&
-    matchAiHostIntent("how much is practice")?.id ===
-        "practice");
-{
-    const reply = AI_HOST_INTENTS.find(
-        (i) => i.id === "practice").reply;
-    check("10 practice reply: computer, never human/paid, short",
-        /Easy, Medium, Hard or Human Model/.test(reply) &&
-        /never a human opponent, never paid/.test(reply) &&
-        reply.length <= 200, String(reply.length));
-}
-check("11 money/who questions answered, chatter silent",
-    matchAiHostIntent("can I play for money?")?.id ===
-        "wallet" &&
-    matchAiHostIntent("who is the host?")?.id === "who" &&
-    matchAiHostIntent("are you human?")?.id === "who" &&
-    matchAiHostIntent("what a great practice game") ===
-        null &&
-    matchAiHostIntent("hello everyone") === null &&
-    matchAiHostIntent("host the tournament tonight?") ===
-        null);
+        (n) => !isReservedUsername(n)));
 
 // 12 dock tab-to-tab always lateral, even in history
 check("12 tab hops slide by dock order, never pop",

@@ -6,7 +6,6 @@ import {
     seasonTierState, seasonRewardText
 } from "../seasonAssets.js";
 import { AVATARS, avatarArtSrc } from "../avatars.js";
-import { dedupeHostMessages } from "../GlobalChatView.js";
 let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; };
 const read = (f) => fs.readFileSync(
     new URL("../" + f, import.meta.url), "utf8");
@@ -67,22 +66,11 @@ ok(avatarArtSrc("crown") === null, "default keeps drawing");
 ok(read("ShopView.js").includes("Step464: avatar/badge tiles"),
     "shop tile depth");
 
-// chat: payload carries avatar/rating, host dedupe
+// chat: payload carries avatar/rating
 const chatSvc = readRoot("server/services/ChatService.js");
 ok(chatSvc.includes("u.avatar, u.rating"), "history avatar join");
 ok(chatSvc.includes("row.avatar = account.avatar"),
     "live avatar from account");
 ok(readRoot("server/net/clubChatNotifier.js")
     .includes("message.avatar"), "club announce avatar");
-const host = (body, id) => ({ id, body, kind: "system",
-    username: "8Ball Host", aiHost: true });
-const player = { id: "p1", body: "hi", kind: "message",
-    username: "Rahim" };
-const deduped = dedupeHostMessages(
-    [host("Welcome", "1"), player, host("Welcome", "2"),
-     host("Tip", "3")]);
-ok(deduped.length === 3 && deduped[1].id === "2",
-    "repeated host line collapses to latest");
-ok(dedupeHostMessages([player, player]).length === 2,
-    "player rows untouched");
 console.log(`Step464Test ${n}/${n}`);

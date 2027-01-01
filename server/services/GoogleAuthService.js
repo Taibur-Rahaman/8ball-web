@@ -1,8 +1,8 @@
 import crypto from "crypto";
 
 import pool from "../config/database.js";
-import { isReservedAiHostUsername }
-    from "../../shared/chat/aiHost.js";
+import { isReservedUsername }
+    from "../../shared/chat/reservedUsernames.js";
 import AuthService from "./AuthService.js";
 import {
     passwordHashGate, isPasswordHashBusy
@@ -358,9 +358,9 @@ export function usernameFrom(name, random = () => crypto.randomInt(1000, 10000))
     const first = String(name || "").split(/\s+/)[0] || "";
     let stem = first.normalize("NFKD").replace(/[^A-Za-z0-9_]/g, "").slice(0, 20);
 
-    // Step457B: a profile name like "8Ball Host" must not
-    // mint a host lookalike (8BallHost_1234).
-    if (stem.length < 3 || isReservedAiHostUsername(stem)) {
+    // A profile name must not mint a reserved
+    // official-looking username.
+    if (stem.length < 3 || isReservedUsername(stem)) {
         stem = "player";
     }
 

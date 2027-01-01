@@ -1,24 +1,15 @@
-// Step458D cycle26 batch D regression pins.
-// Self-found defects fixed + pinned:
-// 1 leet host lookalikes (8Ball_H0st / AIH057) registrable.
-// 2 "8ball host" address alone earned the rules intent;
-//   "are you human?" / "who are you" earned silence.
-// 3 passportStamps lit founding stamp for garbage country
-//   when called directly (caller validation was the only
-//   guard on the exported honesty boundary).
-// Plus standing regression guards: Human Model disclosed
-// computer / no 100% claim, one AI HOST identity, UID
-// 8-digit capital hex, Knockout 4/8/16 vs 1v1 distinct,
-// native push/pop + dock pill vocabulary.
+// Step458D cycle26 batch D regression pins (host checks
+// removed with the AI host; reserved-username protection
+// kept): leet official-looking usernames reserved,
+// passportStamps founding-stamp validation, Human Model
+// disclosed computer / no 100% claim, UID 8-digit capital
+// hex, Knockout 4/8/16 vs 1v1 distinct, native push/pop.
 // Run: node src/game3d/ui/tests/Step458DTest.js
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { isReservedAiHostUsername, AI_HOST_NAME,
-    AI_HOST_BADGE, isAiHostMessage }
-    from "../../../../shared/chat/aiHost.js";
-import { matchAiHostIntent }
-    from "../../../../server/services/AiHostService.js";
+import { isReservedUsername }
+    from "../../../../shared/chat/reservedUsernames.js";
 import { passportStamps, loadFoundingInterest,
     FOUNDING_STORAGE_KEY } from "../MarketingViews.js";
 import { normalizePublicUid, classifyUidQuery,
@@ -39,43 +30,14 @@ function check(label, cond, detail = "") {
 const read = (rel) => readFileSync(path.join(root, rel), "utf8");
 
 // 1 leet lookalikes reserved, normal names untouched
-check("1 leet host lookalikes reserved",
+check("1 leet official-looking usernames reserved",
     ["8Ball_H0st", "AIH0ST", "AI_H0ST", "AIH057",
      "8B4llHo5t", "8Ba11Host", "A1Host"].every(
-        isReservedAiHostUsername));
+        isReservedUsername));
 check("2 normal names untouched by leet fold",
     ["Rafi_9", "HostKarim", "GhostBall", "Mina_Pots",
      "BallHost99", "Aisha_7", "Sakib_5"].every(
-        (n) => !isReservedAiHostUsername(n)));
-
-// 3 address tokens do not pick the intent; who-questions
-//    are answered; chatter still silent
-check("3 host address alone -> help, not rules",
-    matchAiHostIntent("8ball host")?.id === "help" &&
-    matchAiHostIntent("@host")?.id === "help" &&
-    matchAiHostIntent("ai host")?.id === "help" &&
-    matchAiHostIntent("@host how do I practice?")?.id ===
-        "practice" &&
-    matchAiHostIntent("what is 8 ball?")?.id === "rules");
-check("4 are-you-human answered, chatter silent",
-    matchAiHostIntent("are you human?")?.id === "who" &&
-    matchAiHostIntent("who are you")?.id === "who" &&
-    matchAiHostIntent("what level are you bro") === null &&
-    matchAiHostIntent("host the tournament tonight?") ===
-        null &&
-    matchAiHostIntent("what a great practice game") ===
-        null);
-
-// 5 one host identity, badge only on system host rows
-check("5 single AI HOST identity, badge gated",
-    AI_HOST_NAME === "8Ball Host" &&
-    AI_HOST_BADGE === "AI HOST" &&
-    isAiHostMessage({ kind: "system",
-        username: "8Ball Host" }) &&
-    !isAiHostMessage({ kind: "message",
-        username: "8Ball Host" }) &&
-    !isAiHostMessage({ kind: "system",
-        username: "Karim" }));
+        (n) => !isReservedUsername(n)));
 
 // 6 passport founding stamp validates on its own
 check("6 garbage founding record earns no stamp",

@@ -1,7 +1,7 @@
 // Step492 Royal Crest Shop pin (Sir chose design C, errors fixed).
 // One tab system, no coins/gems/Tables, no fake player/level/balance,
 // USDT/demo prices only, Featured Avatars + Rare Badges sections,
-// named asset slots with CSS fallback, AI HOST + Inventory preserved.
+// named asset slots with CSS fallback, Inventory preserved, no AI host.
 // Run: node src/game3d/ui/tests/Step492RoyalCrestShopTest.js
 import { readFileSync } from "node:fs";
 let passed = 0, failed = 0;
