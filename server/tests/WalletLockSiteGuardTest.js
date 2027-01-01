@@ -891,6 +891,16 @@ const MANIFEST = {
         "BonusWalletService>revokeBonus": LW,
         "BonusWalletService>debitBonus": LW,
         "BonusWalletService>expireBonuses": LW
+    },
+    // Disclosed House Computer fallback (paid 1v1 offer + knockout
+    // fill, 2026-12-31): the two bot-picking helpers READ the bot's
+    // wallet balance to refuse a seat the house cannot cover. No
+    // lock, no write; the actual escrow/debit still goes through
+    // MatchService.joinPaidMatch / TournamentService.register.
+    // Re-baselined: files 17->18, READ 9->11, sites 71->73.
+    "server/bots/houseBots.js": {
+        "pickAvailableHouseBotForStake": { READ: 1 },
+        "pickHouseBotsForStakes": { READ: 1 }
     }
 };
 
@@ -911,7 +921,8 @@ const TRIP_PINS = {
     "server/services/ChallengeService.js": 8,
     "server/services/BoardDesignService.js": 2,
     "server/net/voidDetail.js": 1,
-    "server/services/BonusWalletService.js": 9
+    "server/services/BonusWalletService.js": 9,
+    "server/bots/houseBots.js": 2
 };
 
 const SINGLE = [
@@ -1321,7 +1332,7 @@ try {
 
         const withSql = [...A.values()].filter((r) => r.sites.length > 0)
             .map((r) => r.rel).sort();
-        check("B1 exactly the 17 manifest files contain wallet SQL",
+        check("B1 exactly the 18 manifest files contain wallet SQL",
             same(withSql, Object.keys(MANIFEST).sort()), JSON.stringify(withSql));
 
         const problems = SERVER_FILES.flatMap((rel) =>
@@ -1353,8 +1364,8 @@ try {
         }).filter((t) => t.wire !== t.units || t.wire !== t.pin);
         const total = SERVER_FILES.reduce((n, rel) => n + tripwire(get(rel).src), 0);
         check("B5 per file, the tripwire count equals the classifier's literal " +
-            "count and the pinned number (71 in total)",
-            trip.length === 0 && total === 71, JSON.stringify({ total, trip }));
+            "count and the pinned number (73 in total)",
+            trip.length === 0 && total === 73, JSON.stringify({ total, trip }));
 
         const unlocked = allSites.filter((s) => s.kind === "WRITE").filter((w) =>
             !allSites.some((l) => l.rel === w.rel && l.path === w.path &&
@@ -1382,10 +1393,10 @@ try {
         const count = (k) => allSites.filter((s) => s.kind === k).length;
         const totals = { LOCK: count("LOCK"), WRITE: count("WRITE"),
             INSERT: count("INSERT"), READ: count("READ"), HELPER: allHelpers.length };
-        check("B8 totals: 31 LOCK, 30 WRITE, 1 INSERT, 9 READ (71 SQL sites) " +
+        check("B8 totals: 31 LOCK, 30 WRITE, 1 INSERT, 11 READ (73 SQL sites) " +
             "and 3 HELPER calls counted separately",
-            same(totals, { LOCK: 31, WRITE: 30, INSERT: 1, READ: 9, HELPER: 3 }) &&
-            allSites.length === 71, JSON.stringify(totals));
+            same(totals, { LOCK: 31, WRITE: 30, INSERT: 1, READ: 11, HELPER: 3 }) &&
+            allSites.length === 73, JSON.stringify(totals));
     }
 
     section("C. the helper and its integration points");

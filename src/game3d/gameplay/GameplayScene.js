@@ -934,7 +934,8 @@ export default class GameplayScene {
                 payload.calledPocket,
                 shooter && typeof shooter.name === "string"
                     ? displaySeatName(
-                        shooter.name, shooter.id, this.localSeat
+                        shooter.name, shooter.id, this.localSeat,
+                        shooter.houseBot === true
                     ).toUpperCase() : null);
 
         }

@@ -3813,10 +3813,15 @@ export default class GameplayHUD {
     _renderPlayers(model) {
 
         // Step421F1: who leaving hands the match to (masked
-        // first3+###, as everywhere in-match).
+        // first3+###, as everywhere in-match). A disclosed House
+        // Computer seat keeps its clear label.
+        const exitName = model.localSeat === 1
+            ? model.player2Name : model.player1Name;
+        const exitIsHouseBot = model.localSeat === 1
+            ? model.player2HouseBot === true
+            : model.player1HouseBot === true;
         this._exitOpponentName = Number.isInteger(model.localSeat)
-            ? maskUsername(model.localSeat === 1
-                ? model.player2Name : model.player1Name)
+            ? (exitIsHouseBot ? (exitName || "") : maskUsername(exitName))
             : "";
         const data = [
             {

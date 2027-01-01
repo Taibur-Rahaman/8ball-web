@@ -594,13 +594,21 @@ const handler = (event) => blockAt(
     // sites must create the clock with the stamps, in the same
     // shape - a restored match with a mirror but no clock (or
     // the reverse) would strand its turn.
+    // ---- RE-BASELINED 2026-12-31 (disclosed House Computer paid
+    // fallback): startAuthoritativeGame is a third start path (it
+    // starts a bot seat whose READY never arrives through the
+    // socket handler), and it creates the same clock + stamps. ----
     check("F1 every live match gets its clock where its mirror is "
-        + "made - both matchTurnStamps.set sites (ready + restore)",
-        (SERVER.match(/matchTurnStamps\.set\(/g) || []).length === 2 &&
+        + "made - all three matchTurnStamps.set sites (ready + restore + house start)",
+        (SERVER.match(/matchTurnStamps\.set\(/g) || []).length === 3 &&
         /matchTurnStamps\.set\(matchId, \{\s*startedAt,\s*lastActivityAt: startedAt,\s*clock: createShotClock\(/
             .test(SERVER) &&
         fn("doRestorePlayingMatch").includes(
-            "clock: createShotClock(matchId, orderedUserIds)"));
+            "clock: createShotClock(matchId, orderedUserIds)") &&
+        fn("startAuthoritativeGame").includes(
+            "createShotClock(") &&
+        fn("startAuthoritativeGame").includes(
+            "matchTurnStamps.set(matchId, {"));
 
     check("F2 every teardown stops it: forgetMatchTurnStamps stops "
         + "the clock before dropping the entry",

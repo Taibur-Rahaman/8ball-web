@@ -987,10 +987,26 @@ static async readyAndCheckMatch(
         // each player is shown the other's before the first shot.
         // account_type (Wave 4) is the partner mark (§8): public
         // partial disclosure, chipped beside the seat name.
+        // House-computer seats (@8ball.bot) are always presented under the
+        // one disclosed display name, with no rating. This never exposes the
+        // email itself; `house_bot` is the disclosure flag every caller uses.
         const result = await pool.query(
             `
-            SELECT mp.*, u.username, u.avatar, u.rating, u.level,
-                   u.account_type
+            SELECT mp.*,
+                   CASE WHEN lower(u.email) LIKE '%@8ball.bot'
+                        THEN 'House Computer'
+                        ELSE u.username END AS username,
+                   CASE WHEN lower(u.email) LIKE '%@8ball.bot'
+                        THEN NULL
+                        ELSE u.avatar END AS avatar,
+                   CASE WHEN lower(u.email) LIKE '%@8ball.bot'
+                        THEN NULL
+                        ELSE u.rating END AS rating,
+                   CASE WHEN lower(u.email) LIKE '%@8ball.bot'
+                        THEN NULL
+                        ELSE u.level END AS level,
+                   u.account_type,
+                   (lower(u.email) LIKE '%@8ball.bot') AS house_bot
             FROM match_players mp
             JOIN users u ON u.id = mp.user_id
             WHERE mp.match_id = $1

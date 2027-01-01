@@ -3283,10 +3283,12 @@ export function planPlacement(table, {
     random = Math.random,
     canPlace = null,
     // Step455G disclosed-practice strongest (see planShot).
-    strongest = false
+    strongest = false,
+    // Optional adaptive skill for ADAPTIVE_* levels (same scale as planShot).
+    adaptiveSkill = null
 } = {}) {
 
-    const tuning = tuningFor(level);
+    const tuning = tuningFor(level, adaptiveSkill);
     const zone = table.zone || ZONE.ANYWHERE;
     const spots = [];
 

@@ -232,6 +232,12 @@ export default class AppShell {
         // relying on the error path.
         this._readySentFor = null;
 
+        // Disclosed House Computer fallback offer for this search, or
+        // null. Set from houseBot:offer; accepting seats the labelled
+        // house opponent, declining keeps waiting for a real player.
+        this._houseBotOffer = null;
+        this._houseBotAcceptSentFor = null;
+
         // The socket is created once by NetworkManager.connect().
         // Repeated connects would open extra sockets, so this
         // records that we have already asked for one.
@@ -292,6 +298,12 @@ export default class AppShell {
 
         if (this.searchingView) {
             this.searchingView.onCancel = () => this.cancelSearch();
+            // Additive hooks: the searching screen's disclosed House
+            // Computer offer buttons. Views without them still work.
+            this.searchingView.onHouseBotAccept = () =>
+                this.acceptHouseBotOffer();
+            this.searchingView.onHouseBotDecline = () =>
+                this.declineHouseBotOffer();
         }
 
     }
@@ -321,6 +333,9 @@ export default class AppShell {
         net.onMatchmakingCancelled = (p) => this._onCancelled(p);
         net.onMatchmakingResumed = (p) => this._onResumed(p);
         net.onPaidMatchError = (p) => this._onSearchFailed(p);
+        net.onHouseBotOffer = (p) => this._onHouseBotOffer(p);
+        net.onHouseBotOfferClosed = (p) =>
+            this._onHouseBotOfferClosed(p);
 
         return true;
 
@@ -450,6 +465,7 @@ export default class AppShell {
 
         if (payload.action === "JOINED") {
 
+            this._dropHouseBotOffer();
             this._showOpponent(payload.players);
 
             // The player who was waiting FIRST still had "Waiting for
@@ -477,6 +493,7 @@ export default class AppShell {
         // opens from there, not from paidGame:started.
         if (payload.action === "BOT_FILLED" && payload.bot) {
 
+            this._dropHouseBotOffer();
             this._showOpponent(payload.players);
 
             if (this.searchingView &&
@@ -534,12 +551,18 @@ export default class AppShell {
         // only, like the name.
         const mine = players.find((p) => p && p.userId === me);
 
-        // Decision 12: the opponent is masked from the moment
+        // Decision 12: a human opponent is masked from the moment
         // they are found, not only once play starts - the
         // searching screen is part of the match, and the table
-        // will show this same masked form.
+        // will show this same masked form. A disclosed House
+        // Computer seat is NOT masked: its label is the one
+        // clear name it is shown under (houseBot flag, server-set).
+        const isHouseBot = other.houseBot === true;
+
         view.setOpponent(
-            maskUsername(other.username),
+            isHouseBot
+                ? other.username
+                : maskUsername(other.username),
             Number.isInteger(other.rating) ? other.rating : null,
             mine && Number.isInteger(mine.rating) ? mine.rating : null,
             Number.isInteger(other.level) ? other.level : null,
@@ -552,11 +575,135 @@ export default class AppShell {
                 myLevel: mine && Number.isInteger(mine.level)
                     ? mine.level : null,
                 myAvatar: mine && typeof mine.avatar === "string"
-                    ? mine.avatar : null
+                    ? mine.avatar : null,
+                houseBot: isHouseBot
             }
         );
 
         return true;
+
+    }
+
+    // =========================================================
+    // DISCLOSED HOUSE COMPUTER FALLBACK (paid 1v1)
+    // =========================================================
+    //
+    // After 10s with no real opponent the server sends
+    // houseBot:offer. The player may accept (seat the clearly
+    // labelled House Computer through the normal stake/escrow
+    // path and the usual ready flow) or decline (no seat, keep
+    // waiting for a real player). All identity and money
+    // decisions stay server-side; this only forwards the choice.
+
+    _dropHouseBotOffer() {
+
+        this._houseBotOffer = null;
+        this._houseBotAcceptSentFor = null;
+
+        if (this.searchingView &&
+            typeof this.searchingView.clearHouseBotOffer === "function") {
+            this.searchingView.clearHouseBotOffer();
+        }
+
+    }
+
+    _onHouseBotOffer(payload) {
+
+        if (!payload || !payload.matchId ||
+            payload.matchId !== this.searchingMatchId) {
+            return false;
+        }
+
+        if (this._readySentFor === payload.matchId) {
+            return false;
+        }
+
+        this._houseBotOffer = payload;
+
+        if (this.searchingView &&
+            typeof this.searchingView.setHouseBotOffer === "function") {
+            this.searchingView.setHouseBotOffer(payload);
+        }
+
+        return true;
+
+    }
+
+    _onHouseBotOfferClosed(payload) {
+
+        if (!payload || !payload.matchId ||
+            payload.matchId !== this.searchingMatchId) {
+            return false;
+        }
+
+        this._dropHouseBotOffer();
+        return true;
+
+    }
+
+    /** Player tapped "Play the house computer" on the offer. */
+    acceptHouseBotOffer() {
+
+        const matchId = this.searchingMatchId;
+
+        if (!matchId || !this._houseBotOffer ||
+            this._houseBotOffer.matchId !== matchId ||
+            this._houseBotAcceptSentFor === matchId) {
+            return false;
+        }
+
+        if (!this.networkManager ||
+            typeof this.networkManager.acceptHouseBot !== "function") {
+            return false;
+        }
+
+        this._houseBotAcceptSentFor = matchId;
+        this._houseBotOffer = null;
+
+        if (this.searchingView &&
+            typeof this.searchingView.clearHouseBotOffer === "function") {
+            this.searchingView.clearHouseBotOffer();
+        }
+
+        if (this.searchingView &&
+            typeof this.searchingView.setStatus === "function") {
+            this.searchingView.setStatus(
+                "Seating the House Computer\u2026");
+        }
+
+        return this.networkManager.acceptHouseBot(matchId);
+
+    }
+
+    /** Player tapped "Keep waiting for a human" on the offer. */
+    declineHouseBotOffer() {
+
+        const matchId = this.searchingMatchId;
+
+        if (!matchId || !this._houseBotOffer ||
+            this._houseBotOffer.matchId !== matchId) {
+            return false;
+        }
+
+        if (!this.networkManager ||
+            typeof this.networkManager.declineHouseBot !== "function") {
+            return false;
+        }
+
+        this._houseBotOffer = null;
+
+        if (this.searchingView &&
+            typeof this.searchingView.clearHouseBotOffer === "function") {
+            this.searchingView.clearHouseBotOffer();
+        }
+
+        if (this.searchingView &&
+            typeof this.searchingView.setStatus === "function") {
+            this.searchingView.setStatus(
+                "Waiting for a real player\u2026");
+        }
+
+        return this.networkManager.declineHouseBot(matchId);
 
     }
 
@@ -763,6 +910,7 @@ export default class AppShell {
         this._joinRequested = false;
         this._readySentFor = null;
         this.selectedStake = null;
+        this._dropHouseBotOffer();
 
         if (this.searchingView &&
             typeof this.searchingView.setFound === "function") {
@@ -817,6 +965,7 @@ export default class AppShell {
 
         this._joinRequested = false;
         this.searchingMatchId = null;
+        this._dropHouseBotOffer();
 
         if (this.searchingView &&
             typeof this.searchingView.setStatus === "function") {

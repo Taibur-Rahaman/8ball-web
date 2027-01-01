@@ -121,15 +121,27 @@ section("G. the wiring: server roster -> client seats");
     const getPlayers = service.slice(service.indexOf("static async getPlayers(matchId)"));
     const body = getPlayers.slice(0, getPlayers.indexOf("return result.rows;"));
     check("G1 getPlayers joins users for the username",
-        /SELECT mp\.\*, u\.username/.test(body) && /JOIN users u ON u\.id = mp\.user_id/.test(body));
-    check("G2 ...and reads no other users column (no email, no hash)",
-        !/u\.(email|password_hash|status|country)/.test(body));
+        /JOIN users u ON u\.id = mp\.user_id/.test(body) &&
+        /AS username/.test(body) &&
+        /ELSE u\.username END/.test(body));
+    // The house-bot email domain is checked server-side ONLY as a
+    // CASE/boolean predicate; no email/hash/status/country column is
+    // ever selected or returned (the same rule as before).
+    const emailUses = (body.match(/u\.email/g) || []).length;
+    const botDomainChecks = (body.match(
+        /lower\(u\.email\)\s+LIKE\s+'%@8ball\.bot'/g) || []).length;
+    check("G2 ...and returns no email/hash/status/country column",
+        emailUses === botDomainChecks && botDomainChecks > 0 &&
+        !/u\.(password_hash|status|country)/.test(body) &&
+        !/AS\s+(email|password_hash|status|country)\b/i.test(body));
 
     const server = read("server/server.js");
     const session = server.slice(server.indexOf("function createPaidGameSession("));
     const players = session.slice(0, session.indexOf("status: \"PLAYING\""));
     check("G3 createPaidGameSession copies the username onto each seat",
-        /username: typeof player\.username === "string"/.test(players));
+        /username: player\.house_bot === true/.test(players) &&
+        /HOUSE_BOT_DISPLAY_NAME/.test(players) &&
+        /typeof player\.username === "string"/.test(players));
 
     const scene = read("src/game3d/gameplay/GameplayScene.js");
     check("G4 GameplayScene names the seats from the same roster",

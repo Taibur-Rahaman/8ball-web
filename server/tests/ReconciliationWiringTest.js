@@ -1304,7 +1304,14 @@ const EXPECTED_MIGRATIONS = [
     // RE-BASELINED 2026-12-25 (Step410): 082 admin ops;
     // count 81 -> 83 (082 admin + 083 money), sentinel 084.
     "082_admin_ops.sql",
-    "083_money_rails.sql"
+    "083_money_rails.sql",
+    // 084 public uid + 085 invite reward were added in main and are
+    // listed here too; 086 house bot learning is the disclosed
+    // House Computer adaptive strength (no wallet, escrow or ledger
+    // table touched - only house_bot_state).
+    "084_public_uid.sql",
+    "085_invite_reward.sql",
+    "086_house_bot_learning.sql"
 ]
 
 const actualMigrations =

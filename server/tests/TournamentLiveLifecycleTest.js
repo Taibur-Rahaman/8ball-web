@@ -381,8 +381,13 @@ section("F. expiration refunds unfilled tournaments");
     // matchmaking one.
     // ---- RE-BASELINED 2026-12-13 (bot-fill sweeper): the
     // count was two; the bot-fill sweeper made it three. ----
+    // ---- RE-BASELINED 2026-12-31 (disclosed House Computer paid
+    // fallback): houseFallbackTimer (10s offer + knockout fill) and
+    // houseBotPlayTimer (authoritative bot turns) made it five.
+    // Tournament expiry still creates NO interval of its own. ----
     check("F11 no new interval was created",
-        (server.match(/setInterval\(/g) || []).length === 3,
+        (server.match(/setInterval\(/g) || []).length === 5 &&
+        !/tournamentTimer|tournamentInterval/i.test(server),
         String((server.match(/setInterval\(/g) || []).length));
 
     check("F11b the two timers are the pre-existing ones",

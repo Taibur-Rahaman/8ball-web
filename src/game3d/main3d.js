@@ -1606,6 +1606,22 @@ function matchUsername(userId) {
 
 }
 
+/** A seat's display name for reconnect notices: disclosed House Computer
+ *  stays clear, human opponents stay masked. */
+function matchDisplayName(userId) {
+
+    const players = Array.isArray(network.matchPlayers)
+        ? network.matchPlayers : [];
+    const seat = players.find((p) => p && p.userId === userId);
+    if (!seat || typeof seat.username !== "string" || !seat.username) {
+        return null;
+    }
+    return seat.houseBot === true
+        ? seat.username
+        : maskUsername(seat.username);
+
+}
+
 /** The other seat's masked name, or null when unknown. */
 function opponentSeatName() {
 
@@ -1613,9 +1629,14 @@ function opponentSeatName() {
         ? network.matchPlayers : [];
     const seat = players.find(
         (p) => p && p.userId && p.userId !== AuthClient.userId);
-    return seat && typeof seat.username === "string" &&
-            seat.username
-        ? maskUsername(seat.username) : null;
+    if (!seat || typeof seat.username !== "string" || !seat.username) {
+        return null;
+    }
+    // A disclosed House Computer seat keeps its clear label; human
+    // opponents stay masked first3+### as before.
+    return seat.houseBot === true
+        ? seat.username
+        : maskUsername(seat.username);
 
 }
 
@@ -2397,9 +2418,9 @@ function bindTerminalReturn() {
             watching) {
             return;
         }
-        const name = matchUsername(payload.playerId);
+        const name = matchDisplayName(payload.playerId);
         reconnectOverlay.showOpponent({
-            name: name ? maskUsername(name) : null,
+            name: name || null,
             prizeUnits: currentPrizeUnits(),
             deadline: deadlineClientMs(payload)
         });
@@ -2418,9 +2439,9 @@ function bindTerminalReturn() {
                 watching) {
                 return;
             }
-            const name = matchUsername(payload.playerId);
+            const name = matchDisplayName(payload.playerId);
             reconnectOverlay.showOpponent({
-                name: name ? maskUsername(name) : null,
+                name: name || null,
                 prizeUnits: currentPrizeUnits(),
                 deadline: deadlineClientMs(payload)
             });
@@ -6399,9 +6420,23 @@ async function boot() {
              */
             setOpponent(name, rating = null, myRating = null,
                     level = null, extra = null) {
+                // Disclosed House Computer seat: show its one clear
+                // label as-is, never masked into a human-looking tag.
+                const isHouseBot = Boolean(extra && extra.houseBot === true);
                 protoMatchmaking.setOpponent(
-                    maskUsername(name) || "OPPONENT",
+                    isHouseBot
+                        ? (name || "House Computer")
+                        : (maskUsername(name) || "OPPONENT"),
                     rating, myRating, level, extra);
+            },
+
+            /** Disclosed House Computer offer shown on the search screen. */
+            setHouseBotOffer(offer) {
+                protoMatchmaking.setHouseBotOffer(offer);
+            },
+
+            clearHouseBotOffer() {
+                protoMatchmaking.clearHouseBotOffer();
             },
 
             /**

@@ -3231,7 +3231,11 @@ export default class TournamentService {
         const result = await db.query(
             `
             SELECT tp.seed, tp.status, tp.registered_at,
-                   u.id, u.username
+                   u.id,
+                   CASE WHEN lower(u.email) LIKE '%@8ball.bot'
+                        THEN 'House Computer'
+                        ELSE u.username END AS username,
+                   (lower(u.email) LIKE '%@8ball.bot') AS house_bot
             FROM tournament_players tp
             JOIN users u ON u.id = tp.user_id
             WHERE tp.tournament_id = $1
@@ -3245,7 +3249,8 @@ export default class TournamentService {
             username: row.username,
             seed: row.seed,
             status: row.status,
-            registeredAt: row.registered_at
+            registeredAt: row.registered_at,
+            houseBot: row.house_bot === true
         }));
 
     }

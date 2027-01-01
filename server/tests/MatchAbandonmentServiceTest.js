@@ -1281,13 +1281,17 @@ section("33. scope tripwires - the rest of the system");
     // 13 Dec 2026 (WORKER.BOT_FILL, 15 s, fills WAITING practice
     // matches with a bot, never touches money) made it three.
     // The property is unchanged: exactly ONE interval per sweep,
-    // and there are now three sweeps - reaper, bot-fill and
-    // abandonment - each with its own named timer.
+    // and there are now five sweeps - reaper, bot-fill,
+    // abandonment, and the two disclosed House Computer fallback
+    // sweeps (offer/fill sweep + authoritative bot-turn runner,
+    // 2026-12-31) - each with its own named timer.
     check("33c exactly one interval per sweep",
-        (serverSrc.match(/setInterval\(/g) || []).length === 3 &&
+        (serverSrc.match(/setInterval\(/g) || []).length === 5 &&
         /reaperTimer = setInterval/.test(serverSrc) &&
         /botFillTimer = setInterval/.test(serverSrc) &&
-        /abandonmentTimer = setInterval/.test(serverSrc),
+        /abandonmentTimer = setInterval/.test(serverSrc) &&
+        /houseFallbackTimer = setInterval/.test(serverSrc) &&
+        /houseBotPlayTimer = setInterval/.test(serverSrc),
         String((serverSrc.match(/setInterval\(/g) || []).length));
 
     check("33d startup waits for the boot grace",

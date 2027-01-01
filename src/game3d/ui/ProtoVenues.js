@@ -493,6 +493,7 @@ export class ProtoMatchmaking {
         this.modeSize = 2;
         this.me = null;
         this.opponent = null;
+        this.houseBotOffer = null;
         this.status = "";
         this.playing = null;
         this.element = null;
@@ -589,6 +590,7 @@ export class ProtoMatchmaking {
         this._statusOverride = null;
         this._clearStageTimers();
         this.opponent = null;
+        this.houseBotOffer = null;
         this._seconds = 0;
         if (this.cancelButton) this.cancelButton.disabled = false;
         this._render();
@@ -669,12 +671,29 @@ export class ProtoMatchmaking {
         raf(frame);
     }
 
+    /** Disclosed House Computer offer payload, or null to hide it. */
+    setHouseBotOffer(offer) {
+        this.houseBotOffer = offer && typeof offer === "object"
+            ? { ...offer } : null;
+        if (this.houseBotOffer && this.found) {
+            this.houseBotOffer = null;
+        }
+        this._render();
+    }
+
+    clearHouseBotOffer() {
+        if (this.houseBotOffer === null) return;
+        this.houseBotOffer = null;
+        this._render();
+    }
+
     setOpponent(name, rating = null, myRating = null,
         level = null, extra = null) {
         this.opponent = {
             name: name || null,
             rating: Number.isInteger(rating) ? rating : null,
             level: Number.isInteger(level) ? level : null,
+            houseBot: Boolean(extra && extra.houseBot === true),
             // Step421B1: real avatar id + real head-to-head
             // when the server sent them; absent = omitted,
             // never invented.
@@ -710,6 +729,7 @@ export class ProtoMatchmaking {
         this._statusOverride = null;
         if (this.found) {
             this._stopClock();
+            this.houseBotOffer = null;
             this.stage = 1;
             if (this._setDelay) {
                 // Reduced motion: stages still step (the state
@@ -858,6 +878,43 @@ export class ProtoMatchmaking {
             hero.appendChild(el("div", "p3d-mm-searching dots",
                 "Searching"));
             this.bodyEl.appendChild(hero);
+            // Disclosed House Computer offer (paid 1v1 after 10s).
+            // The player decides: play the labelled computer, or
+            // decline and keep waiting for a real player.
+            if (this.houseBotOffer) {
+                const offer = this.houseBotOffer;
+                const box = el("div", "cut pad c p3d-mm-fair p3d-mm-house");
+                box.appendChild(el("span", "lb",
+                    "NO REAL PLAYER FOUND YET"));
+                if (offer.label) {
+                    box.appendChild(el("div", "p3d-mm-name",
+                        String(offer.label)));
+                }
+                box.appendChild(el("p", "p3d-mm-sub",
+                    "The House Computer is a computer opponent, not " +
+                    "a human player. Same stake, same rules and the " +
+                    "same server-run play."));
+                const accept = el("button", "bk cut");
+                accept.type = "button";
+                accept.textContent = "Play the house computer";
+                accept.addEventListener("click", () => {
+                    if (typeof this.onHouseBotAccept === "function") {
+                        this.onHouseBotAccept();
+                    }
+                });
+                const decline = el("button", "bk cut");
+                decline.type = "button";
+                decline.textContent = "Keep waiting for a human";
+                decline.addEventListener("click", () => {
+                    if (typeof this.onHouseBotDecline === "function") {
+                        this.onHouseBotDecline();
+                    }
+                });
+                const actions = el("div", "r p3d-mm-house-actions");
+                actions.append(accept, decline);
+                box.appendChild(actions);
+                this.bodyEl.appendChild(box);
+            }
             if (this.playing !== null) {
                 const pill = el("div", "p3d-mm-pill",
                     `${fmtNum(this.playing)} PLAYING HERE`);

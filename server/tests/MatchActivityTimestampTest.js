@@ -534,14 +534,33 @@ section("F. the in-memory mirror (CP53)");
     const restoreBlock = restoreAt > -1
         ? blockAt(serverSrc, restoreAt) : "";
 
-    check("F2 the mirror is created at BOTH poolGames.set sites " +
-        "(ready + Wave 18 restore)",
+    // RE-BASELINED 2026-12-31: startAuthoritativeGame (disclosed
+    // House Computer paid fallback) is the third LIVE start path
+    // and creates both the mirror and the stamps together. The
+    // fourth poolGames.set is the synthetic house-vs-house knockout
+    // entry: it is settled immediately server-side and is never a
+    // live table, so it has no shot clock and no stamps.
+    const houseStartAt = serverSrc.indexOf(
+        "async function startAuthoritativeGame(");
+    const houseStartBlock = houseStartAt > -1
+        ? blockAt(serverSrc, houseStartAt) : "";
+    const houseResolveAt = serverSrc.indexOf(
+        "if (bots.length === 2) {");
+    const houseResolveBlock = houseResolveAt > -1
+        ? blockAt(serverSrc, houseResolveAt) : "";
+
+    check("F2 the mirror is created at ALL THREE live poolGames.set sites " +
+        "(ready + Wave 18 restore + house start) and at the synthetic house-vs-house resolution",
         setAt > -1 && stampAt > setAt &&
-        (serverSrc.match(/poolGames\.set\(/g) || []).length === 2 &&
+        (serverSrc.match(/poolGames\.set\(/g) || []).length === 4 &&
         (serverSrc.match(/matchTurnStamps\.set\(/g) || [])
-            .length === 2 &&
+            .length === 3 &&
         restoreBlock.includes("poolGames.set(matchId, game)") &&
-        restoreBlock.includes("matchTurnStamps.set(matchId, {"),
+        restoreBlock.includes("matchTurnStamps.set(matchId, {") &&
+        houseStartBlock.includes("poolGames.set(") &&
+        houseStartBlock.includes("matchTurnStamps.set(matchId, {") &&
+        houseResolveBlock.includes("poolGames.set(") &&
+        !houseResolveBlock.includes("matchTurnStamps.set("),
         `set@${setAt} stamp@${stampAt} restore@${restoreAt}`);
 
     check("F3 both fields start from ONE clock reading",
@@ -627,8 +646,9 @@ section("F. the in-memory mirror (CP53)");
     // job until a seated player reconnects.
     check("F10 no boot-time rehydration of the mirror",
         (serverSrc.match(/matchTurnStamps\.set\(/g) || [])
-            .length === 2 &&
+            .length === 3 &&
         restoreBlock.includes("matchTurnStamps.set(matchId, {") &&
+        houseStartBlock.includes("matchTurnStamps.set(matchId, {") &&
         !serverSrc.slice(
             serverSrc.indexOf("export function startServer("),
             serverSrc.indexOf("export function startServer(") +

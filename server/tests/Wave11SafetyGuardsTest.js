@@ -147,8 +147,13 @@ section("pure: wiring pins");
         new URL("../server.js", import.meta.url), "utf8");
     check("server.js wires sweepStaleBotMatches at the stranded threshold",
         /sweepStaleBotMatches\(pgPool, \{\s*staleAfterMs: STRANDED_MATCH_TIMEOUT_MS/.test(serverSrc));
-    check("no new timer: still exactly three setInterval calls",
-        (serverSrc.match(/setInterval\(/g) || []).length === 3,
+    // Re-baselined 2026-12-31: the disclosed House Computer paid
+    // fallback added two named sweeps (houseFallbackTimer for the
+    // 10s offer + knockout fill, houseBotPlayTimer for the
+    // server-authoritative bot turn). Five in total, not a new
+    // practice-bot path.
+    check("no new timer: exactly five setInterval calls (3 practice + 2 house computer)",
+        (serverSrc.match(/setInterval\(/g) || []).length === 5,
         String((serverSrc.match(/setInterval\(/g) || []).length));
     check("server.js wires the activity heartbeat handler",
         /socket\.on\("botMatch:activity"/.test(serverSrc) &&

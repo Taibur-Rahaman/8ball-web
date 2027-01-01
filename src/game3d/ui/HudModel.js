@@ -68,10 +68,16 @@ const GENERIC_SEAT_LABELS = new Set([
  * @param {number|null} localSeat - this browser's seat, if known
  * @returns {string|null}
  */
-export function displaySeatName(name, seat, localSeat) {
+export function displaySeatName(name, seat, localSeat, houseBot = false) {
 
     if (typeof name !== "string" || name === "") {
         return name ?? null;
+    }
+
+    // A disclosed House Computer seat is shown under its one clear
+    // label - never masked into something that looks like a human tag.
+    if (houseBot === true) {
+        return name;
     }
 
     if (!Number.isInteger(localSeat) || seat === localSeat ||
@@ -305,16 +311,24 @@ export function buildHudModel(rules, extra = {}) {
         // opponent first-three-plus-"###". The raw names stay on
         // the rules seats, where nothing renders them directly.
         currentPlayerName: current
-            ? displaySeatName(current.name, current.id, localSeat)
+            ? displaySeatName(current.name, current.id, localSeat,
+                current.houseBot === true)
             : null,
+        currentPlayerHouseBot: Boolean(current && current.houseBot === true),
 
         isBreak: rules.state === GAME_STATE.BREAK,
         openTable: rules.openTable,
 
-        player1Name: displaySeatName(p1.name, 1, localSeat),
+        player1Name: displaySeatName(p1.name, 1, localSeat,
+            p1.houseBot === true),
         player2Name: p2
-            ? displaySeatName(p2.name, 2, localSeat)
+            ? displaySeatName(p2.name, 2, localSeat,
+                p2.houseBot === true)
             : null,
+        // Disclosed House Computer display flags: the HUD keeps the
+        // label clear (no human-name masking) for these seats only.
+        player1HouseBot: p1.houseBot === true,
+        player2HouseBot: Boolean(p2 && p2.houseBot === true),
 
         player1Group: p1.group,
         player2Group: p2 ? p2.group : GROUP.NONE,
@@ -461,7 +475,10 @@ export function buildHudModel(rules, extra = {}) {
                     (p) => p.id === rules.winner
                 ) || {}).name,
                 rules.winner,
-                localSeat)
+                localSeat,
+                (rules.players.find(
+                    (p) => p.id === rules.winner
+                ) || {}).houseBot === true)
             : null,
 
         eightBallPotted:
@@ -761,6 +778,9 @@ export function applySeatNames(rules, matchPlayers) {
 
         // The server allows 30 characters; never trust more.
         player.name = name.slice(0, 30);
+        // Disclosure flag carried from the server seat list so the
+        // HUD keeps a House Computer seat's label unmasked.
+        player.houseBot = entry.houseBot === true;
         named += 1;
 
     }
