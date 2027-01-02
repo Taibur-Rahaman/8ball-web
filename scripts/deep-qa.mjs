@@ -91,17 +91,18 @@ export const VIEWPORT_MATRIX = Object.freeze([
     vp("W-1440", 1440, 900, "wide"),
     vp("W-1920", 1920, 1080, "wide"),
     // boundary sweeps: width breakpoints in prod CSS
-    ...[350, 351, 359, 360, 361, 379, 380, 381, 399, 400, 401, 419, 420, 421, 479, 480, 481, 519, 520,
+    ...[350, 351, 359, 360, 361, 374, 375, 379, 380, 381, 399, 400, 401, 419, 420, 421, 479, 480, 481, 519, 520,
         521, 559, 560, 561, 599, 600, 601, 619, 620, 621, 639,
-        640, 641, 699, 700, 701, 719, 720, 721, 759, 760, 761, 859, 860, 861,
-        899, 900, 901, 902, 979, 980, 981, 999, 1000, 1001,
-        1023, 1024, 1025, 1080, 1081, 1099, 1100, 1101, 1239, 1240,
+        640, 641, 699, 700, 701, 719, 720, 721, 759, 760, 761, 819, 820, 859, 860, 861,
+        899, 900, 901, 902, 959, 960, 979, 980, 981, 999, 1000, 1001,
+        1023, 1024, 1025, 1079, 1080, 1081, 1099, 1100, 1101, 1239, 1240,
+        1269, 1270,
         1399, 1400, 1401,
         1439, 1440, 1441, 1599, 1600, 1601, 1799, 1800, 1801]
         .map((w) => vp(`B-w${w}`, w, 800, "boundary")),
     // boundary sweeps: height breakpoints (landscape split)
-    ...[335, 336, 339, 340, 341, 380, 381, 499, 500, 501, 519, 520, 521, 559, 560, 561, 599, 600,
-        601, 699, 700, 701, 799, 800, 801].map((h) => vp(`B-h${h}`, 900, h, "boundary")), // Step446C practice max-height:800
+    ...[335, 336, 339, 340, 341, 380, 381, 384, 385, 499, 500, 501, 519, 520, 521, 559, 560, 561, 599, 600,
+        601, 699, 700, 701, 799, 800, 801, 899, 900].map((h) => vp(`B-h${h}`, 900, h, "boundary")), // Step446C practice max-height:800
     // dynamic variants the harness never emulated
     vp("P-420-safearea", 420, 912, "portrait",
         { safeArea: { top: 59, bottom: 34, left: 0, right: 0 } }),
@@ -140,8 +141,22 @@ const FAMILY_BY_PKG = {
     "barlow": "Barlow",
     "jetbrains-mono": "JetBrains Mono"
 };
-export function parseFontImports(arenaFontsText) {
+/**
+ * @param {string} arenaFontsText
+ * @param {string} [ownFaces] - our own @font-face sheet, when
+ *   arenaFonts imports it: a file there can carry a range of weights
+ */
+export function parseFontImports(arenaFontsText, ownFaces = "") {
     const set = new Set();
+    for (const [, face] of ownFaces.matchAll(/@font-face\s*\{([^}]*)\}/g)) {
+        const family = face.match(/font-family:\s*"([^"]+)"/)?.[1];
+        const style = face.match(/font-style:\s*(\w+)/)?.[1] || "normal";
+        const [from, to] = (face.match(/font-weight:\s*([\d ]+)/)?.[1] || "400")
+            .trim().split(/\s+/).map(Number);
+        for (let w = from; family && w <= (to || from); w += 100) {
+            set.add(`${family}|${w}|${style}`);
+        }
+    }
     const re = /@fontsource\/(barlow-condensed|barlow|jetbrains-mono)\/(\d+)(-italic)?\.css/g;
     for (const m of arenaFontsText.matchAll(re)) {
         set.add(`${FAMILY_BY_PKG[m[1]]}|${m[2]}|${m[3] ? "italic" : "normal"}`);
@@ -342,14 +357,17 @@ export async function runDeepQa(root) {
 
     // ===== fonts =====
     {
-        const imports = parseFontImports(ui("arenaFonts.js"));
+        const entry = ui("arenaFonts.js");
+        const imports = parseFontImports(entry,
+            /^import "\.\/fonts\/archivo\.css";/m.test(entry)
+                ? ui("fonts/archivo.css") : "");
         const files = [...gameFiles,
             { rel: "src/style.css", text: read(root, "src/style.css") },
             { rel: "index.html", text: read(root, "index.html") }];
         const { bad, tuples, weightOnly } =
             fontViolations(files, imports);
         add("fonts", "font-tuples-vs-imports",
-            "every determinate (family,weight,style) tuple has an imported @fontsource file",
+            "every determinate (family,weight,style) tuple has an imported font file",
             bad.length === 0,
             bad.map((b) => `${b.tuple} x${b.hits.length} e.g. ` +
                 `${b.hits[0].rel}:${b.hits[0].line}`).join("; ") ||
