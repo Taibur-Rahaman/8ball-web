@@ -167,6 +167,14 @@
 // Migration 067 adds challenges.invited_user_id; NULL is an
 // open challenge, which is every pre-Wave-6 row.
 //
+// ---- THE VENUE (2 Jan 2027, owner) ----
+// create({ venueId }) says at which of the sixteen tables the
+// challenge is played (ChallengeVenue.js, migration 089). For USDT
+// it's the venue that costs exactly the entry, a free one may be
+// played at any. It's copied to every match of the challenge, so
+// both players, a reconnect and a watcher see the same table, and a
+// rematch keeps it. A look only: no fee, escrow or payout reads it.
+//
 // ---- NOTIFICATIONS (plan P5, 2026-12-13) ----
 // A successful join notifies the creator (CHALLENGE_JOINED)
 // and a start notifies every seated player
@@ -195,6 +203,9 @@ import {
     noShowOutcome,
     seedBracket
 } from "../../src/challenges/ChallengeRules.js";
+import {
+    venueFitsEntry, venueOfChallenge
+} from "../../src/challenges/ChallengeVenue.js";
 import EloSystem from "../../src/ranking/EloSystem.js";
 import XpSystem from "../../src/ranking/XpSystem.js";
 import MatchService from "./MatchService.js";
@@ -238,6 +249,9 @@ export const CHALLENGE_REASONS = Object.freeze({
     BAD_CATEGORY: "BAD_CATEGORY",
     BAD_SIZE: "BAD_SIZE",
     BAD_FEE: "BAD_FEE",
+    // Not one of the sixteen venues, or a venue that costs
+    // something else than this challenge.
+    BAD_VENUE: "BAD_VENUE",
     TIER_LOCK: "TIER_LOCK",
     LEVEL_WINDOW: "LEVEL_WINDOW",
     TIER_BLOCKED: "TIER_BLOCKED",
@@ -640,9 +654,10 @@ export class MemoryChallengeStore {
         }
     }
 
-    async createMatch(_tx, { challengeId, nodeId, playerIds }) {
+    async createMatch(_tx, { challengeId, nodeId, playerIds,
+        venueId = null }) {
         const id = this._id("match");
-        this.matches.set(id, { id, challengeId, nodeId,
+        this.matches.set(id, { id, challengeId, nodeId, venueId,
             playerIds: [...playerIds], status: "WAITING",
             winnerId: null, lastActivityAt: null,
             leftAtByUser: {} });
@@ -878,6 +893,7 @@ const challengeRow = (r) => r ? {
     completed_at: r.completed_at,
     winner_id: r.winner_id,
     invited_user_id: r.invited_user_id || null,
+    venue_id: r.venue_id || null,
     created_at: r.created_at,
     updated_at: r.updated_at
 } : null;
@@ -967,8 +983,9 @@ export class PostgresChallengeStore {
                 creator_id, category, tier, entry_fee, size, status,
                 bracket, champion_id, champion_streak,
                 current_match_id, table_ready_at, expires_at,
-                started_at, completed_at, winner_id, invited_user_id
-             ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
+                started_at, completed_at, winner_id, invited_user_id,
+                venue_id
+             ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
              RETURNING *`,
             [data.creator_id, data.category, data.tier, data.entry_fee,
                 data.size, data.status, data.bracket || null,
@@ -976,7 +993,7 @@ export class PostgresChallengeStore {
                 data.current_match_id || null, data.table_ready_at || null,
                 data.expires_at, data.started_at || null,
                 data.completed_at || null, data.winner_id || null,
-                data.invited_user_id || null]);
+                data.invited_user_id || null, data.venue_id || null]);
         return challengeRow(r.rows[0]);
     }
 
@@ -1367,13 +1384,15 @@ export class PostgresChallengeStore {
             });
     }
 
-    async createMatch(tx, { challengeId, nodeId, playerIds }) {
+    async createMatch(tx, { challengeId, nodeId, playerIds,
+        venueId = null }) {
         const match = await MatchService.createMatch(
             "CHALLENGE", 0, tx);
         await tx.query(
             `UPDATE matches SET challenge_id = $2,
-                challenge_match_id = $3 WHERE id = $1`,
-            [match.id, challengeId, nodeId || null]);
+                challenge_match_id = $3, venue_id = $4
+             WHERE id = $1`,
+            [match.id, challengeId, nodeId || null, venueId]);
         for (let i = 0; i < playerIds.length; i += 1) {
             await tx.query(
                 `INSERT INTO match_players
@@ -1650,6 +1669,25 @@ export class PostgresChallengeStore {
 // SERVICE
 // ============================================================
 
+/** The venue id of a challenge row: the picked one, else the one its entry buys. */
+const tableOf = (challenge) => venueOfChallenge({
+    venueId: challenge.venue_id,
+    entryFeeUnits: challenge.entry_fee
+}).id;
+
+/**
+ * What a decided match moved, for its two players' result card: what each
+ * put in, the pot, and what the winner was paid out of it. The caller
+ * passes the payout it just settled; nothing is worked out twice.
+ */
+function movedBy(challenge, seats, payoutUnits) {
+    return {
+        entryUnits: challenge.entry_fee,
+        potUnits: challenge.entry_fee * seats,
+        payoutUnits
+    };
+}
+
 function publicChallenge(challenge, players, viewerId = null, matches = null) {
     if (!challenge) return null;
     const invitedUserId = challenge.invited_user_id || null;
@@ -1666,6 +1704,7 @@ function publicChallenge(challenge, players, viewerId = null, matches = null) {
         category: challenge.category,
         tier: challenge.tier,
         entryFeeUnits: challenge.entry_fee,
+        venueId: tableOf(challenge),
         size: challenge.size,
         status: challenge.status,
         bracket: challenge.bracket || null,
@@ -2055,7 +2094,8 @@ export default class ChallengeService {
                 const match = await this.store.createMatch(tx, {
                     challengeId: challenge.id,
                     nodeId: node.id,
-                    playerIds: [node.playerA, node.playerB]
+                    playerIds: [node.playerA, node.playerB],
+                    venueId: tableOf(challenge)
                 });
                 if (!currentMatchId) currentMatchId = match.id;
             }
@@ -2064,7 +2104,8 @@ export default class ChallengeService {
                 const match = await this.store.createMatch(tx, {
                     challengeId: challenge.id,
                     nodeId: null,
-                    playerIds
+                    playerIds,
+                    venueId: tableOf(challenge)
                 });
                 currentMatchId = match.id;
             }
@@ -2086,7 +2127,7 @@ export default class ChallengeService {
 
     async create({ creatorId, category, entryFeeUnits,
         size = null, ipAddress = null, userAgent = null,
-        invitedUserId = null, now = Date.now() }) {
+        invitedUserId = null, venueId = null, now = Date.now() }) {
 
         if (!Object.values(CATEGORIES).includes(category)) {
             return fail(CHALLENGE_REASONS.BAD_CATEGORY);
@@ -2120,6 +2161,13 @@ export default class ChallengeService {
         const finalSize = category === CATEGORIES.BRACKET ? size : 2;
         if (!isAllowedChallengeFee(category, entryFeeUnits)) {
             return fail(CHALLENGE_REASONS.BAD_FEE,
+                { entryFeeUnits });
+        }
+        // None sent: an app from before venues could be picked.
+        const venue = venueId === undefined ? null : venueId;
+        if (venue !== null &&
+                !venueFitsEntry(venue, entryFeeUnits)) {
+            return fail(CHALLENGE_REASONS.BAD_VENUE,
                 { entryFeeUnits });
         }
 
@@ -2227,7 +2275,8 @@ export default class ChallengeService {
                 started_at: null,
                 completed_at: null,
                 winner_id: null,
-                invited_user_id: isPrivate ? invitedUserId : null
+                invited_user_id: isPrivate ? invitedUserId : null,
+                venue_id: venue
             });
             // The creator IS seat 1: their fee is escrowed at
             // create, exactly like a join.
@@ -2750,7 +2799,8 @@ export default class ChallengeService {
                     const match = await this.store.createMatch(tx, {
                         challengeId: challenge.id,
                         nodeId: next.id,
-                        playerIds: [next.playerA, next.playerB]
+                        playerIds: [next.playerA, next.playerB],
+                        venueId: tableOf(challenge)
                     });
                     currentMatchId = match.id;
                     tableReadyAt = new Date(now).toISOString();
@@ -2902,6 +2952,8 @@ export default class ChallengeService {
             await this.store.settleToWinner(tx, challenge.id, winner,
                 winnerPayoutUnits(challenge.entry_fee, 2, feeBps), bonus);
         }
+        const payout = kingPayoutUnits(challenge.entry_fee, streak, feeBps);
+        const moved = movedBy(challenge, 2, payout);
         // The match is decided: finish the table and move the
         // rating (ranked only; a forfeit win counts like a
         // played win). Best-effort on the rating half - the
@@ -2910,8 +2962,7 @@ export default class ChallengeService {
             matchId: challenge.current_match_id,
             winnerId: winner,
             loserId: loser || null,
-            winnerPayoutUnits: kingPayoutUnits(
-                challenge.entry_fee, streak, feeBps)
+            winnerPayoutUnits: payout
         });
         if (loser) {
             await this.store.setPlayerStatus(tx, challenge.id, loser, "ELIMINATED");
@@ -2950,7 +3001,7 @@ export default class ChallengeService {
                 completed_at: new Date(now).toISOString()
             });
             const after = await this.store.getPlayers(tx, challenge.id);
-            return { ok: true, winner, streak, byForfeit,
+            return { ok: true, winner, streak, byForfeit, moved,
                 challenge: publicChallenge(updated, after) };
         }
         const updated = await this.store.updateChallenge(tx, challenge.id, {
@@ -2963,7 +3014,7 @@ export default class ChallengeService {
             expires_at: new Date(now + CHALLENGE_EXPIRY_MS).toISOString()
         });
         const after = await this.store.getPlayers(tx, challenge.id);
-        return { ok: true, winner, streak, byForfeit,
+        return { ok: true, winner, streak, byForfeit, moved,
             challenge: publicChallenge(updated, after) };
     }
 
@@ -3125,7 +3176,8 @@ export default class ChallengeService {
                     const match = await this.store.createMatch(tx, {
                         challengeId: challenge.id,
                         nodeId: next.id,
-                        playerIds: [next.playerA, next.playerB]
+                        playerIds: [next.playerA, next.playerB],
+                        venueId: tableOf(challenge)
                     });
                     currentMatchId = match.id;
                     tableReadyAt = new Date(now).toISOString();
@@ -3140,6 +3192,7 @@ export default class ChallengeService {
                 const complete = isComplete(bracket);
                 let champion = null;
                 let survivorPayout = 0;
+                let survivors = 0;
                 if (complete) {
                     champion = bracket.matches
                         .find((m) => m.nextMatchId === null)?.winner || winnerId;
@@ -3148,7 +3201,7 @@ export default class ChallengeService {
                     // refunded their entries (PM default 17c).
                     // Read BEFORE settling: settling marks every
                     // escrow SETTLED, after which the count is 0.
-                    const survivors = await this._bracketSurvivors(tx,
+                    survivors = await this._bracketSurvivors(tx,
                         challenge.id);
                     survivorPayout = winnerPayoutUnits(challenge.entry_fee,
                         survivors, await this._feeBps(tx));
@@ -3177,16 +3230,19 @@ export default class ChallengeService {
                     completed_at: complete ? new Date(now).toISOString() : null
                 });
                 const after = await this.store.getPlayers(tx, challengeId);
+                // Before the final nothing is paid: a pot of 0.
                 return { ok: true, winner: winnerId, champion,
+                    moved: movedBy(challenge, survivors, survivorPayout),
                     challenge: publicChallenge(updated, after) };
             }
 
             // DUEL / PRACTICE, one table.
             const loser = ids.find((id) => id !== winnerId);
-            const feeBps = await this._feeBps(tx);
+            const payout = winnerPayoutUnits(challenge.entry_fee, 2,
+                await this._feeBps(tx));
             if (challenge.entry_fee > 0) {
                 await this.store.settleToWinner(tx, challenge.id, winnerId,
-                    winnerPayoutUnits(challenge.entry_fee, 2, feeBps), 0);
+                    payout, 0);
             }
             // The match is decided: finish the table and move the
             // rating (ranked only - a Practice table finishes
@@ -3196,8 +3252,7 @@ export default class ChallengeService {
                 matchId: challenge.current_match_id,
                 winnerId,
                 loserId: loser || null,
-                winnerPayoutUnits:
-                    winnerPayoutUnits(challenge.entry_fee, 2, feeBps)
+                winnerPayoutUnits: payout
             });
             await this.store.setPlayerStatus(tx, challengeId, winnerId, "WINNER");
             if (loser) {
@@ -3210,6 +3265,7 @@ export default class ChallengeService {
             });
             const after = await this.store.getPlayers(tx, challengeId);
             return { ok: true, winner: winnerId,
+                moved: movedBy(challenge, 2, payout),
                 challenge: publicChallenge(updated, after) };
         });
     }
@@ -3281,6 +3337,7 @@ export default class ChallengeService {
             size: original.size,
             invitedUserId: original.invited_user_id && opponent
                 ? opponent : null,
+            venueId: original.venue_id || null,
             now
         });
     }

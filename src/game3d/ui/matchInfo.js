@@ -33,12 +33,16 @@ const positiveInt = (v) => {
  * @param {object} [options]
  * @param {number|null} [options.entryFeeUnits] - the 1v1 stake the
  *   server reported, in smallest units
+ * @param {boolean} [options.free] - a challenge thrown for free: no
+ *   amounts, and the rating stays as it is
  * @param {object|null} [options.session] - a TournamentSession whose
  *   own match this table is, or null for a 1v1 table
  * @returns {{tag: string, prizeLabel: string|null,
  *   prizeText: string|null}|null}
  */
-export function matchInfoFor({ entryFeeUnits = null, session = null } = {}) {
+export function matchInfoFor({
+    entryFeeUnits = null, free = false, session = null
+} = {}) {
 
     const tournament = session && session.tournament;
 
@@ -67,6 +71,15 @@ export function matchInfoFor({ entryFeeUnits = null, session = null } = {}) {
             opponentGetsText: null
         };
 
+    }
+
+    if (free) {
+        return {
+            tag: "FREE MATCH",
+            prizeLabel: null,
+            prizeText: null,
+            rated: false
+        };
     }
 
     const fee = positiveInt(entryFeeUnits);

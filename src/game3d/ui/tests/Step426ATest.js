@@ -80,8 +80,12 @@ check("5 challenge venue full names",
         === "Tokyo Lantern Hall" &&
     challengeVenueName({ entryFeeUnits: 2_000_000, tier: "Sydney" })
         === "Sydney Harbour Lounge" &&
+    // 2 Jan 2027: a challenge is played at the table that was
+    // picked; without one, where every challenge used to be.
+    challengeVenueName({ entryFeeUnits: 0, venueId: "rio" })
+        === "Rio Carnival Club" &&
     challengeVenueName({ entryFeeUnits: 0, tier: "PRACTICE" })
-        === "PRACTICE");
+        === "Downtown London");
 {
     const doc = makeDocument();
     const board = new ChallengesBoard({ document: doc,

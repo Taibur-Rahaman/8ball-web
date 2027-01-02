@@ -16,6 +16,7 @@ const check = (name, cond) => {
 };
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
 const popups = read("../ProtoPopups.js");
+const newChallenge = read("../NewChallengePage.js");
 const screens = read("../ProtoPopupScreens.js");
 const friends = read("../FriendsView.js");
 const clubs = read("../ClubsView.js");
@@ -34,11 +35,11 @@ check("refresh/rerender/load use swap",
     /this\._swapLayer\(entry\)/.test(screens));
 // Challenge-create search: UID form, uppercase, Enter.
 check("challenge search UID/uppercase/enter",
-    /Name or UID/.test(screens) &&
-    /Search players by name or UID/.test(screens) &&
-    /uppercaseUidTyping\(\s*\n?\s*node\?\.value/.test(screens) &&
-    /ev\.key === "Enter"/.test(screens) &&
-    /autocapitalize: "characters"/.test(screens));
+    /Name or UID/.test(newChallenge) &&
+    /Search players by name or UID/.test(newChallenge) &&
+    /uppercaseUidTyping\(target\?\.value/.test(newChallenge) &&
+    /event\?\.key === "Enter"/.test(newChallenge) &&
+    /autocapitalize: "characters"/.test(newChallenge));
 // Player card UID in place + Add by UID + Sent.
 check("player card UID copy",
     /Copy UID \$\{uid\}/.test(screens) &&

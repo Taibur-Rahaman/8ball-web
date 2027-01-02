@@ -19,7 +19,7 @@ import {
 } from "./pageKit.js";
 import { pageIcon } from "./pageIcons.js";
 import {
-    historyAmountUnits, netText, venueNameForEntry
+    historyAmountUnits, netText, venueNameOf
 } from "./matchFigures.js";
 // Step466: Season Pass card uses the SEASON tier truth
 // (seasonTierState, same as Season page/modal), never the
@@ -1414,7 +1414,7 @@ export default class ProfileView {
         const knockout = match.knockout === true ||
             match.mode === "TOURNAMENT" || Boolean(match.tournamentId);
         const where = [
-            venueNameForEntry(match.entryFeeUnits) ||
+            venueNameOf(match) ||
                 (knockout ? "Knockout" : ""),
             whole ? shortDate(match.playedAt) : ""
         ].filter(Boolean).join(", ") || shortDate(match.playedAt);

@@ -353,6 +353,11 @@ export default class NetworkManager {
                     ? data.entryFee
                     : null;
 
+            // The table that was picked for a challenge, when one
+            // was. Null otherwise: the entry fee names the table.
+            this.matchVenue = (data && data.venue) || null;
+            this.matchMode = (data && data.mode) || null;
+
             if (this.onPaidGameStarted) {
                 this.onPaidGameStarted(data);
             }

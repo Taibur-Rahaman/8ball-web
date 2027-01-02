@@ -64,6 +64,10 @@ import {
     seasonStage, toNextStage
 } from "./seasonAssets.js";
 import { sandboxDepositOpen } from "./moneyCopy.js";
+import { newChallengePage } from "./NewChallengePage.js";
+import { challengeFailureText } from "./challengeTexts.js";
+import { venueOfChallenge, venueTitle }
+    from "../../challenges/ChallengeVenue.js";
 import {
     wrapVenueIndex, venueDragStep, venueWheelStep,
     venueTrackTransform, venueHintSeen, markVenueHintSeen,
@@ -2164,7 +2168,7 @@ export const protoPopupScreens = {
                     this.el("span", "nm",
                         "Play practice online"),
                     this.el("span", "t sm m",
-                        "Free tables against real players")
+                        "Against a house computer")
                 ], { style: { "--g": ".3em" } }),
                 protoTag(doc, "Free", "k")
             ], {
@@ -3350,13 +3354,15 @@ export const protoPopupScreens = {
                         `Thrown by ${creator}` +
                         (challenge.expiresAt
                             ? ` · ${countdownLabel(
-                                challenge.expiresAt)} left`
+                                challenge.expiresAt)}`
                             : ""))
                 ], { style: { "--g": ".4em" } }),
                 protoAvatar(doc,
                     { name: creator, sizeEm: 4.4, online: 1 })
             ], { style: { "--g": "1em" } }),
             this.el("div", "cut pad c", [
+                protoKv(doc, "Table",
+                    venueTitle(venueOfChallenge(challenge))),
                 protoKv(doc, "Your stake", money(entryUnits)),
                 protoKv(doc, `Pot (${size} players)`,
                     money(entryUnits * size)),
@@ -3402,7 +3408,7 @@ export const protoPopupScreens = {
                                   "your table is on the " +
                                   "Challenges page"
                                 : "Challenge joined")
-                            : "Could not join that challenge");
+                            : challengeFailureText("join", result?.reason));
                         if (result?.ok) {
                             this.navigate("challenges");
                         }
@@ -3424,477 +3430,9 @@ export const protoPopupScreens = {
         return { body, foot };
     },
 
-    // ---------- challenge-create ----------
-    // Step353 batch3 (FinalNewChallengeP/L): dedicated
-    // who/entry page geometry - 1 WHO (A friend / Anyone)
-    // with a real friend picker (friends list + player
-    // search, presence from the payload), 2 ENTRY chips.
-    // Entry values stay the server tiers 1/5/25/100 USDT;
-    // design chips read 1/2/4/8/16 - that delta is NOT
-    // adopted (money-tier decision). Recorded Step445B
-    // in docs/ENTRY_TIERS_DECISION.md.
-    // Step424B: a FREE chip leads the row. Paid entries are
-    // refused by the money/compliance gate while money is OFF
-    // (COMPLIANCE_NOT_AVAILABLE), so with only paid chips the
-    // send could never succeed and the Waiting (CHALLENGE
-    // SENT) page was unreachable from here. Free sends the
-    // server's PRACTICE category at 0 - no gate, nothing held -
-    // and is the default until both money rails are open.
+    // ---------- 16 new challenge ----------
     _scr_challenge_create(entry) {
-        const doc = this.doc;
-        const target = entry.param &&
-            typeof entry.param === "object"
-            ? entry.param : null;
-        const rails = this.state().moneyRails || {};
-        const moneyLive = rails.depositsEnabled === true &&
-            rails.payoutsEnabled === true;
-        const local = entry.local || {
-            type: "Duel", tier: moneyLive ? 1 : 0,
-            vis: "Open", ex: "10 min",
-            who: "friend",
-            friendId: target ? (target.id || target.userId || null) : null,
-            friendName: target ? target.username || null : null,
-            query: "", searchResults: null, searching: false,
-            searchError: false
-        };
-        entry.local = local;
-        const tiers = [
-            ["Free", "crestB", 0],
-            ["Bronze", "crestB", 1], ["Silver", "crestS", 5],
-            ["Gold", "crest", 25], ["Diamond", "crestD", 100]
-        ];
-        if (!tiers[local.tier]) local.tier = moneyLive ? 1 : 0;
-        const stakeUsdt = tiers[local.tier][2];
-        const free = stakeUsdt === 0;
-        const size = free ? 2
-            : local.type === "Bracket 4" ? 4
-            : local.type === "Bracket 8" ? 8 : 2;
-        const entryUnits = stakeUsdt * 1_000_000;
-        const short = free ? null : this._shortfall(entryUnits);
-        const f2 = (u) => formatUsdt(u);
-        const venues = this.state().venues || [];
-        // Step445B: name a venue only when its entry IS
-        // this chip's entry (indexing the venue ladder by
-        // chip showed Sydney 2 USDT under Silver 5, Lisbon
-        // 4 under Gold 25, Tokyo 8 under Diamond 100).
-        const matchedVenue = free ? null
-            : venues.find((v) =>
-                v && v.entryUnits === entryUnits);
-        const venueName = free ? "Free practice"
-            : matchedVenue?.name ||
-                `${tiers[local.tier][0]} tier \u00b7 ` +
-                `${stakeUsdt} USDT`;
-        const friends = entry.data?.friends || null;
-        // Step455B: option selects (who/friend/tier/type)
-        // paint in place - was refresh() rebuilding the
-        // whole layer on every tap (node replaced P+L,
-        // flash; search input node lost). paint() is
-        // assigned once the refs below exist; search and
-        // data loads still refresh (new data, not a select).
-        let paint = () => {};
-        const friendRefs = [];
-        const friendRow = (friend) => {
-            const id = friend.id || friend.userId || null;
-            const selected = id && local.friendId === id;
-            const online = friend.online === true;
-            // Step421B1: presence from the real payload -
-            // playing beats online (design third row).
-            const presence = friend.playing === true
-                ? "Playing a match · can answer after"
-                : online ? "In the app now"
-                : "Not in the app · gets a notification";
-            const radioEl = this.el("span",
-                `p3d-nc-radio${selected ? " on" : ""}`,
-                selected ? "●" : "○");
-            const row = this.el("button",
-                `li p3d-nc-friend${selected ? " on" : ""}`, [
-                    protoAvatar(doc, {
-                        name: friend.username, sizeEm: 3.2,
-                        online, avatar: friend.avatar || null,
-                        emblem: "crown"
-                    }),
-                    this.el("span", "f1 c", [
-                        this.el("span", "nm",
-                            friend.username || "—"),
-                        this.el("span", "t sm m", presence)
-                    ], { style: { "--g": ".2em" } }),
-                    radioEl
-                ], {
-                    type: "button",
-                    attrs: {
-                        "aria-pressed": String(Boolean(selected))
-                    },
-                    on: {
-                        click: () => {
-                            local.who = "friend";
-                            local.friendId = id;
-                            local.friendName =
-                                friend.username || null;
-                            paint();
-                        }
-                    }
-                });
-            friendRefs.push({ id, row, radio: radioEl });
-            return row;
-        };
-        const runSearch = async () => {
-            const q = String(local.query || "").trim();
-            if (!q || local.searching) return;
-            local.searching = true;
-            this.refresh();
-            const result = await this._call(() =>
-                this.clients.friends.search(q));
-            local.searching = false;
-            local.searchError = !(result && result.ok);
-            local.searchResults = result && result.ok
-                ? (result.players || result.results || [])
-                : [];
-            this.refresh();
-        };
-        const whoSeg = protoSeg(doc,
-            [["friend", "A friend"], ["anyone", "Anyone"]],
-            local.who,
-            (v) => {
-                local.who = v;
-                paint();
-            });
-        const friendSection = this.el("div", "c", [
-                // Step421B1: the real friend list is the
-                // picker (design); search is the fallback
-                // under it, with honest failure states.
-                ...(local.searchResults
-                    ? (local.searchResults.length
-                        ? local.searchResults.map(friendRow)
-                        : [this.el("span", "t sm m",
-                            local.searchError
-                                ? "Search could not reach the " +
-                                  "server. Your friends are " +
-                                  "still listed below."
-                                : "No players found for " +
-                                  "that search.")])
-                    : []),
-                ...(friends === null
-                    ? [this.el("span", "t sm m",
-                        "Loading friends…")]
-                    : friends.length
-                        ? friends.map(friendRow)
-                        : [this.el("span", "t sm m",
-                            entry.data?.error
-                                ? "Friends could not load. " +
-                                  "Search for a player below, " +
-                                  "or pick Anyone."
-                                : "No friends yet. Search " +
-                                  "for a player below.")]),
-                ...(entry.data?.error
-                    ? [this.btn("Retry loading friends",
-                        () => this.refresh(), "s")]
-                    : []),
-                this.el("span", "t sm m p3d-nc-searchlabel",
-                    "Or search any player by name or UID:"),
-                this.el("div", "r", [
-                    this.el("input", "in p3d-nc-search", null, {
-                        attrs: {
-                            type: "search",
-                            placeholder: "Name or UID",
-                            "aria-label":
-                                "Search players by name or UID",
-                            autocomplete: "off",
-                            autocapitalize: "characters",
-                            autocorrect: "off",
-                            spellcheck: "false",
-                            maxlength: "48",
-                            value: local.query || ""
-                        },
-                        on: {
-                            // Step454C: hex UID uppercases
-                            // ALL CAPITAL as typed (caret
-                            // kept); Enter searches, like
-                            // every other search box.
-                            input: (ev) => {
-                                const node = ev.target;
-                                const next = uppercaseUidTyping(
-                                    node?.value || "");
-                                if (node && next !== node.value) {
-                                    const at =
-                                        node.selectionStart;
-                                    node.value = next;
-                                    try {
-                                        node.setSelectionRange(
-                                            at, at);
-                                    } catch { /* search type */ }
-                                }
-                                local.query = next;
-                            },
-                            keydown: (ev) => {
-                                if (ev && ev.key === "Enter") {
-                                    ev.preventDefault?.();
-                                    runSearch();
-                                }
-                            }
-                        }
-                    }),
-                    this.btn(local.searching
-                        ? "Searching…" : "Search",
-                        () => runSearch(), "s")
-                ], { style: { "--g": ".5em" } }),
-            ], { style: { "--g": ".5em" } });
-        if (local.who !== "friend" && friendSection.style) {
-            friendSection.style.display = "none";
-        }
-        const whoSection = this.el("div", "c p3d-nc-who",
-            [whoSeg, friendSection],
-            { style: { "--g": ".5em" } });
-        const balText = this.state().balanceText;
-        const topbar = this.el("div", "p3d-nc-top", [
-            this.el("span", "p3d-nc-brand", [
-                this.el("span", null, "8BALL"),
-                this.el("span", "p3d-nc-brand-x", "X")]),
-            this.el("span", "p3d-nc-bal",
-                balText ? `${balText} USDT` : "— USDT"),
-            this.el("span", "p3d-nc-bell", "\u{1F514}")
-        ]);
-        const tierChips = [];
-        const venueLine = this.el("span", "t sm m",
-            free ? "Free practice · nothing held"
-                : matchedVenue ? `${venueName} \u00b7 USDT`
-                : venueName);
-        const typeSeg = protoSeg(doc,
-            ["Duel", "Bracket 4", "Bracket 8",
-                "King of the Table"],
-            free ? "Duel" : local.type,
-            (v) => {
-                const wasFree =
-                    tiers[local.tier][2] === 0;
-                local.type = v;
-                if (wasFree && v !== "Duel") local.tier = 1;
-                paint();
-            });
-        const moneyRows = (d) => d.free ? [
-            protoKv(doc, "Entry", "Free"),
-            protoKv(doc, "Held from you now", "Nothing"),
-            protoKv(doc, "Pot", "No pot - free practice")
-        ] : [
-            protoKv(doc, "Held from you now",
-                moneyPrize(d.entryUnits)),
-            protoKv(doc, d.size === 2
-                ? "Pot, two entries"
-                : `Pot (${d.size} players)`,
-                moneyPrize(d.entryUnits * d.size)),
-            protoKv(doc,
-                `Fee, ${platformFeePercentText()}`,
-                moneyPrize(d.entryUnits * d.size -
-                    modePrizeUnits(d.entryUnits, d.size))),
-            protoKv(doc, "Winner gets",
-                moneyPrize(modePrizeUnits(
-                    d.entryUnits, d.size)))
-        ];
-        const moneyPanel = this.el("div",
-            "cut pad c p3d-nc-money",
-            moneyRows({ free, entryUnits, size }),
-            { style: { "--g": "0" } });
-        const noteEl = this.el("p", "t sm m p3d-nc-note", "");
-        const body = this.el("div", "c p3d-nc", [
-            topbar,
-            this.el("div", "p3d-nc-titlerow", [
-                this.el("button", "p3d-nc-back", "\u2039", {
-                    type: "button",
-                    attrs: { "aria-label": "Back" },
-                    on: { click: () => this.back() }
-                }),
-                this.el("h2", "p3d-nc-title", "New challenge")
-            ]),
-            whoSection,
-            this.el("div", "c p3d-nc-entrywrap", [
-                this.el("div", "sg p3d-nc-entry", tiers.map(
-                    ([name, icon, stake], i) => {
-                        const chip = this.el("button",
-                            i === local.tier ? "on" : "", [
-                                // Step421B1: design chip =
-                                // the number alone; server
-                                // tiers stay 1/5/25/100 and
-                                // the venue line under the
-                                // row names the tier.
-                                this.el("span", "c ce", [
-                                    this.el("span",
-                                        "p3d-nc-stake",
-                                        stake === 0 ? "FREE"
-                                            : String(stake))
-                                ], { style: { "--g": ".15em" } })
-                            ], {
-                                type: "button",
-                                attrs: {
-                                    "aria-label": stake === 0
-                                        ? "Free entry, nothing held"
-                                        : `${name} entry ${stake} USDT`,
-                                    "aria-pressed":
-                                        String(i === local.tier)
-                                },
-                                on: {
-                                    click: () => {
-                                        local.tier = i;
-                                        paint();
-                                    }
-                                }
-                            });
-                        tierChips.push(chip);
-                        return chip;
-                    })),
-                venueLine
-            ], { style: { "--g": ".5em" } }),
-            this.el("div", "c p3d-nc-type", [typeSeg],
-                { style: { "--g": ".5em" } }),
-            moneyPanel,
-            noteEl
-        ], { style: { "--g": "1.1em" } });
-        const derive = () => {
-            const stake = tiers[local.tier][2];
-            const isFree = stake === 0;
-            const sz = isFree ? 2
-                : local.type === "Bracket 4" ? 4
-                : local.type === "Bracket 8" ? 8 : 2;
-            const units = stake * 1_000_000;
-            const mv = isFree ? null
-                : venues.find((v) =>
-                    v && v.entryUnits === units);
-            return { stake, free: isFree, size: sz,
-                entryUnits: units,
-                short: isFree ? null
-                    : this._shortfall(units),
-                matchedVenue: mv,
-                venueName: isFree ? "Free practice"
-                    : mv?.name ||
-                        `${tiers[local.tier][0]} tier \u00b7 ` +
-                        `${stake} USDT`,
-                needFriend: local.who === "friend" &&
-                    !local.friendId };
-        };
-        const mainBtn = this.btn("", async () => {
-                    const d = derive();
-                    if (d.short) {
-                        this.open("wallet-pop");
-                        return;
-                    }
-                    if (d.needFriend) return;
-                    const category = d.free ? "PRACTICE"
-                        : local.type === "Duel" ? "DUEL"
-                            : local.type ===
-                                "King of the Table"
-                                ? "KING" : "BRACKET";
-                    const result = await this._call(() =>
-                        this.clients.challenge.create({
-                            category,
-                            entryFeeUnits: d.entryUnits,
-                            size: category === "BRACKET"
-                                ? d.size : null,
-                            invitedUserId:
-                                local.who === "friend"
-                                    ? local.friendId : null
-                        }));
-                    this.toast(result?.ok
-                        ? "Challenge sent — waiting for an answer"
-                        : result?.reason ===
-                            "COMPLIANCE_NOT_AVAILABLE"
-                            ? "Paid challenges are not open " +
-                                "yet - pick FREE to send"
-                            : "Could not post that challenge");
-                    if (result?.ok) {
-                        // Step421P0: sent -> dedicated
-                        // Waiting page with the server
-                        // challenge; board only as fallback
-                        // (no challenge payload / started).
-                        if (result.challenge &&
-                                !result.started) {
-                            this.navigate("challenge-sent", {
-                                challenge: result.challenge,
-                                inviteeName:
-                                    local.who === "friend"
-                                        ? local.friendName
-                                        : null
-                            });
-                        } else {
-                            this.navigate("challenges");
-                        }
-                    }
-                }, "l w");
-        const cancelBtn = this.btn("Cancel",
-            () => this.back(), "q");
-        const foot = [mainBtn, cancelBtn];
-        // Step455B paint: same nodes, only state text /
-        // classes / visibility follow the selection.
-        paint = () => {
-            const d = derive();
-            whoSeg._set?.(local.who);
-            if (friendSection.style) {
-                friendSection.style.display =
-                    local.who === "friend" ? "" : "none";
-            }
-            for (const ref of friendRefs) {
-                const sel = Boolean(ref.id) &&
-                    local.friendId === ref.id;
-                ref.row.className =
-                    `li p3d-nc-friend${sel ? " on" : ""}`;
-                ref.row.setAttribute?.("aria-pressed",
-                    String(sel));
-                ref.radio.className =
-                    `p3d-nc-radio${sel ? " on" : ""}`;
-                ref.radio.textContent = sel ? "●" : "○";
-            }
-            tierChips.forEach((chip, i) => {
-                chip.className = i === local.tier ? "on" : "";
-                chip.setAttribute?.("aria-pressed",
-                    String(i === local.tier));
-            });
-            venueLine.textContent = d.free
-                ? "Free practice · nothing held"
-                : d.matchedVenue
-                    ? `${d.venueName} \u00b7 USDT`
-                    : d.venueName;
-            typeSeg._set?.(d.free ? "Duel" : local.type);
-            if (typeof moneyPanel.replaceChildren ===
-                    "function") {
-                moneyPanel.replaceChildren(
-                    ...moneyRows(d));
-            }
-            noteEl.textContent =
-                (d.needFriend
-                    ? "Pick a friend above to send. "
-                    : "") +
-                (d.free
-                    ? "Free practice: nothing is held and " +
-                        "no pot is paid. Not accepted in " +
-                        "10 minutes? It simply expires."
-                    : "Not accepted in 10 minutes? The whole " +
-                        "entry comes back to you.");
-            if (d.short) {
-                mainBtn.className = "b y w";
-                mainBtn.textContent =
-                    `Add ${money(d.short)}`;
-                mainBtn.disabled = false;
-                mainBtn.removeAttribute?.("aria-disabled");
-                if (cancelBtn.style) {
-                    cancelBtn.style.display = "none";
-                }
-            } else {
-                // Step421B1: CTA names the real hold.
-                mainBtn.className = "b l w";
-                mainBtn.textContent = d.free
-                    ? "SEND · FREE"
-                    : `SEND · HOLD ${d.stake} USDT`;
-                mainBtn.disabled = d.needFriend;
-                if (d.needFriend) {
-                    mainBtn.setAttribute?.(
-                        "aria-disabled", "true");
-                } else {
-                    mainBtn.removeAttribute?.(
-                        "aria-disabled");
-                }
-                if (cancelBtn.style) {
-                    cancelBtn.style.display = "";
-                }
-            }
-        };
-        paint();
-        return { body, foot };
+        return newChallengePage(this, entry);
     },
 
     // ---------- A27 gift (off: coins hidden) ----------

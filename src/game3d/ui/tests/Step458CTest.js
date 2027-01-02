@@ -62,8 +62,10 @@ check("B5 Practice navbar icons + tokens (was text-only)",
     practice.includes("PAGE_NAV_ICON_SLOTS[item.id]") &&
     practice.includes("width:var(--dock-icon)") &&
     practice.includes("800 var(--dock-play-font)/1"));
+// (2 Jan 2027: the whole page ends above the bar and its raised PLAY.)
 check("B6 Practice START clears raised PLAY",
-    practice.includes("bottom:calc(98px + env(safe-area-inset-bottom,0px))"));
+    practice.includes("padding-bottom:calc(var(--p3d-pagenav-clear,90px) + env(safe-area-inset-bottom,0px))") &&
+    practice.includes(".pr-go{position:sticky;z-index:2;bottom:6px"));
 
 // C. Native depth / press / frames on scope pages.
 check("C2 Profile GOLD pill not gold-on-gold",

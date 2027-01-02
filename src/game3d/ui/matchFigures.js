@@ -6,19 +6,27 @@
 
 import { STAKE_TIERS, getDisplayFeeBps } from "../../match/StakeConfig.js";
 
+const titled = (tier) => tier
+    ? tier.name.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase())
+    : "";
+
 /**
  * Design row venue (artboard 96): the venue whose entry fee
- * the match was played at. Matches carry no venue column;
- * the fee is the venue key (STAKE_TIERS), exact match only -
- * a custom-stake challenge has no venue and shows none,
- * never a guessed room. Title case as the design reads.
+ * the match was played at, exact match only, never a guessed
+ * room. Title case as the design reads.
  */
 export function venueNameForEntry(entryFeeUnits) {
-    const tier = STAKE_TIERS.find(
-        (t) => t.entryFeeUnits === entryFeeUnits);
-    if (!tier) return "";
-    return tier.name.toLowerCase()
-        .replace(/\b\w/g, (c) => c.toUpperCase());
+    return titled(STAKE_TIERS.find(
+        (t) => t.entryFeeUnits === entryFeeUnits));
+}
+
+/**
+ * Where a match was played: at the table picked for it (a challenge),
+ * else at the one its entry fee names.
+ */
+export function venueNameOf(match) {
+    return titled(STAKE_TIERS.find((t) => t.id === match?.venueId)) ||
+        venueNameForEntry(match?.entryFeeUnits);
 }
 
 /**

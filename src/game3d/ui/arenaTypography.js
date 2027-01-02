@@ -247,9 +247,6 @@ export const TYPOGRAPHY_CSS = `
       result buttons 30/34, report reason rows 31,
       hello chips 32, chat BLOCKED 32, settings/practice
       switches 28-32 tall (knob is ::after, use ::before). */
-#app .mp-level-name{font-style:normal!important}
-#app .mp-level .mp-note{font-family:var(--type-body)!important;
- font-style:normal!important;font-weight:600!important}
 #app .ms-screen-goals .ms-title,#app .ms-screen-lounge .ms-title,
 #app .px.p3d-mm:not([data-found="1"]) h1.h{
  font-size:var(--type-title-size)!important;line-height:1!important}

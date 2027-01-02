@@ -30,9 +30,8 @@ check("venue card tall at wide, peek/dots/pill kept",
 
 const shared = read("missingPages223Shared.js");
 check("Practice/Spin two-column grids at landscape/wide",
-    shared.includes(".mp-grid--practice") &&
     shared.includes(".mp-grid--spin") &&
-    shared.includes('"hero levels"'));
+    read("MissingPages223Lazy.js").includes('"tables levels"'));
 check("Incoming/FirstShot two-column at landscape/wide",
     shared.includes(".mp-incoming-seats") &&
     shared.includes(".mp-first-hero"));

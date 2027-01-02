@@ -2959,7 +2959,8 @@ export default class GameplayHUD {
                 ? info.entryText : null,
             opponentGetsText: info &&
                 typeof info.opponentGetsText === "string"
-                ? info.opponentGetsText : null } : null;
+                ? info.opponentGetsText : null,
+            rated: info.rated !== false } : null;
         this._watchLabel = info &&
             typeof info.watchLabel === "string" &&
             info.watchLabel.trim()
@@ -3630,7 +3631,8 @@ export default class GameplayHUD {
             rows.push([opp ? `${opp} gets` : "Opponent gets",
                 info.opponentGetsText]);
         }
-        rows.push(["Your rating", "Drops, as for a loss"]);
+        rows.push(["Your rating", info.rated === false
+            ? "Stays as it is" : "Drops, as for a loss"]);
         this.exitRowsEl.replaceChildren(...rows.map(
             ([label, value]) => {
                 const row = el("div", "p3d-exit__row");

@@ -941,6 +941,7 @@ export default class RankingService {
                 AND opponent_mp.user_id <> mp.user_id
             LEFT JOIN users opponent
                 ON opponent.id = opponent_mp.user_id
+            LEFT JOIN challenges c ON c.id = m.challenge_id
             WHERE mp.user_id = $1
             AND m.status = 'FINISHED'
         `;
@@ -965,6 +966,9 @@ export default class RankingService {
                     m.winner_id,
                     m.mode,
                     m.tournament_id,
+                    m.venue_id,
+                    c.category AS challenge_category,
+                    c.entry_fee AS challenge_entry,
                     mp.rating_before,
                     mp.rating_after,
                     mp.xp_awarded,
@@ -991,6 +995,18 @@ export default class RankingService {
 
             const name = row.opponent_username || "Unknown";
 
+            // A challenge's money isn't on its match row, which says 0.
+            // A duel's is the challenge's own. What one table of a
+            // bracket or a King run moved isn't kept: unknown, not 0.
+            let entry = Number(row.entry_fee);
+            let pot = Number(row.pot_amount);
+
+            if (row.challenge_category) {
+                entry = ["DUEL", "PRACTICE"].includes(row.challenge_category)
+                    ? Number(row.challenge_entry) : null;
+                pot = entry === null ? null : entry * 2;
+            }
+
             return {
                 matchId: row.id,
                 startedAt: row.started_at || null,
@@ -1007,8 +1023,10 @@ export default class RankingService {
                 tournamentId: row.tournament_id || null,
                 knockout: row.mode === "TOURNAMENT" ||
                     Boolean(row.tournament_id),
-                entryFeeUnits: Number(row.entry_fee),
-                potUnits: Number(row.pot_amount),
+                // The table that was picked (a challenge), else null.
+                venueId: row.venue_id || null,
+                entryFeeUnits: entry,
+                potUnits: pot,
                 ratingBefore: row.rating_before,
                 ratingAfter: row.rating_after,
                 ratingDelta:

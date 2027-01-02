@@ -84,6 +84,7 @@ import { createFairPlayRouter } from "./routes/fairplay.routes.js";
 import { createSupportRouter } from "./routes/support.routes.js";
 import { createLeagueRouter } from "./routes/league.routes.js";
 import { findEmote, emoteAllowed } from "../shared/constants/Emotes.js";
+import { isVenueId } from "../src/challenges/ChallengeVenue.js";
 import {
     matchChatHasFreeText, MATCH_CHAT_REJECTION,
     MATCH_CHAT_COOLDOWN_REJECTION,
@@ -2197,7 +2198,9 @@ function settlePaidMatch(matchId, winnerId, options = undefined) {
 
                 // §6 winning card: score + best-shot still,
                 // from the server's shot record (Wave 4).
-                ...winningCardFields
+                ...winningCardFields,
+
+                ...challengeOnCard(outcome)
             });
 
             // ---- cleanup, ONLY after the money is safe ----
@@ -3174,6 +3177,48 @@ bindNotificationNotifier(io);
 // for want of a socket.
 bindDirectMessageNotifier(io);
 
+/**
+ * What a seat at a challenge's table cost, for its two players' own
+ * screens. The match row carries 0, the money is the challenge's. Null for
+ * a bracket, where one table isn't the pot.
+ */
+async function challengeSeatEntry(db, matchId) {
+
+    const { rows } = await db.query(
+        `SELECT c.entry_fee
+           FROM matches m
+           JOIN challenges c ON c.id = m.challenge_id
+          WHERE m.id = $1 AND c.category <> 'BRACKET'`,
+        [matchId]);
+
+    return rows.length ? Number(rows[0].entry_fee) : null;
+
+}
+
+/**
+ * Which challenge a match belonged to, for its result card: the card names
+ * its table, and offers the rematch of this one rather than of whatever
+ * the player queued for last. Players only: a watcher's result is rebuilt
+ * from named fields (spectateBroadcast).
+ */
+function challengeOnCard(outcome) {
+
+    const challenge = outcome.challengeOutcome &&
+        outcome.challengeOutcome.challenge;
+
+    return challenge
+        ? {
+            challenge: {
+                id: challenge.id,
+                category: challenge.category,
+                venueId: challenge.venueId,
+                status: challenge.status
+            }
+        }
+        : {};
+
+}
+
 function createPaidGameSession(match, players) {
 
     const roomCode = `match:${match.id}`;
@@ -3197,6 +3242,20 @@ function createPaidGameSession(match, players) {
         // Deriving the venue from this authoritative amount is
         // what makes the two agree by construction.
         entryFee: Number(match.entry_fee),
+
+        // Visual only, like the fee above: the table that was picked
+        // for this match (2 Jan 2027). Set on challenge matches, whose
+        // own entry_fee is 0 (the money is the challenge's). Null on
+        // every other match: those follow their entry fee.
+        venue: isVenueId(match.venue_id) ? match.venue_id : null,
+
+        // What the two at this table each put in: the match's entry, or
+        // the challenge's (null: not known, or a bracket's). For their
+        // screens only. Apart from entryFee, because the Watch strip
+        // reads that one, and a private challenge must not turn up there.
+        seatEntry: match.mode === "CHALLENGE"
+            ? match.seat_entry ?? null
+            : Number(match.entry_fee),
 
         players: players.map((player) => ({
             userId: player.user_id,
@@ -3517,7 +3576,8 @@ async function startAuthoritativeGame(matchId, matchRow, playersInput) {
             matchId: session.matchId,
             roomCode: session.roomCode,
             mode: session.mode,
-            entryFee: session.entryFee,
+            entryFee: session.seatEntry,
+            venue: session.venue,
             players: session.players,
             currentTurn: session.currentTurn,
             startedAt: session.startedAt
@@ -3882,7 +3942,9 @@ const matchAbandonment = new MatchAbandonmentService({
                 game: poolGames.get(matchId) || null,
                 recordedShots: shotRecorder.peek(matchId) || [],
                 progression: outcome.progression || null
-            })
+            }),
+
+            ...challengeOnCard(outcome)
         });
 
         // Same cleanup semantics as settlePaidMatch: the live
@@ -4374,7 +4436,9 @@ function restorePlayingMatchAfterRestart(matchId, returningUserId) {
 
 }
 
-async function enrichRestoredPlayers(client, matchId, players) {
+async function enrichRestoredPlayers(client, match, players) {
+
+    const matchId = match.id;
 
     const attempt = async (label, fn) => {
 
@@ -4396,6 +4460,12 @@ async function enrichRestoredPlayers(client, matchId, players) {
         }
 
     };
+
+    await attempt("challenge entry", async () => {
+
+        match.seat_entry = await challengeSeatEntry(client, matchId);
+
+    });
 
     await attempt("cues", async () => {
 
@@ -4469,7 +4539,7 @@ async function doRestorePlayingMatch(matchId, returningUserId) {
             [matchPresenceLockKey(matchId)]);
 
         const matchResult = await client.query(
-            `SELECT id, mode, entry_fee, status,
+            `SELECT id, mode, entry_fee, status, venue_id,
                     started_at, last_activity_at
                FROM matches
               WHERE id = $1
@@ -4590,7 +4660,7 @@ async function doRestorePlayingMatch(matchId, returningUserId) {
             };
         }
 
-        await enrichRestoredPlayers(client, matchId, players);
+        await enrichRestoredPlayers(client, match, players);
 
         // Presence from live sockets only (interlock 3). Read
         // as late as possible: the other seat may have
@@ -4969,7 +5039,8 @@ async function rehydratePlayingMatch(socket, connectedAt) {
             matchId: session.matchId,
             roomCode: session.roomCode,
             mode: session.mode,
-            entryFee: session.entryFee,
+            entryFee: session.seatEntry,
+            venue: session.venue,
             players: session.players,
             currentTurn: session.currentTurn,
             startedAt: session.startedAt
@@ -5850,7 +5921,8 @@ io.on("connection", (socket) => {
                     matchId: session.matchId,
                     roomCode: session.roomCode,
                     mode: session.mode,
-                    entryFee: session.entryFee,
+                    entryFee: session.seatEntry,
+                    venue: session.venue,
                     players: session.players,
                     currentTurn: session.currentTurn,
                     startedAt: session.startedAt
@@ -7152,6 +7224,9 @@ io.on("connection", (socket) => {
                 // venue; nothing about balances/payouts.
                 entryFeeUnits: Number.isFinite(session.entryFee)
                     ? session.entryFee : null,
+                // The table they play at, so the watcher sees the
+                // same one.
+                venue: session.venue,
                 players: session.players.map(publicSeat),
                 currentTurn: delivered
                     ? delivered.currentTurn
@@ -7707,6 +7782,17 @@ io.on("connection", (socket) => {
 
                     }
 
+                    // Best-effort like the looks above: without it
+                    // the table shows no amount, as before.
+                    try {
+                        result.match.seat_entry =
+                            await challengeSeatEntry(pgPool, matchId);
+                    } catch (error) {
+                        console.error(
+                            "[challenge] entry unavailable " +
+                            `match=${matchId}: ${error.message}`);
+                    }
+
                     const session =
                         createPaidGameSession(
                             result.match,
@@ -7830,7 +7916,10 @@ io.on("connection", (socket) => {
                             // venue. Both players receive the
                             // same value from this one emit.
                             entryFee:
-                                session.entryFee,
+                                session.seatEntry,
+
+                            venue:
+                                session.venue,
 
                             players:
                                 session.players,

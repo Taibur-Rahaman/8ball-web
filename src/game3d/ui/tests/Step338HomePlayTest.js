@@ -40,8 +40,8 @@ check("spin honest SOON, no fake free spin",
     !lazy.includes("1 FREE SPIN AVAILABLE"));
 check("practice MODEL labelled, bars + sticky start",
     lazy.includes("PRACTICE_CAPTION") &&
-    lazy.includes("mp-level-bars") &&
-    shared.includes(".mp-practice-start{position:sticky"));
+    lazy.includes("pr-bars") &&
+    lazy.includes(".pr-go{position:sticky"));
 check("icon back with sr label",
     shared.includes("mp-back__sr") &&
     shared.includes('setAttribute?.("aria-label", "Back")'));

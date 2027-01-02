@@ -19,9 +19,10 @@ const wallet = read("../WalletPanel.js");
 
 console.log("\nSTEP457E\n");
 // 1. Practice level name/note straight; display italic kept.
+// (2 Jan 2027: the page is new, its level names are .pr-name.)
 check("1 practice level name+note straight, title token intact",
-    /#app \.mp-level-name\{font-style:normal!important\}/.test(typo) &&
-    /#app \.mp-level \.mp-note\{font-family:var\(--type-body\)!important;\n font-style:normal!important/.test(typo) &&
+    /\.pr-name\{display:block;font:700 15px/.test(read("../MissingPages223Lazy.js")) &&
+    /\.pr-small\{display:block;font:500 13px\/1\.35 var\(--np-t\)/.test(read("../MissingPages223Lazy.js")) &&
     /--type-title-size:28px/.test(typo) &&
     /--type-title-size:24px/.test(typo) &&
     !/font-weight:900/.test(typo));

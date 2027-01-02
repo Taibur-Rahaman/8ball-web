@@ -87,15 +87,13 @@ console.log("\nSTEP 357 PIXEL ROUND3\n");
         ms.includes(".ms-screen-lounge .ms-back{font-size:0!important}"));
 }
 {
-    const pop = read("../ProtoPopups.js");
-    const scr = read("../ProtoPopupScreens.js");
+    const scr = read("../NewChallengePage.js");
     check("F1 NewChallenge top bar not pulled off-frame",
-        pop.includes(".p3d-nc-top{margin:0 -16px"));
-    check("F2 back chevron + bell span",
+        scr.includes("#app .p3d-nc-top { display: flex; align-items: center; gap: 10px; height: 60px; }"));
+    check("F2 back chevron + a bell that works",
         scr.includes("p3d-nc-back") && scr.includes("p3d-nc-bell"));
-    check("F3 tiers stay 1/5/25/100",
-        scr.includes('["Bronze", "crestB", 1]') &&
-        scr.includes('["Diamond", "crestD", 100]'));
+    check("F3 the table sets the entry (owner, 2 Jan 2027)",
+        scr.includes("venueId: local.venue"));
 }
 {
     const chal = read("../ChallengesBoard.js");

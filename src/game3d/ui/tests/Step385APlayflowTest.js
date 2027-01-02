@@ -44,8 +44,8 @@ const mp = read("../missingPages223Shared.js");
 check("F1 countdown 800 + lime token buttons",
     mp.includes(".mp-count,.mp-vs,.mp-waiting-who{font-weight:800}")
     && mp.includes(".mp-btn--lime{background:linear-gradient(180deg,#D9FF8C"));
-const nc = read("../ProtoPopups.js");
-check("G1 stake Barlow 15/700, tiers untouched",
-    nc.includes(".p3d-nc-stake{font:700 15px Barlow,sans-serif"));
+const nc = read("../NewChallengePage.js");
+check("G1 amounts straight 700, every figure as wide as the next",
+    nc.includes("font: 700 17px/1.2 var(--np-d); font-variant-numeric: tabular-nums"));
 console.log(`\n${passed} passed, ${failed} failed\n`);
 process.exit(failed ? 1 : 0);

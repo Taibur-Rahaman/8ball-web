@@ -1,18 +1,19 @@
-import { formatUsdt, UNITS_PER_USDT } from "../../shared/money.js";
+import { formatUsdt } from "../../shared/money.js";
 import {
-    modePrizeUnits, platformFeePercentText, STAKE_TIERS
+    DEFAULT_STAKE_ID, findStake, modePrizeUnits, platformFeePercentText,
+    STAKE_TIERS
 } from "../../match/StakeConfig.js";
+import {
+    venueOfChallenge, venueTitle, venueWords
+} from "../../challenges/ChallengeVenue.js";
+import { challengeFailureText } from "./challengeTexts.js";
 
 // Step426A (issue 5): design subheadings carry the full
 // venue name ("Downtown London", "Tokyo Lantern Hall"),
-// not the server's short tier word. Entry fee is the key;
-// an unmatched fee keeps the server tier word.
+// not the server's short tier word. Since 2 Jan 2027 a
+// challenge names its own table (venueId).
 export function challengeVenueName(challenge) {
-    const tier = STAKE_TIERS.find((t) =>
-        t.entryFeeUnits === challenge?.entryFeeUnits);
-    if (!tier) return challenge?.tier || "";
-    return tier.name.toLowerCase()
-        .replace(/\b\w/g, (c) => c.toUpperCase());
+    return challenge ? venueTitle(venueOfChallenge(challenge)) : "";
 }
 import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
 import { tabUid, paintTab, wireTabKeys, wireTabPanel, addTabIndicator } from "./tablist.js";
@@ -790,90 +791,6 @@ export function challengeStatsText(stats) {
 
 }
 
-// Step345 item9 (2026-12-23): server reason codes never reach
-// the status line. Known codes map to one plain sentence with
-// the next step; anything else falls back to the action's own
-// plain sentence - the code itself is not shown either way.
-const CHALLENGE_REASON_TEXT = Object.freeze({
-    FULL: "That challenge is full. Pick another open challenge.",
-    ALREADY_JOINED: "You have already joined that challenge.",
-    INSUFFICIENT_FUNDS: "Your balance does not cover the " +
-        "entry fee. Pick a lower entry.",
-    TOO_MANY_OPEN: "You already have too many open " +
-        "challenges. Finish or cancel one first.",
-    NOT_FOUND: "That challenge is no longer there. " +
-        "Refresh the board.",
-    NOT_OPEN: "That challenge is no longer open. " +
-        "Pick another one.",
-    ALREADY_STARTED: "That challenge has already started.",
-    NOT_READY: "Your table is not ready yet. " +
-        "Refresh in a moment.",
-    NOT_STARTED: "Your table is not ready yet. " +
-        "Refresh in a moment.",
-    NOT_ENOUGH_PLAYERS: "Your table is not ready yet - " +
-        "it still needs another player.",
-    TIER_LOCK: "That challenge is outside your tier.",
-    TIER_BLOCKED: "That challenge is outside your tier.",
-    LEVEL_WINDOW: "That challenge is outside your tier.",
-    NOT_INVITED: "That challenge is private and you are " +
-        "not invited.",
-    NOT_FRIENDS: "You can only challenge a friend that " +
-        "way. Add them first.",
-    BAD_INVITEE: "That player could not be invited.",
-    BAD_FEE: "That entry fee is not allowed. " +
-        "Pick a whole-USDT amount.",
-    BAD_CATEGORY: "Those challenge settings are not " +
-        "allowed. Change them and try again.",
-    BAD_SIZE: "Those challenge settings are not " +
-        "allowed. Change them and try again.",
-    PRIVATE_CATEGORY: "Those challenge settings are not " +
-        "allowed. Change them and try again.",
-    NOT_CREATOR: "Only the player who threw that " +
-        "challenge can do that.",
-    NOT_PARTICIPANT: "Only a player in that challenge " +
-        "can do that.",
-    SAME_DEVICE: "This account cannot enter that challenge.",
-    PARTNER_ACCOUNT: "This account cannot enter that challenge.",
-    UNAUTHENTICATED: "Sign in again, then try again.",
-    NETWORK: "Could not reach the server. Check your " +
-        "connection and try again.",
-    TIMEOUT: "Could not reach the server. Check your " +
-        "connection and try again.",
-    REQUEST_FAILED: "Could not reach the server. Check " +
-        "your connection and try again.",
-    NO_CLIENT: "Challenges are not available right now. " +
-        "Try again in a moment.",
-    // Step424B: paid challenge refused by the money/compliance
-    // gate while money is OFF - not maintenance, not a fault.
-    // The free Practice challenge is the route that works.
-    COMPLIANCE_NOT_AVAILABLE: "Paid challenges are not open " +
-        "yet in this demo beta. Send a free Practice " +
-        "challenge instead."
-});
-
-const CHALLENGE_ACTION_TEXT = Object.freeze({
-    throw: "Could not throw that challenge. " +
-        "Check the entry and try again.",
-    join: "Could not join that challenge. " +
-        "Refresh the board and try again.",
-    enter: "Could not enter your table. " +
-        "Refresh in a moment and try again.",
-    rematch: "Could not start a rematch. " +
-        "Refresh the board and try again.",
-    cancel: "Could not cancel that challenge. " +
-        "Refresh the board and try again.",
-    decline: "Could not decline that challenge. " +
-        "Refresh the board and try again.",
-    load: "Could not load challenges. " +
-        "Refresh the board and try again."
-});
-
-function challengeFailureText(action, reason) {
-    return CHALLENGE_REASON_TEXT[reason] ||
-        CHALLENGE_ACTION_TEXT[action] ||
-        CHALLENGE_ACTION_TEXT.load;
-}
-
 export default class ChallengesBoard {
 
     /**
@@ -1131,14 +1048,12 @@ export default class ChallengesBoard {
         // page's FREE chip (Step424B) - a 2 USDT stake the
         // gate will refuse is not the honest default. Only
         // while untouched; a player's own pick stays.
-        if (!this._formTouched && this.categorySelect &&
-                this.feeInput) {
+        if (!this._formTouched && this.categorySelect) {
             const live = this.moneyRails &&
                 this.moneyRails.depositsEnabled &&
                 this.moneyRails.payoutsEnabled;
             this.categorySelect.value =
                 live ? "DUEL" : "PRACTICE";
-            this.feeInput.value = live ? "2" : "0";
             this._renderCreateSummary();
         }
     }
@@ -1320,30 +1235,17 @@ export default class ChallengesBoard {
         this.categorySelect.addEventListener?.("change",
             () => { this._formTouched = true;
                 this._syncCategory(); });
-        this.feeInput = el("input", "in");
-        this.feeInput.type = "number";
-        this.feeInput.min = "0";
-        this.feeInput.max = "32768";
-        this.feeInput.step = "1";
-        // Step445B: default to the lowest preset entry tier
-        // (1/5/25/100, docs/ENTRY_TIERS_DECISION.md), not
-        // the design ladder's 2. Custom whole-USDT entries
-        // stay allowed (server rule); presets are offered
-        // as datalist suggestions only.
-        this.feeInput.value = "1";
-        this.feeInput.placeholder = "Entry USDT";
-        this.feeInput.setAttribute("aria-label", "Entry fee in USDT");
-        this.feeInput.setAttribute("list",
-            "p3d-chal-entry-tiers");
-        const feeTiers = el("datalist");
-        feeTiers.id = "p3d-chal-entry-tiers";
-        for (const preset of [1, 5, 25, 100]) {
-            const opt = el("option");
-            opt.value = String(preset);
-            opt.label = `${preset} USDT entry tier`;
-            feeTiers.appendChild(opt);
+        // The table. For USDT it sets the entry, free opens all
+        // sixteen: the rule of the New challenge page (2 Jan
+        // 2027, docs/ENTRY_TIERS_DECISION.md).
+        this.venueSelect = el("select", "in");
+        for (const venue of STAKE_TIERS) {
+            const option = el("option");
+            option.value = venue.id;
+            this.venueSelect.appendChild(option);
         }
-        this.feeTierList = feeTiers;
+        this.venueSelect.value = DEFAULT_STAKE_ID;
+        this.venueSelect.setAttribute("aria-label", "Table");
         this.sizeSelect = el("select", "in");
         for (const size of [4, 8]) {
             const option = el("option", null, `${size} players`);
@@ -1363,13 +1265,13 @@ export default class ChallengesBoard {
         this.createSummary = el("div",
             "t sm m p3d-chal__meta p3d-chal__summary", "");
         this.createSummary.setAttribute?.("aria-live", "polite");
-        this.feeInput.addEventListener?.("input",
+        this.venueSelect.addEventListener?.("change",
             () => { this._formTouched = true;
                 this._renderCreateSummary(); });
         this.sizeSelect.addEventListener?.("change",
             () => this._renderCreateSummary());
         form.append(
-            this.categorySelect, this.feeInput, this.feeTierList,
+            this.categorySelect, this.venueSelect,
             this.sizeSelect,
             this.createButton, this.createSummary);
         this.throwForm = form;
@@ -1621,7 +1523,7 @@ export default class ChallengesBoard {
                     ? `Friendly with ${name}: free and unranked. ` +
                       `THROW CHALLENGE - only ${name} can join ` +
                       `it, and they will be notified.`
-                    : `Challenging ${name}: set the entry and THROW ` +
+                    : `Challenging ${name}: pick a table and THROW ` +
                       `CHALLENGE. This is private - only ${name} can ` +
                       `join it, and they will be notified.`)
                 : "";
@@ -1679,10 +1581,7 @@ export default class ChallengesBoard {
                 "pick one of those for your friend.");
             return;
         }
-        // Whole USDT only: the server refuses fractional fees,
-        // so a fractional input is corrected here, not sent.
-        const feeUsdt = Math.max(0,
-            Math.floor(Number(this.feeInput.value) || 0));
+        const venue = findStake(this.venueSelect.value);
         const size = category === "BRACKET"
             ? Number(this.sizeSelect.value) : null;
 
@@ -1691,9 +1590,10 @@ export default class ChallengesBoard {
         const result = await this.challengeClient.create({
             category,
             entryFeeUnits: category === "PRACTICE"
-                ? 0 : feeUsdt * UNITS_PER_USDT,
+                ? 0 : venue.entryFeeUnits,
             size,
-            invitedUserId
+            invitedUserId,
+            venueId: venue.id
         });
 
         if (!result.ok) {
@@ -2004,8 +1904,9 @@ export default class ChallengesBoard {
             "cut on pad p3d-chal__flowcard");
         card.setAttribute?.("data-flow-state", state);
         card.setAttribute?.("data-challenge-id", challenge.id);
-        const format = `${CATEGORY_LABELS[challenge.category] ||
-            challenge.category} · ${challenge.tier} · ` +
+        const format = `${challengeVenueName(challenge)} · ` +
+            `${CATEGORY_LABELS[challenge.category] ||
+            challenge.category} · ` +
             `${challenge.slotsFilled}/${challenge.size} players`;
         const head = el("div", "r sb wr");
         const titles = el("div", "c f1");
@@ -2218,19 +2119,24 @@ export default class ChallengesBoard {
     _renderCreateSummary() {
         if (!this.createSummary || !this.categorySelect) return;
         const category = this.categorySelect.value;
-        const feeUsdt = Math.max(0,
-            Math.floor(Number(this.feeInput?.value) || 0));
+        const free = category === "PRACTICE";
+        const entry = findStake(this.venueSelect.value).entryFeeUnits;
+        [...this.venueSelect.children].forEach((option, i) => {
+            option.textContent = `${venueWords(STAKE_TIERS[i]).city} · ` +
+                (free ? "Free" : formatUsdt(
+                    STAKE_TIERS[i].entryFeeUnits, { group: true }));
+        });
         const size = category === "BRACKET"
             ? Number(this.sizeSelect?.value) || 4 : 2;
         const who = this.pendingInvite?.username
             ? `Private duel for ${this.pendingInvite.username}. `
             : "New challenge. ";
-        this.createSummary.textContent = category === "PRACTICE"
+        this.createSummary.textContent = free
             ? `${who}Free practice — no stake, no prize. ` +
               "Expires in 10 minutes if unanswered."
-            : `${who}Stake ${formatUsdt(feeUsdt * UNITS_PER_USDT)}` +
+            : `${who}Stake ${formatUsdt(entry, { group: true })}` +
               ` · winner gets ${formatUsdt(modePrizeUnits(
-                  feeUsdt * UNITS_PER_USDT, size))} after the ` +
+                  entry, size), { group: true })} after the ` +
               `${platformFeePercentText()} fee. Your stake is ` +
               "held when you throw it and refunded if you " +
               "cancel or it expires unanswered in 10 minutes.";

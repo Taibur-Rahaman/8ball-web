@@ -27,6 +27,7 @@ const read = (rel) => readFileSync(
     new URL(rel, import.meta.url), "utf8");
 const login = read("../LoginView.js");
 const mpShared = read("../missingPages223Shared.js");
+const practicePage = read("../MissingPages223Lazy.js");
 const msShared = read("../missingScreensShared.js");
 const main = read("../../main3d.js");
 const home = read("../HomeView.js");
@@ -65,11 +66,14 @@ check("Facebook SOON kept", login.includes("SOON"));
     const onlineAt = text.indexOf("Play practice online");
     check("Practice START before PLAY PRACTICE ONLINE",
         startAt >= 0 && onlineAt > startAt);
-    check("Practice START not sticky (no overlap)",
-        mpShared.includes(
-            ".mp-screen-practice .mp-practice-start{position:static"));
-    check("Practice robot enlarged",
-        mpShared.includes("width:min(196px,46vw)"));
+    // 2 Jan 2027 (owner: venue selection in Practice): the table
+    // cards give way, so table, level and START are all on the
+    // first screen. START stays in sight while the rest scrolls.
+    check("Practice START in sight, two columns on its side",
+        practicePage.includes(".pr-go{position:sticky") &&
+        practicePage.includes('"tables levels" "tables go" "more more"'));
+    check("Practice table cards take what the rest leaves over",
+        practicePage.includes("--tcard:clamp(132px,calc(100dvh - 548px"));
 }
 
 // Goals: one logo, ticks/TODAY, shield card, icon cards

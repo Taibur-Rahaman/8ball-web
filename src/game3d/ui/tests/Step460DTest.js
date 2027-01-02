@@ -45,7 +45,8 @@ check("1 search maxlength fits grouped legacy UID",
         const grouped =
             "a3f9 0c1b 1234 5678 9abc def0 1234 5678";
         const friends = read("src/game3d/ui/FriendsView.js");
-        const popups = read("src/game3d/ui/ProtoPopupScreens.js");
+        const popups = read("src/game3d/ui/ProtoPopupScreens.js") +
+            read("src/game3d/ui/NewChallengePage.js");
         return grouped.length === 39 &&
             ("UID: " + grouped).length <= 48 &&
             friends.includes('"maxlength", "48"') &&

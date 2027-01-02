@@ -51,7 +51,8 @@ import {
     modePrizeUnits, platformFeePercentText
 } from "../../match/StakeConfig.js";
 import { slotUrl } from "./branding.js";
-import { countdownText, tierForEntry } from "./MissingScreens.js";
+import { venueOfChallenge, venueTitle } from "../../challenges/ChallengeVenue.js";
+import { countdownText } from "./MissingScreens.js";
 import { BasePage, ensureStyle }
     from "./missingPages223Shared.js";
 import { protoAvatar } from "./protoPage.js";
@@ -112,7 +113,6 @@ export function incomingModel(challenge, nowMs = Date.now()) {
         ? challenge.entryFeeUnits : 0;
     const size = Number.isInteger(challenge.size) &&
         challenge.size > 1 ? challenge.size : 2;
-    const tier = tierForEntry(entry);
     const countdown = countdownText(challenge.expiresAt, nowMs);
     const expired = countdown === "00:00";
 
@@ -126,9 +126,7 @@ export function incomingModel(challenge, nowMs = Date.now()) {
             ? challenge.creatorAvatar
             : (typeof challenge.creator?.avatar === "string"
                 ? challenge.creator.avatar : null),
-        venueName: tier ? tier.name
-            : (typeof challenge.tier === "string" &&
-                challenge.tier ? challenge.tier : null),
+        venueName: venueTitle(venueOfChallenge(challenge)),
         entryUnits: entry,
         size,
         potUnits: entry * size,
@@ -395,7 +393,6 @@ export class IncomingChallengeView extends BasePage {
         if (!this.doc) return;
         this._clear();
         const model = incomingModel(this.challenge);
-        const venue = model.venueName || "Challenge";
 
         // Step353 batch3 (FinalIncomingP/L): kicker + seats
         // carry the who; the old title+sub stack pushed the
@@ -406,7 +403,9 @@ export class IncomingChallengeView extends BasePage {
         // Step421B1: no back chip in the design while
         // DECLINE is offered; keep it when decline is not
         // available so the page is never a trap.
-        this._head(`Challenge · ${venue}`, "Incoming challenge",
+        this._head(model.venueName
+            ? `Challenge · ${model.venueName}` : "Challenge",
+            "Incoming challenge",
             null, { back: !model.canDecline });
 
         const seatsCard = this._card(
@@ -543,7 +542,6 @@ export function waitingModel(challenge, inviteeName = null,
         ? challenge.entryFeeUnits : 0;
     const size = Number.isInteger(challenge.size) &&
         challenge.size > 1 ? challenge.size : 2;
-    const tier = tierForEntry(entry);
     const countdown = countdownText(challenge.expiresAt, nowMs);
     const who = inviteeName || challenge.invitedUsername ||
         challenge.inviteeUsername || null;
@@ -551,9 +549,7 @@ export function waitingModel(challenge, inviteeName = null,
         state: countdown === "00:00" ? "expired" : "waiting",
         who,
         isPrivate: challenge.isPrivate === true,
-        venueName: tier ? tier.name
-            : (typeof challenge.tier === "string" &&
-                challenge.tier ? challenge.tier : null),
+        venueName: venueTitle(venueOfChallenge(challenge)),
         entryUnits: entry,
         size,
         winnerUnits: entry > 0 ? modePrizeUnits(entry, size) : 0,
@@ -774,11 +770,7 @@ export class ChallengeSentView extends BasePage {
             model.state === "expired"
                 ? "Expired" : model.countdown || "");
         hero.appendChild(this.countEl);
-        const venueWords = model.venueName
-            ? model.venueName.toLowerCase()
-                .replace(/\b\w/g, (c) => c.toUpperCase())
-            : model.venueName;
-        const sub = [venueWords,
+        const sub = [model.venueName,
             model.entryUnits > 0
                 ? `win ${formatUsdt(model.winnerUnits, { fixed2: true })}`
                 : "free practice"].filter(Boolean).join(" · ");

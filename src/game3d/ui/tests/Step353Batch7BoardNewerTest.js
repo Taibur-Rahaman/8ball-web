@@ -78,9 +78,10 @@ section("C. Watching compact header + gating");
         theme.includes("p3d-turnclock") &&
         theme.includes("p3d-spectator") ||
         theme.includes("spectator"));
-    check("C5 venue not invented from spectate payload",
+    // 2 Jan 2027: the server names the table in the payload now.
+    check("C5 a watcher sees the table the server names",
         main.includes("watchLabel") &&
-        !main.includes("payload.venue"));
+        main.includes("showVenue(payload.venue, payload.entryFeeUnits);"));
 }
 
 section("D. Match L label overlap");

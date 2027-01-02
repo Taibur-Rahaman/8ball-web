@@ -1,58 +1,51 @@
-# Entry tiers decision — challenge presets stay 1 / 5 / 25 / 100 USDT
+# What a challenge costs: the table sets the entry
 
-Recorded Step445B (2026-12-27). Money is OFF; nothing here
-enables deposits, payouts or paid play.
+Decided by the owner on 2 January 2027 ("i want challenge and
+practice mode venue selection"). It replaces the decision of
+27 December 2026 (Step445B), which is kept below as history.
+Nothing here enables deposits, payouts or paid play.
 
 ## Decision
 
-The preset entry tiers offered when creating a challenge are
-**Free (0, Practice), Bronze 1, Silver 5, Gold 25,
-Diamond 100 USDT**. They stay as they are on every surface:
+A challenge is thrown at one of the sixteen venues of the 1v1 page
+(`src/match/StakeConfig.js`), and for USDT **the table sets the
+entry**: London 1 USDT, Sydney 2, Lisbon 4, Tokyo 8, Las Vegas 16 and
+so on, doubling up to Manhattan 32,768. A free challenge may be
+played at any of them. Nothing is held then.
 
-- New Challenge page chips (`ProtoPopupScreens.js`
-  `_scr_challenge_create`): FREE / 1 / 5 / 25 / 100.
-- Challenges board inline form (`ChallengesBoard.js`): the
-  fee field defaults to **1** and offers 1 / 5 / 25 / 100 as
-  datalist preset suggestions. A custom whole-USDT amount
-  remains typeable — that is the server rule
-  (`src/challenges/ChallengeRules.js`
-  `isAllowedChallengeFee`: any whole USDT inside a tier
-  band, 0 only for Practice), and this note does not change
-  server money rules.
+- New Challenge page (`src/game3d/ui/NewChallengePage.js`): Free or
+  For USDT, then the table cards. The buttons FREE / 1 / 5 / 25 / 100
+  are gone.
+- Challenges board, quick form (`ChallengesBoard.js`): a list of the
+  sixteen tables in place of the amount field.
+- Server (`ChallengeService.create`): `venueId` has to be one of the
+  sixteen, and for USDT the one that costs exactly the entry fee. A
+  challenge can't name one table and cost another (`BAD_VENUE`).
+- Both players, every match of a bracket, a rematch, a reconnect and a
+  watcher get the same table (`challenges.venue_id`,
+  `matches.venue_id`, migration 089).
 
-## The design delta, named and not adopted
+The table is a look. What is held, paid and charged still comes from
+the challenge's `entry_fee`, checked by `ChallengeRules.js`.
 
-The Claude design's New Challenge chips read **1 / 2 / 4 / 8 /
-16**. That ladder is **not adopted** for challenge entry.
-1/2/4/8/16 is the start of the separate **venue ladder**
-(16 city venues doubling 1 → 32,768 USDT,
-`src/match/StakeConfig.js` + server allowlist
-`server/config/stakes.js`), which governs 1v1 venue entry
-and knockouts and is unchanged. Challenge presets and venue
-stakes are two different systems; they only coincide at
-1 USDT (Downtown London).
+## What stayed
 
-Consequence fixed in Step445B: the New Challenge venue line
-used to index the venue ladder by chip position, so Silver 5
-was labelled with Sydney (a 2 USDT venue), Gold 25 with
-Lisbon (4 USDT) and Diamond 100 with Tokyo (8 USDT). A venue
-is now named only when its entry equals the chip's entry
-(Bronze 1 → Downtown London); other chips read
-"Silver tier · 5 USDT" etc.
+- The server still accepts any whole-USDT entry inside a tier band
+  (`isAllowedChallengeFee`), so a challenge thrown by an older app, or
+  one already on the board, keeps working. It has no venue of its own
+  and is shown at the dearest table its entry covers: 5 USDT at
+  Lisbon's, 25 at Las Vegas', 100 at Toronto's.
+- The tier bands are Bronze 1–5, Silver 6–20, Gold 21–100, Diamond 101+
+  USDT (`ChallengeRules.js` TIERS). A player may go one band above their
+  own, so a rating of 1,200 opens Jakarta (32) and Toronto (64), and
+  1,500 opens the tables from Cairo (128) up. The New Challenge page
+  says so on those cards.
+- Deposit presets (10/25/50/100) are deposit shortcuts, not entries.
 
-## Known label/band mismatch (recorded, not silently changed)
+## History: 27 December 2026 (Step445B)
 
-Server challenge tier **bands** (`ChallengeRules.js` TIERS)
-are Bronze 1–5, Silver 6–20, Gold 21–100, Diamond 101+
-USDT. The preset chip **labels** therefore sit on band
-edges: the Silver chip (5) falls inside the Bronze band and
-the Diamond chip (100) inside the Gold band, so tier-lock
-and board tier words follow the band, not the chip label.
-Renaming chips or moving amounts to band floors (1/6/21/101)
-would break the kept 1/5/25/100 decision above; if Sir wants
-label and band aligned, that is a separate named decision.
-
-## Not entry tiers
-
-Deposit amount presets (10/25/50/100) are deposit shortcuts,
-not entry tiers, and are untouched by this note.
+The presets were Free, Bronze 1, Silver 5, Gold 25 and Diamond 100
+USDT: FREE / 1 / 5 / 25 / 100 on the New Challenge page, the same as
+suggestions on the board's amount field. The Claude design's
+1 / 2 / 4 / 8 / 16 was named and not adopted then, because challenge
+presets and venue stakes were two separate systems. They are one now.

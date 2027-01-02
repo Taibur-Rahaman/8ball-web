@@ -205,7 +205,7 @@ export function createChallengeRouter(
     });
 
     router.post("/", authenticate, async (req, res) => {
-        const { category, entryFeeUnits, size, invitedUserId } =
+        const { category, entryFeeUnits, size, invitedUserId, venueId } =
             req.body || {};
         try {
             if (Number(entryFeeUnits) !== 0) {
@@ -231,6 +231,9 @@ export function createChallengeRouter(
                 // absent/null = open board challenge.
                 invitedUserId: invitedUserId === undefined
                     ? null : invitedUserId,
+                // The table it's played at (a look). The service
+                // knows the sixteen and refuses anything else.
+                venueId: venueId === undefined ? null : venueId,
                 ipAddress: clientIp(req),
                 userAgent: req.get("user-agent") || null
             });

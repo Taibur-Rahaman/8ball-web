@@ -47,7 +47,7 @@ import {
 } from "./InstallPrompt.js";
 import { getDisplayFeeBps } from "../../match/StakeConfig.js";
 import {
-    venueNameForEntry, historyFeeUnits, historyAmountUnits
+    venueNameForEntry, venueNameOf, historyFeeUnits, historyAmountUnits
 } from "./matchFigures.js";
 import {
     ensureTrustStyle, formatPlayedDate, formatPlayedTime,
@@ -473,7 +473,7 @@ export class MatchHistoryView extends TrustPage {
             (typeof match.venueName === "string" &&
                 match.venueName.trim()
                 ? match.venueName.trim() : "") ||
-            venueNameForEntry(match.entryFeeUnits);
+            venueNameOf(match);
         const knockout = match.knockout === true ||
             match.mode === "TOURNAMENT" ||
             Boolean(match.tournamentId);
@@ -512,7 +512,7 @@ export class MatchHistoryView extends TrustPage {
             match.opponent
                 ? `${resultWord} · vs ${match.opponent}`
                 : resultWord));
-        const venue = venueNameForEntry(match.entryFeeUnits);
+        const venue = venueNameOf(match);
         const day = dayLabel(match.playedAt);
         const when = day
             ? `${day.toLowerCase()} ` +
@@ -522,7 +522,8 @@ export class MatchHistoryView extends TrustPage {
             match.mode === "TOURNAMENT" ||
             Boolean(match.tournamentId);
         const sub = [venue,
-            knockout ? "knockout round" : "1v1",
+            knockout ? "knockout round"
+                : match.mode === "CHALLENGE" ? "challenge" : "1v1",
             when.trim()]
             .filter(Boolean).join(" · ");
         if (sub) {
@@ -1520,7 +1521,7 @@ export class ReportProblemView extends TrustPage {
                 formatPlayedTime(m.playedAt)
             : formatPlayedDate(m.playedAt);
         const bits = [
-            venueNameForEntry(m.entryFeeUnits),
+            venueNameOf(m),
             when.trim(),
             this.matchId
                 ? `Match ${shortMatchId(this.matchId)}` : ""

@@ -20,7 +20,7 @@ const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
 const waiting = read("../MissingPages223.js");
 const shared = read("../missingPages223Shared.js");
 const board = read("../ChallengesBoard.js");
-const popup = read("../ProtoPopupScreens.js");
+const newChallenge = read("../NewChallengePage.js");
 const popups = read("../ProtoPopups.js");
 const lobby = read("../LobbyView.js");
 const main = read("../../main3d.js");
@@ -76,9 +76,9 @@ check("C1 board throw auto-opens Waiting, started stays",
 check("C2 board rematch auto-opens Waiting",
     board.includes("Step421P0: rematch sent -> Waiting page too"));
 check("C3 NewChallenge SEND -> challenge-sent payload",
-    popup.includes('this.navigate("challenge-sent", {') &&
-    popup.includes("challenge: result.challenge") &&
-    popup.includes("local.friendName"));
+    newChallenge.includes('popups.navigate("challenge-sent", {') &&
+    newChallenge.includes("challenge: result.challenge") &&
+    newChallenge.includes("local.friendName"));
 check("C4 payload passes popups -> lobby -> main",
     popups.includes("navigate(id, payload = null)") &&
     lobby.includes("_goHome(id, payload = null)") &&

@@ -124,11 +124,28 @@ refs.challengeTile.click(); await tick(); await tick();
         text.slice(-300));
     btn("SEND · HOLD 1 USDT").click();
     await tick(); await tick();
-    check("send posts KING 1 USDT to picked friend",
+    // 2 Jan 2027: the server holds a seat for a friend only in a
+    // duel (PRIVATE_CATEGORY), so picking "A friend" goes back to
+    // one. King and brackets go to anyone.
+    check("send posts a 1 USDT duel at London to the picked friend",
         creates.length === 1 &&
-        creates[0].category === "KING" &&
+        creates[0].category === "DUEL" &&
         creates[0].entryFeeUnits === 1_000_000 &&
+        creates[0].venueId === "london" &&
         creates[0].invitedUserId === "f1",
+        JSON.stringify(creates));
+}
+lobby.protoPopups.closeAll();
+refs.challengeTile.click(); await tick(); await tick();
+{
+    btn("King of the Table").click(); await tick();
+    btn("SEND · HOLD 1 USDT").click();
+    await tick(); await tick();
+    check("send posts KING to anyone, never to one friend",
+        creates.length === 2 &&
+        creates[1].category === "KING" &&
+        creates[1].entryFeeUnits === 1_000_000 &&
+        creates[1].invitedUserId === null,
         JSON.stringify(creates));
 }
 lobby.protoPopups.closeAll();
@@ -141,13 +158,12 @@ lobby.protoPopups.closeAll();
         screens.indexOf("// ---------- A16 season-pop"));
     check("practice select source has no refresh()",
         !practice.includes("this.refresh()"));
-    const create = screens.slice(
-        screens.indexOf("_scr_challenge_create(entry)"));
+    const create = read("../NewChallengePage.js");
     const selects = create.replace(
-        /runSearch[\s\S]*?const whoSeg/, "const whoSeg");
+        /const runSearch = [\s\S]*?\n    \};/, "");
     check("challenge select source refresh only in search",
-        (selects.match(/this\.refresh\(\)/g) || []).length <= 1,
-        String((selects.match(/this\.refresh\(\)/g) || []).length));
+        (selects.match(/popups\.refresh\(\)/g) || []).length <= 1,
+        String((selects.match(/popups\.refresh\(\)/g) || []).length));
 }
 
 console.log(`\n${passed} passed, ${failed} failed\n`);

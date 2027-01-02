@@ -348,7 +348,7 @@ section("E. new challenge summary");
     };
     const { board } = boardWith(client);
     await board.refresh();
-    board.feeInput.value = "2";
+    board.venueSelect.value = "sydney";
     board._renderCreateSummary();
     const text = board.createSummary.textContent;
     check("E1 summary: stake, winner gets, held, 10-min expiry",
@@ -582,8 +582,11 @@ section("H. source pins");
         new URL("../ProtoPopupScreens.js", import.meta.url), "utf8"); // Step 275: bodies moved
     const venues = await readFile(
         new URL("../ProtoVenues.js", import.meta.url), "utf8");
-    check("H1 create popup expiry is the real fixed 10 min",
-        popups.includes('"10 min"') && !popups.includes('"15 min"'));
+    const newChallenge = await readFile(
+        new URL("../NewChallengePage.js", import.meta.url), "utf8");
+    check("H1 create page expiry is the real fixed 10 min",
+        (newChallenge.match(/Not accepted in 10 minutes\?/g) || []).length === 2 &&
+        !/1[1-9] min/.test(newChallenge));
     check("H2 no nothing-charged copy in matchmaking",
         !venues.includes("Nothing is charged until"));
     check("H3 incoming accept/decline wired in the popup",

@@ -12,33 +12,31 @@ const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
 const rewards = read("../RewardsView.js");
 const seasons = read("../SeasonsView.js");
 const screens = read("../ProtoPopupScreens.js");
-const popups = read("../ProtoPopups.js");
+const newChallenge = read("../NewChallengePage.js");
 const board = read("../ChallengesBoard.js");
 const doc = read("../../../../docs/ENTRY_TIERS_DECISION.md");
 
 console.log("\nSTEP445B\n");
-// Tiers: chips keep 1/5/25/100, design 1/2/4/8/16 named
-// as not adopted in the decision doc.
-check("1 challenge chips 1/5/25/100 kept",
-    screens.includes('["Bronze", "crestB", 1]') &&
-    screens.includes('["Silver", "crestS", 5]') &&
-    screens.includes('["Gold", "crest", 25]') &&
-    screens.includes('["Diamond", "crestD", 100]'));
-check("2 decision doc names design delta + bands",
-    doc.includes("1 / 2 / 4 / 8 /\n16") &&
-    doc.includes("not adopted") &&
-    doc.includes("Bronze 1–5, Silver 6–20, Gold 21–100, Diamond 101+") &&
-    doc.includes("Money is OFF"));
-// Venue line only when venue entry equals chip entry.
-check("3 venue line entry-matched, no ladder index",
-    screens.includes("v.entryUnits === entryUnits") &&
-    !screens.includes("venues[local.tier - 1]"));
-// Board form defaults to lowest preset, presets offered,
-// custom whole-USDT untouched.
-check("4 board fee default 1 + preset datalist",
-    board.includes('this.feeInput.value = "1";') &&
-    board.includes("for (const preset of [1, 5, 25, 100])") &&
-    board.includes('"p3d-chal-entry-tiers"'));
+// Re-based 2 Jan 2027: the owner asked for venue selection in
+// Challenge, so the sixteen tables replace the 1/5/25/100 chips.
+check("1 the tables are the entries, no chips of their own",
+    newChallenge.includes("findStake(local.venue).entryFeeUnits") &&
+    !screens.includes('"crestD", 100]') &&
+    !newChallenge.includes("crestD"));
+check("2 decision doc: the new decision, the old one kept as history",
+    doc.includes("the table sets the entry") &&
+    doc.includes("2 January 2027") &&
+    doc.includes("FREE / 1 / 5 / 25 / 100") &&
+    doc.includes("Bronze 1–5, Silver 6–20, Gold 21–100, Diamond 101+"));
+// A challenge can't name one table and cost another.
+check("3 what is sent is the table and that table's entry",
+    newChallenge.includes("entryFeeUnits: units,") &&
+    newChallenge.includes("venueId: local.venue"));
+// The board's form offers the same sixteen.
+check("4 board form: a list of tables, London first",
+    board.includes("this.venueSelect.value = DEFAULT_STAKE_ID;") &&
+    board.includes("for (const venue of STAKE_TIERS) {") &&
+    !board.includes("feeInput"));
 // Rewards: title 28P italic 800 (24L kept), SOON grid,
 // chips wrap not scroll-clip, no 900.
 check("5 rewards title 28 italic 800, L 24",
@@ -53,10 +51,9 @@ check("7 seasons equal tier cards + L dock pitch",
     /\.px\.p3d-seasons \.tier \.rw\{flex:1\}/.test(seasons) &&
     /\.px\.p3d-seasons__card\{padding:4px 14px\}/.test(seasons) &&
     /\.px\.p3d-seasons \.rw \.h\{font-size:14px\}/.test(seasons));
-// New-challenge back target 40 in landscape (was 38).
-check("8 nc back 40 landscape",
-    !popups.includes(".p3d-nc-back{width:38px") &&
-    popups.includes(".p3d-nc-back{width:40px;height:40px}"));
+// New-challenge back target 44 everywhere (was 38, then 40).
+check("8 nc back 44",
+    newChallenge.includes("flex: none; width: 44px; height: 44px; padding: 0;"));
 // Font rule in touched views: no weight 900.
 check("9 no 900 in touched views",
     !/font-weight:\s*900|font:[^;]*\b900\b/.test(
