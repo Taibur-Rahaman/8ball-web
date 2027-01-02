@@ -5,7 +5,7 @@
 // Geometry measured in step353-qa-batch3 (before/after).
 // Deliberate kept: money OFF, masking, preset chat, FIFO
 // no rating claim, server prize pool (no invented
-// winner-gets), tier values 1/5/25/100 unchanged.
+// winner-gets). Since 2 Jan 2027 the table sets the entry.
 // Run: node src/game3d/ui/tests/Step353Batch3PlayflowTest.js
 import { readFileSync } from "node:fs";
 import { formatUsdt } from "../../../shared/money.js";
@@ -103,21 +103,22 @@ check("A2 default trim unchanged (read-back callers)",
         m.includes("Open on the board"));
 }
 
-// F. NewChallenge who-picker, tiers unchanged.
+// F. NewChallenge who-picker; the table sets the entry.
 {
     const s = read("../ProtoPopupScreens.js");
+    const page = read("../NewChallengePage.js");
     // Step427A subheading sweep removed the "1 · Who" label.
     check("F1 WHO friend/anyone + real friends/search, no step label",
-        !s.includes('"1 · Who"') &&
-        s.includes("clients.friends.search") &&
+        !page.includes('"1 · Who"') &&
+        page.includes("clients.friends.search") &&
         s.includes('"challenge-create": () => this._fetchFriends()'));
-    check("F2 entry tiers stay 1/5/25/100 (Sir decision)",
-        s.includes('["Bronze", "crestB", 1]') &&
-        s.includes('["Diamond", "crestD", 100]') &&
-        s.includes("money-tier"));
+    check("F2 the entry is the table's own (owner, 2 Jan 2027)",
+        page.includes("local.free ? 0 : findStake(local.venue).entryFeeUnits") &&
+        page.includes("venueId: local.venue"));
     check("F3 SEND HOLD + held/pot/fee/winner fixed2",
-        s.includes("SEND · HOLD") &&
-        s.includes('"Held from you now"'));
+        page.includes("SEND · HOLD") &&
+        page.includes("fixed2: true") &&
+        page.includes('"Held from you now"'));
 }
 
 // G. Knockouts carousel + MY BRACKET, server prize pool.

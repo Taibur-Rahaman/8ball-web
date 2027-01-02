@@ -59,16 +59,15 @@ console.log("\nSTEP 355A PLAYFLOW ROUND2\n");
         c.includes("bottom:82px"));
 }
 {
-    const pop = read("../ProtoPopups.js");
-    const scr = read("../ProtoPopupScreens.js");
+    const scr = read("../NewChallengePage.js");
     check("D1 NewChallenge top bar + title row",
         scr.includes("p3d-nc-top") &&
         scr.includes("p3d-nc-title"));
-    check("D2 tiers stay server 1/5/25/100",
-        scr.includes('["Bronze", "crestB", 1]') &&
-        scr.includes('["Diamond", "crestD", 100]'));
-    check("D3 dialog header close only",
-        pop.includes("Step355A round2b"));
+    check("D2 the table sets the entry, all sixteen offered",
+        scr.includes("venueCards(doc, {") &&
+        scr.includes("findStake(local.venue).entryFeeUnits"));
+    check("D3 the page has its own header, not the dialog's",
+        scr.includes('.px-layer[data-go="challenge-create"] .dh { display: none; }'));
 }
 {
     const lounge = read("../missingScreensShared.js");

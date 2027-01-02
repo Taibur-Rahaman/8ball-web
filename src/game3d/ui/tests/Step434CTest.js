@@ -30,11 +30,12 @@ check("1 challenges L compact pitch + CTA 40/66",
     /\.p3d-chal__card\{min-height:48px;padding:4px 10px\}/.test(chal) &&
     /\.p3d-chal__new\{bottom:66px;min-height:40px\}/.test(chal));
 // Money OFF inline form defaults free Practice, untouched
-// only; live rails restore DUEL/2.
-check("2 money-off form default PRACTICE/0",
+// only; live rails restore DUEL. (2 Jan 2027: the entry is the
+// table's, and the form opens on London's.)
+check("2 money-off form default PRACTICE",
     /_formTouched/.test(chal) &&
     /live \? "DUEL" : "PRACTICE"/.test(chal) &&
-    /live \? "2" : "0"/.test(chal));
+    /venueSelect\.value = DEFAULT_STAKE_ID/.test(chal));
 // Notifications: mark-all disabled at zero unread.
 check("3 mark-all disabled when all read",
     /Step434C cycle8/.test(notif) &&

@@ -103,11 +103,10 @@ console.log("\nSTEP397 LIVE FAIL FIXES\n");
 
 // 5 Challenge dialog back chevron centred.
 {
-    const src = read("../ProtoPopups.js");
+    const src = read("../NewChallengePage.js");
     check("5 nc-back grid centred, padding 0",
-        src.includes(".p3d-nc-back{") &&
-        src.includes("display:grid;place-items:center;" +
-            "padding:0;text-align:center"));
+        src.includes("#app .p3d-nc-back { display: grid; place-items: center; " +
+            "flex: none; width: 44px; height: 44px; padding: 0;"));
 }
 
 // 6 Fine aim arrows centred, btn inside rail wide.

@@ -25,26 +25,27 @@ ok("countdown under hour mm:ss",
 ok("countdown over hour h:mm:ss",
     countdownText(iso(252), now) === "4:12:00");
 
-const nc = src("../ProtoPopupScreens.js");
+const nc = src("../NewChallengePage.js");
 ok("NC friend playing state",
     nc.includes("Playing a match · can answer after"));
 ok("NC friends error honest + retry",
     nc.includes("Friends could not load") &&
     nc.includes("Retry loading friends"));
 ok("NC search fallback labelled",
-    nc.includes("Or search any player:"));
+    nc.includes("Or search any player by name or UID:"));
 ok("NC search error not empty",
     nc.includes("Search could not reach the "));
 ok("NC CTA SEND HOLD always",
-    nc.includes("SEND · HOLD ${stakeUsdt} USDT") &&
+    nc.includes("SEND · HOLD ${entryText(units)}") &&
     !nc.includes("PICK A FRIEND"));
-ok("NC server tiers kept (no design tiers)",
-    !nc.includes("[1, 2, 4, 8, 16]"));
+// 2 Jan 2027 (owner): the tables are the entries, as the design had it.
+ok("NC entry comes from the table",
+    nc.includes("findStake(local.venue).entryFeeUnits"));
 ok("NC money fixed2", nc.includes("p3d-nc-money"));
 
-const pp = src("../ProtoPopups.js");
-ok("NC landscape grid who/money",
-    pp.includes(".p3d-nc-who") && pp.includes(".p3d-nc-money"));
+ok("NC landscape: the table left, who and money right",
+    nc.includes("#app .p3d-nc-table { grid-area: 2 / 1; min-width: 0; }") &&
+    nc.includes("#app .p3d-nc-rest { grid-area: 2 / 2;"));
 
 const cb = src("../ChallengesBoard.js");
 ok("Challenges own header + setBalances",

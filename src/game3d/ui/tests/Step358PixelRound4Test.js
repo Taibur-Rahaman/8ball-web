@@ -85,12 +85,13 @@ console.log("\nSTEP 358 PIXEL ROUND4\n");
         !lounge.includes("Send again"));
 }
 {
-    const pop = read("../ProtoPopups.js");
-    check("F1 NewChallenge compact rows, note clear of footer",
-        pop.includes(".p3d-nc-friend{min-height:42px}") &&
-        pop.includes(".p3d-nc .kv{padding:4px 0}"));
-    check("F2 footer SEND only (Cancel hidden)",
-        pop.includes('.df .b.q{display:none}'));
+    const page = read("../NewChallengePage.js");
+    check("F1 NewChallenge rows 50, 44 on its side; the list ends above SEND",
+        page.includes("min-height: 50px; box-sizing: border-box; padding: 5px 12px") &&
+        page.includes("#app .p3d-nc-friend { min-height: 44px; padding: 3px 12px; }") &&
+        page.includes("margin: 0 0 calc(86px + env(safe-area-inset-bottom, 0px)); overflow: hidden auto;"));
+    check("F2 footer: one line of help and SEND, no Cancel",
+        page.includes("foot: [note, send]"));
 }
 {
     const chal = read("../ChallengesBoard.js");

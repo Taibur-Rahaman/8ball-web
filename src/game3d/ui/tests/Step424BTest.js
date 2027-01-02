@@ -27,7 +27,8 @@ const main = read("../../main3d.js");
 const home = read("../HomeView.js");
 const lobby = read("../LobbyView.js");
 const missing = read("../MissingPages223.js");
-const popup = read("../ProtoPopupScreens.js");
+const popup = read("../NewChallengePage.js");
+const texts = read("../challengeTexts.js");
 const board = read("../ChallengesBoard.js");
 
 // A. Bare legal routes -> static pages (pure mapping).
@@ -106,28 +107,27 @@ check("D3 tournament quick-join uses the same honest key",
     main.includes('COMPLIANCE_NOT_AVAILABLE: "MONEY_NOT_OPEN"') &&
     !main.includes('COMPLIANCE_NOT_AVAILABLE: "MAINTENANCE"'));
 check("D4 board refusal names free Practice, not maintenance",
-    board.includes('COMPLIANCE_NOT_AVAILABLE: "Paid challenges ' +
+    board.includes('challengeFailureText("throw", result.reason)') &&
+    texts.includes('COMPLIANCE_NOT_AVAILABLE: "Paid challenges ' +
         'are not open "') &&
-    board.includes("free Practice "));
+    texts.includes("free Practice "));
 
 // E. Free challenge door: send -> Waiting reachable.
-check("E1 FREE chip leads the entry row, default while money off",
-    popup.includes('["Free", "crestB", 0]') &&
-    popup.includes("tier: moneyLive ? 1 : 0") &&
-    popup.includes('stake === 0 ? "FREE"'));
+check("E1 Free leads, default while money off",
+    popup.includes('[["free", "Free"], ["usdt", "For USDT"]]') &&
+    popup.includes("free: !(rails.depositsEnabled === true && rails.payoutsEnabled === true)"));
 check("E2 free sends PRACTICE at 0 (server-legal, ungated)",
-    popup.includes('const category = free ? "PRACTICE"') &&
+    popup.includes('category: local.free ? "PRACTICE" : type.category') &&
     isAllowedChallengeFee("PRACTICE", 0) === true &&
     isAllowedChallengeFee("DUEL", 0) === false);
 check("E3 free CTA + card hold nothing, no pot promised",
     popup.includes('"SEND · FREE"') &&
-    popup.includes('"No pot - free practice"') &&
-    popup.includes('"Held from you now", "Nothing"'));
+    popup.includes('"Free at every table. Nothing is held."') &&
+    popup.includes('money.style.display = local.free ? "none" : "";'));
 check("E4 paid refusal toast is honest, points at FREE",
-    popup.includes('"Paid challenges are not open "') &&
-    popup.includes('"yet - pick FREE to send"'));
+    popup.includes('"Paid challenges are not open yet - pick FREE to send"'));
 check("E5 sent still lands on Waiting (challenge-sent)",
-    popup.includes('this.navigate("challenge-sent", {') &&
+    popup.includes('popups.navigate("challenge-sent", {') &&
     board.includes("onOpenWaiting(result.challenge"));
 
 console.log(`\nStep424BTest: ${passed} passed, ${failed} failed`);

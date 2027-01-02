@@ -70,7 +70,8 @@ check("popup sheet rounded green radius 20 capped 980",
 check("play-setup excluded from popup sheet override",
     /not\(\[data-go="play-setup"\]\)/.test(popups));
 check("challenge-create/join capped widths",
-    /challenge-create"\] \.dlg\{\s*width:min\(780px/.test(popups) &&
+    // New challenge is a page of its own since 2 Jan 2027.
+    read("../NewChallengePage.js").includes("--nc-wide: 560px") &&
     /challenge-join"\] \.dlg\{\s*width:min\(640px/.test(popups));
 check("selected segment lime fill restored",
     /\.sg button\.on\{\s*background:#c6ff5a/.test(popups));

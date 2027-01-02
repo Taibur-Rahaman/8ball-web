@@ -89,10 +89,13 @@ console.log("\nSTEP 353 BATCH 2 AUTH/HOME/PLAY\n");
         lazy.includes("Spin coming soon") &&
         lazy.includes("NOT LIVE YET") &&
         !lazy.includes("1 FREE SPIN"));
-    check("E3 practice levels 62 P / 50 L, start 56/48",
-        shared.includes(".mp-level{min-height:62px") &&
-        shared.includes(".mp-level{min-height:50px") &&
-        shared.includes(".mp-practice-start{min-height:56px"));
+    // 2 Jan 2027: seven levels beside the table cards, so they are
+    // 46 high upright and 44 on its side, and START is 52 and 48.
+    check("E3 practice levels 46 P / 44 L, start 52/48",
+        lazy.includes("min-width:0;min-height:46px") &&
+        lazy.includes(".pr-level{min-height:44px;padding:2px 10px}") &&
+        lazy.includes(".np-cta{min-height:52px") &&
+        lazy.includes(".np-cta{min-height:48px"));
     check("E4 MODEL labelling kept in practice hero",
         lazy.includes('PRACTICE_CAPTION'));
     const goals = read("../missingScreensShared.js");

@@ -190,17 +190,18 @@ section("D. throw a challenge");
         allText(board.element).includes("No open challenges"));
 
     board.categorySelect.value = "BRACKET";
-    board.feeInput.value = "5";
+    board.venueSelect.value = "lisbon";
     board.sizeSelect.value = "8";
     board.createButton.click();
     await new Promise((r) => setTimeout(r, 0));
     await new Promise((r) => setTimeout(r, 0));
 
-    check("D2 create sends whole-USDT units and the bracket size",
+    check("D2 create sends the table, its entry and the bracket size",
         client.calls.length === 1 &&
         client.calls[0][0] === "create" &&
         client.calls[0][1].category === "BRACKET" &&
-        client.calls[0][1].entryFeeUnits === 5 * U &&
+        client.calls[0][1].venueId === "lisbon" &&
+        client.calls[0][1].entryFeeUnits === 4 * U &&
         client.calls[0][1].size === 8,
         JSON.stringify(client.calls));
     check("D3 the CHAT-HOOK fires for the thrown challenge",
@@ -350,7 +351,7 @@ section("I. private compose + invitee card (Wave 6)");
     });
     await board.refresh();
     board.openForFriend("OnlineOlly", "olly-id");
-    board.feeInput.value = "3";
+    board.venueSelect.value = "tokyo";
     board.createButton.click();
     await new Promise((r) => setTimeout(r, 0));
     await new Promise((r) => setTimeout(r, 0));
@@ -358,7 +359,8 @@ section("I. private compose + invitee card (Wave 6)");
         client.calls.length === 1 &&
         client.calls[0][1].invitedUserId === "olly-id" &&
         client.calls[0][1].category === "DUEL" &&
-        client.calls[0][1].entryFeeUnits === 3 * U,
+        client.calls[0][1].venueId === "tokyo" &&
+        client.calls[0][1].entryFeeUnits === 8 * U,
         JSON.stringify(client.calls));
     check("I2 invite cleared after a successful throw",
         board.pendingInvite === null);
