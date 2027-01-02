@@ -910,23 +910,26 @@ section("I. Tappable spin, fine-aim zoom, result actions");
     const seen = [];
     english.onEnglish = (x, y) => seen.push([x, y]);
 
-    check("I1 TOP preset is follow",
-        JSON.stringify(english.setPreset(0, 1)) === JSON.stringify({ x: 0, y: 1 }) &&
+    check("I1 the top of the ball is follow",
+        JSON.stringify(english.setTip(0, 1)) === JSON.stringify({ x: 0, y: 1 }) &&
         seen.length === 1 && seen[0][1] === 1);
-    check("I2 DRAW preset is draw",
-        english.setPreset(0, -1).y === -1);
-    check("I3 LEFT / RIGHT presets are side spin",
-        english.setPreset(-1, 0).x === -1 &&
-        english.setPreset(1, 0).x === 1);
-    check("I4 CENTRE preset clears the spin",
-        JSON.stringify(english.setPreset(0, 0)) === JSON.stringify({ x: 0, y: 0 }));
-    check("I5 five preset buttons exist",
-        Object.keys(english.presetButtons).length === 5);
+    check("I2 the bottom is draw",
+        english.setTip(0, -1).y === -1);
+    check("I3 left and right are side spin",
+        english.setTip(-1, 0).x === -1 &&
+        english.setTip(1, 0).x === 1);
+    check("I4 the middle clears the spin",
+        JSON.stringify(english.setTip(0, 0)) === JSON.stringify({ x: 0, y: 0 }));
 
-    english.presetButtons.top.click();
+    // The stub gives every element the whole 800x600 page: the middle is
+    // (400, 300), the top of the ball (400, 0).
+    english.root.dispatch("pointerdown", pointerEvent({ clientY: 0 }));
+    dom.win.dispatch("pointerup", pointerEvent({ clientY: 0 }));
 
-    check("I6 tapping the TOP button emits follow",
+    check("I5 a tap on the top of the ball emits follow",
         seen[seen.length - 1][0] === 0 && seen[seen.length - 1][1] === 1);
+    check("I6 and opens nothing: ring, cross and dot are all there is",
+        english.root.children.length === 4);
 
     dom.restore();
 }

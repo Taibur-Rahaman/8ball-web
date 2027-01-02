@@ -597,6 +597,116 @@ section("J/K. pointer behaviour, mouse and touch");
 }
 
 // ============================================================
+section("N. a tap sets the spin and opens nothing");
+// ============================================================
+//
+// A tap opened a row of five buttons here, FOLLOW to CENTRE, which lay
+// over the table. It is out on the owner's word (2 Jan 2027).
+
+{
+    const h = buildWidget();
+
+    for (const [name, ux, uy] of [
+        ["the top", 0, 0.9], ["the bottom", 0, -0.9],
+        ["the left", -0.9, 0], ["the right", 0.9, 0]
+    ]) {
+        drag(h, [[ux, uy]], "touch");
+
+        check(`N1 a tap on ${name} puts the tip there`,
+            near(h.ui.x, ux) && near(h.ui.y, uy) &&
+            near(h.last().x, ux) && near(h.last().y, uy),
+            `(${f(h.ui.x)}, ${f(h.ui.y)})`);
+    }
+
+    drag(h, [[0.2, -0.2]], "touch");
+
+    check("N2 a tap close to the middle is centre-ball exactly",
+        h.ui.x === 0 && h.ui.y === 0 &&
+        h.last().x === 0 && h.last().y === 0,
+        `(${h.ui.x}, ${h.ui.y})`);
+
+    check("N3 nothing was added to the ball: ring, cross, dot",
+        h.ui.root.children.length === 4,
+        `${h.ui.root.children.length} parts`);
+
+    h.dispose();
+}
+
+{
+    const h = buildWidget();
+
+    // 4px is a finger that trembles, 20px is a drag.
+    const px = (n) => n / R;
+    const down = () => h.ui.root.dispatch("pointerdown", pointerEvent({
+        ...at(0, 0.8), pointerType: "touch"
+    }));
+    const move = (ux, uy) => h.win.dispatch("pointermove", pointerEvent({
+        ...at(ux, uy), pointerType: "touch"
+    }));
+
+    down();
+
+    const pressed = h.emitted.length;
+
+    move(px(4), 0.8);
+
+    check("N4 a trembling tap is no drag",
+        h.emitted.length === pressed && near(h.ui.y, 0.8) &&
+        h.ui.x === 0);
+
+    move(px(20), 0.8);
+
+    check("N5 a drag takes the tip along",
+        h.emitted.length === pressed + 1 && h.ui.x > 0);
+
+    move(0, 0.8);
+
+    check("N6 and brings it back to where it began",
+        h.emitted.length === pressed + 2 && near(h.ui.x, 0));
+
+    h.win.dispatch("pointerup", pointerEvent({
+        ...at(0, 0.8), pointerType: "touch"
+    }));
+
+    check("N7 letting go changes nothing",
+        h.emitted.length === pressed + 2 && near(h.ui.y, 0.8));
+
+    h.dispose();
+}
+
+{
+    const h = buildWidget();
+    const key = (name) => h.ui.root.dispatch("keydown", {
+        key: name, preventDefault() {}
+    });
+
+    key("ArrowUp");
+    key("ArrowUp");
+    key("ArrowLeft");
+
+    check("N8 the arrow keys walk the tip",
+        near(h.ui.y, 0.5) && near(h.ui.x, -0.25),
+        `(${f(h.ui.x)}, ${f(h.ui.y)})`);
+
+    for (const name of ["Enter", " ", "Home", "0"]) {
+        key("ArrowUp");
+        key(name);
+
+        check(`N9 ${JSON.stringify(name)} goes back to centre-ball`,
+            h.ui.x === 0 && h.ui.y === 0);
+    }
+
+    const before = h.emitted.length;
+
+    key("Escape");
+
+    check("N10 Escape is none of the ball's business",
+        h.emitted.length === before);
+
+    h.dispose();
+}
+
+// ============================================================
 section("L. ball in hand");
 // ============================================================
 
