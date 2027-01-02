@@ -35,9 +35,7 @@
 #app#app.p3d-board--phone-portrait:where([class*="p3d-fit--"]) .p3d-emote__bubble.p3d-emote__bubble{top:calc(110px + var(--pt))!important}
 #app#app.p3d-board--phone-portrait:where([class*="p3d-fit--"]) .p3d-hud:after{top:calc(144px + var(--pt))!important}
 #app#app.p3d-board--phone-portrait:where([class*="p3d-fit--"]) .p3d-hud .p3d-hud__prize{top:calc(152px + var(--pt))!important;width:54px!important}
-#app#app.p3d-board--phone-portrait:where([class*="p3d-fit--"]) .p3d-english,
-#app#app.p3d-board--phone-portrait:where([class*="p3d-fit--"]) .p3d-english .p3d-english__presets{top:calc(206px + var(--pt))!important}
-#app#app.p3d-board--phone-portrait:where([class*="p3d-fit--"]) .p3d-english{width:42px!important;height:42px!important}
+#app#app.p3d-board--phone-portrait:where([class*="p3d-fit--"]) .p3d-english{top:calc(206px + var(--pt))!important;width:42px!important;height:42px!important}
 #app#app.p3d-board--phone-portrait:where([class*="p3d-fit--"]) .p3d-power__label{top:calc(268px + var(--pt))!important}
 #app#app.p3d-board--phone-portrait:where([class*="p3d-fit--"]) .p3d-power{top:calc(309px + var(--pt))!important;height:calc(100dvh - 454px - var(--pt) - var(--low))!important;max-height:none!important;min-height:110px!important}
 #app#app.p3d-board--phone-portrait:where([class*="p3d-fit--"]) .p3d-fineaim.p3d-fineaim{top:auto!important;bottom:var(--low)!important;height:112px!important}
@@ -93,8 +91,7 @@
 #app#app:is(.p3d-fit--short,.p3d-fit--tight) .p3d-hud .p3d-hud__rotate{top:calc(var(--y) + 44px)!important;right:62px!important}
 #app#app:is(.p3d-fit--short,.p3d-fit--tight) .p3d-hud:after{top:calc(var(--y) - 1px)!important}
 #app#app:is(.p3d-fit--short,.p3d-fit--tight) .p3d-hud .p3d-hud__prize{top:calc(var(--y) + 84px + var(--gap))!important}
-#app#app:is(.p3d-fit--short,.p3d-fit--tight) .p3d-english,
-#app#app:is(.p3d-fit--short,.p3d-fit--tight) .p3d-english .p3d-english__presets{top:calc(var(--y) + 133px + var(--gap))!important}
+#app#app:is(.p3d-fit--short,.p3d-fit--tight) .p3d-english{top:calc(var(--y) + 133px + var(--gap))!important}
 #app#app:is(.p3d-fit--short,.p3d-fit--tight) .p3d-power__label{top:calc(var(--y) + 194px + var(--gap))!important}
 #app#app:is(.p3d-fit--short,.p3d-fit--tight) .p3d-power{top:calc(var(--y) + 232px + var(--gap))!important;height:calc(100dvh - 377px - var(--y) - var(--gap) - var(--low))!important}
 
@@ -167,7 +164,6 @@
 #app#app.p3d-board--phone-landscape:where([class*="p3d-fit--"]) .p3d-emote.p3d-emote,
 #app#app.p3d-board--phone-landscape:where([class*="p3d-fit--"]) .p3d-fineaim.p3d-fineaim{left:calc(var(--lc) - 22px)!important}
 #app#app.p3d-board--phone-landscape:where([class*="p3d-fit--"]) .p3d-english{left:calc(var(--lc) - 23px)!important}
-#app#app.p3d-board--phone-landscape:where([class*="p3d-fit--"]) .p3d-english .p3d-english__presets{left:calc(var(--lc) + 31px)!important}
 #app#app.p3d-board--phone-landscape:where([class*="p3d-fit--"]) .p3d-hud .p3d-hud__prize,
 #app#app.p3d-board--phone-landscape:where([class*="p3d-fit--"]) .p3d-shoot{right:calc(var(--rc) - 32px)!important}
 #app#app.p3d-board--phone-landscape:where([class*="p3d-fit--"]) .p3d-call__called{box-sizing:border-box!important;left:auto!important;width:var(--call)!important;padding-left:4px!important;padding-right:4px!important;right:calc(var(--rc) - var(--call)/2)!important}
@@ -185,9 +181,7 @@
 /* SPIN, FINE AIM and chat share the height of the left panel, so no label ends up on the ball */
 #app#app.p3d-board--phone-landscape:where([class*="p3d-fit--"]) .p3d-fineaim.p3d-fineaim{height:clamp(58px,calc(100dvh - 252px),112px)!important;top:auto!important;bottom:50px!important}
 @media (orientation:landscape) and (max-height:330px){
-#app#app.p3d-board--phone-landscape:where([class*="p3d-fit--"]) .p3d-english,
-#app#app.p3d-board--phone-landscape:where([class*="p3d-fit--"]) .p3d-english .p3d-english__presets{top:106px!important}
-#app#app.p3d-board--phone-landscape:where([class*="p3d-fit--"]) .p3d-english{width:40px!important;height:40px!important}
+#app#app.p3d-board--phone-landscape:where([class*="p3d-fit--"]) .p3d-english{top:106px!important;width:40px!important;height:40px!important}
 #app#app.p3d-board--phone-landscape:where([class*="p3d-fit--"]) .p3d-fineaim.p3d-fineaim{height:min(112px,calc(100dvh - 214px))!important}
 }
 /* sideways and slim (iPhones from the Home Screen): both panels narrow */
@@ -231,9 +225,7 @@
 #app#app.p3d-fit--low .p3d-hud .p3d-player~.p3d-player .p3d-player__chips{grid-area:2/1/3/3!important}
 /* left: EXIT, SPIN, FINE AIM, chat. Right: prize, sound, called pocket, POWER. */
 #app#app.p3d-fit--beside .p3d-hud button.p3d-hud__exit{top:var(--y)!important;left:calc(var(--lc) - 25px)!important;width:50px!important;min-width:50px!important;height:36px!important;min-height:36px!important;padding:0!important;flex-direction:column!important;gap:1px!important;font-size:11px!important;line-height:1!important}
-#app#app.p3d-fit--beside .p3d-english,
-#app#app.p3d-fit--beside .p3d-english .p3d-english__presets{top:calc(var(--y) + 53px)!important}
-#app#app.p3d-fit--beside .p3d-english{left:calc(var(--lc) - 21px)!important;width:42px!important;height:42px!important}
+#app#app.p3d-fit--beside .p3d-english{top:calc(var(--y) + 53px)!important;left:calc(var(--lc) - 21px)!important;width:42px!important;height:42px!important}
 #app#app.p3d-fit--beside .p3d-fineaim.p3d-fineaim{bottom:43px!important;height:min(112px,calc(100dvh - 156px - var(--y)))!important}
 #app#app.p3d-fit--beside .p3d-hud .p3d-hud__phrases,
 #app#app.p3d-fit--beside .p3d-emote.p3d-emote{top:auto!important;bottom:4px!important;height:36px!important}
@@ -270,8 +262,6 @@
 #app#app[class*="p3d-board--phone"]:where([class*="p3d-fit--"]) .p3d-emote__typerow{background:#0d120dfa!important}
 #app#app[class*="p3d-board--phone"]:where([class*="p3d-fit--"]) .p3d-emote__send{display:grid!important;place-items:center!important;padding:0!important}
 
-/* the words in the spin menu stand in the middle of their buttons */
-#app#app[class*="p3d-board--phone"]:where([class*="p3d-fit--"]) .p3d-english .p3d-english__preset{display:grid!important;place-items:center!important;padding:0!important}
 
 /* 6. The whole "Drag the cue ball" hint fits, and the sound button is big enough for a thumb. */
 #app#app.p3d-board--phone-portrait:where([class*="p3d-fit--"]) .p3d-hud .p3d-strip,
