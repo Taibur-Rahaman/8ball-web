@@ -149,7 +149,6 @@ const CSS = `
 #app.p3d-app-rotated-to-landscape .px.px.p3d-hud::before{left:0;border-right:1px solid #283528}
 #app.p3d-app-rotated-to-landscape .px.px.p3d-hud::after{right:0;border-left:1px solid #283528}
 #app.p3d-app-rotated-to-landscape .px.px.p3d-english{top:128px!important;bottom:auto!important;left:calc(var(--s448-colx) + 2px)!important;right:auto!important;width:44px!important;height:44px!important}
-#app.p3d-app-rotated-to-landscape .px.px.p3d-english .p3d-english__presets{top:128px!important;left:calc(var(--s448-colx) + 54px)!important;right:auto!important}
 #app.p3d-app-rotated-to-landscape .px.px.p3d-power{top:110px!important;bottom:auto!important;left:auto!important;right:calc(var(--s448-colx) + 10px)!important;width:28px!important;min-width:28px!important;height:calc(var(--p3d-app-h) - 160px)!important;min-height:80px!important;max-height:none!important}
 #app.p3d-app-rotated-to-landscape .px.px.p3d-power__label{top:94px!important;bottom:auto!important;left:auto!important;right:var(--s448-colx)!important;width:48px!important}
 #app.p3d-app-rotated-to-landscape .p3d-fineaim.p3d-fineaim{display:flex!important;flex-direction:column!important;top:auto!important;bottom:44px!important;left:calc(var(--s448-colx) + 2px)!important;right:auto!important;width:44px!important;height:112px!important}
@@ -174,7 +173,6 @@ const CSS = `
 #app.p3d-app-rotated-to-portrait .px.px.p3d-hud::before{content:none!important}
 #app.p3d-app-rotated-to-portrait .px.px.p3d-hud::after{content:"";position:absolute;top:128px!important;bottom:0;right:0;left:auto;width:52px!important;background:linear-gradient(180deg,rgba(22,31,22,.72),rgba(13,18,13,.72));border-left:1px solid #283528;pointer-events:none;z-index:0}
 #app.p3d-app-rotated-to-portrait .px.px.p3d-english{top:178px!important;bottom:auto!important;left:auto!important;right:4px!important;width:44px!important;height:44px!important}
-#app.p3d-app-rotated-to-portrait .px.px.p3d-english .p3d-english__presets{top:178px!important;left:auto!important;right:56px!important}
 #app.p3d-app-rotated-to-portrait .px.px.p3d-power{top:272px!important;bottom:auto!important;left:auto!important;right:12px!important;width:28px!important;min-width:28px!important;height:calc((var(--p3d-app-h) - 176px - var(--s449-bh))/2 + var(--s449-bh) - 288px)!important;min-height:120px;max-height:none!important}
 #app.p3d-app-rotated-to-portrait .px.px.p3d-power__label{top:254px!important;bottom:auto!important;left:auto!important;right:2px!important;width:48px!important}
 #app.p3d-app-rotated-to-portrait .p3d-fineaim.p3d-fineaim{display:flex!important;flex-direction:column!important;top:calc(128px + (var(--p3d-app-h) - 176px - var(--s449-bh))/2 + var(--s449-bh) - 124px)!important;bottom:auto!important;left:auto!important;right:4px!important;width:44px!important;height:118px!important}
@@ -220,7 +218,6 @@ const CSS = `
 #app.p3d-app-rotated-to-landscape .px.px.p3d-hud::before{width:calc((var(--p3d-app-w) - var(--s448-tablew))*0.541)!important}
 #app.p3d-app-rotated-to-landscape .px.px.p3d-hud::after{width:calc((var(--p3d-app-w) - var(--s448-tablew))*0.459)!important}
 #app.p3d-app-rotated-to-landscape .px.px.p3d-english{top:158px!important;left:calc((var(--p3d-app-w) - var(--s448-tablew))*0.2705 - 23px)!important;width:46px!important;height:46px!important}
-#app.p3d-app-rotated-to-landscape .px.px.p3d-english .p3d-english__presets{top:158px!important;left:calc((var(--p3d-app-w) - var(--s448-tablew))*0.2705 + 31px)!important}
 #app.p3d-app-rotated-to-landscape .px.px.p3d-power{top:186px!important;right:calc((var(--p3d-app-w) - var(--s448-tablew))*0.2295 - 14px)!important;height:calc(var(--p3d-app-h) - 258px)!important;min-height:70px!important}
 #app.p3d-app-rotated-to-landscape .px.px.p3d-power__label{top:168px!important;right:calc((var(--p3d-app-w) - var(--s448-tablew))*0.2295 - 24px)!important}
 #app.p3d-app-rotated-to-landscape .p3d-fineaim.p3d-fineaim{bottom:64px!important;left:calc((var(--p3d-app-w) - var(--s448-tablew))*0.2705 - 22px)!important;height:104px!important}
@@ -242,7 +239,6 @@ const CSS = `
 #app.p3d-app-rotated-to-portrait .px.px.p3d-hud .p3d-hud__prize{top:187px!important;right:0!important;width:58px!important;height:51.8px!important}
 #app.p3d-app-rotated-to-portrait .px.px.p3d-hud::after{top:181px!important;width:54px!important}
 #app.p3d-app-rotated-to-portrait .px.px.p3d-english{top:246px!important;right:4px!important;width:46px!important;height:46px!important}
-#app.p3d-app-rotated-to-portrait .px.px.p3d-english .p3d-english__presets{top:246px!important;right:58px!important}
 #app.p3d-app-rotated-to-portrait .px.px.p3d-power{top:337px!important;right:13px!important;height:min(262px,calc(var(--p3d-app-h) - 582px))!important;min-height:110px!important}
 #app.p3d-app-rotated-to-portrait .px.px.p3d-power__label{top:318px!important;right:3px!important}
 #app.p3d-app-rotated-to-portrait .p3d-fineaim.p3d-fineaim{top:auto!important;bottom:97px!important;right:5px!important;height:118px!important}
