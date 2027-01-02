@@ -1,6 +1,6 @@
 // Step498 world/environment (gameplay untouched): Claude
-// FinalMatch trough slab + color.bg.base + screen gradients.
-// Sir 2 Jan 2027: Claude last board, slab trough restored.
+// FinalMatch color.bg.base + screen gradients. The trough slab is
+// gone: the owner wants his metal wire rack (again on 2027-01-02).
 import { readFileSync } from "node:fs";
 let passed = 0, failed = 0;
 const check = (n, c) => { c ? passed++ : failed++;
@@ -12,9 +12,9 @@ const env = read("../../table/TableEnvironmentConfig.js");
 const arena = read("../arenaTheme.js");
 const replay = read("../Replay3DPlayer.js");
 
-check("solid trough slab + groove + caps (Step507)",
-    rack.includes("BallReturnSlab") && rack.includes("BallReturnGroove") &&
-    rack.includes("BallReturnSlabCap") && rack.includes("0x332115"));
+check("no tray under the owner's metal rack (2027-01-02)",
+    rack.includes("BallReturnWires") && !rack.includes("BallReturnSlab") &&
+    !rack.includes("BallReturnGroove"));
 check("trough path/timing untouched markers",
     rack.includes("pathAt(u)") && rack.includes("RACK.LATER"));
 check("venue ladder bg kept (D2 monotonic darkening)",
