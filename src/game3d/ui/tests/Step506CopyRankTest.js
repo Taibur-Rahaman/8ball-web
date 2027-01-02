@@ -63,10 +63,11 @@ for (const f of ["HomeView.js", "LoginView.js",
 ok(read("DepositView.js").includes('"SANDBOX"') &&
     read("DepositView.js").includes("deposit-sandbox"),
     "deposit screen SANDBOX label");
-ok(read("HomeView.js").includes("Season tier ${tier}"),
-    "home league season tier labelled");
+ok(read("HomeView.js").includes("seasonStage(tier)"),
+    "home season stage labelled");
 ok(read("LeaderboardView.js").includes(
-    "Rank is not your"), "leaderboard rank vs season tier");
+    "So your stage and your rank can differ."),
+    "leaderboard rank vs season stage");
 
 // ---- static legal: sandbox open, payouts/real off ----
 for (const [name, text] of [
@@ -133,20 +134,20 @@ ok(/first rank/.test(rankProgressText(null)),
     await view.refresh();
     const text = allText(view.element);
     if (text.includes("PlayerOne")) {
-        ok(text.includes("RANK SILVER"),
-            "profile badge RANK SILVER");
-        ok(text.includes("RATING 1,000"),
+        ok(text.includes("Silver"),
+            "profile rank Silver");
+        ok(text.includes("1,000"),
             "profile rating grouped once format");
-        ok(!text.includes("RATING 0"),
+        ok(!/rating 0/i.test(text),
             "profile never rating 0");
-        ok(text.includes("SEASON TIER"),
-            "profile season tier labelled");
+        ok(text.includes("Stage 1 of 4"),
+            "profile season stage labelled");
         ok(!text.includes("01 · NOW"),
             "season card duplicate chips removed");
     } else {
         // Loading shape differs; source pins cover labels.
         const src = read("ProfileView.js");
-        ok(src.includes("RANK ${rank.name}"),
+        ok(src.includes("inWords(rank.rank.name)"),
             "profile badge labelled (source)");
         ok(!src.includes("p3d-profile__tier-chip--"),
             "season duplicate chips gone (source)");

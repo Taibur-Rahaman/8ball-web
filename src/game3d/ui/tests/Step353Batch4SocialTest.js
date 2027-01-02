@@ -142,8 +142,6 @@ console.log("\nSTEP 353 BATCH 4 SOCIAL/CHAT\n");
         c.includes("p3d-clubs__member-row") &&
         c.includes("onChallengeMember") &&
         c.includes("onWatchMember"));
-    check("E3 tab collision fix kept (label-sized, scrolls)",
-        c.includes("min-width:max-content"));
 }
 
 // F. Notifications taxonomy + unread dot + body fields.

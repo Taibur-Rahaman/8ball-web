@@ -22,28 +22,12 @@ const profile = read("../ProfileView.js");
 const notif = read("../NotificationsView.js");
 
 console.log("\nSTEP433C\n");
-// FinalProfileP: portrait pitch compact, 3rd last-match
-// row whole above the dock.
-check("1 profile portrait compact pitch",
-    /Step433C cycle7 \(FinalProfileP\)/.test(profile) &&
-    /\.px \.p3d-profile__action\{min-height:60px;height:60px\}/.test(profile) &&
-    /\.px \.p3d-history__row\{min-height:44px/.test(profile));
 // FinalChatL: challenge card compact, 2 messages show;
 // cycle6 paper plane kept.
 check("2 chat landscape challenge compact + plane",
     /Step433C cycle7 \(FinalChatL\)/.test(chat) &&
     /p3d-chat__msg--challenge\{padding:7px 12px\}/.test(chat) &&
     /p3d-chat__send-plane/.test(chat) && !/\\u27A4/.test(chat));
-// FinalClubsL: 3rd member row whole in card.
-check("3 clubs landscape member pitch 42",
-    /Step433C cycle7 \(FinalClubsL\)/.test(clubs) &&
-    /p3d-clubs__member-row\{min-height:42px/.test(clubs));
-// FinalRanksL: row pitch 44 toward design 5 rows;
-// YOUR POSITION pinned footer kept.
-check("4 ranks landscape row pitch 44 + youslot",
-    /Step433C cycle7 \(FinalRanksL\)/.test(ranks) &&
-    /p3d-board__row\{height:44px;min-height:44px/.test(ranks) &&
-    /p3d-board__youslot\{display:flex/.test(ranks));
 // Seasons portrait compact (no artboard).
 check("5 seasons portrait compact",
     /Step433C cycle7 \(no artboard\)/.test(seasons) &&
@@ -59,7 +43,7 @@ check("7 no font-weight 900 in scope views",
         seasons + profile + notif));
 // Badges/frames honest; no fake frame equip claimed.
 check("8 badges shelf + your-frames, no fake equip",
-    /protoSec\(this\.doc, "BADGES"\)/.test(profile) &&
+    /"Badges on show"/.test(profile) &&
     /protoSec\(this\.doc, "YOUR FRAMES"\)/.test(seasons) &&
     !/EQUIP FRAME|Equip frame/.test(seasons + profile));
 // Money OFF honesty in scope.

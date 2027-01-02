@@ -3,7 +3,8 @@
 // breakpoint (5th card fits whole or wraps), headings
 // wrap, Profile badge/avatar grids bounded to column.
 // Logout in-flow, featured shelf, topbar SOON unchanged.
-// Money OFF. Run:
+// Money OFF. The profile's own grids: since 2 Jan 2027 in
+// RanksShopClubsProfileTest.js and ProfileViewTest.js. Run:
 // node src/game3d/ui/tests/Step398ProfileClipFixTest.js
 import fs from "node:fs";
 
@@ -58,33 +59,6 @@ check("1h portrait design 4-col grid untouched",
 check("1i BUY SOON preview door to AvatarBuy sheet (Step421D1)",
     shop.includes("onBuyAvatar(firstLocked)") &&
     shop.includes("b353-doom-buy"));
-
-const profile = read("../ProfileView.js");
-const p398 = profile.slice(
-    profile.indexOf("Step398 (live wide clip"));
-check("2a badge grid bounded min(560px,100%)",
-    p398.includes("max-width:min(560px,100%)") &&
-    p398.includes(
-        "repeat(auto-fill,minmax(min(76px,100%),1fr))"));
-check("2b avatar grid bounded min(460px,100%)",
-    p398.includes("max-width:min(460px,100%)") &&
-    p398.includes(
-        "repeat(auto-fill,minmax(min(52px,100%),1fr))"));
-check("2c cells/slots/name bounded, name wraps",
-    p398.includes(".p3d-badges__cell,") &&
-    p398.includes("overflow-wrap:anywhere"));
-check("2d section children + headings bounded/wrap",
-    p398.includes("[data-profile-section]>*{") &&
-    p398.includes(".sec .h{min-width:0;white-space:normal;"));
-check("2e featured shelf still 3-card row",
-    profile.includes(
-        "grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }"));
-check("2f logout still in-flow (static, full width)",
-    profile.includes(".px.p3d-profile .p3d-profile__foot{" +
-        "position:static;") &&
-    profile.includes(".p3d-profile__logout{width:100%}"));
-check("2g wide centred 560 column untouched",
-    profile.includes("width:min(560px,100%)"));
 
 const dep = read("../../../../server/config/deposits.js");
 const pay = read(

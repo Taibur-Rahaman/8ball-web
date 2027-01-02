@@ -34,9 +34,6 @@ check("chat flat rows, report/block kept",
 check("drawer four tabs kept (club/challenges product)",
     drawer.includes('id: "club"') &&
     drawer.includes('id: "challenges"'));
-check("clubs tab row scrolls, equal actions",
-    clubs.includes(".px.p3d-clubs .tb{overflow-x:auto") &&
-    clubs.includes("p3d-clubs__actions .p3d-btn{flex:1 1 0}"));
 check("challenge creator only if payload carries it",
     chal.includes("challenge.creatorUsername") &&
     chal.includes("creator || CATEGORY_LABELS"));

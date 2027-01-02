@@ -63,7 +63,7 @@ check("leagueEntry publicUid",
         .publicUid === "A3F9-0C1B");
 // Clubs: UID capital in member rows, no lowercase slice.
 check("clubs member UID capital",
-    /UID \$\{memberUid\}/.test(clubs) &&
+    /UID \$\{uid\}/.test(clubs) &&
     !/member\.userId \|\| "Player"\)\.slice\(0, 8\)/.test(clubs) &&
     /displayUid\(member\.publicUid,/.test(clubs));
 check("club service publicUid",

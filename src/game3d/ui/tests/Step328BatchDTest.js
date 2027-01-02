@@ -54,8 +54,6 @@ const profile = read("ProfileView.js");
 check("Season tier chips from real RANKS ladder",
     profile.includes("p3d-profile__tier-chip") &&
     profile.includes("const ladder = RANKS"));
-check("Profile two-column identity/season at landscape",
-    profile.includes('"identity season"'));
 
 const chat = read("ChatDrawer.js");
 check("Chat drawer wide panel at desktop",
@@ -69,8 +67,9 @@ for (const name of ["HomeView.js", "LobbyView.js"]) {
 }
 
 const clubs = read("ClubsView.js");
-check("Clubs tab row kept, member avatar art painted",
-    clubs.includes("paintAvatar(av, member.avatar"));
+check("Clubs member avatar art painted",
+    clubs.includes("this._face(member.avatar, member.username)") &&
+    clubs.includes("paintAvatar("));
 
 console.log(`\nStep328BatchD: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

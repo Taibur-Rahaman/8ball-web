@@ -54,7 +54,7 @@ check("popup search enter/uppercase/sent",
 // Profile UID stays in place, 44px target, copy fallback.
 check("profile UID place/target/copy",
     /UID \$\{uid\}/.test(profile) &&
-    /p3d-profile__uid\{min-height:44px/.test(profile) &&
+    /\.nf-uid \{[^}]*min-height: 44px/.test(profile) &&
     /execCommand/.test(profile) &&
     /displayUid\(p\.publicUid, p\.id\)/.test(profile));
 // SWR re-entry: no loading flash with data on screen.
@@ -67,7 +67,7 @@ check("seasons SWR+scroll",
     /_restoreScroll453/.test(seasons));
 check("ranks SWR+scroll+mode",
     /_entriesMode === this\.mode/.test(ranks) &&
-    /this\.bodyEl\.scrollTop = scrollTop/.test(ranks));
+    /rows\.scrollTop = rowsAt/.test(ranks));
 check("stats SWR",
     /const stale = this\.state === "ready" && this\.yourGame/.test(trust));
 check("friends/rewards stale error keeps content",

@@ -277,11 +277,12 @@ function frame(width, height, device) {
 // ---- 6 fonts ----
 {
     const fonts = read("../arenaFonts.js");
+    const faces = read("../fonts/archivo.css");
     check("6a step429: 800 true files loaded, 900 gone (step428)",
-        fonts.includes('"@fontsource/barlow-condensed/800-italic.css"') &&
-        fonts.includes('"@fontsource/barlow/800.css"') &&
-        !fonts.includes("900-italic.css") &&
-        !fonts.includes('"@fontsource/barlow/900.css"'));
+        fonts.includes('import "./fonts/archivo.css"') &&
+        /font-style: italic;\s*font-weight: 600 800/.test(faces) &&
+        /font-style: normal;\s*font-weight: 400 800/.test(faces) &&
+        !/\b900\b/.test(faces));
     // Package files exist where node_modules is present.
     const pkg = new URL(
         "../../../../node_modules/@fontsource/", import.meta.url);
@@ -298,7 +299,7 @@ function frame(width, height, device) {
     const theme = read("../arenaTheme.js");
     check("6c step429: no italic 900 usage, 800-italic true file",
         !/italic 900/.test(theme) &&
-        fonts.includes("800-italic"));
+        faces.includes("archivo-display-italic.woff2"));
 }
 
 // ---- 7 landscape cards chips/overlap ----

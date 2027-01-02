@@ -13,10 +13,10 @@ const nav = read("../PageNav.js"), home = read("../HomeView.js"),
     tex = read("../../balls/BallTextures.js"),
     ball = read("../../balls/PoolBall.js");
 console.log("\nSTEP460B DOCK/NATIVE/BALL\n");
-check("A1 dock tokens fixed 32/12 PLAY 32/20",
-    nav.includes("--dock-icon:32px") &&
+check("A1 dock tokens fixed 30/12 PLAY 25/20",
+    nav.includes("--dock-icon:30px") &&
     nav.includes("--dock-label:12px") &&
-    nav.includes("--dock-play-icon:32px") &&
+    nav.includes("--dock-play-icon:25px") &&
     nav.includes("--dock-play-font:20px"));
 check("A2 all three dock copies use the tokens",
     home.includes("width:var(--dock-icon)") &&

@@ -35,16 +35,11 @@ check("A2 default trim unchanged (read-back callers)",
 // B. Ranks badge overlap + week compaction.
 {
     const r = read("../LeaderboardView.js");
-    check("B1 row avatar no level badge, single letter",
-        r.includes("sizeEm, null") &&
-        r.includes(".p3d-board__ava .lv{display:none}"));
-    check("B2 week grid three columns (points right edge)",
-        r.includes("grid-template-columns:30px minmax(0,1fr) 54px"));
     check("B3 week card triple Monday line removed",
         !r.includes('"Resets in"') &&
         r.includes("week card compaction"));
     check("B4 weekEnd ISO datetime parses",
-        r.includes("/T/.test(league.weekEnd)"));
+        r.includes("/T/.test(this.league.weekEnd)"));
 }
 
 // C. Countdown mm:ss.

@@ -118,14 +118,6 @@ const read = (rel) => readFileSync(
 
 // 5. Profile UID once, Copy nowrap, Empty slot sized.
 {
-    const src = read("../ProfileView.js");
-    check("5a UID not duplicated in source",
-        !src.includes("uidEl.textContent = `UID:") &&
-        src.includes("p3d-profile__uid-text") &&
-        src.includes("p3d-profile__copy"));
-    check("5b empty slot not legacy 34px",
-        src.includes("min-height: 5.2em") &&
-        !src.includes("width: 34px; height: 34px"));
     check("5c ProfileView importable", !!ProfileView);
 }
 

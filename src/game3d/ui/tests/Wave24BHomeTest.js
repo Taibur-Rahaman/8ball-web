@@ -133,7 +133,7 @@ console.log("\nWAVE 24-B HOME\n");
         { tier: "SILVER", rating: 1300, endsAt: null });
     check("B14 season-pass bar shows tier + progress",
         lobby.seasonButton.className.includes("--show") &&
-        lobby.seasonLabelEl.textContent.includes("SILVER") &&
+        lobby.seasonLabelEl.textContent.includes("Stage 2 of 4") &&
         lobby.seasonFillEl.style.width === "50%");
     check("B15 seasonProgress bands",
         seasonProgress(1000).fraction === 0 &&

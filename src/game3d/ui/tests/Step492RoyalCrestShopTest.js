@@ -11,7 +11,7 @@ const check = (name, cond, detail = "") => {
 };
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
 const pages = read("../ShopPages.js");
-const style = read("../royalCrestStyle.js");
+const style = read("../shopPagesStyle.js");
 const assets = read("../royalCrestAssets.js");
 const shopAssets = read("../shopAssets.js");
 const main = read("../../main3d.js");
@@ -21,8 +21,7 @@ console.log("\nSTEP492 ROYAL CREST SHOP\n");
 check("1 single tab system Featured/Cues/Balls/Badges & Avatars/Inventory",
     shopAssets.includes('"Featured", "Cues", "Balls", "Badges & Avatars", "Inventory"'));
 check("2 no duplicate Badges/Avatars switch inside collection",
-    !pages.includes("_switch") && !pages.includes("shopx-switch") &&
-    style.includes(".shopx-switch { display: none !important; }"));
+    !pages.includes("_switch") && !(pages + style).includes("shopx-switch"));
 check("3 Featured Avatars + Rare Badges sections, avatars first",
     pages.includes('_panel("avatars", "Featured Avatars"') &&
     pages.includes('_panel("badges", "Rare Badges"') &&
@@ -38,12 +37,19 @@ check("7 no C logo baked/added",
 check("8 USDT/demo pricing + money OFF wording preserved",
     pages.includes("formatShopPrice(item.usdt)") && pages.includes("Buying isn't open yet") &&
     pages.includes('"BUY · SOON"'));
-check("9 Royal Crest palette: purple/navy, gold, emerald buy",
-    style.includes("--rc-purple") && style.includes("--rc-gold: #f7d250") &&
-    style.includes("--rc-emerald: #0a9d3c") && style.includes("shopx-btn--lime"));
-check("10 hero pedestal + left stage / stacked portrait structure",
-    pages.includes("rc-pedestal") && pages.includes("The Royal Crest") &&
-    style.includes(".px.P.shopx.royal-crest .shopx-hero"));
+// Redesign of 2 January 2027: violet night with gold for money and for
+// what you can press; the leaf frames and the emerald buttons are gone.
+check("9 Royal Crest palette: violet night, gold for prices and buttons",
+    style.includes("linear-gradient(180deg, #1B1338, #0D0822)") && style.includes("--sx-gold: #F7D250") &&
+    style.includes("shopx-btn--lime") && !/emerald|card-frame/.test(style));
+check("10 the banner is the Doomsday cue itself, beside the shelves when there is room",
+    pages.includes("shopx-banner__cue") && style.includes("cue-sprite-sheet-large.webp") &&
+    style.includes("#app .shopx:not(.P) .shopx-featured { grid-template-columns: 198px minmax(0, 1fr)"));
+check("10b price and button are one, four of each on an upright phone",
+    pages.includes('"shopx-card__usdt", price') && pages.includes('"Soon"') &&
+    style.includes("#app .P.shopx .shopx-shelves .shopx-grid > :nth-child(n + 5) { display: none; }"));
+check("10c an avatar in the Shop is the picture the rest of the game shows",
+    pages.includes('kind === "avatar" && own ? null : pictureUrl(slot)'));
 check("11 named asset slots with CSS variables + fallback",
     ["royal-shop-bg-portrait", "royal-shop-bg-landscape", "royal-shop-bg-pc",
      "royal-hero-stage", "royal-card-frame-common", "royal-card-frame-rare",

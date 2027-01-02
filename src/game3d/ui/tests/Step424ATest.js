@@ -170,18 +170,17 @@ check("2 landscape PLAY inside viewport width",
     await view.refresh();
     check("4 This-week own bar visible in footer",
         Boolean(view.youEl) &&
-        allText(view.youSlot).includes("YOUR POSITION") &&
+        /^5 \| \w+ \| You \| /.test(allText(view.youSlot).replace(/^ \| /, "")) &&
         view.youSlot.parentNode === view.element &&
         view.youSlot.parentNode !== view.card);
     view.mode = "rating";
     await view.refresh(1);
     check("4 All-time own bar visible in footer",
         Boolean(view.youEl) &&
-        allText(view.youSlot).includes("YOUR POSITION") &&
+        /^5 \| \w+ \| You \| /.test(allText(view.youSlot).replace(/^ \| /, "")) &&
         view.youSlot.parentNode === view.element);
     check("4 own bar not sticky/overlaying rows",
-        ranksSrc.includes(
-            ".px.p3d-board .p3d-board__youslot{position:static;flex:none") &&
+        /\.p3d-board__youslot \{[^}]*flex: none/.test(ranksSrc) &&
         !ranksSrc.includes('bar.style.position = "sticky"'));
 }
 

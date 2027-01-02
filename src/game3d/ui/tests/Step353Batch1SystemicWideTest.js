@@ -102,11 +102,6 @@ console.log("\nSTEP 353 BATCH 1 SYSTEMIC + WIDE\n");
 
 // C. Wide per-view pins.
 {
-    const ranks = read("../LeaderboardView.js");
-    check("C1 Ranks grid rail only >=1000px, card uncapped",
-        ranks.includes("max-width:none") &&
-        ranks.includes(
-            "grid-template-columns:minmax(300px,380px)"));
     const shop = read("../ShopView.js");
     check("C2 Shop uncapped, tiles stretch >=140px",
         shop.includes(".px.b328-shop .pbd { width:100%; " +
@@ -117,10 +112,6 @@ console.log("\nSTEP 353 BATCH 1 SYSTEMIC + WIDE\n");
     check("C3 Wallet cap raised to shell",
         wallet.includes(".px .p3d-wallet { width:100%; " +
             "max-width:none"));
-    const clubs = read("../ClubsView.js");
-    check("C4 Clubs tabs min-content, body full width",
-        clubs.includes("min-width:max-content") &&
-        clubs.includes(".p3d-clubs__body{width:100%"));
     const home = read("../HomeView.js");
     check("C5 Home wide --u height-capped (no tab overlap)",
         home.includes("--u:min(1.185vw,1.76dvh)"));
@@ -128,11 +119,6 @@ console.log("\nSTEP 353 BATCH 1 SYSTEMIC + WIDE\n");
     check("C6 carousel gutter + 1600 dialog, arrows in gutter",
         swipe.includes("width:min(1600px,calc(100% - 48px))") &&
         swipe.includes("padding:0 64px"));
-    const profile = read("../ProfileView.js");
-    check("C7 Profile wide rail grid, 1280 cap gone",
-        profile.includes(
-            "grid-template-columns:minmax(380px,460px)") &&
-        !profile.includes("width:min(1280px,100%)"));
     const venues = read("../ProtoVenuesLazy.js");
     check("C8 Venues full shell, cards >=320px",
         venues.includes("minmax(320px,1fr)") &&
@@ -145,8 +131,8 @@ console.log("\nSTEP 353 BATCH 1 SYSTEMIC + WIDE\n");
         "ShopView", "SeasonsView", "WalletPanel",
         "ProtoVenuesLazy"]) {
         check(`D bell wired in ${f}`,
-            read(`../${f}.js`)
-                .includes('onNavigate("notifications")'));
+            /(onNavigate|_go|\bgo)\("notifications"\)/
+                .test(read(`../${f}.js`)));
     }
     const main = read("../../main3d.js");
     check("D7 trust bell routes to notifications view",

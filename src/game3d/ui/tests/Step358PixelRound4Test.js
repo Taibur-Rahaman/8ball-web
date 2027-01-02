@@ -100,14 +100,9 @@ console.log("\nSTEP 358 PIXEL ROUND4\n");
 }
 {
     const ranks = read("../LeaderboardView.js");
-    check("H1 Ranks back really hidden (tab page)",
-        ranks.includes(".pt button.bk.cut{display:none}"));
     check("H2 blue active tab really paints (.tb)",
         ranks.includes(".pst .sg button.on") &&
         ranks.includes("background:#8ccbff"));
-    check("H3 row pitch 49, pinned clear of last row",
-        ranks.includes(".p3d-board__list{gap:0}") &&
-        ranks.includes(".p3d-board__youslot{margin-top:10px}"));
     check("H4 Friends tab server order, Total won kept",
         ranks.includes('id: "friends", label: "Friends"') &&
         ranks.includes("sort=friends") &&

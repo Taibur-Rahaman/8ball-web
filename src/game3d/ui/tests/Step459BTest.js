@@ -17,10 +17,10 @@ console.log("\nSTEP459B DOCK/NATIVE/TRAY/BALL\n");
 check("A1 Shop (Badges/Avatars tabs) keeps dock, current=shop",
     main.includes('[VIEW.SHOP]: "shop"') &&
     nav.includes("SHOP:            { back: true, dock: true"));
-check("A2 dock tokens still fixed 32/12 PLAY 32/20",
-    nav.includes("--dock-icon:32px") &&
+check("A2 dock tokens still fixed 30/12 PLAY 25/20",
+    nav.includes("--dock-icon:30px") &&
     nav.includes("--dock-label:12px") &&
-    nav.includes("--dock-play-icon:32px") &&
+    nav.includes("--dock-play-icon:25px") &&
     nav.includes("--dock-play-font:20px"));
 check("B1 Profile 360px tiles whole labels",
     profile.includes("max-width:400px") &&

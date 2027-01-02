@@ -14,8 +14,6 @@ const check = (name, cond) => {
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
 const chat = read("../GlobalChatView.js");
 const notif = read("../NotificationsView.js");
-const clubs = read("../ClubsView.js");
-const ranks = read("../LeaderboardView.js");
 const friends = read("../FriendsView.js");
 const rewards = read("../RewardsView.js");
 const seasons = read("../SeasonsView.js");
@@ -34,15 +32,6 @@ check("2 chat landscape strip/gate compact",
 check("3 notifications landscape two columns",
     /grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/.test(notif) &&
     !/repeat\(3,minmax\(0,1fr\)\)/.test(notif));
-// FinalClubsL: MEMBERS not clipped, member pitch compact.
-check("4 clubs landscape home cards compact",
-    /Step432C cycle6 \(FinalClubsL\)/.test(clubs) &&
-    /p3d-clubs__home-card \.b\{min-height:40px!important\}/.test(clubs) &&
-    /p3d-clubs__member-row\{min-height:46px/.test(clubs));
-// FinalRanksL: YOUR POSITION label inline, footer compact.
-check("5 ranks landscape youslot inline label",
-    /Step432C cycle6 \(FinalRanksL\)/.test(ranks) &&
-    /\.p3d-board__youslot\{display:flex;align-items:center;gap:12px/.test(ranks));
 // FinalFriendsP/L: crossed-cues 8-ball invite art present,
 // SHARE still inside the 300px landscape column (431C).
 check("6 friends invite art + SHARE fit kept",
@@ -52,11 +41,10 @@ check("6 friends invite art + SHARE fit kept",
 // case, friends heading italic.
 check("7 cycle5 font/case fixes intact",
     /font:italic 800 19px\/1 "Barlow Condensed"/.test(rewards) &&
-    /text-transform:none;letter-spacing:\.01em/.test(ranks) &&
     /font:italic 800 17px\/1\.1 var\(--fc\)!important/.test(friends));
 // Badges/frames honest; no fake frame equip claimed.
 check("8 badges shelf + your-frames, no fake equip",
-    /protoSec\(this\.doc, "BADGES"\)/.test(profile) &&
+    /"Badges on show"/.test(profile) &&
     /protoSec\(this\.doc, "YOUR FRAMES"\)/.test(seasons) &&
     !/EQUIP FRAME|Equip frame/.test(seasons + profile));
 // Money OFF honesty in scope.

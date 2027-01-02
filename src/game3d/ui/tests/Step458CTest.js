@@ -29,14 +29,14 @@ const ranks = read("../LeaderboardView.js");
 console.log("\nSTEP458C DOCK + NATIVE PAGES\n");
 
 // A. One token set, fixed px.
-check("A1 dock metrics icon32 label12 play32/20",
-    DOCK_METRICS.iconPx === 32 && DOCK_METRICS.labelPx === 12 &&
-    DOCK_METRICS.playIconPx === 32 &&
+check("A1 dock metrics icon30 label12 play25/20",
+    DOCK_METRICS.iconPx === 30 && DOCK_METRICS.labelPx === 12 &&
+    DOCK_METRICS.playIconPx === 25 &&
     DOCK_METRICS.playFontPx === 20);
 check("A2 CSS vars carry the same fixed px",
-    DOCK_CSS_VARS.includes("--dock-icon:32px") &&
+    DOCK_CSS_VARS.includes("--dock-icon:30px") &&
     DOCK_CSS_VARS.includes("--dock-label:12px") &&
-    DOCK_CSS_VARS.includes("--dock-play-icon:32px") &&
+    DOCK_CSS_VARS.includes("--dock-play-icon:25px") &&
     DOCK_CSS_VARS.includes("--dock-play-font:20px"));
 
 // B. All three dock copies consume the tokens.
@@ -66,25 +66,12 @@ check("B6 Practice START clears raised PLAY",
     practice.includes("bottom:calc(98px + env(safe-area-inset-bottom,0px))"));
 
 // C. Native depth / press / frames on scope pages.
-check("C1 Profile tile labels explicit grid rows",
-    profile.includes(".px.p3d-profile .p3d-profile__action{display:grid}") &&
-    profile.includes(".px .p3d-profile__action .h{grid-row:1}") &&
-    profile.includes(".px .p3d-profile__action .t{grid-row:2}"));
 check("C2 Profile GOLD pill not gold-on-gold",
     !profile.includes("this.badgeEl.style.color = rank.tone"));
-check("C3 Profile avatar ring + card depth",
-    profile.includes(".px .p3d-profile__identity .avw{") &&
-    profile.includes("0 0 0 2px rgba(198,255,90,.75)"));
 check("C4 Shop/Badges/Avatar depth, ring, press",
     shop.includes(".px.b328-shop .pn>.gd2>.cut,") &&
     shop.includes(".px.b328-shop .pn>.gd2 .avw{") &&
     shop.includes(".px.b328-shop .pn button.cut:active{"));
-check("C5 Clubs depth + press",
-    clubs.includes(".px.p3d-clubs .p3d-clubs__home-card,") &&
-    clubs.includes(".px.p3d-clubs button:active{"));
-check("C6 Ranks depth + press",
-    ranks.includes(".px.p3d-board .p3d-board__row,") &&
-    ranks.includes("button.p3d-board__row:active{"));
 
 // D. Font rule: no 900 in scope sheets, dock label
 // straight, PLAY italic 800 title only.

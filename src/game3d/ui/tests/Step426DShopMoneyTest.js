@@ -26,7 +26,6 @@ const shop = read("../ShopView.js");
 const cue = read("../CueShop.js");
 const rewards = read("../RewardsView.js");
 const seasons = read("../SeasonsView.js");
-const ranks = read("../LeaderboardView.js");
 const ko = read("../TournamentLobbyView.js");
 const ms = read("../missingScreensShared.js");
 
@@ -79,9 +78,6 @@ check("8 seasons tier bar attached to card",
     seasons.includes(".tier{gap:0}") &&
     seasons.includes("border-radius:0 0 16px 16px"));
 
-// 9 Ranks week title upright, portrait row pitch
-check("9 ranks league title upright",
-    ranks.includes(".p3d-board__league .h{font-style:normal}"));
 
 // 10 Knockouts back chevron single, seated bar real track
 check("10 ko back chevron unclipped, seated 7px track",

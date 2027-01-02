@@ -327,7 +327,7 @@ check("B2 league/season/mail/collect sync",
     home.refs.leagueMedalEl.textContent === "#3" &&
     home.refs.leaguePointsEl.textContent
         .includes("77") &&
-    home.refs.seasonTierEl.textContent.includes("SILVER") &&
+    home.refs.seasonTierEl.textContent === "Stage 2 of 4" &&
     home.refs.mailBadgeEl.style.display === "" &&
     home.refs.collectLabelEl.textContent
         .includes("free spin"));

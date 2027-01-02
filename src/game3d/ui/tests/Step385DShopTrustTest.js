@@ -51,7 +51,7 @@ check("withdraw/limits SOON primaries disabled",
 check("unknown balance is USDT SOON, never em-dash USDT (Step396)",
     proto.includes("USDT \\u00b7 SOON") &&
     !proto.includes('"\\u2014 USDT"') &&
-    profile.includes('clean !== "USDT"'));
+    profile.includes('this._balanceText() || "USDT soon"'));
 check("help L/W faq/links no overlap rule",
     trust.includes("p3d-trust-help>.pbd>.lst{grid-column:auto}"));
 check("support/terms wide single column",

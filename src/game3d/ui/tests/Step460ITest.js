@@ -17,9 +17,9 @@ const nav = read("../PageNav.js"), home = read("../HomeView.js"),
     typo = read("../arenaTypography.js");
 console.log("\nSTEP460I PLAY PLACEMENT + IDENTICAL DOCK TEXT\n");
 check("A1 one token set: icon/label/PLAY + font + tracking",
-    nav.includes("--dock-icon:32px") &&
+    nav.includes("--dock-icon:30px") &&
     nav.includes("--dock-label:12px") &&
-    nav.includes("--dock-play-icon:32px") &&
+    nav.includes("--dock-play-icon:25px") &&
     nav.includes("--dock-play-font:20px") &&
     nav.includes("--dock-font:") &&
     nav.includes("--dock-label-spacing:.72px") &&

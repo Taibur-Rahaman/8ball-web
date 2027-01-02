@@ -56,10 +56,6 @@ check("14 Friends is a server ordering, viewer-scoped",
     normalizeLeaderboardSort("friends") === "friends" &&
     ranking.includes("status = 'ACCEPTED'") &&
     ranking.includes("friendsOnly && !viewerOk"));
-check("14 pinned YOUR POSITION bar, sticky clear of dock",
-    ranks.includes('"YOUR POSITION"') &&
-    ranks.includes("p3d-board__youlabel") &&
-    ranks.includes("position:sticky;bottom:0;z-index:5"));
 
 // 15
 check("15 winner gets = entry x seats net of fee, server-side",

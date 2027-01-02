@@ -19,8 +19,8 @@ console.log("\nSTEP449C\n");
 // 1 Clubs error: RETRY in place (was "try again from the
 // lobby" dead end), focus restored to RETRY on re-fail.
 check("1 clubs error retry",
-    /Step449C cycle17: retry in place/.test(clubs) &&
-    /p3d-clubs__retry/.test(clubs) &&
+    /"Clubs could not be loaded\. Check your connection "/.test(clubs) &&
+    /this\.retryButton\.focus/.test(clubs) &&
     /this\._retryFocus = true/.test(clubs) &&
     !/Try again " \+\s*"from the lobby/.test(clubs));
 // 2 Rewards error: RETRY in place (was "try again from

@@ -23,11 +23,9 @@ console.log("\nSTEP 385C SOCIAL\n");
 }
 {
     const c = read("../ClubsView.js");
-    check("B1 club find/members name 14.5, manage 36px",
-        c.includes(".p3d-clubs__item .nm{font-size:14.5px") &&
-        c.includes(".p3d-clubs__manage-btn{min-height:36px"));
     check("B2 JOIN for non-own clubs (switch leaves current)",
-        c.includes("} else if (!mine) {"));
+        c.includes("(entry.clubId || entry.id) !== this.myClub.id") &&
+        c.includes("Joining another club leaves this one."));
 }
 {
     const d = read("../ChatDrawer.js");

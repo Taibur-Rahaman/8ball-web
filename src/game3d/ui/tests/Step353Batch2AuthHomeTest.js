@@ -35,22 +35,6 @@ console.log("\nSTEP 353 BATCH 2 AUTH/HOME/PLAY\n");
         v.includes("height:40px"));
 }
 
-// B. Profile: no title row, season/tiles compression, L 2-col.
-{
-    const p = read("../ProfileView.js");
-    check("B1 profile title row removed, identity first",
-        p.includes(".ptitle{display:none}") ||
-        p.includes("ptitle{display:none}"));
-    check("B2 profile L identity rail + right column",
-        p.includes("236px minmax(0,1fr)") &&
-        p.includes("grid-row:1/4"));
-    check("B3 season chips two-line state + name",
-        p.includes("p3d-profile__chip-state") &&
-        p.includes("p3d-profile__chip-name"));
-    check("B4 trust buttons in history header",
-        p.includes("p3d-profile__trust"));
-}
-
 // C. Splash: wordmark top, progress bar, design fonts.
 {
     const shared = read("../missingPages223Shared.js");

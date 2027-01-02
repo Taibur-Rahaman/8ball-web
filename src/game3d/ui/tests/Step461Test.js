@@ -15,8 +15,6 @@ function check(name, cond, detail = "") {
 const read = (f) => readFileSync(
     new URL(`../${f}`, import.meta.url), "utf8");
 const arena = read("arenaTheme.js");
-const clubs = read("ClubsView.js");
-const ranks = read("LeaderboardView.js");
 const settings = read("SettingsView.js");
 const drawer = read("ChatDrawer.js");
 const gchat = read("GlobalChatView.js");
@@ -30,16 +28,9 @@ check("461-1 back chevron is drawn, not tiny text glyph",
 check("461-2 header keeps safe left/right inset",
     arena.includes(
         "padding-left:max(16px,env(safe-area-inset-left,0px))"));
-check("461-3 clubs + settings back use same drawn chevron",
-    clubs.includes("border-left:3px solid #EEF1E8") &&
+check("461-3 settings back uses the drawn chevron",
     settings.includes("border-left:3px solid #eef1e8"));
 
-// 2. Ranks weekly: column fits header, PC capped/inset.
-check("461-4 landscape weekly column widened past header",
-    ranks.includes("grid-template-columns:34px minmax(0,1fr) 62px 108px"));
-check("461-5 PC ranks capped centred with right inset",
-    ranks.includes("width:min(1440px,100%)") &&
-    ranks.includes("padding-right:18px"));
 
 // 3. Practice HUD: group word ellipsises, count clear slot.
 check("461-6 PC group word cannot collide with count",
@@ -63,9 +54,6 @@ check("461-10 PC settings capped centred, not edge-to-edge",
 check("461-11 drawer back text box fits, chat head one row",
     drawer.includes("min-width:84px") &&
     gchat.includes(".px.p3d-chat .p3d-chat__head{flex-direction:row"));
-check("461-12 ranks tab label-sized, UID hidden small",
-    ranks.includes("min-width:max-content") &&
-    ranks.includes(".p3d-board__uid{display:none}"));
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

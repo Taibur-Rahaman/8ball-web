@@ -21,7 +21,6 @@ const limits = read("../LimitsView.js");
 const wallet = read("../WalletPanel.js");
 const withdraw = read("../WithdrawView.js");
 const rewards = read("../RewardsView.js");
-const ranks = read("../LeaderboardView.js");
 const ko = read("../TournamentLobbyView.js");
 const shop = read("../ShopView.js");
 const cue = read("../CueShop.js");
@@ -48,9 +47,6 @@ check("3 withdraw amount 34px transparent inner input",
 check("4 rewards back padding 0 centred",
     rewards.includes("place-items:center;padding:0;text-align:center"));
 
-// 5 Ranks landscape tabs inline (more rows, design L)
-check("5 ranks L title nowrap tabs inline",
-    ranks.includes(".px.p3d-board .ptitle{flex-wrap:nowrap}"));
 
 // 6 Knockouts JOIN SOON behaviour, deposits off vs on
 const rows = [{ id: "t1", name: "London", status: "REGISTRATION",

@@ -19,7 +19,7 @@ check("A2 honest copy kept verbatim + money off",
     seasons.includes(
         "Season Pass · SOON — no pass to buy. ") &&
     seasons.includes(
-        "Tier rewards are free; finish in a tier to earn it. ") &&
+        "Stage rewards are free; finish in a stage to earn its reward. ") &&
     seasons.includes(
         "Money is off — no payment is taken here.") &&
     seasons.includes("sp-pass-banner"));
@@ -33,7 +33,7 @@ check("B1 smooth track, proto mask/skew cleared, nodes",
     seasons.includes("is-current"));
 check("B2 tier state strip, name once, bigger frame art",
     seasons.includes('el("span", "no", tier)') &&
-    seasons.includes('"YOUR TIER"') &&
+    seasons.includes('"YOURS"') &&
     seasons.includes('"✓ REACHED"') &&
     seasons.includes('"AHEAD"') &&
     seasons.includes("sp-tier-name") &&

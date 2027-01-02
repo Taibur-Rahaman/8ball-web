@@ -13,7 +13,7 @@ ok(emptyArtSvg("bogus").includes("<svg"),"empty fallback");
 for(const g of ["shield","mail","flag","list","chat","star","pause","check","cross","scale"]) ok(glyphIconSvg(g).includes("<svg"),"glyph "+g);
 const read=f=>fs.readFileSync(new URL("../"+f,import.meta.url),"utf8");
 ok(read("ClubsView.js").includes("paintClubEmblem"),"clubs emblem wired");
-ok(read("ClubsView.js").includes('emptyArtEl(this.doc, "club"'),"clubs empty art");
+ok(read("ClubsView.js").includes('kind = "club"')&&read("ClubsView.js").includes("emptyArtEl(this.doc, kind"),"clubs empty art");
 ok(!read("GameplayHUD.js").includes("💬"),"no chat emoji");
 ok(!read("TrustViews.js").includes("⛨")&&!read("TrustViews.js").includes("☰"),"trust glyphs purged");
 ok(!read("TournamentBracket.js").includes('"★"'),"bracket star purged");

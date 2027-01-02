@@ -262,8 +262,7 @@ console.log("\nC. ProfileView avatar frame\n");
             .includes("<svg") &&
         withFrame.avatarFrameEl.getAttribute("aria-label") ===
             "Gold profile frame" &&
-        findByClass(withFrame.element,
-            "p3d-profile__avatar-frame").length === 1);
+        findByClass(withFrame.element, "nf-ring").length === 1);
 
     const noFrame = new ProfileView({
         profileClient: makeProfileClient({
@@ -275,7 +274,7 @@ console.log("\nC. ProfileView avatar frame\n");
     check("C2 no equipped frame, no overlay",
         !noFrame.avatarFrameEl &&
         findByClass(noFrame.element,
-            "p3d-profile__avatar-frame").length === 0);
+            "nf-ring").length === 0);
 
     const bogus = new ProfileView({
         profileClient: makeProfileClient({

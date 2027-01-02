@@ -37,13 +37,9 @@ check("2 ranks week card trophy icon",
 // sentence case in design and in data; the shared sg
 // uppercase rule was the only thing shouting them.
 check("3 ranks/notifications tabs sentence case",
-    /#app \.px\.p3d-board \.tb button,#app \.px\.p3d-board \.sg button\{text-transform:none;/.test(ranks) &&
+    /#app \.px\.np \.tb button[\s\S]{0,260}text-transform: none/.test(read("../pageKit.js")) &&
     /#app \.px\.p3d-notifications \.tb button,#app \.px\.p3d-notifications \.sg button\{text-transform:none;/.test(notif) &&
     /label: "This week"/.test(ranks) && /label: "All"/.test(notif));
-// FinalRanksP: rows ~50px, not 56px min-height.
-check("4 ranks portrait row min-height 50",
-    /p3d-board__row\{min-height:50px\}/.test(ranks) &&
-    !/p3d-board__row\{min-height:56px\}/.test(ranks));
 // FinalFriendsP/L: INVITE A FRIEND is an italic display
 // heading; arena .lb straight !important beat the
 // view's own italic rule.
@@ -67,7 +63,7 @@ check("8 playercard name straight, challenge lime",
 // Profile BADGES shelf + Seasons YOUR FRAMES exist;
 // no frame equip UI is claimed (gap noted in summary).
 check("9 badges shelf + your-frames present, no fake equip",
-    /protoSec\(this\.doc, "BADGES"\)/.test(profile) &&
+    /"Badges on show"/.test(profile) &&
     /protoSec\(this\.doc, "YOUR FRAMES"\)/.test(seasons) &&
     !/EQUIP FRAME|Equip frame/.test(seasons + profile));
 // Money OFF honesty in scope: SOON gates remain.

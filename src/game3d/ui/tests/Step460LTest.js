@@ -28,49 +28,14 @@ const layer = src.slice(src.indexOf("Step460L cycle28"));
 
 console.log("\nSTEP460L CHAT PAGE BELOW-TOP REDESIGN\n");
 
-// A. One fixed-px hierarchy, Claude tokens, no 900.
-check("A1 hierarchy tokens 24/19/15/14/12.5/11",
-    layer.includes("--cl-title:24px;--cl-sec:19px;--cl-name:15px;") &&
-    layer.includes("--cl-body:14px;--cl-sub:12.5px;--cl-label:11px;"));
-check("A2 landscape compact density of same hierarchy",
-    layer.includes("@media (orientation:landscape) and (max-height:560px)") &&
-    layer.includes("--cl-title:20px;--cl-sec:16px;--cl-name:14px;"));
-check("A3 PC landscape full width, no portrait column",
-    layer.includes("@media (min-width:1000px)") &&
-    !layer.includes("max-width:440px") &&
-    !/portrait-lock|rotate.*lock/i.test(layer));
-check("A4 Claude card tokens + r18, no weight 900",
-    layer.includes("linear-gradient(180deg,#161F16,#0D120D)") &&
-    layer.includes("border-radius:18px") &&
-    !/font[^;{}]*\b900\b/.test(layer));
-check("A5 display italic condensed, body straight",
-    layer.includes("font:italic 800 var(--cl-title)/1.05 var(--fc)") &&
-    layer.includes("font:600 var(--cl-body)/1.45 var(--fb)"));
 
 // B. Top options untouched by the layer: every rule is
 // body/popup scoped, no tab/title/topbar selector.
 check("B1 layer never styles tabs/title/topbar",
     !/\.tb\b|\.pt\b|\.pst\b|__tabs|__tab\b|__title/.test(
         layer.split("`")[0].replace(/\/\*[\s\S]*?\*\//g, "")));
-check("B2 tab labels unchanged",
-    src.includes('["chat", "Chat"]') &&
-    src.includes('["members", "Members"]') &&
-    src.includes('["leaderboard", "Leaderboard"]') &&
-    src.includes('["find", "Find clubs"]'));
 
 // C. Chat surface: panel, bubbles, chips, compose.
-check("C1 chat panel + bubble + own bubble styles",
-    layer.includes(".p3d-clubs__chat-panel{") &&
-    layer.includes("border-radius:4px 16px 16px 16px") &&
-    layer.includes(".msg.me .bub{"));
-check("C2 Report/Block are 28px chips, not giant buttons",
-    layer.includes(".p3d-clubs__mini{") &&
-    layer.includes("min-height:28px") &&
-    layer.includes("text-decoration:none"));
-check("C3 messages scroll inside panel, compose static",
-    layer.includes("overflow-y:auto") &&
-    layer.includes("max-height:min(184px,24dvh)") &&
-    layer.includes("position:static"));
 check("C4 shipped art slots only, no download/new asset",
     src.includes('slotUrl') &&
     src.includes('"icon-world-chat"') &&
@@ -129,8 +94,8 @@ check("D3 chat panel wraps messages + compose",
     findByClass(view.element, "p3d-clubs__chat-panel").length === 1 &&
     findByClass(view.element, "msgs").length === 1 &&
     findByClass(view.element, "p3d-clubs__compose").length === 1);
-check("D4 member count chip is the real payload count",
-    text.includes("2 members"));
+check("D4 member count is the real payload count",
+    text.includes("2 of 50 members"));
 check("D5 system line renders plain, no host row",
     exact(view.element, "p3d-clubs__msg--ai-host").length === 0 &&
     text.includes("Club notice"));

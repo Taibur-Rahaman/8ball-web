@@ -17,13 +17,6 @@ const friends = read("../FriendsView.js");
 const drawer = read("../ChatDrawer.js");
 
 console.log("\nSTEP440C\n");
-// Profile tiles: design line-icon fallback, hidden only
-// when brand art actually loads.
-check("1 profile tile fallback icons",
-    /TILE_FALLBACK_PATHS/.test(profile) &&
-    /p3d-profile__action-fallback/.test(profile) &&
-    /data-tile-fallback/.test(profile) &&
-    /img\.complete && img\.naturalWidth > 0/.test(profile));
 // Ranks week trophy at design scale, not 3.4em.
 check("2 ranks trophy 1.7em",
     /protoIcon\(this\.doc, "trophy", 1\.7\)/.test(board) &&

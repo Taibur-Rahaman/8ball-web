@@ -103,11 +103,6 @@ console.log("\nSTEP 357 PIXEL ROUND3\n");
     check("G1 Challenges no back, money column, dark PLAY",
         chal.includes(".px.b328-chal .pt button.bk{display:none!important}") &&
         chal.includes("p3d-chal__money"));
-    check("G2 Ranks pinned You not duplicated",
-        ranks.includes("pinned You bar carries my row"));
-    check("G3 Ranks plain rank + You label",
-        ranks.includes("`${entry.position}`") &&
-        ranks.includes('_fillCells(bar, me, "You")'));
     // Step420D issue14: Friends tab is a real server order
     // (sort=friends); Total-won ordering stays server-side
     // and its figure still renders on rows.

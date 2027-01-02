@@ -541,18 +541,19 @@ section("D. ClubsView render + flows + no money data");
     check("D1 my club renders: name, members, weekly pts",
         text.includes("Rack Kings") &&
         text.includes("3 of 50 members") &&
-        text.includes("pts"));
+        text.includes("You lead, level with Cue Crew"));
 
     // Final Clubs design: landing first for a member
     // (my-club card + Club Clash), chat is its tab.
     check("D2 club landing is first for a member",
         view.tab === "home" && text.includes("CLUB CLASH") &&
-        text.includes("CLUB CHAT"));
+        text.includes("CHAT") &&
+        text.includes("Good game last night"));
     view.tabButtons.leaderboard.click();
     const boardText = allText(view.element);
     check("D2b the leaderboard tab renders every club, in order",
-        boardText.includes("WEEKLY CLUB LEAGUE") &&
-        boardText.includes("CLUB LEADERBOARD") &&
+        boardText.includes("THIS WEEK") &&
+        boardText.includes("ALL TIME") &&
         boardText.indexOf("Rack Kings") < boardText.indexOf("Cue Crew"));
     view.tabButtons.chat.click();
     const chatText = allText(view.element);
@@ -573,15 +574,18 @@ section("D. ClubsView render + flows + no money data");
         !text.includes("HIDDEN-SENTINEL-999") &&
         !text.includes("WALLET-SENTINEL-888"));
 
-    check("D7 no JOIN button while in a club",
-        buttonNamed(view.element, "JOIN") === undefined);
+    // "JOIN CLUB" belongs to the closed question; a club's own
+    // button says JOIN, and only the Find tab has those.
+    check("D7 no JOIN button on a club's own pages",
+        !buttons(view.element).some((b) => b.textContent === "JOIN"));
 
-    check("D8 chat + challenge sections exist on the chat tab",
-        chatText.includes("CLUB CHAT") &&
-        chatText.includes("CLUB VS CLUB CHALLENGES"));
+    check("D8 the chat tab has its field, the challenge form is there",
+        Boolean(view.chatInput) && Boolean(view.sendButton) &&
+        chatText.includes("Challenge a club"));
     view.tabButtons.members.click();
     check("D8b a member can leave from the members tab",
-        buttonNamed(view.element, "LEAVE CLUB") !== undefined);
+        buttons(view.element).some(
+            (b) => allText(b).includes("Leave club")));
     view.tabButtons.chat.click();
 
     // ---- challenge flow: throw, then record the result ----
@@ -657,7 +661,7 @@ section("D. ClubsView render + flows + no money data");
     const text = allText(view.element);
     check("D16 with no club: Find Clubs first, create + join, no chat feed",
         view.tab === "find" &&
-        text.includes("FIND A CLUB") &&
+        text.includes("START YOUR OWN CLUB") &&
         buttonNamed(view.element, "CREATE CLUB") !== undefined &&
         buttonNamed(view.element, "JOIN") !== undefined &&
         !text.includes("REQUEST 50 COINS GIFT"));
@@ -755,9 +759,8 @@ section("D. ClubsView render + flows + no money data");
         threw = true;
     }
     check("D22 a failed challenge-list call never throws",
-        threw === false &&
-        allText(view.element).includes(
-            "No open club challenges for your club yet."));
+        threw === false && view.tab === "home" &&
+        allText(view.bodyEl).includes("CLUB CLASH"));
 }
 
 {

@@ -47,8 +47,5 @@ check("F1 countdown 800 + lime token buttons",
 const nc = read("../ProtoPopups.js");
 check("G1 stake Barlow 15/700, tiers untouched",
     nc.includes(".p3d-nc-stake{font:700 15px Barlow,sans-serif"));
-const rk = read("../LeaderboardView.js");
-check("H1 points Barlow 14/700 lime", rk.includes(
-    ".p3d-board__rating{font:700 14px Barlow,sans-serif"));
 console.log(`\n${passed} passed, ${failed} failed\n`);
 process.exit(failed ? 1 : 0);

@@ -51,7 +51,7 @@ ok(seasons.split('p3d-seasons__frame-disc", "8"').length === 2,
     "flat 8 disc only in owned-frames preview");
 const pop = read("ProtoPopupScreens.js");
 ok(pop.includes("tierBadgeSrc(name)"), "modal tier badge art");
-ok(pop.includes('"YOUR TIER"'), "modal your tier in flow");
+ok(pop.includes('"YOURS"'), "modal your stage in flow");
 ok(pop.includes("seasonRewardText("), "modal real reward");
 ok(pop.includes("SEASON_TOKEN_SRC"), "modal token art");
 ok(!pop.includes('protoTag(doc,\n                                                "Your tier"'),

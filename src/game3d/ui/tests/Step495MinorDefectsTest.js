@@ -101,15 +101,17 @@ const read = (rel) =>
     const css = read("../shopPagesStyle.js");
     ok("shop group children can shrink (count stays inside)",
         css.includes(".shopx .shopx-group > * { min-width: 0; }") &&
-        css.includes(".shopx .shopx-head h3, .shopx .shopx-count { flex: none; }"));
+        css.includes(".shopx .shopx-head h3 { flex: none;") &&
+        css.includes(".shopx .shopx-count { flex: none;"));
 }
 
 // 5. Shop portrait tabs one line.
 {
-    const css = read("../royalCrestStyle.js");
+    const css = read("../shopPagesStyle.js");
+    // the words never wrap: pageKit.js says so for the tabs of all four pages
     ok("portrait shop tabs content-sized, label nowrap",
-        css.includes(".px.P.shopx.royal-crest .pst .tb button { flex: 1 0 auto; min-width: max-content;") &&
-        /tb__label \{[^}]*white-space: nowrap/.test(css));
+        css.includes(".px.np.P.shopx .tb button { flex: 1 0 auto;") &&
+        /\.tb__label \{[^}]*white-space: nowrap/.test(read("../pageKit.js")));
 }
 
 console.log(`\n${p} passed, ${f} failed`);

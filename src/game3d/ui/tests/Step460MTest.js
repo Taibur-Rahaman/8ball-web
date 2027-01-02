@@ -79,50 +79,38 @@ const view = new LeaderboardView({
     onBack: () => {}, onNavigate: () => {}, onPlayer: () => {}
 });
 await view.refresh();
+// 2 Jan 2027: the players come first; what a rank is stands
+// behind "How ranks work", one tap away on every tab.
 const weekText = textOf(view.element);
-check("M5 your rank card: rank, score, progress, meaning",
-    weekText.includes("Your rank") &&
+view.openHow();
+const howText = textOf(view._how.element);
+check("M5 your rank: name and way to the next, explained one tap away",
     weekText.includes("Gold") &&
-    weekText.includes("Skill score 1,372") &&
-    weekText.includes("28 skill points to Platinum rank.") &&
-    weekText.includes("Your rank comes from your skill score"));
+    weekText.includes("28 to Platinum") &&
+    weekText.includes("How ranks work") &&
+    howText.includes("Your skill score is 1,372: " +
+        "28 skill points to Platinum rank.") &&
+    howText.includes("Your rank follows your skill score"));
 check("M6 ladder shows every rank in plain words",
     ["Bronze", "Silver", "Gold", "Platinum", "Diamond",
         "Master", "Grandmaster", "Champion"]
-        .every((n) => weekText.includes(n)));
+        .every((n) => howText.includes(n)));
 check("M7 week columns labelled, no bare numbers",
     weekText.includes("Place") &&
     weekText.includes("Player") &&
     weekText.includes("Skill score") &&
     weekText.includes("Points this week") &&
-    weekText.includes("Platinum rank · Level 12") &&
     !weekText.includes("LV ") && !weekText.includes("82%"), weekText.slice(0,500));
 await view.setMode("rating");
 const allText = textOf(view.element);
+view.openHow();
 check("M8 all-time columns labelled incl. Won-Lost/Total won",
     allText.includes("Won–Lost") &&
     allText.includes("Total won") &&
-    allText.includes("40–9") &&
-    allText.includes("best skill score first") &&
+    textOf(view._how.element).includes("best skill score first") &&
     !allText.includes("82%") && !allText.includes("LV "));
 
-// Native size hierarchy pins (CSS, last block wins).
-check("M9 tabs 48 phone/PC, 40 landscape",
-    /\.tb button\{min-height:48px;font-size:15px\}/.test(src) &&
-    /\.tb button\{min-height:40px;font-size:14px\}/.test(src));
-check("M10 rows 58 P / 46 L / 60 PC, avatar 40/34/42",
-    /__row\{height:58px/.test(src) &&
-    /__row\{height:46px/.test(src) &&
-    /__row\{height:60px/.test(src) &&
-    /__ava,\n\.px\.p3d-board \.p3d-board__ava \.avw\{width:40px/.test(src));
-check("M11 name/sub/value hierarchy, sub visible every tab",
-    /__player\{font-size:16px/.test(src) &&
-    /__sub\{font-size:12\.5px/.test(src) &&
-    /__rating\{font:800 17px/.test(src) &&
-    /body--week \.p3d-board__sub,[\s\S]{0,220}display:block/.test(src));
-check("M12 rank heading is the card's biggest text",
-    /__rankname\{font:800 26px/.test(src) &&
-    /__rankname\{font-size:30px\}/.test(src));
+// Sizes: RanksShopClubsProfileTest.js.
 check("M13 dock/PLAY files untouched by this batch",
     !/p3d-pagenav__/.test(src.split("Step460M")[1] || ""));
 

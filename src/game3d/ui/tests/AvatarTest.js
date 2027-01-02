@@ -17,7 +17,7 @@ import { AVATARS, AVATAR_IDS, isAvatar, paintAvatar } from "../avatars.js";
 import ProfileView from "../ProfileView.js";
 
 import {
-    makeDocument, allText, makeProfileClient, PROFILE
+    makeDocument, allText, findByClass, makeProfileClient, PROFILE
 } from "./ProgressionUiTestSupport.js";
 
 let passed = 0;
@@ -61,6 +61,9 @@ section("A. the set");
         !isAvatar(null) && !isAvatar(7) && !isAvatar("<svg>"));
 }
 
+/** The drawing as it is in the table: a painted copy has its own gradient name. */
+const plain = (html) => String(html).replace(/(av-[a-z-]+?)-\d+/g, "$1");
+
 section("B. painting one");
 
 {
@@ -69,7 +72,17 @@ section("B. painting one");
     node.textContent = "J";
 
     check("B1 a known id draws its emblem", paintAvatar(node, "crown", "J") === true &&
-        node.innerHTML === AVATARS.crown.svg && node.textContent === "");
+        plain(node.innerHTML) === AVATARS.crown.svg && node.textContent === "");
+
+    // Two copies with one gradient name: a browser takes the first
+    // it finds, and when that one is on a hidden page the other has
+    // a black ground.
+    const again = doc.createElement("div");
+    paintAvatar(again, "crown", "J");
+    const ground = (html) => html.match(/id="([^"]+)"/)[1];
+    check("B1b every copy has a ground colour of its own",
+        ground(node.innerHTML) !== ground(again.innerHTML) &&
+        again.innerHTML.includes(`url(#${ground(again.innerHTML)})`));
 
     const hostile = '<img src=x onerror=alert(1)>';
     check("B2 anything else is shown as the initials, as text, never as markup",
@@ -82,7 +95,7 @@ section("B. painting one");
         .filter((l) => !l.trim().startsWith("//") && !l.trim().startsWith("*")).join("\n");
     check("B4 the only markup ever written is this file's own table",
         (src.match(/innerHTML\s*=\s*[^;]+;/g) || []).every((m) =>
-            /innerHTML = AVATARS\[avatarId\]\.svg;|innerHTML = "";/.test(m)),
+            /innerHTML = ownGround\(AVATARS\[avatarId\]\.svg\);|innerHTML = "";/.test(m)),
         (src.match(/innerHTML\s*=\s*[^;]+;/g) || []).join(" | "));
 }
 
@@ -107,20 +120,19 @@ section("C. picking one in the profile");
     });
     await view.refresh();
 
-    check("C1 the profile offers CHANGE AVATAR, with the choices closed",
-        view.avatarToggle && view.avatarToggle.textContent === "CHANGE AVATAR" &&
-        Object.keys(view.avatarButtons).length === 0);
-
-    view.avatarToggle.click();
-    check("C2 opening shows the seventeen and an initials choice, each named for a screen reader",
+    // 2 Jan 2027: the choices have a tab of their own, so there is
+    // nothing left to open and close.
+    findByClass(view.element, "nf-face")[0].click();
+    check("C1 a tap on the own picture opens the tab with the choices",
+        view.tab === "collection" && view.panes.collection.className.includes("is-on"));
+    check("C2 it shows the seventeen and an initials choice, each named for a screen reader",
         Object.keys(view.avatarButtons).length === 18 && view.avatarButtons.initials &&
-        view.avatarButtons.shark.getAttribute("aria-label") === "Shark" &&
-        view.avatarToggle.textContent === "DONE");
+        view.avatarButtons.shark.getAttribute("aria-label") === "Shark");
 
     await view.chooseAvatar("shark");
     check("C3 a tap sends the id and nothing else", JSON.stringify(saves) === '[{"avatar":"shark"}]');
     check("C4 once the server has saved it, the profile shows it and the app is told",
-        view.profile.avatar === "shark" && view.avatarEl.innerHTML === AVATARS.shark.svg &&
+        view.profile.avatar === "shark" && plain(view.avatarEl.innerHTML) === AVATARS.shark.svg &&
         changed.join() === "shark" && /Saved\./.test(allText(view.element)) &&
         view.avatarButtons.shark.getAttribute("aria-pressed") === "true");
 
@@ -146,19 +158,18 @@ section("C. picking one in the profile");
         onAvatarChanged: (a) => changed.push("x" + a)
     });
     await refusing.refresh();
-    refusing.avatarToggle.click();
     await refusing.chooseAvatar("bolt");
     check("C8 if the save fails the avatar stays as it was and the profile says so",
         !refusing.profile.avatar && /Couldn't save your avatar/.test(allText(refusing.element)) &&
         !changed.some((c) => String(c).startsWith("x")));
 
     const readOnly = makeProfileClient();
-    const plain = new ProfileView({ profileClient: readOnly, document: makeDocument() });
-    await plain.refresh();
-    check("C9 a client that cannot save gets no picker", !plain.avatarToggle);
+    const fixed = new ProfileView({ profileClient: readOnly, document: makeDocument() });
+    await fixed.refresh();
+    check("C9 a client that cannot save gets no picker", Object.keys(fixed.avatarButtons).length === 0);
 
-    check("C10 the choices are thumb-sized", /\.p3d-avatars__choice \{[\s\S]{0,120}min-width: 48px/.test(read("../ProfileView.js")) &&
-        /\.p3d-avatars__toggle\.p3d-btn \{ min-height: 44px/.test(read("../ProfileView.js")));
+    check("C10 the choices are thumb-sized", /\.nf-pick \{[^}]*width: 58px; height: 58px/.test(read("../ProfileView.js")) &&
+        /\.nf-lock \{[^}]*min-height: 56px/.test(read("../ProfileView.js")));
 }
 
 section("D. where it is seen");
@@ -171,7 +182,7 @@ section("D. where it is seen");
     const matches = read("../../../../server/services/MatchService.js");
 
     check("D1 the leaderboard draws each player's avatar, initials otherwise",
-        /protoAvatar\(this\.doc, entry\.avatar,/.test(board));
+        /paintAvatar\(\w+, [\w.]*avatar,\s/.test(board));
     // RE-BASELINED 2026-12-23 (Step336): Step334 applied the
     // Claude handoff spec - "the default is a lettered disc" -
     // so a seat with no chosen avatar shows its name's first
@@ -193,7 +204,7 @@ section("D. where it is seen");
         { seatNumber: 2, avatar: null }
     ]);
     const drawnAndLettered =
-        cards.panels[0].avatar.innerHTML === AVATARS.crown.svg &&
+        plain(cards.panels[0].avatar.innerHTML) === AVATARS.crown.svg &&
         cards.panels[1].avatar.textContent === "R" &&
         !cards.panels[1].avatar.innerHTML;
     cards.setSeatAvatars([]);
@@ -261,7 +272,6 @@ section("E. locked picker + badge shelf (plan §3/§4)");
         onBuyAvatar: (id) => buyTaps.push(id)
     });
     await view.refresh();
-    view.avatarToggle.click();
 
     // RE-BASELINED 2026-12-20: locked avatars are tappable
     // by design (fix round 2) — the tap opens the honest
@@ -271,10 +281,9 @@ section("E. locked picker + badge shelf (plan §3/§4)");
     view.avatarButtons["box-phoenix"].click();
     check("E1 locked avatars are greyed, tappable, explained",
         view.avatarButtons["box-phoenix"].disabled === false &&
-        view.avatarButtons["box-phoenix"].style.opacity === ".5" &&
+        /nf-lock/.test(view.avatarButtons["box-phoenix"].className) &&
         JSON.stringify(buyTaps) === '["box-phoenix"]' &&
         saves.length === 0 &&
-        /p3d-avatars__choice--locked/.test(view.avatarButtons["box-phoenix"].className) &&
         /locked/.test(view.avatarButtons["box-phoenix"]
             .getAttribute("aria-label")) &&
         /Mystery or weekly box/.test(allText(view.element)) &&
@@ -282,17 +291,19 @@ section("E. locked picker + badge shelf (plan §3/§4)");
 
     check("E2 owned seasonal avatar keeps its season stamp",
         view.avatarButtons["season-laurel"].disabled === false &&
-        /Season 2026-12/.test(allText(view.element)));
+        /season 2026-12/.test(view.avatarButtons["season-laurel"]
+            .getAttribute("aria-label")));
 
     await view.chooseAvatar("box-phoenix");
     check("E3 choosing a locked avatar sends nothing, explains",
         saves.length === 0 &&
         /Mystery or weekly box/.test(allText(view.element)));
 
-    check("E4 featured shelf shows under LEVEL/RATING/UID",
+    const shown = (place) => (view.shelfEl.children[place].children || [])
+        .some((n) => String(n.innerHTML || "").startsWith("<svg"));
+    check("E4 the shelf has three places, filled from the payload",
         view.shelfEl && view.shelfEl.children.length === 3 &&
-        view.shelfEl.children[0].innerHTML.startsWith("<svg") &&
-        !view.shelfEl.children[1].innerHTML &&
+        shown(0) && !shown(1) &&
         /Level 10/.test(allText(view.element)) &&
         /Season Gold 2026-12/.test(allText(view.element)));
 
@@ -301,7 +312,7 @@ section("E. locked picker + badge shelf (plan §3/§4)");
         JSON.stringify(saves[saves.length - 1]) ===
             JSON.stringify({ featuredBadges:
                 ["level-10", "season-gold-2026-12"] }) &&
-        view.shelfEl.children[1].innerHTML.startsWith("<svg"));
+        shown(1));
 }
 
 console.log(`\n  ${passed} passed, ${failed} failed\n`);

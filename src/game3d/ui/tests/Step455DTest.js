@@ -75,7 +75,6 @@ check("8 back returns to origin (Profile vs lobby)",
     /viewState\.current === VIEW\.PROFILE/.test(main) &&
     /onBack: marketingBack/.test(main));
 check("9 profile marketing tiles unclipped portrait",
-    /data-nav="founding-table"\] \.h/.test(profile) &&
     /"Interest only"/.test(profile));
 // UID everywhere social.
 check("10 friends rows always show UID",
@@ -91,7 +90,7 @@ check("12 player card UID copy + add by UID once + Sent",
     /Request sent/.test(tabs) &&
     /displayUid\(player\.publicUid, player\.id\) \|\|/.test(tabs));
 check("13 clubs chat row UID + live shape keeps it",
-    /UID beside the name in club chat/.test(clubs) &&
+    /const uid = displayUid\(message\.publicUid, message\.userId\)/.test(clubs) &&
     /publicUid: displayUid\(message\.publicUid\)/.test(clubs));
 check("14 server chat shape publicUid, UUID never leaves",
     /publicUid: row\.user_id/.test(chatSvc) &&

@@ -233,10 +233,8 @@ section("A. the dynamic-viewport override, per card");
 const CARDS = [
     ["LobbyView", "src/game3d/ui/LobbyView.js",
         ".p3d-lobby__card"],
-    ["LeaderboardView", "src/game3d/ui/LeaderboardView.js",
-        ".p3d-board__card"],
-    ["ProfileView", "src/game3d/ui/ProfileView.js",
-        ".p3d-profile .p3d-over__card"],
+    // Ranks, Shop, Clubs and Profile have one frame, pageKit.js:
+    // see A3.
     ["TournamentDetailView",
         "src/game3d/ui/TournamentDetailView.js",
         ".p3d-tdet .p3d-over__card"],
@@ -321,13 +319,26 @@ for (const [label, file, selector] of CARDS) {
         rulesFor(board, ".p3d-board .p3d-over__card").length === 0,
         "CP176 moved it to .p3d-board__card");
 
-    check("A2c2 and the base rule it DID move to is really there",
-        topLevelRulesFor(board, ".p3d-board__card").length === 1,
-        String(topLevelRulesFor(board, ".p3d-board__card").length));
+    // ---- A3: THE FRAME OF THE FOUR PAGES (2 Jan 2027) ----
+    //
+    // No card with a height of its own any more: the page is
+    // pinned to the screen's edges and its body scrolls. What it
+    // shows ends above the bottom bar and the home indicator.
+    const kit = read("src/game3d/ui/pageKit.js");
+
+    for (const page of ["LeaderboardView", "ShopPages", "ClubsView",
+        "ProfileView"]) {
+        check(`A3 ${page} wears the shared frame`,
+            /usePageKit\(/.test(read(`src/game3d/ui/${page}.js`)));
+    }
+    check("A3b the frame reaches the edge and keeps its content above "
+        + "the bar and the home indicator",
+        /bottom: 0 !important;[^}]*padding-bottom: calc\(var\(--p3d-pagenav-clear, 90px\) \+ env\(safe-area-inset-bottom/
+            .test(kit));
+    check("A3c and its body is what scrolls",
+        /\.px\.np \.pbd \{ flex: 1 1 auto; min-height: 0;/.test(kit));
 
     for (const [label, file, selector] of [
-        ["ProfileView", "src/game3d/ui/ProfileView.js",
-            ".p3d-profile .p3d-over__card"],
         ["TournamentDetailView",
             "src/game3d/ui/TournamentDetailView.js",
             ".p3d-tdet .p3d-over__card"],
@@ -514,11 +525,7 @@ section("D. safe-area, only where an edge is touched");
     // note on CARDS above.
     for (const [label2, file, selector] of [
         ["LobbyView", "src/game3d/ui/LobbyView.js",
-            ".p3d-lobby__card"],
-        ["LeaderboardView", "src/game3d/ui/LeaderboardView.js",
-            ".p3d-board__card"],
-        ["ProfileView", "src/game3d/ui/ProfileView.js",
-            ".p3d-profile .p3d-over__card"]
+            ".p3d-lobby__card"]
     ]) {
 
         const blocks = rulesFor(read(file), selector);
@@ -544,7 +551,8 @@ section("E. text that cannot be truncated away");
 
 {
     const profile = rulesFor(
-        read("src/game3d/ui/ProfileView.js"), ".p3d-profile__name");
+        read("src/game3d/ui/ProfileView.js"),
+        "#app .np-profile h2.nf-called");
 
     check("E1 the profile name wraps rather than overflows",
         profile.some((b) => /overflow-wrap:\s*anywhere/.test(b)),

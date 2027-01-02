@@ -31,7 +31,6 @@ const read = (rel) => readFileSync(
 const protoTheme = read("../protoTheme.js");
 const homeView = read("../HomeView.js");
 const friendsView = read("../FriendsView.js");
-const clubsView = read("../ClubsView.js");
 const currencyHud = read("../CurrencyHud.js");
 const pageNav = read("../PageNav.js");
 
@@ -57,8 +56,8 @@ check("A4 no ellipsis reintroduced on the season tile",
 
 // ---- #5 Friends / Clubs true full page ----
 for (const [name, src, cls] of [
-        ["Friends", friendsView, "p3d-friends"],
-        ["Clubs", clubsView, "p3d-clubs"]]) {
+        // Clubs wears the shared frame now: pageKit.js.
+        ["Friends", friendsView, "p3d-friends"]]) {
     check(`B-${name} root is an opaque page above HUD/nav`,
         src.includes(`.px.${cls}.p3d-scrim {`) &&
         src.includes("z-index: 50;") &&
