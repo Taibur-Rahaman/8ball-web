@@ -26,8 +26,17 @@
 // one INSERT into league_weeks with ON CONFLICT DO NOTHING, so two
 // requests at once cannot both close it, and the medals are granted
 // only by the request whose INSERT won.
+//
+// ---- WHOSE NAMES ARE FULL ----
+// The same rule as the main ranks (RankingService): your own name and
+// your accepted friends' names are written out, everybody else's is
+// starred ("Rah***s42"). It is applied here, on the way out, so a full
+// name never reaches a stranger's phone. What a closed week stores
+// stays whole.
 
 import { LEAGUE_SKIN } from "../config/cueSkins.js";
+import { starUsername } from "../../shared/identity/starUsername.js";
+import RankingService from "./RankingService.js";
 
 export const LEAGUE_TOP = 3;
 export const LEAGUE_MIN_MATCHES = 3;
@@ -114,6 +123,19 @@ const entry = (row, index) => ({
     wins: Number(row.wins) || 0,
     losses: Math.max(0, (Number(row.played) || 0) - (Number(row.wins) || 0))
 });
+
+/** A name as this viewer may see it. Pure. */
+export function nameFor(name, id, viewerId, friendIds) {
+
+    const whole = typeof viewerId === "string" && viewerId !== "" &&
+        (id === viewerId || friendIds.has(id));
+
+    return {
+        username: whole ? name : (starUsername(name) || name),
+        usernameStarred: !whole
+    };
+
+}
 
 export default class LeagueService {
 
@@ -217,7 +239,10 @@ export default class LeagueService {
             console.error("[league] close failed: " + (error && error.message));
         }
 
-        const entries = await LeagueService.standings(db, start);
+        const friendIds = await RankingService._friendIds(db, userId);
+
+        const entries = (await LeagueService.standings(db, start))
+            .map((e) => ({ ...e, ...nameFor(e.username, e.id, userId, friendIds) }));
 
         let me = entries.find((e) => e.id === userId) || null;
 
@@ -274,7 +299,9 @@ export default class LeagueService {
                     top: (Array.isArray(last.standings) ? last.standings : [])
                         .slice(0, LEAGUE_TOP)
                         .map((r) => ({
-                            position: r.position, username: r.username,
+                            position: r.position,
+                            username: nameFor(
+                                r.username, r.userId, userId, friendIds).username,
                             points: r.points
                         }))
                 }
