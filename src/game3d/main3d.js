@@ -273,6 +273,7 @@ import LeagueClient from "../network/LeagueClient.js";
 import { formatUsdt } from "../shared/money.js";
 import { maskUsername } from "../../shared/identity/maskUsername.js";
 import { matchInfoFor } from "./ui/matchInfo.js";
+import { announceMoneyRails } from "./ui/moneyCopy.js";
 
 // ============================================================
 // 3D MATCH ENTRY POINT
@@ -5907,6 +5908,7 @@ async function boot() {
                         result.depositsEnabled === true &&
                         result.payoutsEnabled === true
                             ? "live" : "demo";
+                    announceMoneyRails(result);
                     if (moneyRailsHolder.koView) {
                         moneyRailsHolder.koView
                             .setMoneyRails(result);

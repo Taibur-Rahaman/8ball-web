@@ -27,6 +27,8 @@ import {
 import { paintAvatar, isAvatar } from "./avatars.js";
 import { slotUrl, guardBrandImage } from "./branding.js";
 import { initialsFor } from "./initials.js";
+import { followMoneyRails, moneyLive as railsLive, sandboxDepositOpen }
+    from "./moneyCopy.js";
 import { tabUid, paintTab, wireTabKeys } from "./tablist.js";
 import { tabIconName, paintGlyphIcon, emptyArtEl }
     from "./resourceArt.js";
@@ -769,10 +771,19 @@ export function protoTopBar(doc, options = {}) {
     let moneyLive = false;
     let sandboxOpen = false;
     let lastUsdt = null;
+    // How much room the words ask for. On a narrow phone a long
+    // balance pushed the bell off the screen; phone-fixes.css
+    // makes room by this mark.
+    const markRoom = () => {
+        const signs = usdtText.textContent.length;
+        element.setAttribute?.("data-room",
+            signs > 16 ? "long" : signs > 12 ? "mid" : "short");
+    };
     const paintUsdt = () => {
         if (!lastUsdt) {
             usdtText.textContent = sandboxOpen
                 ? "USDT \u00b7 SANDBOX" : "USDT \u00b7 SOON";
+            markRoom();
             return;
         }
         const bare = lastUsdt.replace(
@@ -782,8 +793,9 @@ export function protoTopBar(doc, options = {}) {
             : sandboxOpen ? `Sandbox ${bare}`
             : /^demo\b/i.test(lastUsdt)
             ? lastUsdt : `Demo ${lastUsdt}`;
+        markRoom();
     };
-    return {
+    const bar = {
         element, brand, walletButton, bellButton,
         usdtText, coinsText,
         setMoneyRails(rails) {
@@ -819,6 +831,8 @@ export function protoTopBar(doc, options = {}) {
             }
         }
     };
+    followMoneyRails((rails) => bar.setMoneyRails(rails));
+    return bar;
 }
 
 export function protoPage(doc, options = {}) {
@@ -867,6 +881,15 @@ export function protoPage(doc, options = {}) {
     // only when the caller passes the server's demo rail.
     const demoEl = demoTag(doc);
     if (demo === true) titleRow.appendChild(demoEl);
+    // A tag that is there says the same word as the balance.
+    followMoneyRails((rails) => {
+        if (!demoEl.parentNode) return;
+        if (railsLive(rails)) demoEl.parentNode.removeChild(demoEl);
+        else {
+            demoEl.textContent = sandboxDepositOpen(rails)
+                ? "Sandbox" : "Demo";
+        }
+    });
 
     // Tabs live in the header on wide screens and in the .pst
     // strip on portrait - the prototype renders both copies.
