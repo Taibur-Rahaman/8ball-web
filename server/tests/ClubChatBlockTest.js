@@ -656,7 +656,7 @@ try {
             clubService.includes(
                 "const { authorUserId, ...rest } = result;"));
         check("S7 the client renders club chat as text only",
-            clubsView.includes("node.textContent = message.body") &&
+            /\w\.textContent = message\.body;/.test(clubsView) &&
             !clubsView.includes("innerHTML"));
         check("S8 no new migration was added for this",
             !fs.readdirSync(path.join(REPO_ROOT,
