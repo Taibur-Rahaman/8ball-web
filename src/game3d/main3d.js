@@ -273,6 +273,8 @@ import LeagueClient from "../network/LeagueClient.js";
 import { formatUsdt } from "../shared/money.js";
 import { maskUsername } from "../../shared/identity/maskUsername.js";
 import { matchInfoFor } from "./ui/matchInfo.js";
+import { practiceVenue } from "./ui/practiceVenue.js";
+import { challengeFailureText } from "./ui/challengeTexts.js";
 import { announceMoneyRails } from "./ui/moneyCopy.js";
 
 // ============================================================
@@ -594,10 +596,8 @@ async function startPractice(level, lobbyView) {
         return false;
     }
 
-    // The table's own look, whatever venue was last played.
-    if (pool && typeof pool.applyEnvironmentForEntryFee === "function") {
-        pool.applyEnvironmentForEntryFee(null);
-    }
+    // The venue picked on the Practice page, whatever was last played.
+    showVenue(practiceVenue());
 
     // The player's own username on their seat (2026-12-07), from
     // their profile - the same name a real match shows. Read once
@@ -721,10 +721,8 @@ async function startBotMatch({ matchId, bot, botUserId, players }) {
         return false;
     }
 
-    // The table's own look, whatever venue was last played.
-    if (pool && typeof pool.applyEnvironmentForEntryFee === "function") {
-        pool.applyEnvironmentForEntryFee(null);
-    }
+    // The venue picked on the Practice page, whatever was last played.
+    showVenue(practiceVenue());
 
     const { createBotMatch } = await import("./bots/BotMatch.js");
 
@@ -824,6 +822,25 @@ function applyVenueStrictness() {
     } catch (error) {
         console.warn(
             "[venue] could not apply strictness", error);
+    }
+
+}
+
+/**
+ * Shows a venue on the table: the one that was picked, when there is
+ * one, else the one the entry fee names. An unknown or missing one is
+ * London, never an error: a match is not held up by its look.
+ */
+function showVenue(venueId, entryFeeUnits = null) {
+
+    if (!pool || typeof pool.applyEnvironmentForEntryFee !== "function") {
+        return;
+    }
+
+    if (venueId) {
+        pool.applyEnvironment(venueId);
+    } else {
+        pool.applyEnvironmentForEntryFee(entryFeeUnits);
     }
 
 }
@@ -2134,6 +2151,9 @@ function beginWatching(payload) {
 
     freshTable();
 
+    // The table the two are playing at.
+    showVenue(payload.venue, payload.entryFeeUnits);
+
     // Emote-only watchers (§9): the fixed phrases, no free text.
     if (emoteBar) {
         emoteBar.setWatcherMode(true);
@@ -2149,11 +2169,13 @@ function beginWatching(payload) {
     if (gameplay.hud && typeof gameplay.hud.setMatchInfo === "function") {
         gameplay.hud.setMatchInfo({
             tag: "WATCHING", prizeLabel: null, prizeText: null,
-            // The watching pill names the table kind the
-            // server reported; no venue is in the payload.
+            // The watching pill names the table: the one that
+            // was picked, or the one the entry names. Without
+            // either, the kind of match the server reported.
             watchLabel: (() => {
-                const tier = STAKE_TIERS.find((t) =>
-                    t.entryFeeUnits === payload.entryFeeUnits);
+                const tier = STAKE_TIERS.find((t) => payload.venue
+                    ? t.id === payload.venue
+                    : t.entryFeeUnits === payload.entryFeeUnits);
                 return tier ? tier.name : ({
                     "1V1": "1v1", FRIENDS: "Friendly",
                     CHALLENGE: "Challenge",
@@ -2416,8 +2438,9 @@ function startNetworkMatch() {
 
     // ---- THE VENUE ----
     //
-    // Chosen from the entry fee the SERVER reported in
-    // paidGame:started, not from the room this client clicked.
+    // Chosen from what the SERVER reported in paidGame:started: the
+    // table that was picked for a challenge, else the entry fee.
+    // Never from the room this client clicked.
     // That is what makes both players land in the same venue,
     // and what makes a reconnecting player - who never picked a
     // room in this tab - land there too.
@@ -2426,12 +2449,7 @@ function startNetworkMatch() {
     // absent fee falls back to the default venue rather than
     // failing: a paid match must never be blocked by a cosmetic
     // lookup.
-    if (pool && typeof pool.applyEnvironmentForEntryFee ===
-        "function") {
-
-        pool.applyEnvironmentForEntryFee(network.matchEntryFee);
-
-    }
+    showVenue(network.matchVenue, network.matchEntryFee);
 
     // Venue strictness (section 5): the rules follow the
     // fee the SERVER reported, like the venue above, so
@@ -2450,6 +2468,8 @@ function startNetworkMatch() {
 
         gameplay.hud.setMatchInfo(matchInfoFor({
             entryFeeUnits: network.matchEntryFee,
+            free: network.matchMode === "CHALLENGE" &&
+                network.matchEntryFee === 0,
             session: isBracketMatch ? tournamentSession : null
         }));
 
@@ -2968,6 +2988,7 @@ function bindTerminalReturn() {
 
                 lossCareView.show({
                     streak,
+                    challenge: payload.challenge || null,
                     opponentName: theirs.username || null,
                     entryFeeUnits:
                         Number.isFinite(payload.winnerStake)
@@ -4682,7 +4703,11 @@ async function boot() {
                 await walletPanel.load();
                 walletPanel.openLimits();
             },
-            onRematch: async () => {
+            onRematch: async (loss) => {
+                if (loss && loss.challenge) {
+                    challengeAgain(loss.challenge);
+                    return;
+                }
                 try {
                     await lobbyView.refreshBalance();
                 } catch { /* lobby shows it */ }
@@ -4898,6 +4923,34 @@ async function boot() {
                                 : null
                         });
                 }).catch(() => {});
+        };
+        /**
+         * REMATCH after a challenge: the same one again, at the same
+         * table. It used to replay the lobby's last 1v1 table, so a free
+         * game with a friend could end in a USDT queue. A bracket or a
+         * King run that goes on, and one the server won't repeat, lead to
+         * the Challenges page.
+         */
+        let askingAgain = false;
+        const challengeAgain = async (challenge) => {
+            if (askingAgain) return;
+            askingAgain = true;
+            try {
+                const again = challenge.status === "COMPLETED"
+                    ? await ChallengeClient.rematch(challenge.id) : null;
+                if (again && again.ok && again.challenge) {
+                    openChallengeSent(again.challenge, null, null);
+                    return;
+                }
+                viewState.show(VIEW.CHALLENGES);
+                await challengesBoard.refresh();
+                if (again) {
+                    challengesBoard.setStatus(
+                        challengeFailureText("rematch", again.reason));
+                }
+            } finally {
+                askingAgain = false;
+            }
         };
         incomingChallengeView = new IncomingChallengeView({
             onBack: () => {
@@ -6545,7 +6598,12 @@ async function boot() {
             // match would be wrong both ways. When the lobby has
             // nothing to replay or is not armed, the player simply
             // lands in the lobby, as before. No join is emitted here.
-            onPlayAgain: async () => {
+            // After a challenge it's that challenge again instead.
+            onPlayAgain: async (result) => {
+                if (result && result.challenge) {
+                    challengeAgain(result.challenge);
+                    return;
+                }
                 try {
                     await lobbyView.refreshBalance();
                 } catch {
