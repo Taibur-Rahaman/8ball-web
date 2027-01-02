@@ -26,7 +26,7 @@ import {
 // 8-rank ladder - rating 1000 is Rank SILVER but Season
 // BRONZE, and mixing them read as a contradiction.
 import {
-    seasonTierState, seasonStage, toNextStage, TIER_ORDER
+    seasonLabel, seasonTierState, seasonStage, toNextStage, TIER_ORDER
 } from "./seasonAssets.js";
 import {
     normalizeMoneyRails, sandboxDepositOpen
@@ -1736,7 +1736,7 @@ export default class ProfileView {
                 paintBadge(art, id);
                 box.appendChild(art);
                 box.appendChild(el("span", "",
-                    byId.has(id) ? byId.get(id).name : ""));
+                    byId.has(id) ? this._badgeName(byId.get(id)) : ""));
             } else {
                 box.appendChild(el("span", "", "Empty"));
             }
@@ -1769,9 +1769,9 @@ export default class ProfileView {
                 `${badge.name} (${badge.rarity})` +
                 (on ? " — on show" : ""));
             paintBadge(art, badge.id);
-            cell.append(art, el("span", "", badge.name),
+            cell.append(art, el("span", "", this._badgeName(badge)),
                 el("span", "", badge.seasonId
-                    ? `${inWords(badge.rarity)}, ${badge.seasonId}`
+                    ? seasonLabel(badge.seasonId)
                     : inWords(badge.rarity)),
                 this._tick());
             cell.addEventListener("click",
@@ -1787,6 +1787,14 @@ export default class ProfileView {
         card.appendChild(this.badgeMessageEl);
 
         return card;
+
+    }
+
+    /** "Season Gold": its month stands under it, in words. */
+    _badgeName(badge) {
+
+        return badge.seasonId
+            ? badge.name.replace(badge.seasonId, "").trim() : badge.name;
 
     }
 

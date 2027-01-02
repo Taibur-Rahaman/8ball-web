@@ -661,6 +661,12 @@ body:is([data-view=wallet],[data-view=venues],[data-view=help],[data-view=match_
 @media (orientation:portrait){
 #app#app .fh .fh-h1{margin:calc(var(--u)*.9) 0 calc(var(--u)*.6)!important}
 #app#app .fh .fh-hero-sub{max-width:calc(var(--u)*23.6)!important;margin-top:calc(var(--u)*.4)!important;font-size:max(11px,calc(var(--u)*1.25))!important;line-height:1.24!important}
+/* with no balance the note is three lines long, four on a small phone, and its last one touched the gold button */
+#app#app .fh .fh-hero--zero .fh-h1{margin:calc(var(--u)*.6) 0 calc(var(--u)*.3)!important}
+#app#app .fh .fh-hero--zero{height:calc(var(--u)*23.6 + 6px)!important}
+}
+@media (orientation:portrait) and (max-width:380px){
+#app#app .fh .fh-hero--zero{height:calc(var(--u)*23.6 + 24px)!important}
 }
 /* MENU: half the names ended in dots ("PLAY WITH …", "WEEKLY LE…"): narrower letters, and two lines where one is not enough */
 #app#app .p3d-navdrawer__item{gap:8px!important;padding:4px 9px!important}
@@ -776,6 +782,7 @@ body:is([data-view=wallet],[data-view=venues],[data-view=help],[data-view=match_
 /* LOBBY, sideways and on computers: the demo note under "PLAY 1v1" ran over three lines, as small as 8 px, and sat right on the button. Two lines now, never under 11 px */
 @media (orientation:landscape){
 #app#app .fh .fh-hero-sub{max-width:max(calc(var(--u)*19),176px)!important;text-wrap:balance;font-size:max(11px,calc(var(--u)*1.15))!important}
+#app#app .fh .fh-hero--zero .fh-hero-sub{max-width:max(calc(var(--u)*22),206px)!important;line-height:1.24!important}
 }
 /* DEMO MONEY: Knockouts, Coach, Settings and New Challenge showed the demo balance without the word Demo, which the other pages have. main3d.js writes data-money */
 body[data-money=demo] .p3d-chud .p3d-chud__chip--usdt .p3d-chud__amount::before{content:"Demo "}
@@ -833,4 +840,23 @@ body[data-money=demo] .p3d-nc-top .p3d-nc-bal::before{content:"Demo";margin-righ
 #app#app .px-layer[data-go=play-setup] .p3d-table-all{padding:0 9px!important}
 #app .p3d-drawer.p3d-drawer .tb button,.p3d-drawer.p3d-drawer .tb button.p3d-drawer__tab{letter-spacing:0!important;font-size:13px!important}
 #app#app .mp-first-seat .mp-seat-sub{font-size:13px!important;letter-spacing:.02em!important}
+}
+/* A LONG BALANCE ("Sandbox 1,234.56") pushed the bell off a narrow phone. The logo and the words get smaller and the coin goes; on the smallest phone the logo goes too.
+   protoPage.js marks the line: data-room is short, mid or long */
+@media (orientation:portrait) and (max-width:430px){
+#app#app .ptop[data-room=long] .pbrand{font-size:21.5px!important}
+#app#app .ptop[data-room=long] .wm{gap:6px!important;padding-left:12px!important}
+#app#app .ptop[data-room=long] .wm .am.u{font-size:15px!important;gap:0!important}
+#app#app .ptop[data-room=long] .wm .am.u .i{display:none!important}
+}
+@media (orientation:portrait) and (max-width:374px){
+#app#app .ptop:is([data-room=mid],[data-room=long]){gap:7px!important}
+#app#app .ptop[data-room=mid] .pbrand{font-size:21.5px!important}
+#app#app .ptop[data-room=mid] .wm .am.u{gap:0!important}
+#app#app .ptop[data-room=mid] .wm .am.u .i{display:none!important}
+#app#app .ptop[data-room=long] .wm .am.u{font-size:14px!important}
+}
+@media (orientation:portrait) and (max-width:339px){
+#app#app .ptop[data-room=mid] .wm .am.u{font-size:14px!important}
+#app#app .ptop[data-room=long] .pbrand{display:none!important}
 }

@@ -125,6 +125,7 @@ const CSS = `
 #app .np .np-quiet[disabled] { opacity: .5; cursor: default; }
 #app .np .np-square { width: 44px; height: 44px; flex: none; display: grid; place-items: center; padding: 0; border: 1px solid var(--np-line); border-radius: 12px; background: none; color: var(--np-text); cursor: pointer; }
 #app .np .emp { border: 0; background: none; }
+#app .np .emp .h { text-wrap: balance; }
 
 /* ---------------------------------------------- sheet: from below on an upright phone, a dialog elsewhere */
 #app .np .np-scrim { position: fixed; inset: 0; z-index: 230; display: grid; place-items: center; padding: 14px; background: rgba(4, 7, 4, .8); animation: np-in .16s ease-out; }

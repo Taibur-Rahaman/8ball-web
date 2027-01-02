@@ -32,6 +32,32 @@ export function normalizeMoneyRails(rails) {
         : null;
 }
 
+// ---- the word before a balance ----
+//
+// "Demo", "Sandbox" or nothing. Each page used to be told one by
+// one what the server said, and a page nobody told kept "Demo"
+// while the page beside it said "Sandbox" (2 Jan 2027). Now the
+// server's word is given out once, and everything that shows a
+// balance follows it, also what is built later.
+
+let railsNow = null;
+const followers = new Set();
+
+/** Gives the server's word to all that follow it. */
+export function announceMoneyRails(rails) {
+    railsNow = normalizeMoneyRails(rails);
+    for (const follow of followers) follow(railsNow);
+}
+
+/**
+ * `follow(rails)` is called at once if the server has spoken,
+ * and with every later word.
+ */
+export function followMoneyRails(follow) {
+    followers.add(follow);
+    if (railsNow) follow(railsNow);
+}
+
 /** True only when the server says BOTH real rails are open. */
 export function moneyLive(rails) {
     const r = normalizeMoneyRails(rails);
