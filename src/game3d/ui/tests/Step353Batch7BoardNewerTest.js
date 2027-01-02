@@ -36,10 +36,6 @@ console.log("\nSTEP353 BATCH7 BOARD+NEWER\n");
 section("A. ClubMembers / ClubFind overlaps");
 {
     const c = read("../ClubsView.js");
-    check("A1 member manage row below name, avatar disc",
-        c.includes("p3d-clubs__member-manage") &&
-        c.includes("p3d-clubs__member-av") &&
-        c.includes("text-overflow:ellipsis"));
     check("A2 presence/points only when real fields exist",
         c.includes("member.presence") &&
         c.includes("Number.isFinite(member.weeklyPoints)"));

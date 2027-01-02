@@ -31,7 +31,6 @@ const read = (rel) => readFileSync(
     new URL(rel, import.meta.url), "utf8");
 const protoTheme = read("../protoTheme.js");
 const homeView = read("../HomeView.js");
-const clubsView = read("../ClubsView.js");
 const walletPanel = read("../WalletPanel.js");
 
 console.log("\nWAVE 26 ROUND 2 GROUP A\n");
@@ -139,17 +138,6 @@ check("E1 buy-coins button carries its fit class",
     walletPanel.includes(".px .b.p3d-wallet__buy-coins"));
 
 // ---- #6 clubs compose safe-area ----
-check("F1 compose row is sticky with safe-area padding",
-    clubsView.includes("p3d-clubs__compose") &&
-    clubsView.includes("position:sticky") &&
-    clubsView.includes("env(safe-area-inset-bottom"));
-// Step 223E floored every tap target at 41px: the root-em
-// height is kept verbatim inside max(), so PC pixels are
-// unchanged and only the shrunken phone scale gains the
-// floor. Pin the floored form, not the pre-floor string.
-check("F2 compose input is root-em height, 41px floored",
-    clubsView.includes("height:max(41px,2.86em)") &&
-    clubsView.includes("min-height:max(41px,2.86em)"));
 
 // ---- #7 portrait dock grid + dock chat bar box ----
 // Step 295: proto .dock markup is gone (Final fh-tabs

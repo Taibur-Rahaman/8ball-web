@@ -4,7 +4,7 @@
 // Run: node src/game3d/ui/tests/Step249ClubsPixelTest.js
 import fs from "node:fs";
 import ClubsView from "../ClubsView.js";
-import { makeDocument, allText, findByClass }
+import { makeDocument, allText }
     from "./ProgressionUiTestSupport.js";
 
 let passed = 0, failed = 0;
@@ -16,7 +16,7 @@ const buttons = (root, text) => {
     const out = [];
     const walk = (n) => {
         if (n.tagName === "BUTTON" &&
-            String(n.textContent).trim() === text) out.push(n);
+            allText(n).trim() === text) out.push(n);
         for (const c of n.children || []) walk(c);
     };
     walk(root); return out;
@@ -63,6 +63,9 @@ const client = {
     check("landing tab is home, tab row kept (5 tabs)",
         view.tab === "home" &&
         Object.keys(view.tabButtons).length === 5);
+    // The Club tab shows the members short; what one can do with
+    // them is on the Members tab.
+    view.tabButtons.members.click();
     const ch = buttons(view.element, "CHALLENGE");
     const wa = buttons(view.element, "WATCH");
     check("CHALLENGE available + WATCH in-match only",
@@ -77,13 +80,11 @@ const client = {
         seen.join(",") === "ch:u-2,wa:u-4");
     const text = allText(view.element);
     check("real online/presence shown, no star placeholder",
-        /3 online/.test(text) &&
-        text.includes("available") &&
-        text.includes("in a match") &&
-        !text.includes("★"));
-    check("crest icon rendered",
-        findByClass(view.element,
-            "p3d-clubs__crest").length === 1);
+        text.includes("Online") && text.includes("In a match") &&
+        text.includes("Offline") && !text.includes("\u2605"));
+    view.tabButtons.home.click();
+    check("the Club tab counts who is really online",
+        allText(view.element).includes("3 online, 4 in all"));
 }
 
 // Unwired: no dead buttons.
@@ -97,15 +98,8 @@ const client = {
         buttons(view.element, "WATCH").length === 0);
 }
 
-// Source pins: rounded design buttons; main3d wiring.
+// Source pins: main3d wiring.
 {
-    const src = fs.readFileSync(
-        new URL("../ClubsView.js", import.meta.url), "utf8");
-    const rule = src.match(/\.px \.p3d-btn \{[^}]*\}/)?.[0] || "";
-    check("p3d-btn un-chamfered: clip-path none, radius 1.2em",
-        rule.includes("clip-path:none") &&
-        rule.includes("border-radius:1.2em") &&
-        !rule.includes("polygon"));
     const main = fs.readFileSync(
         new URL("../../main3d.js", import.meta.url), "utf8");
     check("main3d wires challenge compose + server watch",

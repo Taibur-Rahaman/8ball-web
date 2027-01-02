@@ -53,8 +53,7 @@ check("ranks pager focus",
 // 6 Profile refresh/avatar focus+scroll (baseline BODY).
 check("profile body focus+scroll",
     /_captureBodyFocus/.test(profile) &&
-    /_restoreBodyFocus\(focusKey\)/.test(profile) &&
-    /CHANGE AVATAR/.test(profile));
+    /_restoreBodyFocus\(focusKey\)/.test(profile));
 // 7 Friends accept/decline/add focus (baseline BODY).
 check("friends write focus",
     /_writeFocusKey/.test(friends) &&

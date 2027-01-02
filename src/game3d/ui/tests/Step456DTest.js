@@ -45,7 +45,7 @@ check("3 cash withdrawable only when payouts open, bonus cannot withdraw",
     /CASH BALANCE/.test(wallet));
 // 4. UID 8hex capital in place on ranks rows; profile form.
 check("4 ranks row UID in place via displayUid, profile UID no colon",
-    /p3d-board__uid", `\\u00b7 UID \$\{rowUid\}`/.test(board) &&
+    /"p3d-board__uid"/.test(board) && /UID \$\{uid\}/.test(board) &&
     /displayUid\(entry\.publicUid, entry\.id\)/.test(board) &&
     /`UID \$\{uid\}`/.test(profile) &&
     !/`UID: \$\{uid\}`/.test(profile));

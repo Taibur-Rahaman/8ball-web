@@ -335,14 +335,13 @@ console.log("\nSTEP427B\n");
     const profile = read("../ProfileView.js");
     check("I2 profile SETTINGS tile is gear, not robot slot",
         !profile.includes('settings: "robot-practice-cpu"') &&
-        profile.includes("settingsGearEl(this.doc, 24)"));
+        profile.includes('["settings", "settings", "Settings", "Account"]'));
     const home = read("../HomeView.js");
     const lobby = read("../LobbyView.js");
-    check("I3 one shared gear: Home + Lobby + HUD + Profile",
+    check("I3 one shared gear: Home + Lobby + HUD",
         home.includes("SETTINGS_GEAR_SVG") &&
         lobby.includes("settings: SETTINGS_GEAR_SVG") &&
         chud.includes("settingsGearEl") &&
-        profile.includes("settingsGearEl") &&
         SETTINGS_GEAR_SVG.includes('stroke="currentColor"'));
     const gear = settingsGearEl(makeDocument(), 22);
     check("I3 settingsGearEl carries shared svg + marker",

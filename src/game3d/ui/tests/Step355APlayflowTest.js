@@ -94,11 +94,7 @@ console.log("\nSTEP 355A PLAYFLOW ROUND2\n");
         !br.includes("57.60") && !ko.includes("57.60"));
 }
 {
-    const r = read("../LeaderboardView.js");
     const hud = read("../CurrencyHud.js");
-    check("G1 Ranks rows exactly 49px, pinned You sticky",
-        r.includes(".p3d-board__list .p3d-board__row{height:49px") &&
-        r.includes(".p3d-board__youslot{position:sticky"));
     check("G2 CurrencyHud portrait brand+pill+bell",
         hud.includes("p3d-chud__brand") &&
         hud.includes("Step355A round2c"));

@@ -14,7 +14,6 @@ const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
 const friends = read("../FriendsView.js");
 const trust = read("../trustShared.js");
 const trustViews = read("../TrustViews.js");
-const profile = read("../ProfileView.js");
 const muted = read("../MutedBlockedView.js");
 const remaining = read("../RemainingScreens.js");
 const notif = read("../NotificationsView.js");
@@ -34,9 +33,6 @@ check("4 stats PRACTICE quiet class, not lime",
 check("5 stats worth grid, practice column 2 row span",
     /p3d-trust__worth\{display:grid/.test(trust) &&
     /grid-column:2;grid-row:1\/span 3/.test(trust));
-// FinalProfileP: action label over sub, icon left.
-check("6 profile action words pinned to column 2",
-    (profile.match(/p3d-profile__action \.[ht]\{grid-column:2/g) || []).length === 2);
 // FinalMutedPlayersP: footer at page foot.
 check("7 muted body flex column, footer margin-top auto",
     /p3d-mb__body\{padding:6px 16px 32px;gap:14px;display:flex;flex-direction:column;flex:1/.test(muted) &&

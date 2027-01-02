@@ -85,6 +85,8 @@ const GLYPHS = Object.freeze({
 
 });
 
+let badgeSeq = 0;
+
 /** Shield ground + glyph, as this file's own SVG string. */
 function badgeSvg(resolved) {
 
@@ -95,8 +97,11 @@ function badgeSvg(resolved) {
         return null;
     }
 
-    // Gradient ids must be unique per badge template on a page.
-    const gid = `bd-${resolved.templateId}`;
+    // A name of its own for every copy: a browser takes the first
+    // gradient with that name, and if that copy is on a hidden
+    // page the visible one loses its colour.
+    badgeSeq += 1;
+    const gid = `bd-${resolved.templateId}-${badgeSeq}`;
 
     // Step395 glossy sequence: rarity trim escalates
     // common (plain) -> rare (double rim) -> epic (gems) ->

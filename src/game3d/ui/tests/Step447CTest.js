@@ -43,7 +43,7 @@ check("4 equip focus restore",
 // only (equippedFrame painted, never invented locally).
 check("5 profile frame display",
     /isFrame\(p\.equippedFrame\)/.test(profile) &&
-    /paintFrame\(frameArt, p\.equippedFrame\)/.test(profile));
+    /paintFrame\(this\.avatarFrameEl, p\.equippedFrame\)/.test(profile));
 // 6 Font rule in touched views: no weight 900.
 check("6 no 900 in touched views",
     !/font-weight:\s*900|font:[^;]*\b900\b/.test(notif + seasons));

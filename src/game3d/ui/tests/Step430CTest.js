@@ -12,7 +12,6 @@ const check = (name, cond) => {
 };
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
 const seasons = read("../SeasonsView.js");
-const profile = read("../ProfileView.js");
 const clubs = read("../ClubsView.js");
 const drawer = read("../ChatDrawer.js");
 const drawerTabs = read("../ChatDrawerTabs.js");
@@ -26,18 +25,6 @@ console.log("\nSTEP430C\n");
 check("1 seasons no inline fontWeight 900",
     !/fontWeight = "900"/.test(seasons) &&
     (seasons.match(/fontWeight = "800"/g) || []).length >= 2);
-// FinalProfileP/L: SETTINGS gear is a 24px icon in grid
-// column 1 spanning both rows like tile imgs, not a
-// 42px block pushing label/sub out of the 64px tile.
-check("2 profile settings gear 24px + grid placement",
-    /settingsGearEl\(this\.doc, 24\)/.test(profile) &&
-    /p3d-profile__action-gear/.test(profile) &&
-    /\.p3d-profile__action img,\.px \.p3d-profile__action-gear\{grid-row:1\/3/.test(profile));
-// FinalClubsP: member CHALLENGE lime rect r12, not pill
-// (later member-act rule had radius 999 over the 12).
-check("3 clubs member action radius 12, no pill rule",
-    !/p3d-clubs__member-act\{min-height:40px;\s*border-radius:999px/.test(clubs) &&
-    /p3d-clubs__member-act\{min-height:40px;\s*border-radius:12px/.test(clubs));
 // Chat drawer tabs: real tablist like Friends/Clubs/
 // Notifications (role, aria-selected, roving, arrows,
 // tabpanels), not plain buttons.

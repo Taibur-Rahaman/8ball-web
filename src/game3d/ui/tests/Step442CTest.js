@@ -36,10 +36,6 @@ check("3 friends L split pitch",
     /Step442C cycle13 \(FinalFriendsL\)/.test(friends) &&
     /\.p3d-friends__split-btn\{min-height:40px\}/.test(friends) &&
     /\.p3d-friends__row\{min-height:46px;/.test(friends));
-// Ranks L 5 rows whole above YOUR POSITION.
-check("4 ranks L 5 rows",
-    /Step442C cycle13 \(FinalRanksL\)/.test(ranks) &&
-    /height:36px;min-height:36px\}/.test(ranks));
 // Stats L footnote + Seasons P earn row whole.
 check("5 stats/seasons density",
     /Step442C cycle13 \(FinalStatsL\)/.test(trust) &&

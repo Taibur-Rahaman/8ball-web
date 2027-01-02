@@ -136,6 +136,25 @@ export function seasonTierState(tier, rating) {
             ? Math.max(0, nextAt - value) : null
     });
 }
+/**
+ * "Stage 3 of 4": what a season tier is called on screen. The ranks carry
+ * the same names, and a player read "Platinum" and "Season tier Gold" on
+ * one page as a contradiction. "" for anything that is no season tier.
+ */
+export function seasonStage(tier) {
+    const known = normalizeTier(tier);
+    return known
+        ? `Stage ${TIER_ORDER.indexOf(known) + 1} of ${TIER_ORDER.length}` : "";
+}
+/** "238 to stage 4", "238 to the last stage"; "" when it is not known. */
+export function toNextStage(state, unit = "") {
+    if (!state || !state.nextTier || !Number.isFinite(state.toNext)) {
+        return "";
+    }
+    const next = TIER_ORDER.indexOf(state.nextTier) + 1;
+    return `${state.toNext.toLocaleString("en-US")}${unit} to ` +
+        (next === TIER_ORDER.length ? "the last stage" : `stage ${next}`);
+}
 const CUE_LABEL = Object.freeze({ classic: "Arena Classic",
     midnight: "Midnight", crimson: "Crimson", ocean: "Ocean",
     "royal-gold": "Royal Gold", neon: "Neon Pulse",

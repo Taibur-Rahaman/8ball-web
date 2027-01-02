@@ -60,10 +60,6 @@ check("G13 PC/desktop-site page body spans viewport",
     /@media \(min-width:900px\)\{\s*\.px\.ly\.pg \.pbd\{max-width:none\}/.test(theme));
 
 // Per-page PC landscape full-width.
-const profile = src("ProfileView.js");
-check("G14 Profile PC landscape grid, no 560 column cap",
-    /Step460G/.test(profile) &&
-    /grid-template-columns:minmax\(360px,440px\) minmax\(0,1fr\)/.test(profile));
 const settings = src("SettingsView.js");
 check("G15 Settings PC landscape two-column full-width",
     /Step460G/.test(settings) &&
@@ -72,11 +68,6 @@ check("G16 Landscape option stays on phone (auto-rotate)",
     !/orientation-landscape\{\s*display:none/.test(settings));
 check("G17 no Portrait option on PC (always landscape)",
     /p3d-settings__orientation-portrait\{\s*display:none!important\}/.test(settings));
-const ranks = src("LeaderboardView.js");
-check("G18 Ranks PC league rail + list fills width",
-    /Step460G/.test(ranks) &&
-    /p3d-board__list\{grid-column:2/.test(ranks) &&
-    /p3d-board__row\{width:100%/.test(ranks));
 const mp = src("missingPages223Shared.js");
 check("G19 Practice/mp PC/desktop full-width",
     /Step460G/.test(mp) &&

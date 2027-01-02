@@ -236,32 +236,23 @@ section("C. when it cannot be bought");
         busy.state.calls.filter((x) => x[0] === "purchase").length === 1);
 }
 
-section("D. in the profile, and on the table");
+section("D. one home, the Shop, and on the table");
 
 {
-    const server = makeServer();
-    const seen = [];
+    // 2 Jan 2027: the profile had the same cue list a second time.
     const view = new ProfileView({
-        profileClient: makeProfileClient(), cuesClient: server.client,
-        onCueEquipped: (id) => seen.push(id), document: makeDocument()
+        profileClient: makeProfileClient(), cuesClient: makeServer().client,
+        onNavigate: () => {}, document: makeDocument()
     });
     await view.refresh();
     await new Promise((r) => setTimeout(r, 0));
-    check("D1 the profile has a CUES section with the cards",
-        /CUES/.test(allText(view.element)) && findByClass(view.element, "p3d-cue__picture").length === 6);
+    check("D1 the profile has no second cue list",
+        view.cueShop === undefined && findByClass(view.element, "p3d-cue__picture").length === 0);
 
-    const plain = new ProfileView({ profileClient: makeProfileClient(), document: makeDocument() });
-    await plain.refresh();
-    check("D2 without a cue client the profile is as it was", plain.cueShop === null &&
-        !/CUES/.test(allText(plain.element)));
-
-    const broken = makeServer({ fail: "list" });
-    const still = new ProfileView({
-        profileClient: makeProfileClient(), cuesClient: broken.client, document: makeDocument()
-    });
-    await still.refresh();
-    check("D3 the cues failing to load does not take the profile with them",
-        still.state === "ready" && /STATISTICS/.test(allText(still.element)));
+    const shell = fs.readFileSync(new URL("../../main3d.js", import.meta.url), "utf8");
+    check("D2 every way to the cues opens the Shop's Cues tab",
+        /if \(id === "cues"\) \{\s*viewState\.show\(VIEW\.SHOP\);\s*shopView\.setTab\(1\);/.test(shell) &&
+        /cuesClient: CuesClient,[\s\S]{0,400}onCueEquipped: \(skinId\) => applyCueSkin\(skinId\)/.test(shell));
 
     check("D4 one palette per skin, all with the same parts",
         // nine since 2026-12-08: six in the shop and three that are earned

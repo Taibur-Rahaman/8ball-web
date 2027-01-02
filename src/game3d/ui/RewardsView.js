@@ -401,6 +401,7 @@ export default class RewardsView {
      * @param {object} options
      * @param {object} options.rewardsClient - me / claimDaily / purchaseBoard / equipBoard
      * @param {Function} [options.onBoardEquipped] - (designId)
+     * @param {Function} [options.onChange] - after every redraw: what it knows may have changed
      * @param {Document} [options.document]
      * @param {Function} [options.setInterval] - wrapped, like CueShop's timers
      * @param {Function} [options.clearInterval]
@@ -413,6 +414,7 @@ export default class RewardsView {
             rewardsClient = null,
             onBoardEquipped = null,
             onBack = null,
+            onChange = null,
             balanceText = null,
             purchasesEnabled = false,
             document: doc = (typeof document !== "undefined" ? document : null),
@@ -429,6 +431,7 @@ export default class RewardsView {
         this.rewardsClient = rewardsClient;
         this.onBoardEquipped = onBoardEquipped;
         this.onBack = onBack;
+        this.onChange = onChange;
         this.balanceText = typeof balanceText === "string"
             ? balanceText : null;
         this.purchasesEnabled = purchasesEnabled === true;
@@ -618,6 +621,7 @@ export default class RewardsView {
             }
         }
         this._renderInner();
+        if (typeof this.onChange === "function") this.onChange();
         const restoreScroll = () => {
             if (scroller && scrollTop > 0 &&
                     scroller.scrollTop !== scrollTop) {
@@ -807,7 +811,7 @@ export default class RewardsView {
 
         // ---- temporary skin inventory ----
         colB.appendChild(this._el(
-            "div", "p3d-rewards__subhead", "MY SKINS — TEMPORARY"));
+            "div", "p3d-rewards__subhead", "Cue skins for a few days"));
         const skins = Array.isArray(me.temporarySkins) ? me.temporarySkins : [];
         if (skins.length === 0) {
             colB.appendChild(this._el(

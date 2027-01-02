@@ -47,7 +47,7 @@ console.log("\nSTEP 355B SOCIAL PIXEL ROUND 2\n");
         ["../MutedBlockedView.js", "MutedBlocked"]]) {
         const s = read(file);
         check(`B ${label} topbar + setBalances`,
-            s.includes("protoTopBar(") &&
+            /protoTopBar\(|protoPage\(/.test(s) &&
             s.includes("setBalances(balances = {})"));
     }
     const m = read("../../main3d.js");
@@ -138,9 +138,6 @@ console.log("\nSTEP 355B SOCIAL PIXEL ROUND 2\n");
         f.includes("FRIENDLY") && f.includes("FOR USDT") &&
         f.includes("playing !== true"));
     const c = read("../ClubsView.js");
-    check("F3 member actions wrap, never squeeze name",
-        c.includes(".p3d-clubs__member-row{flex-wrap:wrap") &&
-        c.includes("CHALLENGE") && c.includes("WATCH"));
     check("F4 no fake presence/capacity/points",
         !c.includes("MEMBERS ONLINE") &&
         c.includes("wins`") || c.includes("wins"));

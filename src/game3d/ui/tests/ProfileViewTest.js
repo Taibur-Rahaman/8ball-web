@@ -9,13 +9,14 @@
 // Run: node src/game3d/ui/tests/ProfileViewTest.js
 
 import ProfileView, { initialFor } from "../ProfileView.js";
+import { historyAmountUnits, netText } from "../matchFigures.js";
 
 import {
     makeDocument, allText, findByClass,
     makeProfileClient, PROFILE, HISTORY
 } from "./ProgressionUiTestSupport.js";
 
-import { formatUsdt } from "../../../shared/money.js";
+import { readFileSync } from "node:fs";
 
 let passed = 0;
 let failed = 0;
@@ -97,16 +98,16 @@ section("B. a loaded profile renders the server's figures");
     // Sir 20 Dec: default face is the rich design avatar
     // (branding slot avatar-player-you), not a plain initial.
     check("B5 the avatar is the design slot image",
-        view.avatarEl.tagName === "DIV" &&
         (view.avatarEl.children || []).some(
             (c) => String(c.src || "").includes("avatar-player-you")));
 
     check("B6 the rating renders", text.includes("1,372"));
-    check("B7 the level renders", text.includes("LEVEL 3"));
-    check("B8 the rank badge renders", text.includes("GOLD"));
+    check("B7 the level renders, on the picture and with its XP",
+        view.levelEl.textContent === "3" && text.includes("Level 3"));
+    check("B8 the rank badge renders", text.includes("Gold"));
 
     check("B9 the next rank is named",
-        text.includes("PLATINUM") && text.includes("28"));
+        text.includes("28 points to Platinum"));
 
     check("B10 the rank bar reflects the server's progress",
         view.rankFillEl.style.width === "86%",
@@ -117,7 +118,7 @@ section("B. a loaded profile renders the server's figures");
         view.xpFillEl.style.width);
 
     check("B12 the XP label shows current / required",
-        view.xpLabelEl.textContent === "50 / 300",
+        view.xpLabelEl.textContent === "50 of 300 XP",
         view.xpLabelEl.textContent);
 
     // Owner order 2026-12-11: the UID is VISIBLE on the profile.
@@ -161,19 +162,20 @@ section("C. statistics");
         stat("NET RESULT"));
 
     check("C8 highest stake is formatted as USDT",
-        stat("HIGHEST STAKE") === formatUsdt(10_000_000));
+        stat("HIGHEST STAKE") === "10.00 USDT");
 
     check("C9 all eight statistics are present",
         Object.keys(view.statEls).length === 8);
 
-    check("C10 the section is labelled", text.includes("STATISTICS"));
+    check("C10 the four figures and the rest are labelled",
+        text.includes("Win rate") && text.includes("More figures"));
 }
 
 // ---- NET RESULT, from the server's play summary ----
 for (const [label, netUnits, shown, tone] of [
-    ["C11 one 1 USDT win up: +0.8 USDT, lime", 800_000, "+0.8 USDT", "--up"],
-    ["C12 down: -3.2 USDT, red", -3_200_000, "-3.2 USDT", "--down"],
-    ["C13 level: 0 USDT, plain", 0, "0 USDT", ""]
+    ["C11 one 1 USDT win up: +0.80 USDT, marked", 800_000, "+0.80 USDT", true],
+    ["C12 down: 3.20 USDT with a minus, plain", -3_200_000, "\u22123.20 USDT", false],
+    ["C13 level: 0.00 USDT, plain", 0, "0.00 USDT", false]
 ]) {
     const view = make(makeProfileClient({
         profile: {
@@ -188,8 +190,7 @@ for (const [label, netUnits, shown, tone] of [
 
     check(label,
         el && el.textContent === shown &&
-        (tone ? el.className.includes(`p3d-stat__value${tone}`)
-            : !/--up|--down/.test(el.className)),
+        el.className.includes("is-up") === tone,
         el ? `${el.textContent} ${el.className}` : "missing");
 }
 
@@ -214,36 +215,50 @@ section("D. match history");
 
     await view.refresh();
 
-    const rows = findByClass(view.element, "p3d-history__row");
+    // The Matches tab; the Overview shows the same matches short.
+    const rows = view.historyEl.children;
 
     check("D1 one row per match", rows.length === HISTORY.length);
 
     const first = allText(rows[0]);
 
-    check("D2 the win is labelled WON (Final design)", first.includes("WON"));
+    check("D2 the win is labelled Won", first.includes("Won"));
     check("D3 the opponent is named",
         first.includes("PlayerTwo"));
-    // Final design: a win shows pot minus the 10% fee
-    // (20 USDT pot -> +18 USDT), not the entry stake.
-    check("D4 the design prize figure renders",
-        first.includes("+" + formatUsdt(18_000_000)));
+    // What the match did to the balance: the prize (20 USDT pot
+    // less the 10% fee) less the 10 USDT entry already paid.
+    // 2 Jan 2027: this page said +18 and the Match history page
+    // +8 for the same win. One function works it out for both.
+    check("D4 a win shows the net result, as on the Match history page",
+        first.includes("+8.00") &&
+        netText(historyAmountUnits(HISTORY[0])) === "+8.00" &&
+        /historyAmountUnits/.test(readFileSync(new URL(
+            "../TrustViews.js", import.meta.url), "utf8")));
     check("D5 the rating change is signed",
         first.includes("+16"));
     check("D6 the XP earned renders", first.includes("+132"));
 
     const second = allText(rows[1]);
 
-    check("D7 the loss is labelled LOST (Final design)", second.includes("LOST"));
+    check("D7 the loss is labelled Lost, with the entry it cost",
+        second.includes("Lost") && second.includes("\u22125.00"));
     check("D8 a negative delta keeps its sign",
-        second.includes("-18"), second);
+        second.includes("\u221218"), second);
     check("D9 the losing row still shows XP",
         second.includes("+75"));
 
     check("D10 win and loss are visually distinguished",
         rows[0].children.some((c) =>
-            c.className.includes("--win")) &&
-        rows[1].children.some((c) =>
-            c.className.includes("--loss")));
+            c.className.includes("is-won")) &&
+        !rows[1].children.some((c) =>
+            c.className.includes("is-won")));
+
+    const form = findByClass(view.element, "nf-form")[0];
+
+    check("D11 the strip reads W and L, newest first",
+        form.children.map((c) => c.textContent).join("") === "WL" &&
+        form.getAttribute("aria-label") ===
+            "Newest first: won, lost");
 }
 
 // ============================================================
@@ -260,7 +275,7 @@ section("E. empty, error and retry");
     const text = allText(view.element);
 
     check("E1 an empty history says so",
-        text.includes("NO MATCHES YET"));
+        text.includes("No matches yet"));
 
     check("E2 and invites a first match",
         text.includes("Play your first match"));
@@ -313,7 +328,7 @@ section("E. empty, error and retry");
         allText(partial.element).includes("PlayerOne"));
 
     check("E8 and it falls back to the empty state",
-        allText(partial.element).includes("NO MATCHES YET"));
+        allText(partial.element).includes("No matches yet"));
 
     // A thrown client must not take the view down.
     const throwing = make({
@@ -409,7 +424,7 @@ section("G. resilience to missing fields");
         sparse.statEls["WIN RATE"].textContent === "0%");
 
     check("G3 a missing rank is derived from the rating",
-        allText(sparse.element).includes("SILVER"));
+        allText(sparse.element).includes("Silver"));
 
     check("G4 a history row missing its delta does not crash",
         (() => {
@@ -435,7 +450,7 @@ section("G. resilience to missing fields");
     await noName.refresh();
 
     check("G5 a missing opponent is not invented",
-        allText(noName.element).includes("vs —"));
+        allText(noName.historyEl).includes("\u2014"));
 
     check("G6 initialFor handles anything",
         initialFor("alice") === "A" &&
@@ -471,12 +486,12 @@ section("H. LOG OUT lives on the profile page");
 
     check("H1 a LOG OUT button exists",
         Boolean(view.logoutButton) &&
-        view.logoutButton.textContent === "LOG OUT" &&
+        allText(view.logoutButton).includes("Log out") &&
         view.logoutButton.listenerCount("click") === 1);
 
     check("H2 it is there while the profile is still loading",
         view.state !== "ready" &&
-        findByClass(view.element, "p3d-profile__logout").length === 1);
+        findByClass(view.element, "nf-out").length === 1);
 
     view.logoutButton.click();
 
@@ -491,7 +506,7 @@ section("H. LOG OUT lives on the profile page");
 
     check("H4 and still there when the profile failed to load",
         failing.state === "error" &&
-        findByClass(failing.element, "p3d-profile__logout").length === 1);
+        findByClass(failing.element, "nf-out").length === 1);
 
     const loaded = make(makeProfileClient());
 
@@ -499,7 +514,7 @@ section("H. LOG OUT lives on the profile page");
 
     check("H5 a re-render of the body does not duplicate or drop it",
         loaded.state === "ready" &&
-        findByClass(loaded.element, "p3d-profile__logout").length === 1);
+        findByClass(loaded.element, "nf-out").length === 1);
 
     let threw = false;
 
@@ -515,101 +530,117 @@ section("H. LOG OUT lives on the profile page");
 
 
 // ============================================================
-section("I. Step 245 design order (backlog A5, 2026-12-21)");
+section("I. three tabs, in the order of the drawing (2 Jan 2027)");
 // ============================================================
 //
-// Design (Step 223a pixel S1 #1): identity -> Season Pass ->
-// stats -> 6 tiles -> last matches. Before Step 245 the DOM
-// order was identity(+featured badges/avatar) -> Season Pass
-// -> tiles -> stats -> history, so portrait showed tiles
-// before stats and featured badges before Season Pass.
+// The page was six screens long. Who you are and the four
+// figures stay on top; the rest is on Overview, Matches and
+// Collection, and everything the long page could do is there.
 
 {
     const nav = [];
     const client = makeProfileClient();
     client.updateProfile = async () => ({ ok: true });
     const view = make(client, {
-        onNavigate: (id) => nav.push(id)
+        onNavigate: (id) => nav.push(id),
+        rewardsClient: { me: async () => ({ ok: true, claimedToday: false }) },
+        limitsClient: { getLimits: async () => ({ ok: true,
+            limit: { period: "WEEK", amountUnits: 50_000_000 } }) }
     });
 
     await view.refresh();
+    await new Promise((r) => setTimeout(r, 0));
 
-    const order = [];
-    const walk = (node) => {
-        const name = node.getAttribute &&
-            node.getAttribute("data-profile-section");
-        if (name) order.push(name);
-        for (const child of node.children || []) walk(child);
+    const order = (root) => {
+        const names = [];
+        const walk = (node) => {
+            const name = node.getAttribute &&
+                node.getAttribute("data-profile-section");
+            if (name) names.push(name);
+            for (const child of node.children || []) walk(child);
+        };
+        walk(root);
+        return names.join(",");
     };
-    walk(view.element);
 
-    check("I1 sections render in design order",
-        order.join(",") ===
-            "identity,season-pass,stats,tiles,last-matches,extra-stats",
-        order.join(","));
+    check("I1 the player and the figures, then the three tabs' parts",
+        order(view.element) === "identity,stats," +
+            "season-pass,last-matches,tiles," +
+            "match-list,extra-stats,badges,avatars",
+        order(view.element));
+
+    check("I2 the tabs have their names, Overview is open",
+        view._page.tabEls.slice(0, 3)
+            .map((b) => allText(b)).join() === "Overview,Matches,Collection" &&
+        view.panes.overview.className.includes("is-on") &&
+        !view.panes.matches.className.includes("is-on"));
+
+    view._page.tabEls[1].click();
+
+    check("I3 a tab turns the page, without asking the server again",
+        view.tab === "matches" &&
+        view.panes.matches.className.includes("is-on") &&
+        !view.panes.overview.className.includes("is-on") &&
+        client.profileCalls === 1);
 
     const text = allText(view.element);
-    const at = (needle) => text.indexOf(needle);
 
-    check("I2 Season Pass follows identity, before stats",
-        at("PlayerOne") < at("SEASON PASS") &&
-        at("SEASON PASS") < at("STATISTICS"));
+    check("I4 the season says its stage, by number",
+        text.includes("Stage 2 of 4") &&
+        text.includes("28 rating to stage 3") &&
+        !/season tier/i.test(text));
 
-    check("I3 stats come before the 6 tiles",
-        at("STATISTICS") < at("INVITE"));
-
-    check("I4 tiles come before last matches",
-        at("SETTINGS") < at("LAST MATCHES"));
-
-    // Step454G: + PASSPORT / OWN YOUR TABLE marketing tiles.
-    check("I5 exactly the 8 tiles, in design order",
+    check("I5 six ways on, in the order of the drawing, then two more",
         Object.keys(view.actionButtons).join(",") ===
-            "affiliate,player-passport,founding-table,shop," +
-            "wallet,fair-play,limits,settings",
+            "wallet,rewards,affiliate,limits,fair-play,settings," +
+            "player-passport,founding-table",
         Object.keys(view.actionButtons).join(","));
 
-    check("I6 featured badges + avatar picker are preserved, " +
-        "below last matches",
-        at("LAST MATCHES") < at("Featured badges") &&
-        at("Featured badges") < at("CHANGE AVATAR"));
+    check("I6 the lines under them come from the server",
+        text.includes("1 to claim") && text.includes("50 a week"));
 
-    // Handlers survive the reorder: Season Pass card and a
-    // tile still navigate.
-    const season = findByClass(
-        view.element, "p3d-profile__season")[0];
-    season.click();
+    findByClass(view.element, "p3d-profile__season")[0].click();
     view.actionButtons.wallet.click();
-    check("I7 Season Pass + tile handlers still navigate",
-        nav.join(",") === "seasons,wallet", nav.join(","));
+    view.actionButtons["player-passport"].click();
+    view.trustButtons["your-game"].click();
+    view.trustButtons["match-history"].click();
+    check("I7 the card, the ways on and the lists lead where they say",
+        nav.join(",") === "seasons,wallet,player-passport," +
+            "your-game,match-history", nav.join(","));
 
-    check("I8 trust doors + logout are preserved",
-        Boolean(view.trustButtons["your-game"]) &&
-        Boolean(view.trustButtons["match-history"]) &&
-        findByClass(view.element,
-            "p3d-profile__logout").length === 1);
+    view.actionButtons.rewards.click();
+    check("I8 Rewards is a page of its own inside this one",
+        view.tab === "rewards" && view.bodyEl.children.length === 1 &&
+        view.bodyEl.children[0] === view.rewardsView.element);
+
+    view.rewardsView.backButton.click();
+    check("I9 and back is the Overview",
+        view.tab === "overview" &&
+        view.panes.overview.className.includes("is-on"));
+
+    check("I10 openSection knows the tabs and Rewards, nothing else",
+        view.openSection("collection") === true &&
+        view.tab === "collection" &&
+        view.openSection("cues") === false &&
+        view.tab === "collection");
+
+    await view.refresh();
+    check("I11 a fresh answer keeps the tab that is open",
+        view.tab === "collection" &&
+        view.panes.collection.className.includes("is-on"));
 }
 
 {
-    // No navigation wired: no tiles/trust doors (never dead
-    // buttons), the rest keeps design order.
+    // No navigation wired: no ways on, never dead buttons.
     const view = make(makeProfileClient());
 
     await view.refresh();
 
-    const order = [];
-    const walk = (node) => {
-        const name = node.getAttribute &&
-            node.getAttribute("data-profile-section");
-        if (name) order.push(name);
-        for (const child of node.children || []) walk(child);
-    };
-    walk(view.element);
-
-    check("I9 without navigation: identity, Season Pass, " +
-        "stats, last matches - and no tiles",
-        order.join(",") ===
-            "identity,season-pass,stats,last-matches,extra-stats",
-        order.join(","));
+    check("I12 without navigation there are no ways on, and Log out stays",
+        Object.keys(view.actionButtons).length === 0 &&
+        Object.keys(view.trustButtons).length === 0 &&
+        findByClass(view.element, "nf-out").length === 1 &&
+        findByClass(view.element, "np-link").length === 0);
 }
 
 console.log(`\n  ${passed} passed, ${failed} failed\n`);

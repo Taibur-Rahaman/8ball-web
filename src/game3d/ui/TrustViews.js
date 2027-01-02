@@ -45,9 +45,10 @@ import {
     INSTALL_SHEET_COPY, INSTALL_SNOOZE_DAYS,
     runningAsApp, isAppleMobile, isInAppBrowser
 } from "./InstallPrompt.js";
+import { getDisplayFeeBps } from "../../match/StakeConfig.js";
 import {
-    STAKE_TIERS, getDisplayFeeBps
-} from "../../match/StakeConfig.js";
+    venueNameForEntry, historyFeeUnits, historyAmountUnits
+} from "./matchFigures.js";
 import {
     ensureTrustStyle, formatPlayedDate, formatPlayedTime,
     formatDesignUnits, shortMatchId, formatMatchDuration
@@ -188,62 +189,13 @@ class TrustPage {
 
 export const HISTORY_PAGE_SIZE = 20;
 
-/**
- * Design row venue (artboard 96): the venue whose entry fee
- * the match was played at. Matches carry no venue column;
- * the fee is the venue key (STAKE_TIERS), exact match only -
- * a custom-stake challenge has no venue and shows none,
- * never a guessed room. Title case as the design reads.
- */
-export function venueNameForEntry(entryFeeUnits) {
-    const tier = STAKE_TIERS.find(
-        (t) => t.entryFeeUnits === entryFeeUnits);
-    if (!tier) return "";
-    return tier.name.toLowerCase()
-        .replace(/\b\w/g, (c) => c.toUpperCase());
-}
-
-/**
- * The fee the display figures are worked out at, in units:
- * the server-configured display fee (10% by default, the
- * design's figure), never a hard-coded rate settlement may
- * no longer charge.
- */
-export function historyFeeUnits(potUnits) {
-    return Number.isFinite(potUnits)
-        ? Math.floor(potUnits * getDisplayFeeBps() / 10000)
-        : null;
-}
+// The venue, the fee and the net result of a match: shared with the last
+// matches on the profile, so both lists say the same.
+export { venueNameForEntry, historyFeeUnits, historyAmountUnits };
 
 /** "10" / "7.5" - the display fee as a percent number. */
 export function feePercentText() {
     return String(Number((getDisplayFeeBps() / 100).toFixed(2)));
-}
-
-/**
- * Design row amount (FinalHistoryP): the NET result on the
- * match - "+0.80" for a win at a 1.00 entry (prize 1.80
- * less the entry already paid), "\u22122.00" for a loss at
- * a 2.00 entry, "0.00" void. The footer says it plainly:
- * "Amounts are your result on each match, in USDT." Null
- * when the figures are not known.
- */
-export function historyAmountUnits(match) {
-    if (!match) return null;
-    if (match.void === true) return 0;
-    if (match.won === true) {
-        return Number.isFinite(match.potUnits) &&
-                Number.isFinite(match.entryFeeUnits)
-            ? match.potUnits - historyFeeUnits(match.potUnits) -
-                match.entryFeeUnits
-            : null;
-        if (this._scroll453 > 0 &&
-                this.bodyEl.scrollTop !== this._scroll453) {
-            this.bodyEl.scrollTop = this._scroll453;
-        }
-    }
-    return Number.isFinite(match.entryFeeUnits)
-        ? -match.entryFeeUnits : null;
 }
 
 /** Day heading for a played-at value: Today/Yesterday/date. */

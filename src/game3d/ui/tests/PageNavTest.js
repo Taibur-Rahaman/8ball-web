@@ -178,7 +178,7 @@ section("C. one header, plain words, placeholders");
     // so the dead rule was removed. C5 now pins the
     // skeleton uses plus the placeholder's absence.
     check("C5 Profile and Friends use it; the dead wallet placeholder stays gone",
-        /buildSkeleton\(this\.doc, \{ rows: 6 \}\)/.test(read("../ProfileView.js")) &&
+        /np-card nf-wait/.test(read("../ProfileView.js")) &&
         /buildSkeleton\(this\.doc, \{ rows: 4 \}\)/.test(read("../FriendsView.js")) &&
         !theme.includes(".p3d-wallet__body"));
 }

@@ -35,7 +35,9 @@ import { glossyIconEl, SETTINGS_GEAR_SVG }
 import { tabIconName, paintGlyphIcon, emptyArtEl }
     from "./resourceArt.js";
 import { paintAvatar, isAvatar } from "./avatars.js";
+import { seasonStage } from "./seasonAssets.js";
 import { DOCK_CSS_VARS } from "./PageNav.js";
+import { dockFace } from "./dock.js";
 import { displayUid }
     from "../../../shared/identity/publicUid.js";
 import {
@@ -2037,7 +2039,7 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
     refs.clubsDotEl.style.display = "none";
     refs.clubsTab = tab("icon-world-chat", "Clubs",
         nav("clubs"), "clubs", refs.clubsDotEl);
-    refs.profileAvaEl = img("avatar-player-you", "fh-tabimg");
+    refs.profileAvaEl = dockFace(doc, "fh-tabimg");
     refs.profileTab = el("button", "fh-tab", [
         refs.profileAvaEl, el("span", "fh-tabtxt", "Profile")
     ], {
@@ -2518,15 +2520,15 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
             const tier = state.season.tierLabel &&
                 state.season.tierLabel !== "—"
                 ? state.season.tierLabel : null;
-            refs.seasonTierEl.textContent = tier
-                ? `Season tier ${tier}` : "Season tier —";
+            refs.seasonTierEl.textContent =
+                seasonStage(tier) || "Season —";
             const v = Number.isFinite(state.season.fraction)
                 ? Math.round(Math.max(0, Math.min(1,
                     state.season.fraction)) * 100)
                 : 0;
             refs.seasonFill.style.width = `${v}%`;
             gSeason.value.textContent =
-                tier ? `Season tier ${tier}` : "—";
+                seasonStage(tier) || "—";
             gSeason.fill.style.width = `${v}%`;
         }
         if (state.collect) {

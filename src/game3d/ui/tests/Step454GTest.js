@@ -96,9 +96,9 @@ check("9 reachable: drawer + profile tiles + cross-links",
         read("src/game3d/ui/HomeShell.js")) &&
     /id: "player-passport", label: "PLAYER PASSPORT"/.test(
         read("src/game3d/ui/HomeShell.js")) &&
-    /\["player-passport", "PASSPORT"/.test(
+    /\["player-passport", "book-user", "Passport"/.test(
         read("src/game3d/ui/ProfileView.js")) &&
-    /\["founding-table", "OWN YOUR TABLE"/.test(
+    /\["founding-table", "table-2", "Own your table"/.test(
         read("src/game3d/ui/ProfileView.js")) &&
     /_crossLink\("player-passport"/.test(mkt) &&
     /_crossLink\("founding-table"/.test(mkt));

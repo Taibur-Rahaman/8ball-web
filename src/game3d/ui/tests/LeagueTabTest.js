@@ -50,19 +50,23 @@ console.log("B. WEEKLY LEAGUE first, switching both ways");
     await v.refresh();
     const text = allText(v.element);
     check("B1 the league shows first, and the ladder has not been asked for", v.mode === "week" && calls.league === 1 && calls.ladder === 0 && text.includes("+48") && !text.includes("1,900"));
-    check("B2 the tab and the eyebrow say which table this is", v.tabEls.week.className.includes("--current") && !v.tabEls.rating.className.includes("--current") && text.includes("Points are the rating you gained this week."));
-    check("B3 rows show rating and the week's gain (FinalRanks)", text.includes("+48") && text.includes("1,248"));
-    check("B4 signed points + week W-L under plain labels (Step460M)", text.includes("-22") && text.includes("Points this week") && text.includes("Won–Lost") && text.includes("0–2"));
+    check("B2 the tab and the eyebrow say which table this is", v.tabEls.week.className.includes("--current") && !v.tabEls.rating.className.includes("--current") && text.includes("Ends in 4d 12h"));
+    check("B3 a row shows the score and the week's gain (FinalRanks)", text.includes("+48") && text.includes("1,178") && text.includes("Silver"));
+    check("B4 signed points + week W-L under plain labels (Step460M)", text.includes("\u221222") && text.includes("Points this week") && text.includes("Won–Lost") && text.includes("0–2"));
     // RE-BASELINED Step357b (Step353 batch3 compaction):
     // the reset moment is printed once, as the countdown
     // from the server weekEnd - no Monday/RESETS repeats.
-    check("B5 when it ends, in the server's week, said once", text.includes("Week ends in 4d 12h") && text.split("Week ends").length === 2 && !text.includes("RESETS"));
-    check("B6 what the top places earn, as a look only", text.includes("The top 3 with 3 or more matches earn the League Medal cue."));
-    check("B7 last week's leaders, by name and points", text.includes("Last week: 1. Zed +60 · 2. Yan +44"));
+    check("B5 when it ends, in the server's week, said once", text.includes("Ends in 4d 12h") && text.split("Ends in").length === 2 && !text.includes("RESETS"));
+    // The explanation stands behind "How ranks work".
+    const how = v.openHow();
+    const said = allText(how.element);
+    check("B6 what the top places earn, as a look only", text.includes("Top 3 win this cue") && said.includes("The top 3 with 3 or more matches win the League Medal cue."));
+    check("B7 last week's leaders, by name and points", said.includes("Last week") && said.includes("1. Zed +60 · 2. Yan +44"));
+    how.close();
     // RE-BASELINED Step357b (Step357 pinned-You dedupe):
     // pinned bar labelled "You" with my position/points,
     // and my row is not duplicated in the list.
-    check("B8 my own line is pinned, not duplicated in list", v.youEl !== null && allText(v.youEl).includes("You") && allText(v.youEl).includes("-16") && allText(v.youEl).includes("4") && !findByClass(v.element, "p3d-board__list").some((l) => allText(l).includes("Me")));
+    check("B8 my own line is pinned, not duplicated in list", v.youEl !== null && allText(v.youEl).includes("You") && allText(v.youEl).includes("\u221216") && allText(v.youEl).includes("4") && !findByClass(v.element, "p3d-board__list").some((l) => allText(l).includes("Me")));
     check("B9 no pager: the league is one page", findByClass(v.element, "p3d-board__pager").length === 0);
     // RE-BASELINED Step357b: the page top bar carries the
     // balance pill (USDT); the league body itself - rows,
@@ -70,10 +74,10 @@ console.log("B. WEEKLY LEAGUE first, switching both ways");
     check("B10 no USDT in the league body (top-bar pill only)", !/USDT|\$/.test(allText(v.bodyEl) + allText(v.youEl)) && (text.match(/USDT/g) || []).length === 1);
     await v.tabEls.rating.listeners.click[0]();
     await v._pending; await Promise.resolve();
-    check("B11 one tap asks the server for the ladder", calls.ladder === 1 && v.mode === "rating" && allText(v.element).includes("1,900") && !allText(v.element).includes("Week ends in") && findByClass(v.element, "p3d-board__pager").length === 1);
+    check("B11 one tap asks the server for the ladder", calls.ladder === 1 && v.mode === "rating" && allText(v.element).includes("1,900") && !allText(v.element).includes("Ends in") && findByClass(v.element, "p3d-board__pager").length === 0);
     await v.tabEls.week.listeners.click[0]();
     await v._pending; await Promise.resolve();
-    check("B12 and back to the league, asked for again", calls.league === 2 && v.mode === "week" && allText(v.element).includes("Week ends in") && !allText(v.element).includes("1,900") && findByClass(v.element, "p3d-board__pager").length === 0);
+    check("B12 and back to the league, asked for again", calls.league === 2 && v.mode === "week" && allText(v.element).includes("Ends in") && !allText(v.element).includes("1,900") && findByClass(v.element, "p3d-board__pager").length === 0);
 }
 
 console.log("C. edges");
@@ -83,7 +87,7 @@ console.log("C. edges");
     // already showing and would ask the server for nothing.
     let m = make({ leagueResult: league({ entries: [], me: null, lastWeek: null }) });
     await m.v.refresh();
-    check("C1 an empty week says so, and still says when it ends", m.calls.league === 1 && allText(m.v.element).includes("NO MATCHES FINISHED THIS WEEK YET") && allText(m.v.element).includes("Week ends in"));
+    check("C1 an empty week says so, and still says when it ends", m.calls.league === 1 && allText(m.v.element).includes("NO MATCHES FINISHED THIS WEEK YET") && allText(m.v.element).includes("Ends in"));
 
     m = make({ leagueResult: { ok: false, reason: "NETWORK" } });
     await m.v.refresh();
@@ -95,7 +99,7 @@ console.log("C. edges");
 
     m = make({ leagueResult: league({ me: { ...row(null, ME, "Me", 5, 1, 1), position: null }, entries: [row(1, "a", "Ann", 48, 3, 3)] }) });
     await m.v.refresh();
-    check("C4 a player outside the page has no invented position", m.calls.league === 1 && m.v.state === "ready" && m.v.youEl === null);
+    check("C4 a player outside the page has no invented position", m.calls.league === 1 && m.v.state === "ready" && allText(m.v.youEl).startsWith("\u2013 | ") && !/\b1\b/.test(allText(m.v.youEl)));
 
     // a slow ladder answer arriving after the player moved back
     // to the WEEKLY LEAGUE tab

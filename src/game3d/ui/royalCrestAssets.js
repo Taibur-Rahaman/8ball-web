@@ -1,11 +1,13 @@
 // Royal Crest (Sir's choice C, 31 Dec 2026) asset slots.
 //
-// Structure first: every slot below is a named place in the Shop layout.
-// Drop a file named "<slot>.webp" (or .png/.jpg) into ./shop-pictures/
-// and build; shopPictures.js finds it by slot name and the Shop uses it
-// with no code change. Until a file exists, royalCrestStyle.js paints a
-// CSS/SVG fallback (deep purple/navy-black, gold crest/laurel frames,
-// emerald buttons) so the Shop already looks Royal Crest.
+// Every slot below is a named place for a picture: a file named "<slot>.webp" (or .png/.jpg) in
+// ./shop-pictures/ is found by its name when the app is built.
+//
+// Since the Shop's redesign of 2 January 2027 the Shop uses the two curtain backgrounds,
+// royal-shop-bg-portrait and royal-shop-bg-landscape (computers too). The card frames, the stage,
+// the tab icons and the other background are kept here with their files, but nothing draws them:
+// the leaves of the frames lay over some prices. Without a file the plain violet of
+// shopPagesStyle.js stands.
 //
 // ChatGPT request rules for every slot: transparent PNG (backgrounds
 // excepted), NO text, NO numbers, NO buttons, NO logos, NO coins/gems,
@@ -44,7 +46,7 @@ export const ROYAL_CREST_SLOTS = Object.freeze([
 
 // Per-item art reuses the existing shopPictures slot names, Royal Crest style:
 //   badge-<id>   512x512 transparent, gold laurel crest badge, no text
-//   avatar-<id>  512x512 transparent, portrait in gold laurel ring, no text
+//   avatar-<id>  not used by the Shop: an avatar shows the game's own picture everywhere
 //   cue-<id>     1600x400 transparent, horizontal cue, tip left
 //   ball-<slug>  512x512 transparent, glossy sphere, number-free
 //   featured-hero 1024x1024 transparent, rotating featured item art

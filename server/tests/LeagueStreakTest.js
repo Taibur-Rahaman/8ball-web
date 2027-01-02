@@ -322,6 +322,30 @@ await withScratchDatabase(async (name) => {
         const stranger = await LeagueService.overview(db, cat.id, { now: WED });
         check("E9 a player with no matches this week has no line", stranger.me === null);
 
+        // Names follow the rule of the main ranks: whole for yourself and
+        // your accepted friends, starred for everybody else - in this
+        // week's table and in last week's top three alike.
+        await db.query(
+            `INSERT INTO friendships (requester_id, addressee_id, status, accepted_at)
+             VALUES ($1, $2, 'ACCEPTED', NOW())`, [cat.id, dan.id]);
+        const names = await LeagueService.overview(db, cat.id, { now: WED });
+        const of = (list, name) => list.find((e) => e.username.startsWith(name.slice(0, 3)));
+        check("E9b a friend's name is whole, a stranger's is starred",
+            /^dan_/.test(of(names.entries, "dan").username) &&
+            of(names.entries, "dan").usernameStarred === false &&
+            /^ann\*\*\*/.test(of(names.entries, "ann").username) &&
+            of(names.entries, "ann").usernameStarred === true &&
+            /^eve\*\*\*/.test(of(names.entries, "eve").username),
+            JSON.stringify(names.entries.map((e) => e.username)));
+        check("E9c and so are last week's top three, the viewer's own name whole",
+            /^ann\*\*\*/.test(names.lastWeek.top[0].username) &&
+            /^bob\*\*\*/.test(names.lastWeek.top[1].username) &&
+            /^cat_/.test(names.lastWeek.top[2].username),
+            JSON.stringify(names.lastWeek.top.map((e) => e.username)));
+        check("E9d what a closed week stores stays whole",
+            (await db.query("SELECT standings FROM league_weeks")).rows[0].standings
+                .every((r) => !String(r.username).includes("*")));
+
         check("E10 no USDT moved anywhere in this suite's league and streak work",
             (await balance(ann)) === 5 * USDT &&
             Number((await db.query("SELECT count(*)::int AS n FROM wallet_transactions")).rows[0].n) === 0);

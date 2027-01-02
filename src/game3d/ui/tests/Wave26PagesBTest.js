@@ -210,7 +210,7 @@ console.log("\nWAVE 26 PAGES B\n");
     check("B11 JOIN opens apply popup, no instant join",
         joins.length === 0 &&
         allText(view.element).includes("Join club"));
-    buttons(view.element, "Join club")[0]?.click();
+    buttons(view.element, "JOIN CLUB")[0]?.click();
     await tick();
     check("B11 Join club calls existing join", joins[0] === "c1");
     check("B11 create popup owns name input",

@@ -9,19 +9,28 @@ import { formatUsdt, UNITS_PER_USDT } from "../../shared/money.js";
 import { ensureOverlayStyles } from "./overlayPrimitive.js";
 
 import { initialsFor } from "./initials.js";
-import {
-    setVar, protoPage, protoIcon, protoAvatar, protoEmpty,
-    fmtNum
-} from "./protoPage.js";
+import { protoPage, protoEmpty, fmtNum } from "./protoPage.js";
+import { paintAvatar } from "./avatars.js";
+import { paintCuePreview } from "./cuePainting.js";
 import { wireTabPanel, labelTabPanel } from "./tablist.js";
+import {
+    ensurePageKit, usePageKit, track, ordinal, rankEmblem, openPageSheet
+} from "./pageKit.js";
+import { pageIcon } from "./pageIcons.js";
 
 // ============================================================
-// LEADERBOARD VIEW
+// RANKS
 // ============================================================
 //
-// The global ladder: a podium for the top three, a compact list
-// for everyone else, and the signed-in player pinned to the
-// bottom of the screen (2026-12-07 redesign).
+// Players first (redesign of 2 January 2027): the top three stand on
+// the podium, everybody else is one row, and your own place stays at
+// the foot of the page. What a rank is and how the week counts is one
+// tap away, behind "How ranks work", instead of above the list.
+//
+//   upright phone   week, podium, list scroll together; your card
+//                   stays above the bottom bar
+//   everything else week, podium and your card on the left, the list
+//                   on the right with the whole height to itself
 //
 // ---- THE ORDER IS THE SERVER'S ----
 // Rows are rendered in the order they arrive and every position
@@ -36,1059 +45,216 @@ import { wireTabPanel, labelTabPanel } from "./tablist.js";
 // CSS `order` is what stands #2 to the left of #1 and #3 to the
 // right. Every entry is still exactly one .p3d-board__row, podium
 // or list, so "one row per entry, in received order" holds for
-// the whole ladder.
+// the whole ladder - except your own, which the list leaves to the
+// card at the foot.
 //
 // ---- "YOU" ----
-// The pinned bar shows the position the SERVER counted for the
+// The card shows the position the SERVER counted for the
 // signed-in player (`me` on the payload, same filter and order as
-// the pages). If an older server sends no `me`, the bar appears
-// only when the player is on the page being shown, with that
-// row's own position. A position is never worked out here.
+// the pages). If an older server sends no `me`, it appears only when
+// the player is on the page being shown, with that row's own
+// position. A position is never worked out here. "7 behind 19th" is
+// the difference of two numbers the server sent, and only shown when
+// the row above is on the page.
 //
 // ---- TABS ----
-// Every tab is a server ordering: RATING (the ladder), THIS
-// WEEK (the league) and TOP WINNERS (lifetime gross winnings,
-// plan §1 2026-12-15). A tab that re-sorted the current page
-// client-side would be a lie - it would sort twenty rows out
-// of thousands and present it as a global ranking - so there
-// is no such tab. (The old WINS / WIN RATE SOON placeholders
-// retired when TOP WINNERS landed; three real tabs fit a
-// phone, five did not.)
+// Every tab is a server ordering: THIS WEEK (the league), ALL TIME
+// (the ladder) and FRIENDS. A tab that re-sorted the current page
+// client-side would be a lie - it would sort twenty rows out of
+// thousands and present it as a global ranking - so there is no such
+// tab.
 //
 // ---- TOTAL WON ----
-// Every rating/winnings row, the podium and the pinned "you"
-// bar show TOTAL WON: gross lifetime payout, rounded to whole
-// USDT by the server, labelled "Total won" and never "profit"
-// (it includes the player's own returned stakes). Names
-// arrive already starred for strangers ("Rah***s42"); this
-// view never stars or un-stars anything itself.
+// On a wide screen the All time rows show TOTAL WON: gross lifetime
+// payout, rounded to whole USDT by the server, labelled "Total won"
+// and never "profit" (it includes the player's own returned stakes).
+//
+// Names arrive already starred for strangers ("Rah***s42"), in every
+// tab; this view never stars or un-stars anything itself.
 //
 // ---- STYLE ORDER ----
 // The shared overlay primitive (.p3d-scrim / .p3d-panel) is
 // injected before this sheet, so on any property both declare
-// this sheet wins the tie without !important. The arena theme
-// sheet, kept last in <head>, makes the screen an opaque page
-// (no table behind it) and full-bleed on phones.
+// this sheet wins the tie without !important. The frame of the page
+// (bar, title, tabs) is pageKit.js.
 
 const STYLE_ID = "pool3d-leaderboard-style";
 
+/** A phone on its side; see pageKit.js. */
+const SIDEWAYS = "(orientation: landscape) and (max-height: 560px)";
+
 const CSS = `
-/* Step 291 (2026-12-22): dead head/tabs/podium/headrow rules removed (step--1/2/3 kept: dynamic); provably selector-only in production, no dynamic construction. */
-.p3d-board {
-    --p3d-gold: #e9c877;
-    --lb-lime: var(--arena-lime, #C6FF5A);
-    --lb-gold: var(--arena-gold, #F7D250);
-    --lb-silver: #cfd6dd;
-    --lb-bronze: #d58f58;
-    --lb-text: var(--arena-text, #eef1e8);
-    --lb-dim: rgba(237, 239, 232, 0.52);
-    --lb-line: rgba(237, 239, 232, 0.08);
-    --lb-display: var(--arena-font-display, system-ui, sans-serif);
-    --lb-body: var(--arena-font-body, system-ui, sans-serif);
-    background: rgba(6, 8, 10, 0.55);
-    transition: opacity 280ms ease;
+/* ---------------------------------------------- upright phone: one scroll, your card under it */
+#app .px.np-ranks .p3d-board__card {
+    display: flex; flex-direction: column; width: auto; max-width: none; min-height: 0; margin: 0; border: 0; border-radius: 0; background: none; box-shadow: none;
 }
-.p3d-board__card {
-    min-width: clamp(240px, 26vw, 380px);
-    width: min(720px, 96vw);
-    max-width: calc(100vw - 24px);
-    max-height: 92vh;
-    overflow-y: auto;
-    overflow-x: hidden;
-    text-align: left;
-    padding: clamp(14px, 2vw, 24px);
-    border-radius: 14px;
-    background: rgba(20, 15, 12, 0.94);
-    color: var(--lb-text);
+#app .px.np-ranks.P .p3d-board__card {
+    padding: 0 var(--np-side); scroll-padding: 12px 0 30px;
+    -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 26px), transparent); mask-image: linear-gradient(180deg, #000 calc(100% - 26px), transparent);
+}
+#app .np-ranks .p3d-board__body { display: block; width: 100%; padding: 0; margin: 0; }
+#app .np-ranks .nr-line { display: flex; align-items: center; gap: 7px; min-height: 26px; padding: 12px 0; font: 600 13px/1.3 var(--np-t); }
+#app .np-ranks .nr-line > .np-i { color: var(--np-muted); }
+#app .np-ranks .nr-line > span { white-space: nowrap; }
+#app .np-ranks .nr-line .nr-what { margin-left: auto; font-weight: 500; color: var(--np-muted); }
+#app .np-ranks .nr-prize { display: flex; align-items: center; gap: 7px; min-height: 44px; margin: -9px 0 -9px auto; padding: 0; border: 0; background: none; color: var(--np-muted); cursor: pointer; white-space: nowrap; font: 500 13px/1.3 var(--np-t); }
+#app .np-ranks .nr-prize__cue { display: block; flex: none; width: 62px; height: 26px; box-sizing: border-box; overflow: hidden; border: 1px solid var(--np-line); border-radius: 6px; background: #0B110B; }
+#app .np-ranks .nr-prize__cue canvas { width: 100%; height: 100%; display: block; object-fit: cover; }
+
+/* ---------------------------------------------- podium: cloth, wooden rail, three diamonds */
+#app .np-ranks .nr-podium { display: grid; grid-template-columns: 1fr 1.12fr 1fr; align-items: end; gap: 6px; }
+#app .np-ranks .nr-step { display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 0; border: 0; border-radius: 0; background: none; }
+#app .np-ranks .nr-step:nth-child(1) { order: 2; }
+#app .np-ranks .nr-step:nth-child(2) { order: 1; }
+#app .np-ranks .nr-step:nth-child(3) { order: 3; }
+#app .np-ranks .nr-step__face { --nr-size: 52px; width: var(--nr-size); height: var(--nr-size); box-shadow: 0 0 0 2.5px var(--nr-metal); }
+#app .np-ranks .nr-step:nth-child(1) .nr-step__face { --nr-size: 64px; }
+#app .np-ranks .nr-step__who { max-width: 100%; margin-top: 7px; padding: 0 3px; box-sizing: border-box; font: 600 14px/1.3 var(--np-t); color: var(--np-text); }
+#app .np-ranks .nr-step__points { margin: 1px 0 7px; font: italic 800 17.3px/1.1 var(--np-d); color: var(--np-lime); font-variant-numeric: tabular-nums; }
+#app .np-ranks .nr-block {
+    position: relative; display: flex; align-items: center; justify-content: center; width: 100%; height: var(--nr-high); box-sizing: border-box;
+    border-top: 6px solid #7A4A24; border-radius: 9px 9px 0 0; background: linear-gradient(180deg, #1F6B47, #0D3A26); box-shadow: inset 0 8px 12px rgba(0, 0, 0, .35);
+    font: italic 800 var(--nr-digit)/1.1 var(--np-d); color: var(--nr-metal);
+}
+#app .np-ranks .nr-block::before {
+    content: ""; position: absolute; top: -6px; left: 0; right: 0; height: 6px;
+    background: radial-gradient(circle at 50% 50%, #F2E6C8 0 1.7px, transparent 2.2px) 0 0 / 33.34% 100%;
+}
+#app .np-ranks .nr-step:nth-child(1) { --nr-metal: #F7D250; --nr-high: 52px; --nr-digit: 24px; }
+#app .np-ranks .nr-step:nth-child(2) { --nr-metal: #C3CBD3; --nr-high: 38px; --nr-digit: 24px; }
+#app .np-ranks .nr-step:nth-child(3) { --nr-metal: #D39A63; --nr-high: 30px; --nr-digit: 20px; }
+#app .np-ranks .nr-step.me .nr-step__who { color: var(--np-lime); font-weight: 700; }
+
+/* ---------------------------------------------- the rows */
+#app .np-ranks .p3d-board__list { display: block; width: 100%; margin: 0; padding: 0; border: 0; border-top: 1px solid var(--np-line); border-radius: 0; background: none; }
+#app .np-ranks .nr-row {
+    display: flex; align-items: center; gap: 11px; width: 100%; height: 52px; box-sizing: border-box; padding: 0;
+    border: 0; border-bottom: 1px solid var(--np-hair); border-radius: 0; background: none; box-shadow: none; color: var(--np-text);
+}
+#app .np-ranks .nr-row:last-child { border-bottom: 0; }
+#app .np-ranks [role="button"] { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+#app .np-ranks .nr-row[role="button"]:active, #app .np-ranks .nr-step[role="button"]:active { opacity: .72; }
+#app .np-ranks .nr-pos { flex: none; width: 22px; text-align: right; font: italic 800 17.3px/1.1 var(--np-d); color: var(--np-muted); font-variant-numeric: tabular-nums; }
+#app .np-ranks .nr-pos.is-long { width: auto; min-width: 22px; }
+#app .np-ranks .nr-face { width: 36px; height: 36px; }
+#app .np-ranks .nr-who { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
+#app .np-ranks .nr-first { display: flex; align-items: center; gap: 6px; min-width: 0; }
+#app .np-ranks .p3d-board__player { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 14.8px/1.3 var(--np-t); color: var(--np-text); }
+#app .np-ranks .p3d-board__featured-badge { flex: none; width: 18px; height: 18px; }
+#app .np-ranks .p3d-board__featured-badge > * { width: 100%; height: 100%; }
+#app .np-ranks .p3d-board__partner-badge { flex: none; padding: 2px 6px; border: 1px solid #5A4C16; border-radius: 6px; background: #1A1608; color: var(--np-gold); font: 700 12px/1.1 var(--np-t); }
+#app .np-ranks .nr-second { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 12.3px/1.3 var(--np-t); color: var(--np-muted); }
+#app .np-ranks .p3d-board__tier { font-size: inherit; }
+#app .np-ranks .p3d-board__uid { display: none; }
+#app .np-ranks .nr-num { display: none; flex: none; width: 92px; text-align: right; font: 600 14.5px/1.3 var(--np-t); color: #D5DBCF; font-variant-numeric: tabular-nums; }
+#app .np-ranks .p3d-board__rating { flex: none; margin-left: auto; text-align: right; font: italic 800 18.4px/1.1 var(--np-d); color: var(--np-lime); font-variant-numeric: tabular-nums; }
+#app .np-ranks .p3d-board__colhead { display: none; }
+#app .np-ranks .p3d-board__skel { height: 52px; border-bottom: 1px solid var(--np-hair); background: linear-gradient(90deg, rgba(255, 255, 255, .02), rgba(255, 255, 255, .06), rgba(255, 255, 255, .02)); }
+#app .np-ranks .p3d-board__pager { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 0 22px; }
+#app .np-ranks .p3d-board__page { font: 600 13px/1.3 var(--np-t); color: var(--np-muted); }
+#app .np-ranks .nr-only { margin: 0; padding: 20px 4px; text-align: center; font: 500 13.5px/1.45 var(--np-t); color: var(--np-muted); text-wrap: balance; }
+#app .np-ranks .emp { display: grid; justify-items: center; gap: 8px; padding: 30px 16px; text-align: center; }
+
+/* ---------------------------------------------- you */
+#app .np-ranks .p3d-board__youslot { flex: none; padding: 2px var(--np-side) 8px; margin: 0; border: 0; background: none; }
+#app .np-ranks .p3d-board__youslot:empty { display: none; }
+#app .np-ranks .nr-you {
+    display: flex; align-items: center; gap: 11px; box-sizing: border-box; padding: 10px 12px; min-height: 66px;
+    border: 1.5px solid #86B83A; border-radius: 14px; background: linear-gradient(100deg, #26351A, #10170E); box-shadow: none; color: var(--np-text);
+}
+#app .np-ranks .nr-you__place { flex: none; min-width: 18px; text-align: center; font: italic 800 23.5px/1.1 var(--np-d); color: var(--np-gold); font-variant-numeric: tabular-nums; }
+#app .np-ranks .nr-you__face { width: 42px; height: 42px; }
+#app .np-ranks .nr-you__mid { flex: 1 1 auto; min-width: 0; }
+#app .np-ranks .nr-you__who { display: flex; align-items: center; gap: 6px; min-width: 0; font: 700 14.8px/1.3 var(--np-t); }
+#app .np-ranks .nr-you__rank { font-weight: 600; font-size: 13px; }
+#app .np-ranks .nr-you .np-track { height: 5px; margin: 5px 0 4px; }
+#app .np-ranks .nr-you__next { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 12.3px/1.3 var(--np-t); color: var(--np-muted); font-variant-numeric: tabular-nums; }
+#app .np-ranks .nr-you__end { flex: none; text-align: right; }
+#app .np-ranks .nr-you__points { display: block; font: italic 800 20.4px/1.15 var(--np-d); color: var(--np-text); font-variant-numeric: tabular-nums; }
+
+/* ---------------------------------------------- what a rank is (the sheet) */
+#app .np-ranks .nr-ladder { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+#app .np-ranks .nr-rung { display: flex; align-items: center; gap: 9px; min-height: 40px; padding: 0 10px; border: 1px solid var(--np-line); border-radius: 10px; background: #0E140E; font: 600 13.5px/1.25 var(--np-t); }
+#app .np-ranks .nr-rung > span:last-child { margin-left: auto; font-weight: 500; color: var(--np-muted); font-variant-numeric: tabular-nums; }
+#app .np-ranks .nr-rung.on { border-color: #86B83A; background: #1C2913; }
+
+/* ---------------------------------------------- two columns: phone on its side, tablet, computer */
+#app .px.np-ranks:not(.P) {
+    display: grid; grid-template-columns: var(--np-side) clamp(300px, 38%, 440px) minmax(0, 1fr) var(--np-side); column-gap: 0;
+    grid-template-rows: auto auto auto minmax(0, 1fr);
+    grid-template-areas: "bar bar bar bar" ". top list ." ". you list ." ". rest list .";
+}
+#app .px.np-ranks:not(.P) > .pt { grid-area: bar; }
+#app .px.np-ranks:not(.P) > .p3d-board__card, #app .px.np-ranks:not(.P) .p3d-board__body { display: contents; }
+#app .px.np-ranks:not(.P) .nr-top { grid-area: top; min-width: 0; padding-right: 14px; }
+#app .px.np-ranks:not(.P) .p3d-board__youslot { grid-area: you; padding: 12px 14px 0 0; }
+#app .px.np-ranks:not(.P) .nr-rows {
+    grid-area: list; min-width: 0; min-height: 0; box-sizing: border-box; margin: 2px 0 12px; padding: 0 16px; overflow-y: auto; overscroll-behavior: contain;
+    border: 1px solid var(--np-line); border-radius: 14px; background: var(--np-card); scrollbar-width: thin; scrollbar-color: #33432F transparent;
+}
+#app .px.np-ranks:not(.P) .p3d-board__list { border-top: 0; }
+#app .px.np-ranks:not(.P) .nr-line { padding: 10px 0 14px; }
+
+@media ${SIDEWAYS} {
+    #app .px.np-ranks:not(.P) { grid-template-columns: var(--np-side) clamp(284px, 38.5%, 340px) minmax(0, 1fr) var(--np-side); }
+    #app .px.np-ranks:not(.P) .nr-line { min-height: 26px; padding: 2px 0 9px; }
+    #app .px.np-ranks:not(.P) .nr-rows { margin: 2px 0 0; padding: 0 14px; }
+    #app .px.np-ranks:not(.P) .p3d-board__youslot { padding-top: 9px; }
+    #app .np-ranks:not(.P) .nr-row { height: 44px; }
+    #app .np-ranks:not(.P) .nr-face { width: 30px; height: 30px; }
+    #app .np-ranks:not(.P) .nr-you { padding: 8px 12px; min-height: 62px; }
+    #app .np-ranks:not(.P) .nr-step__face { --nr-size: 42px; }
+    #app .np-ranks:not(.P) .nr-step:nth-child(1) .nr-step__face { --nr-size: 48px; }
+    #app .np-ranks:not(.P) .nr-step__who { margin-top: 5px; font-size: 13px; }
+    #app .np-ranks:not(.P) .nr-step__points { font-size: 16px; margin-bottom: 5px; }
+    #app .np-ranks:not(.P) .nr-step:nth-child(1) { --nr-high: 44px; --nr-digit: 22px; }
+    #app .np-ranks:not(.P) .nr-step:nth-child(2) { --nr-high: 32px; --nr-digit: 20px; }
+    #app .np-ranks:not(.P) .nr-step:nth-child(3) { --nr-high: 24px; --nr-digit: 15px; }
+}
+/* low phones on their side: the steps get flatter before anything is cut off */
+@media ${SIDEWAYS} and (max-height: 379px) {
+    #app .np-ranks:not(.P) .nr-step__face { --nr-size: 34px; }
+    #app .np-ranks:not(.P) .nr-step:nth-child(1) .nr-step__face { --nr-size: 40px; }
+    #app .np-ranks:not(.P) .nr-step:nth-child(1) { --nr-high: 30px; --nr-digit: 18px; }
+    #app .np-ranks:not(.P) .nr-step:nth-child(2) { --nr-high: 24px; --nr-digit: 15px; }
+    #app .np-ranks:not(.P) .nr-step:nth-child(3) { --nr-high: 20px; --nr-digit: 12px; }
+    #app .px.np-ranks:not(.P) .nr-line { padding-bottom: 5px; }
+    #app .px.np-ranks:not(.P) .p3d-board__youslot { padding-top: 6px; }
+    #app .np-ranks:not(.P) .nr-you { padding: 5px 10px; min-height: 56px; }
+    #app .np-ranks:not(.P) .nr-you__face { width: 34px; height: 34px; }
+    #app .np-ranks:not(.P) .nr-you__who > .np-i { display: none; }
 }
 
-/* ---- head ---- */
-
-/* ---- tabs: one segmented control ---- */
-
-.p3d-board__tab {
-    flex: 1 1 0;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    min-height: 40px;
-    padding: 0 8px;
-    border-radius: 10px;
-    font: 800 12px/1 var(--lb-body);
-    letter-spacing: 0.12em;
-    color: var(--lb-dim);
-    white-space: nowrap;
+/* an upright small tablet: the emblem says the rank, its name has no room */
+@media (min-height: 561px) and (min-width: 601px) and (max-width: 819px) {
+    #app .np-ranks:not(.P) .nr-you__rank { display: none; }
 }
-.p3d-board__tab--on {
-    background: linear-gradient(180deg, #d9ff83, #9be22d);
-    color: #0b1205;
-    box-shadow: 0 6px 18px rgba(155, 226, 45, 0.25);
+/* tablet and computer: taller rows, and the numbers that had no room before */
+@media (min-height: 561px) and (min-width: 601px) {
+    #app .np-ranks:not(.P) .nr-row { height: 56px; }
+    #app .np-ranks:not(.P) .nr-face { width: 38px; height: 38px; }
+    #app .np-ranks:not(.P) .nr-pos { width: 30px; }
+    #app .np-ranks:not(.P) .nr-step:nth-child(1) { --nr-high: 74px; --nr-digit: 32px; }
+    #app .np-ranks:not(.P) .nr-step:nth-child(2) { --nr-high: 54px; --nr-digit: 28px; }
+    #app .np-ranks:not(.P) .nr-step:nth-child(3) { --nr-high: 42px; --nr-digit: 24px; }
 }
-
-.p3d-board__tab--current { cursor: default; }
-
-/* ---- avatars: initials in a ring ---- */
-.p3d-board__ava {
-    flex: none;
-    width: 36px;
-    height: 36px;
-    border-radius: 50%;
-    display: grid;
-    place-items: center;
-    font: 800 13px/1 var(--lb-display);
-    letter-spacing: 0.02em;
-    color: #fff;
-    background: radial-gradient(circle at 35% 30%, #2b3227, #070a07 72%);
-    border: 2px solid rgba(237, 239, 232, 0.25);
-}
-
-/* ---- podium ---- */
-
-.p3d-board__step {
-    flex: 1 1 0;
-    min-width: 0;
-    max-width: 200px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-}
-.p3d-board__step--1 { order: 2; }
-.p3d-board__step--2 { order: 1; }
-.p3d-board__step--3 { order: 3; }
-.p3d-board__crown {
-    width: 28px;
-    height: 17px;
-    margin-bottom: 6px;
-    background: var(--lb-gold);
-    clip-path: polygon(0 100%, 0 22%, 26% 58%, 50% 0, 74% 58%, 100% 22%, 100% 100%);
-    filter: drop-shadow(0 0 8px rgba(247, 210, 80, 0.7));
-}
-.p3d-board__step .p3d-board__ava {
-    width: 62px;
-    height: 62px;
-    font-size: 21px;
-    border-width: 3px;
-}
-.p3d-board__step--1 .p3d-board__ava {
-    width: 80px;
-    height: 80px;
-    font-size: 26px;
-    box-shadow: 0 0 0 5px rgba(247, 210, 80, 0.1),
-        0 0 28px rgba(247, 210, 80, 0.45);
-}
-.p3d-board__step-name {
-    max-width: 100%;
-    margin-top: 9px;
-    font: 800 14px/1.1 var(--lb-display);
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    color: #fff;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-.p3d-board__step-sub {
-    margin-top: 4px;
-    font: 700 11px/1 var(--lb-body);
-    letter-spacing: 0.12em;
-    color: var(--lb-dim);
-    white-space: nowrap;
-}
-.p3d-board__block {
-    width: 100%;
-    margin-top: 10px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    border-radius: 12px 12px 4px 4px;
-    border: 1px solid rgba(207, 214, 221, 0.22);
-    background: linear-gradient(180deg, rgba(207, 214, 221, 0.16), rgba(207, 214, 221, 0.02));
-}
-.p3d-board__step--1 .p3d-board__block {
-    height: 108px;
-    border-color: rgba(247, 210, 80, 0.5);
-    background: linear-gradient(180deg, rgba(247, 210, 80, 0.3), rgba(247, 210, 80, 0.03));
-    box-shadow: 0 -6px 30px rgba(247, 210, 80, 0.12);
-}
-.p3d-board__step--2 .p3d-board__block { height: 80px; }
-.p3d-board__step--3 .p3d-board__block {
-    height: 66px;
-    border-color: rgba(213, 143, 88, 0.4);
-    background: linear-gradient(180deg, rgba(213, 143, 88, 0.24), rgba(213, 143, 88, 0.02));
-}
-.p3d-board__place {
-    font: italic 800 30px/1 var(--lb-display);
-    color: var(--lb-silver);
-}
-.p3d-board__step--1 .p3d-board__place {
-    font-size: 38px;
-    color: var(--lb-gold);
-}
-.p3d-board__step--3 .p3d-board__place { color: var(--lb-bronze); }
-.p3d-board__pts {
-    margin-top: 5px;
-    font: 700 11px/1 var(--lb-body);
-    letter-spacing: 0.06em;
-    color: rgba(237, 239, 232, 0.75);
-}
-.p3d-board__step.p3d-board__row--me .p3d-board__ava {
-    border-color: var(--lb-lime);
-    box-shadow: 0 0 0 4px rgba(198, 255, 90, 0.14),
-        0 0 24px rgba(198, 255, 90, 0.4);
-}
-.p3d-board__step.p3d-board__row--me .p3d-board__step-name {
-    color: var(--lb-lime);
-}
-
-/* ---- list ---- */
-.p3d-board__list .p3d-board__row,
-.p3d-board__you {
-    display: grid;
-    grid-template-columns: 44px minmax(0, 1fr) 58px 104px 74px;
-    align-items: center;
-    gap: 10px;
-}
-/* THIS WEEK carries no winnings figure, so its rows keep the
-   four-column shape instead of a column of dashes. */
-.p3d-board__body--week .p3d-board__list .p3d-board__row,
-.p3d-board__youslot--week .p3d-board__you {
-    grid-template-columns: 44px minmax(0, 1fr) 66px 74px;
-}
-
-.p3d-board__list .p3d-board__row {
-    min-height: 58px;
-    padding: 8px 14px;
-    margin-bottom: 6px;
-    border-radius: 12px;
-    background: rgba(255, 255, 255, 0.025);
-    border: 1px solid var(--lb-line);
-}
-.p3d-board__list .p3d-board__row--me {
-    border-color: rgba(198, 255, 90, 0.55);
-    background: rgba(198, 255, 90, 0.07);
-    box-shadow: 0 0 22px rgba(198, 255, 90, 0.1);
-}
-.p3d-board__pos {
-    font: italic 800 17px/1 var(--lb-display);
-    color: var(--lb-dim);
-}
-.p3d-board__who {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-width: 0;
-}
-.p3d-board__names { min-width: 0; }
-
-.p3d-board__featured-badge { width: 20px; height: 20px; flex: 0 0 auto; }
-.p3d-board__partner-badge {
-    flex: 0 0 auto;
-    padding: 2px 7px;
-    border-radius: 999px;
-    border: 1px solid rgba(255, 176, 66, 0.65);
-    color: #ffb042;
-    font: 800 11px/1.4 var(--lb-body);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-}
-.p3d-board__player {
-    font: 700 14px/1.2 var(--lb-body);
-    color: #fff;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-.p3d-board__sub {
-    margin-top: 3px;
-    font: 700 11px/1 var(--lb-body);
-    letter-spacing: 0.08em;
-    color: var(--lb-dim);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-.p3d-board__tier { font-weight: 800; }
-.p3d-board__wl {
-    text-align: right;
-    font: 700 13px/1 var(--lb-body);
-    color: rgba(237, 239, 232, 0.72);
-    white-space: nowrap;
-}
-.p3d-board__rating {
-    text-align: right;
-    font: 800 17px/1 var(--lb-display);
-    color: #fff;
-    white-space: nowrap;
-}
-.p3d-board__won {
-    text-align: right;
-    font: 700 13px/1 var(--lb-body);
-    color: var(--lb-gold);
-    white-space: nowrap;
-}
-.p3d-board__step-won {
-    margin-top: 3px;
-    font: 700 11px/1 var(--lb-body);
-    letter-spacing: 0.06em;
-    color: var(--lb-gold);
-    white-space: nowrap;
-}
-
-/* ---- you, pinned ----
- * The SLOT sticks, not the bar: a sticky box cannot leave its
- * parent, and the slot is a direct child of the scrolling card.
- * It also carries the card's bottom room (the arena theme gives
- * the card none), because a sticky box stops at the scroller's
- * padding and rows would show through underneath it. */
-.p3d-board__youslot {
-    position: sticky;
-    bottom: 0;
-    z-index: 2;
-    padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
-    background: var(--arena-bg, #070a07);
-}
-.p3d-board__you {
-    min-height: 62px;
-    margin-top: 12px;
-    padding: 10px 14px;
-    border-radius: 14px;
-    border: 1px solid rgba(198, 255, 90, 0.6);
-    background: linear-gradient(180deg, rgba(22, 30, 13, 0.97), rgba(9, 12, 7, 0.98));
-    box-shadow: 0 -12px 30px rgba(0, 0, 0, 0.6),
-        0 0 24px rgba(198, 255, 90, 0.16);
-}
-.p3d-board__you .p3d-board__pos { color: var(--lb-lime); }
-.p3d-board__you .p3d-board__ava { border-color: var(--lb-lime); }
-
-/* ---- loading / pager ---- */
-.p3d-board__skel {
-    height: 58px;
-    margin-bottom: 6px;
-    border-radius: 12px;
-    background: linear-gradient(90deg, rgba(255,255,255,0.02), rgba(255,255,255,0.06), rgba(255,255,255,0.02));
-    background-size: 200% 100%;
-    animation: p3d-board-shimmer 1.2s linear infinite;
-}
-@keyframes p3d-board-shimmer {
-    from { background-position: 100% 0; }
-    to { background-position: -100% 0; }
-}
-.p3d-board__pager {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    margin-top: 12px;
-}
-.p3d-board__page {
-    font: 700 11px/1 var(--lb-body);
-    letter-spacing: 0.18em;
-    color: var(--lb-dim);
-}
-
-/* ---- phones ---- */
-@media (max-width: 900px) {
-    .p3d-board__card {
-        width: 100vw;
-        max-width: 100vw;
-        max-height: 100vh;
-        border-radius: 0;
-        padding: 12px;
-        padding-bottom: calc(12px + env(safe-area-inset-bottom));
+@media (min-width: 1000px) and (min-height: 561px) {
+    #app .np-ranks:not(.P) .nr-step__face { --nr-size: 68px; }
+    #app .np-ranks:not(.P) .nr-step:nth-child(1) .nr-step__face { --nr-size: 84px; }
+    #app .np-ranks:not(.P) .nr-step__who { font-size: 15px; }
+    #app .np-ranks:not(.P) .nr-step__points { font-size: 20px; }
+    #app .np-ranks:not(.P) .nr-num { display: block; }
+    #app .np-ranks:not(.P) .p3d-board__uid { display: inline; flex: none; font: 500 12.3px/1.3 var(--np-t); color: var(--np-muted); }
+    #app .np-ranks:not(.P) .p3d-board__rating { width: 104px; font-size: 20px; }
+    #app .np-ranks:not(.P) .p3d-board__colhead {
+        position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 11px; height: 40px; margin: 0 -16px; padding: 0 16px;
+        border-bottom: 1px solid var(--np-line); background: #141C14; font: 600 12.3px/1.2 var(--np-t); color: var(--np-muted);
     }
-    @supports (max-height: 100dvh) {
-        .p3d-board__card { max-height: 100dvh; }
-    }
-    
-    .p3d-board__list .p3d-board__row,
-    .p3d-board__you {
-        grid-template-columns: 34px minmax(0, 1fr) 40px 78px 50px;
-        gap: 8px;
-    }
-    .p3d-board__body--week .p3d-board__list .p3d-board__row,
-    .p3d-board__youslot--week .p3d-board__you {
-        grid-template-columns: 34px minmax(0, 1fr) 46px 56px;
-    }
-    .p3d-board__won { font-size: 11px; }
-    .p3d-board__tab { font-size: 11px; letter-spacing: 0.06em; }
-    
-    .p3d-board__list .p3d-board__row,
-    .p3d-board__you { padding: 8px 10px; }
-    .p3d-board__ava { width: 32px; height: 32px; font-size: 12px; }
-    .p3d-board__step .p3d-board__ava { width: 54px; height: 54px; font-size: 18px; }
-    .p3d-board__step--1 .p3d-board__ava { width: 68px; height: 68px; font-size: 22px; }
-    .p3d-board__step--1 .p3d-board__block { height: 96px; }
-    .p3d-board__step--2 .p3d-board__block { height: 72px; }
-    .p3d-board__step--3 .p3d-board__block { height: 60px; }
-    .p3d-board__rating { font-size: 15px; }
-    .p3d-board .p3d-btn {
-        min-height: 44px;
-        padding-left: 14px;
-        padding-right: 14px;
-    }
+    #app .np-ranks:not(.P) .p3d-board__colhead > :nth-child(1) { flex: none; width: 30px; text-align: right; }
+    #app .np-ranks:not(.P) .p3d-board__colhead > :nth-child(2) { flex: 1 1 auto; }
+    #app .np-ranks:not(.P) .p3d-board__colhead > .num { flex: none; width: 92px; text-align: right; }
+    #app .np-ranks:not(.P) .p3d-board__colhead > .num:last-child { width: 104px; }
 }
-@media (prefers-reduced-motion: reduce) {
-    .p3d-board__skel { animation: none; }
-}
-
-/* Step328 BatchE: Ranks wide density - capped width,
-   week rail left + compact list right at landscape/wide
-   (FinalRanksL), rows ~52px so ~6 fit the L fold. */
-/* Step 353 batch 1: full shell width (was 1060 cap +
-   arena 720 cap cropping rows). */
-.px .p3d-board__card { width:100%; max-width:none;
-  margin:0 auto; }
-.px .p3d-board__list .p3d-board__row { min-height:52px;
-  padding:6px 12px; margin-bottom:6px; border-radius:14px;
-  background:linear-gradient(180deg,#161f16,#0d120d);
-  border:1px solid #283528; }
-.px .p3d-board__you { min-height:54px; padding:7px 12px;
-  border-radius:14px; margin-top:8px; }
-.px .p3d-board__who { justify-content:flex-start;
-  text-align:left; align-items:flex-start; }
-.px .p3d-board__names, .px .p3d-board__player,
-.px .p3d-board__sub { text-align:left;
-  justify-content:flex-start; }
-.px .p3d-board__list .p3d-board__row,
-.px .p3d-board__you { overflow:visible; }
-.px .p3d-board__whowrap { align-items:center; }
-.px .p3d-board__ava { width:38px; height:38px; }
-.px .p3d-board__body > .cut { border-radius:16px;
-  background:linear-gradient(180deg,#161f16,#0d120d); }
-@media (min-width:1000px) {
-  .px .p3d-board__body { display:grid; align-items:start;
-    grid-template-columns:minmax(300px,380px) minmax(0,1fr);
-    column-gap:18px; row-gap:10px; }
-  .px .p3d-board__body > .emp,
-  .px .p3d-board__pager { grid-column:1 / -1; }
-  .px .p3d-board__list { min-width:0; }
-}
-
-
-/* Step 340 Ranks (FinalRanksP/L): root page - no back row
-   (chrome.json back:false, tabBar:true); segmented tabs with
-   sky selected pill (#c6ff5a), week note card, ONE grouped
-   list card (49px rows, dividers, 30px round discs, gold
-   1-3, lime points), pinned You clear of the 70/50px dock.
-   Third tab stays Total won (real server order; design
-   Friends has no endpoint - escalated, not faked). */
-.px.p3d-board .pt .bk{display:none}
-.px.p3d-board .tb{display:flex;gap:5px;padding:5px;
-  background:#161f16;border:1px solid rgba(237,239,232,.1);
-  border-radius:14px;overflow:visible}
-.px.p3d-board .tb button{flex:1 1 0;min-height:44px;
-  border-radius:10px;border-bottom:0;color:#a9b2a2;
-  font:700 14px/1 var(--fb);text-transform:none;
-  letter-spacing:0}
-.px.p3d-board .tb button.on{background:#c6ff5a;color:#0b0f05}
-.px.p3d-board .p3d-board__body{gap:12px}
-.px.p3d-board .p3d-board__league{border-radius:16px;
-  clip-path:none;background:linear-gradient(180deg,#161f16,#0d120d);
-  border:1px solid #283528;padding:14px 16px}
-.px.p3d-board .p3d-board__list{border-radius:16px;
-  background:linear-gradient(180deg,#141c13,#0d120d);
-  border:1px solid #283528;overflow:hidden}
-.px.p3d-board .p3d-board__list .p3d-board__row{
-  min-height:49px;margin:0;padding:7px 14px;border:0;
-  border-radius:0;background:transparent;
-  border-bottom:1px solid rgba(237,239,232,.07)}
-.px.p3d-board .p3d-board__list .p3d-board__row:last-child{
-  border-bottom:0}
-.px.p3d-board .p3d-board__ava{width:30px;height:30px;
-  border-radius:50%;clip-path:none;font-size:12px}
-.px.p3d-board .p3d-board__pos{font-size:15px;text-align:left}
-.px.p3d-board .p3d-board__rating{color:#c6ff5a;font-size:15px}
-.px.p3d-board .p3d-board__body--week .p3d-board__sub,
-.px.p3d-board .p3d-board__body--week .p3d-board__wl,
-.px.p3d-board .p3d-board__youslot--week .p3d-board__sub,
-.px.p3d-board .p3d-board__youslot--week .p3d-board__wl{
-  display:none}
-.px.p3d-board .p3d-board__youslot{padding:8px 0
-  calc(82px + env(safe-area-inset-bottom,0px))}
-.px.p3d-board .p3d-board__you{min-height:52px;margin:0;
-  border-radius:16px}
-.px.p3d-board .p3d-board__row{animation:s340rise .35s ease both}
-.px.p3d-board .b:active,.px.p3d-board .tb button:active{
-  transform:scale(.97)}
-@keyframes s340rise{from{opacity:0;transform:translateY(6px)}
-  to{opacity:1;transform:none}}
-@media (min-width:700px) and (max-height:560px){
-  .px.p3d-board .p3d-board__youslot{padding-bottom:
-    calc(60px + env(safe-area-inset-bottom,0px))}
-  .px.p3d-board .p3d-board__body{
-    grid-template-columns:minmax(300px,410px) minmax(0,1fr)}
-}
-@media (prefers-reduced-motion:reduce){
-  .px.p3d-board *{animation:none;transition:none}}
-
-/* Step353 batch3 (FinalRanksP/L): level badge removed from
-   rows (it overlapped disc+name, clipping "Shuvo_7" to
-   "huvo_7" P+L); single-letter 30px disc; week grid is
-   THREE columns (hidden W/L cell was stealing the points
-   column, points right edge 295 vs design 361); row pitch
-   49; name 14.5px / labels 10-11px at every orientation. */
-.px.p3d-board .p3d-board__ava{width:30px;height:30px;flex:none;overflow:visible}
-.px.p3d-board .p3d-board__ava .avw{width:30px;height:30px}
-.px.p3d-board .p3d-board__ava .lv{display:none}
-.px.p3d-board .p3d-board__body--week .p3d-board__list .p3d-board__row,
-.px.p3d-board .p3d-board__youslot--week .p3d-board__you{
-  grid-template-columns:30px minmax(0,1fr) 54px;gap:10px}
-.px.p3d-board .p3d-board__list .p3d-board__row{min-height:49px;padding:6px 14px}
-.px.p3d-board .p3d-board__player{font-size:14.5px}
-.px.p3d-board .p3d-board__week-rating{font-size:12.5px}
-.px.p3d-board .p3d-board__sub{font-size:11px;letter-spacing:.06em}
-.px.p3d-board .p3d-board__rating{text-align:right;font-size:15px}
-.px.p3d-board .p3d-board__league{padding:12px 16px}
-.px.p3d-board .p3d-board__league .lb{font-size:11px}
-
-/* Step355A playflow round2 (FinalRanksP/L): tabs at
-   design y134, week card design height (title 14.5px,
-   one note block), rows exactly 49px pitch, pinned You
-   sticky clear of the list + dock. Total won tab kept
-   (no Friends endpoint). */
-.px.p3d-board .ptitle{padding-bottom:2px;min-height:60px}
-.px.p3d-board .pbd{gap:10px;padding-top:4px}
-.px.p3d-board .p3d-board__league{padding:12px 16px;gap:4px}
-.px.p3d-board .p3d-board__league .h.go{font-size:14.5px;
- text-transform:none;font-family:var(--fb);font-weight:700;
- color:var(--tx)}
-.px.p3d-board .p3d-board__league .t{font-size:12.5px;line-height:1.3}
-.px.p3d-board .p3d-board__list .p3d-board__row{height:49px;
- min-height:49px;box-sizing:border-box;padding:6px 14px}
-.px.p3d-board .p3d-board__youslot{position:sticky;bottom:0;
- padding:8px 0 calc(82px + env(safe-area-inset-bottom,0px));
- background:linear-gradient(180deg,transparent,#070a07 30%)}
-.px.p3d-board .p3d-board__you{height:52px;box-sizing:border-box}
-/* Step355A round2b */
-.px.p3d-board .pbd{gap:8px}
-.px.p3d-board .p3d-board__league{padding:10px 16px}
-.px.p3d-board .p3d-board__league-line{margin-top:2px}
-
-@media (orientation:landscape) and (max-height:560px){
- .px.p3d-board .ptitle{min-height:40px;padding-bottom:0}
- .px.p3d-board .p3d-board__body{display:grid;
-  grid-template-columns:minmax(300px,410px) minmax(0,1fr);
-  column-gap:14px;align-items:start}
- .px.p3d-board .p3d-board__youslot{padding-bottom:
-  calc(58px + env(safe-area-inset-bottom,0px))}
-}
-
-/* Step357 pixel round3 (FinalRanksP/L): blue active tab,
-   upright title, plain rank numbers, filled discs,
-   pinned You not duplicated in list. */
-.px.p3d-board .ptitle .h{font-style:normal}
-.px.p3d-board .pbd .sg button.on,.px.p3d-board .sg button.on{background:#9fd8f2;color:#0b0f05;border-color:#9fd8f2}
-.px.p3d-board .p3d-board__pos{color:#f7d250;font-size:16px}
-.px.p3d-board .p3d-board__ava .px-av{background:radial-gradient(circle at 35% 30%,#d9c8f2,#b79ae0 72%);color:#0b0f05}
-
-
-/* Step358 pixel round4 (FinalRanksP/L): back really
-   hidden (tab page, .ptitle not .pt), blue active tab
-   really paints (.tb not .sg), row pitch 49 (list gap
-   was adding 4), discs 30, points to right edge, pinned
-   You below list clear of last row (was overlapping it),
-   L tabs under title in left column. Total won kept. */
-.px.p3d-board .pt button.bk.cut{display:none}
-.px.p3d-board .pst{--li:#c6ff5a}
-.px.p3d-board .pst .sg button.on{--k:#c6ff5a;--f:#c6ff5a;background:#c6ff5a;color:#0b0f05;border-color:#c6ff5a}
-.px.p3d-board .ptitle{padding-left:16px}
-.px.p3d-board .ptitle .tb button.on.p3d-board__tab--current{background:#c6ff5a;color:#0b0f05;border-color:#c6ff5a}
-.px.p3d-board .p3d-board__list{gap:0}
-.px.p3d-board .p3d-board__ava,.px.p3d-board .p3d-board__ava .avw{width:30px;height:30px}
-.px.p3d-board .p3d-board__rating{text-align:right}
-.px.p3d-board .p3d-board__youslot{margin-top:10px}
-@media (orientation:landscape) and (max-height:560px){
- .px.p3d-board .ptitle{flex-wrap:wrap;padding-left:14px}
- .px.p3d-board .ptitle .tb{order:3;flex-basis:min(410px,100%);margin:6px 0 0}
- .px.p3d-board .p3d-board__list .p3d-board__row{height:49px;min-height:49px}
- .px.p3d-board .p3d-board__youslot{margin-left:calc(min(410px,48%) + 14px)}
-}
-
-
-@media (orientation:landscape) and (max-height:560px){
- .px.p3d-board .p3d-board__list .p3d-board__row{height:44px;min-height:44px}
- .px.p3d-board .p3d-board__youslot{position:static}
-}
-
-/* Step359 round5: L last row clipped by bottom nav. */
-@media (orientation:landscape) and (max-height:560px){
- .px.p3d-board .pbd{padding-bottom:96px}
-}
-
-/* Step385A play-flow (FinalRanks vs tokens): row name
-   ink (was pure white), points Barlow 14/700 lime
-   (was condensed 15/800), week title ls normal,
-   active tab sky r10 h44. Total-won tab kept. */
-.px.p3d-board .p3d-board__player{color:#EEF1E8}
-.px.p3d-board .p3d-board__rating{font:700 14px Barlow,sans-serif;letter-spacing:normal;color:#C6FF5A}
-.px.p3d-board .h.go{letter-spacing:normal}
-
-/* Step420D issue14: Friends tab (real server order),
-   YOUR POSITION pinned bar clear of pager + dock. */
-.px.p3d-board .p3d-board__body--friends .p3d-board__list .p3d-board__row,
-.px.p3d-board .p3d-board__youslot--friends .p3d-board__you{grid-template-columns:30px minmax(0,1fr) 54px;gap:10px}
-.px.p3d-board .p3d-board__body--friends .p3d-board__sub,
-.px.p3d-board .p3d-board__body--friends .p3d-board__wl,
-.px.p3d-board .p3d-board__youslot--friends .p3d-board__sub,
-.px.p3d-board .p3d-board__youslot--friends .p3d-board__wl{display:none}
-.px.p3d-board .p3d-board__youslot{position:sticky;bottom:0;z-index:5;margin-top:10px;padding:8px 0 calc(84px + env(safe-area-inset-bottom,0px));background:linear-gradient(180deg,transparent,#070a07 28%)}
-.px.p3d-board .p3d-board__you{display:grid;align-items:center;min-height:58px;height:auto;border:1.5px solid rgba(198,255,90,.75);box-shadow:0 10px 28px rgba(0,0,0,.55),0 0 0 1px rgba(198,255,90,.15)}
-.px.p3d-board .p3d-board__you .p3d-board__rating{justify-self:end}
-.px.p3d-board .p3d-board__youlabel{font:800 11px/1 Barlow,sans-serif;letter-spacing:.14em;color:#c6ff5a;margin:0 2px 6px;padding:4px 2px;background:#070a07}
-@media (orientation:landscape) and (max-height:560px){.px.p3d-board .p3d-board__youslot{padding-bottom:calc(58px + env(safe-area-inset-bottom,0px))}.px.p3d-board .p3d-board__you{min-height:50px}}
-
-/* Step424A: own-position bar is a page footer OUTSIDE
-   the scrolling list (was sticky inside it with 84px
-   dock padding on an already dock-inset page, so it
-   floated over rows/pager). Rows scroll above it; it
-   never overlaps, All-time and This-week alike. */
-.px.p3d-board .p3d-board__youslot{position:static;flex:none;
- margin:0;padding:8px 16px calc(12px + env(safe-area-inset-bottom,0px));
- background:#070a07;border-top:1px solid rgba(198,255,90,.18)}
-.px.p3d-board .p3d-board__youslot:empty{display:none}
-.px.p3d-board .pbd{padding-bottom:16px}
-/* Step425D: landscape tabs wrapped under RANKS, leaving
-   only 3 rows vs design FinalRanksL (tabs inline, 5
-   rows). Keep title+tabs one row, compact league card. */
-@media (orientation:landscape) and (max-height:560px){
- .px.p3d-board .ptitle{flex-wrap:nowrap}
- .px.p3d-board .ptitle .tb{order:0;flex-basis:auto;margin:0}
- .px.p3d-board .p3d-board__league{padding:10px 14px}
- .px.p3d-board .pbd{padding-top:8px}
-}
-@media (orientation:landscape) and (max-height:560px){
- .px.p3d-board .p3d-board__youslot{margin-left:0;
-  padding:6px 14px calc(10px + env(safe-area-inset-bottom,0px))}
- .px.p3d-board .pbd{padding-bottom:12px}}
-
-/* Step426D cycle3 (FinalRanksP/L): week-card title
-   upright (design), rows design pitch in portrait,
-   own-position label quieter than the bar itself. */
-.px.p3d-board .p3d-board__league .h{font-style:normal}
-@media (orientation:portrait){.px.p3d-board .p3d-board__list .p3d-board__row{min-height:50px}}
-/* Step431C FinalRanksP/L: tabs sentence case as design (labels already are) */
-#app .px.p3d-board .tb button,#app .px.p3d-board .sg button{text-transform:none;letter-spacing:.01em}
-.px.p3d-board .p3d-board__youlabel{color:#a9b2a2}
-/* Step432C cycle6 (FinalRanksL): YOUR POSITION footer
-   compact in landscape (label inline left of the bar)
-   so more list rows show above it (was 3). */
-@media (orientation:landscape) and (max-height:560px){
- .px.p3d-board .p3d-board__youslot{display:flex;align-items:center;gap:12px;padding-top:4px;padding-bottom:6px}
- .px.p3d-board .p3d-board__youlabel{margin:0;padding:0;flex:none}
- .px.p3d-board .p3d-board__you{flex:1 1 auto;min-height:44px}
- .px.p3d-board .p3d-board__league{padding:8px 14px}
-}
-/* Step433C cycle7 (FinalRanksL): row pitch compact
-   in landscape toward design 5 rows (was 4). */
-@media (orientation:landscape) and (max-height:560px){
- .px.p3d-board .pbd{gap:6px}
- .px.p3d-board .p3d-board__list .p3d-board__row{height:44px;min-height:44px;padding:4px 14px}
- .px.p3d-board .p3d-board__league{padding:7px 14px}
- .px.p3d-board .p3d-board__you{min-height:40px}
- .px.p3d-board .ptitle{min-height:34px}
- .px.p3d-board .p3d-board__list .p3d-board__row{height:42px;min-height:42px}
-}
-
-/* Step442C cycle13 (FinalRanksL): 4 rows vs design 5.
-   Compact L row/tab/footer pitch so the 5th row shows
-   whole above YOUR POSITION (footer kept pinned). */
-@media (orientation:landscape) and (max-height:560px){
- .px.p3d-board .pbd{gap:4px;padding-top:4px}
- .px.p3d-board .ptitle{min-height:30px}
- .px.p3d-board .tb button{min-height:36px}
- .px.p3d-board .p3d-board__list .p3d-board__row{
-  height:38px;min-height:38px;padding:3px 14px}
- .px.p3d-board .p3d-board__you{min-height:36px}
- .px.p3d-board .p3d-board__youslot{padding-top:4px;
-  padding-bottom:4px}
-}
-@media (orientation:landscape) and (max-height:560px){
- .px.p3d-board .p3d-board__list .p3d-board__row{
-  height:36px;min-height:36px}
- .px.p3d-board .tb button{min-height:34px}
- .px.p3d-board .p3d-board__you{min-height:34px}
- .px.p3d-board .pbd{gap:2px}
-}
-/* Step458C native depth: rank rows + pinned You lift
-   (inset highlight + drop shadow), avatar discs
-   ringed, press spring where rows are tappable. */
-.px.p3d-board .p3d-board__row,
-.px.p3d-board .p3d-board__you{
- box-shadow:inset 0 1px 0 rgba(255,255,255,.06),
-  0 8px 20px rgba(0,0,0,.42)}
-.px.p3d-board .p3d-board__ava{
- box-shadow:0 0 0 2px rgba(198,255,90,.4),
-  0 5px 14px rgba(0,0,0,.5)}
-.px.p3d-board button.p3d-board__row{
- transition:transform .16s cubic-bezier(.3,1.6,.5,1)}
-.px.p3d-board button.p3d-board__row:active{
- transform:scale(.985);transition-duration:.06s}
-@media (prefers-reduced-motion:reduce){
- .px.p3d-board button.p3d-board__row{
-  transition:none}}
-
-/* Step460G FINAL ratio rule: PC/desktop-site Ranks is
-   landscape ratio full-width - week/league rail left,
-   list right filling the viewport (was a narrow list
-   column with the right ~60% void at 1600). Phone
-   portrait stack untouched. */
-@media (min-width:900px){
- .px.p3d-board .pbd{width:100%;max-width:none;
-  padding-left:clamp(18px,3vw,48px);
-  padding-right:clamp(18px,3vw,48px)}
- .px.p3d-board .p3d-board__body{display:grid;
-  grid-template-columns:minmax(320px,420px) minmax(0,1fr);
-  column-gap:18px;row-gap:12px;align-items:start;width:100%}
- .px.p3d-board .p3d-board__league{grid-column:1;grid-row:1;align-self:stretch}
- .px.p3d-board .p3d-board__list{grid-column:2;grid-row:1/span 3;
-  min-width:0;width:100%}
- .px.p3d-board .p3d-board__body>.emp,
- .px.p3d-board .p3d-board__pager{grid-column:1/-1}
- .px.p3d-board .p3d-board__youslot{margin-left:0;width:100%}
- .px.p3d-board .p3d-board__list .p3d-board__row{width:100%;box-sizing:border-box}
-}
-
-/* Step460M cycle28 batch M (Sir: Ranks sizes wrong, same
-   fix as Chat; make Rank easy to understand): native
-   hierarchy - title 28/24, tabs 48/40, card heading
-   straight 18, name 16/15/17, plain sub 12.5 visible in
-   EVERY tab (was hidden week/friends, leaving two bare
-   numbers), labelled columns, rows 58 P / 46 L (was 36
-   clipping two-line rows) / 60 PC, avatar 40/34/42.
-   Dock/PLAY untouched (shared PageNav). */
-.px.p3d-board .tb button{min-height:48px;font-size:15px}
-.px.p3d-board .p3d-board__yourrank{padding:14px 16px;gap:8px}
-.px.p3d-board .p3d-board__ranklabel{font:800 11.5px/1 var(--fb);
- letter-spacing:.14em;text-transform:uppercase;color:#a9b2a2}
-.px.p3d-board .p3d-board__rankrow{display:flex;align-items:baseline;
- gap:12px;flex-wrap:wrap}
-.px.p3d-board .p3d-board__rankname{font:800 26px/1.05 var(--fb)}
-.px.p3d-board .p3d-board__rankscore{font:700 14px/1.2 var(--fb);
- color:#eef1e8}
-.px.p3d-board .p3d-board__rankbar{height:10px;border-radius:999px;
- background:rgba(237,239,232,.14);overflow:hidden}
-.px.p3d-board .p3d-board__rankbar>i{display:block;height:100%;
- border-radius:999px;background:linear-gradient(90deg,#9be22d,#c6ff5a)}
-.px.p3d-board .p3d-board__ranknext{font:700 13.5px/1.35 var(--fb);
- color:#eef1e8}
-.px.p3d-board .p3d-board__rankmean{font:600 13.5px/1.45 var(--fb);
- color:#a9b2a2}
-.px.p3d-board .p3d-board__ladder{display:flex;flex-wrap:wrap;gap:4px}
-.px.p3d-board .p3d-board__ladder span{font:700 11px/1 var(--fb);
- padding:5px 8px;border-radius:999px;border:1px solid #283528;
- color:#a9b2a2}
-.px.p3d-board .p3d-board__ladder span.on{color:#0b1205;
- background:#c6ff5a;border-color:#c6ff5a}
-.px.p3d-board .p3d-board__modenote{font:600 13.5px/1.45 var(--fb);
- color:#c9d2c0;border-top:1px solid rgba(237,239,232,.09);
- padding-top:8px}
-.px.p3d-board .p3d-board__colhead{display:grid;align-items:end;
- gap:10px;padding:9px 14px 7px;
- border-bottom:1px solid rgba(237,239,232,.12);
- font:800 11px/1.15 var(--fb);letter-spacing:.08em;
- text-transform:uppercase;color:#a9b2a2}
-.px.p3d-board .p3d-board__colhead span:last-child,
-.px.p3d-board .p3d-board__colhead .num{text-align:right}
-.px.p3d-board .p3d-board__body--rating .p3d-board__list .p3d-board__row,
-.px.p3d-board .p3d-board__youslot--rating .p3d-board__you,
-.px.p3d-board .p3d-board__body--rating .p3d-board__colhead{
- grid-template-columns:38px minmax(0,1fr) 64px 76px 64px}
-.px.p3d-board .p3d-board__body--week .p3d-board__list .p3d-board__row,
-.px.p3d-board .p3d-board__youslot--week .p3d-board__you,
-.px.p3d-board .p3d-board__body--week .p3d-board__colhead{
- grid-template-columns:38px minmax(0,1fr) 72px 84px}
-.px.p3d-board .p3d-board__body--friends .p3d-board__list .p3d-board__row,
-.px.p3d-board .p3d-board__youslot--friends .p3d-board__you,
-.px.p3d-board .p3d-board__body--friends .p3d-board__colhead{
- grid-template-columns:38px minmax(0,1fr) 72px 72px}
-.px.p3d-board .p3d-board__body--winnings .p3d-board__list .p3d-board__row,
-.px.p3d-board .p3d-board__youslot--winnings .p3d-board__you,
-.px.p3d-board .p3d-board__body--winnings .p3d-board__colhead{
- grid-template-columns:38px minmax(0,1fr) 72px 84px}
-.px.p3d-board .p3d-board__list .p3d-board__row{height:58px;
- min-height:58px;padding:8px 14px}
-.px.p3d-board .p3d-board__ava,
-.px.p3d-board .p3d-board__ava .avw{width:40px;height:40px}
-.px.p3d-board .p3d-board__pos{font-size:18px}
-.px.p3d-board .p3d-board__player{font-size:16px;line-height:1.15}
-.px.p3d-board .p3d-board__body--week .p3d-board__sub,
-.px.p3d-board .p3d-board__body--friends .p3d-board__sub,
-.px.p3d-board .p3d-board__youslot--week .p3d-board__sub,
-.px.p3d-board .p3d-board__youslot--friends .p3d-board__sub{
- display:block}
-.px.p3d-board .p3d-board__sub{font-size:12.5px;letter-spacing:0;
- margin-top:2px}
-.px.p3d-board .p3d-board__wl{font-size:14px}
-.px.p3d-board .p3d-board__won{font-size:13.5px}
-.px.p3d-board .p3d-board__skill{text-align:right;white-space:nowrap;
- font:700 15px/1 var(--fb);color:#eef1e8}
-.px.p3d-board .p3d-board__rating{font:800 17px/1 var(--fb);
- letter-spacing:0}
-.px.p3d-board .p3d-board__you{min-height:58px}
-.px.p3d-board .p3d-board__youlabel{font-size:11.5px}
-.px.p3d-board .p3d-board__pager .b{min-height:44px;font-size:14px}
-@media (orientation:landscape) and (max-height:560px){
- .px.p3d-board .tb button{min-height:40px;font-size:14px}
- .px.p3d-board .p3d-board__yourrank{padding:10px 14px;gap:6px}
- .px.p3d-board .p3d-board__rankname{font-size:22px}
- .px.p3d-board .p3d-board__ladder{display:none}
- .px.p3d-board .p3d-board__rankmean,
- .px.p3d-board .p3d-board__modenote{font-size:12.5px;line-height:1.35}
- .px.p3d-board .p3d-board__colhead{padding:7px 14px 5px;
-  font-size:11px}
- .px.p3d-board .p3d-board__list .p3d-board__row{height:46px;
-  min-height:46px;padding:5px 14px}
- .px.p3d-board .p3d-board__ava,
- .px.p3d-board .p3d-board__ava .avw{width:34px;height:34px}
- .px.p3d-board .p3d-board__player{font-size:15px}
- .px.p3d-board .p3d-board__sub{font-size:12px}
- .px.p3d-board .p3d-board__pos{font-size:17px}
- .px.p3d-board .p3d-board__rating{font-size:16px}
- .px.p3d-board .p3d-board__you{min-height:48px}
- .px.p3d-board .p3d-board__body--rating .p3d-board__list .p3d-board__row,
- .px.p3d-board .p3d-board__youslot--rating .p3d-board__you,
- .px.p3d-board .p3d-board__body--rating .p3d-board__colhead{
-  grid-template-columns:40px minmax(0,1fr) 76px 92px 76px}
- .px.p3d-board .p3d-board__body--week .p3d-board__list .p3d-board__row,
- .px.p3d-board .p3d-board__youslot--week .p3d-board__you,
- .px.p3d-board .p3d-board__body--week .p3d-board__colhead{
-  grid-template-columns:40px minmax(0,1fr) 84px 96px}
- .px.p3d-board .p3d-board__body--friends .p3d-board__list .p3d-board__row,
- .px.p3d-board .p3d-board__youslot--friends .p3d-board__you,
- .px.p3d-board .p3d-board__body--friends .p3d-board__colhead{
-  grid-template-columns:40px minmax(0,1fr) 84px 84px}
-}
-@media (min-width:900px){
- .px.p3d-board .tb button{min-height:48px;font-size:15px}
- .px.p3d-board .p3d-board__yourrank{padding:18px 20px;gap:10px}
- .px.p3d-board .p3d-board__rankname{font-size:30px}
- .px.p3d-board .p3d-board__rankscore{font-size:15px}
- .px.p3d-board .p3d-board__ranknext,
- .px.p3d-board .p3d-board__rankmean,
- .px.p3d-board .p3d-board__modenote{font-size:14px}
- .px.p3d-board .p3d-board__colhead{font-size:12px;padding:11px 18px 8px}
- .px.p3d-board .p3d-board__list .p3d-board__row{height:60px;
-  min-height:60px;padding:9px 18px}
- .px.p3d-board .p3d-board__ava,
- .px.p3d-board .p3d-board__ava .avw{width:42px;height:42px}
- .px.p3d-board .p3d-board__player{font-size:17px}
- .px.p3d-board .p3d-board__sub{font-size:13px}
- .px.p3d-board .p3d-board__pos{font-size:19px}
- .px.p3d-board .p3d-board__wl,.px.p3d-board .p3d-board__won,
- .px.p3d-board .p3d-board__skill{font-size:15px}
- .px.p3d-board .p3d-board__rating{font-size:18px}
- .px.p3d-board .p3d-board__you{min-height:60px;padding-left:18px;
-  padding-right:18px}
- .px.p3d-board .p3d-board__body--rating .p3d-board__list .p3d-board__row,
- .px.p3d-board .p3d-board__youslot--rating .p3d-board__you,
- .px.p3d-board .p3d-board__body--rating .p3d-board__colhead{
-  grid-template-columns:48px minmax(0,1fr) 110px 140px 110px}
- .px.p3d-board .p3d-board__body--week .p3d-board__list .p3d-board__row,
- .px.p3d-board .p3d-board__youslot--week .p3d-board__you,
- .px.p3d-board .p3d-board__body--week .p3d-board__colhead{
-  grid-template-columns:48px minmax(0,1fr) 130px 150px}
- .px.p3d-board .p3d-board__body--friends .p3d-board__list .p3d-board__row,
- .px.p3d-board .p3d-board__youslot--friends .p3d-board__you,
- .px.p3d-board .p3d-board__body--friends .p3d-board__colhead{
-  grid-template-columns:48px minmax(0,1fr) 110px 130px}
-}
-
-/* Step460M round2: card must not eat the list on phone
-   (0 rows visible week P) or landscape (2 rows). */
-#app .px.p3d-board .pst .tb button,
-#app .px.p3d-board .ptitle .tb button{
- min-height:48px;height:48px;font-size:15px}
-.px.p3d-board .p3d-board__sub{color:#a9b2a2;font-weight:600;
- line-height:1.25;white-space:nowrap;overflow:hidden;
- text-overflow:ellipsis}
-.px.p3d-board .p3d-board__wl{color:rgba(237,239,232,.72);
- font-weight:700;text-align:right;white-space:nowrap}
-.px.p3d-board .p3d-board__won{color:#f7d250;font-weight:700;
- text-align:right;white-space:nowrap}
-.px.p3d-board .p3d-board__colhead span{white-space:nowrap}
-@media (orientation:portrait) and (max-width:600px){
- .px.p3d-board .p3d-board__weekwl{display:none}
- .px.p3d-board .p3d-board__yourrank{padding:12px 14px;gap:6px}
- .px.p3d-board .p3d-board__rankname{font-size:24px}
- .px.p3d-board .p3d-board__ladder{flex-wrap:nowrap;
-  overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
- .px.p3d-board .p3d-board__ladder span{flex:none}
- .px.p3d-board .p3d-board__rankmean,
- .px.p3d-board .p3d-board__modenote{font-size:13px;line-height:1.4}
- .px.p3d-board .p3d-board__modenote{border-top:0;padding-top:0}
- .px.p3d-board .p3d-board__colhead{padding:8px 14px 6px}
- .px.p3d-board .p3d-board__body--week .p3d-board__list .p3d-board__row,
- .px.p3d-board .p3d-board__youslot--week .p3d-board__you,
- .px.p3d-board .p3d-board__body--week .p3d-board__colhead{
-  grid-template-columns:38px minmax(0,1fr) 84px 84px}
-}
-@media (orientation:landscape) and (max-height:560px){
- #app .px.p3d-board .pst .tb button,
- #app .px.p3d-board .ptitle .tb button{
-  min-height:40px;height:40px;font-size:14px}
- .px.p3d-board .p3d-board__rankmean{display:none}
- .px.p3d-board .p3d-board__yourrank{gap:5px;padding:9px 14px}
- .px.p3d-board .p3d-board__modenote{border-top:0;padding-top:0;
-  font-size:12px}
- .px.p3d-board .p3d-board__list .p3d-board__row{height:44px;
-  min-height:44px}
- .px.p3d-board .p3d-board__body--week .p3d-board__list .p3d-board__row,
- .px.p3d-board .p3d-board__youslot--week .p3d-board__you,
- .px.p3d-board .p3d-board__body--week .p3d-board__colhead{
-  grid-template-columns:40px minmax(0,1fr) 72px 84px 96px}
-}
-@media (min-width:900px){
- .px.p3d-board .p3d-board__body--week .p3d-board__list .p3d-board__row,
- .px.p3d-board .p3d-board__youslot--week .p3d-board__you,
- .px.p3d-board .p3d-board__body--week .p3d-board__colhead{
-  grid-template-columns:48px minmax(0,1fr) 110px 130px 150px}
-}
-
-/* Step460M round3: name column must shrink (values were
-   overlapping name/sub), header never clips, ladder
-   chips never half-clip on phone. */
-.px.p3d-board .p3d-board__whowrap{min-width:0;overflow:hidden}
-.px.p3d-board .p3d-board__who{min-width:0}
-.px.p3d-board .p3d-board__player{overflow:hidden;
- text-overflow:ellipsis}
-@media (orientation:portrait) and (max-width:600px){
- .px.p3d-board .p3d-board__ladder{display:none}
- .px.p3d-board .p3d-board__colhead{font-size:11px;
-  letter-spacing:.04em;gap:8px}
- .px.p3d-board .p3d-board__list .p3d-board__row,
- .px.p3d-board .p3d-board__you{gap:8px}
- .px.p3d-board .p3d-board__body--rating .p3d-board__list .p3d-board__row,
- .px.p3d-board .p3d-board__youslot--rating .p3d-board__you,
- .px.p3d-board .p3d-board__body--rating .p3d-board__colhead{
-  grid-template-columns:34px minmax(0,1fr) 52px 68px 56px}
- .px.p3d-board .p3d-board__body--week .p3d-board__list .p3d-board__row,
- .px.p3d-board .p3d-board__youslot--week .p3d-board__you,
- .px.p3d-board .p3d-board__body--week .p3d-board__colhead{
-  grid-template-columns:34px minmax(0,1fr) 76px 104px}
- .px.p3d-board .p3d-board__body--friends .p3d-board__list .p3d-board__row,
- .px.p3d-board .p3d-board__youslot--friends .p3d-board__you,
- .px.p3d-board .p3d-board__body--friends .p3d-board__colhead{
-  grid-template-columns:34px minmax(0,1fr) 64px 76px}
-}
-@media (orientation:landscape) and (max-height:560px){
- .px.p3d-board .pbd{padding-top:2px}
- .px.p3d-board .p3d-board__colhead{padding:5px 14px 4px}
- .px.p3d-board .p3d-board__list .p3d-board__row{height:42px;
-  min-height:42px;padding:4px 14px;gap:8px}
- .px.p3d-board .p3d-board__you{min-height:44px}
- .px.p3d-board .p3d-board__body--rating .p3d-board__list .p3d-board__row,
- .px.p3d-board .p3d-board__youslot--rating .p3d-board__you,
- .px.p3d-board .p3d-board__body--rating .p3d-board__colhead{
-  grid-template-columns:36px minmax(0,1fr) 64px 84px 64px}
- .px.p3d-board .p3d-board__body--week .p3d-board__list .p3d-board__row,
- .px.p3d-board .p3d-board__youslot--week .p3d-board__you,
- .px.p3d-board .p3d-board__body--week .p3d-board__colhead{
-  grid-template-columns:36px minmax(0,1fr) 64px 76px 96px}
- .px.p3d-board .p3d-board__body--friends .p3d-board__list .p3d-board__row,
- .px.p3d-board .p3d-board__youslot--friends .p3d-board__you,
- .px.p3d-board .p3d-board__body--friends .p3d-board__colhead{
-  grid-template-columns:36px minmax(0,1fr) 72px 84px}
-}
-
-/* Step460M round4: phone portrait shows ONE labelled
-   number per row (name/sub full, no truncation, no
-   confusing number pile); landscape/PC show every
-   labelled column. Old week/friends W-L display:none
-   rules overridden where the column now shows. */
-.px.p3d-board .p3d-board__body--friends .p3d-board__wl,
-.px.p3d-board .p3d-board__youslot--friends .p3d-board__wl,
-.px.p3d-board .p3d-board__body--week .p3d-board__wl,
-.px.p3d-board .p3d-board__youslot--week .p3d-board__wl{
- display:block}
-@media (orientation:portrait) and (max-width:600px){
- .px.p3d-board .p3d-board__ava,
- .px.p3d-board .p3d-board__ava .avw{width:38px;height:38px}
- .px.p3d-board .p3d-board__body--week .p3d-board__skill,
- .px.p3d-board .p3d-board__youslot--week .p3d-board__skill,
- .px.p3d-board .p3d-board__wl,.px.p3d-board .p3d-board__won,
- .px.p3d-board .p3d-board__body--week .p3d-board__colhead span:nth-child(3),
- .px.p3d-board .p3d-board__body--week .p3d-board__colhead span:nth-child(4),
- .px.p3d-board .p3d-board__body--rating .p3d-board__colhead span:nth-child(3),
- .px.p3d-board .p3d-board__body--rating .p3d-board__colhead span:nth-child(4),
- .px.p3d-board .p3d-board__body--friends .p3d-board__colhead span:nth-child(3),
- .px.p3d-board .p3d-board__body--winnings .p3d-board__colhead span:nth-child(3){
-  display:none}
- .px.p3d-board .p3d-board__body .p3d-board__list .p3d-board__row,
- .px.p3d-board .p3d-board__youslot .p3d-board__you,
- .px.p3d-board .p3d-board__body .p3d-board__colhead{
-  grid-template-columns:36px minmax(0,1fr) 104px}
-}
-@media (orientation:landscape) and (max-height:560px){
- .px.p3d-board .p3d-board__ava,
- .px.p3d-board .p3d-board__ava .avw{width:32px;height:32px}
- .px.p3d-board .p3d-board__sub{font-size:11.5px}
- .px.p3d-board .p3d-board__body--week .p3d-board__weekwl,
- .px.p3d-board .p3d-board__youslot--week .p3d-board__weekwl{
-  display:none}
- .px.p3d-board .p3d-board__body--week .p3d-board__list .p3d-board__row,
- .px.p3d-board .p3d-board__youslot--week .p3d-board__you,
- .px.p3d-board .p3d-board__body--week .p3d-board__colhead{
-  grid-template-columns:36px minmax(0,1fr) 72px 92px}
- .px.p3d-board .p3d-board__body--rating .p3d-board__list .p3d-board__row,
- .px.p3d-board .p3d-board__youslot--rating .p3d-board__you,
- .px.p3d-board .p3d-board__body--rating .p3d-board__colhead{
-  grid-template-columns:32px minmax(0,1fr) 52px 72px 56px}
-}
-
-/* Step460M round5: portrait one-number hide must beat
-   the round4 display:block restore. */
-@media (orientation:portrait) and (max-width:600px){
- .px.p3d-board .p3d-board__body .p3d-board__wl,
- .px.p3d-board .p3d-board__youslot .p3d-board__wl,
- .px.p3d-board .p3d-board__body .p3d-board__won,
- .px.p3d-board .p3d-board__youslot .p3d-board__won,
- .px.p3d-board .p3d-board__body--week .p3d-board__skill,
- .px.p3d-board .p3d-board__youslot--week .p3d-board__skill{
-  display:none}
-}
-@media (orientation:landscape) and (max-height:560px){
- .px.p3d-board .p3d-board__body--rating .p3d-board__list .p3d-board__row,
- .px.p3d-board .p3d-board__youslot--rating .p3d-board__you,
- .px.p3d-board .p3d-board__body--rating .p3d-board__colhead{
-  grid-template-columns:32px minmax(0,1fr) 48px 64px 52px}
-}
-
-/* Step461 cycle29 live defect: Weekly column truncated
-   at the panel right edge. Landscape week column was
-   92px for a 102px "POINTS THIS WEEK" header; widened
-   to 114px with tighter header tracking and a clear
-   right inset. PC panel capped/centred with the same
-   right inset so the weekly header/value never hug
-   the screen edge at 1915px. */
-.px.p3d-board .p3d-board__colhead{letter-spacing:.03em}
-.px.p3d-board .ptitle .tb button{flex:1 1 auto;min-width:max-content}
-@media (orientation:landscape) and (max-height:560px),
- (orientation:portrait) and (max-width:600px){
- .px.p3d-board .p3d-board__uid{display:none}
-}
-.px.p3d-board .p3d-board__colhead .num:last-child,
-.px.p3d-board .p3d-board__row>*:last-child,
-.px.p3d-board .p3d-board__you>*:last-child{padding-right:2px}
-@media (orientation:landscape) and (max-height:560px){
- .px.p3d-board .p3d-board__body--week .p3d-board__list .p3d-board__row,
- .px.p3d-board .p3d-board__youslot--week .p3d-board__you,
- .px.p3d-board .p3d-board__body--week .p3d-board__colhead{
-  grid-template-columns:34px minmax(0,1fr) 62px 108px;
-  padding-right:16px}
- .px.p3d-board .p3d-board__colhead{font-size:11px;letter-spacing:.01em}
-}
-@media (min-width:900px){
- .px.p3d-board .pbd{width:min(1440px,100%);
-  margin-left:auto;margin-right:auto;box-sizing:border-box;
-  padding-left:32px;padding-right:32px}
- .px.p3d-board .p3d-board__body--week .p3d-board__list .p3d-board__row,
- .px.p3d-board .p3d-board__youslot--week .p3d-board__you,
- .px.p3d-board .p3d-board__body--week .p3d-board__colhead{
-  padding-right:18px}
-}
-
 `;
 
 function ensureStyle(doc) {
@@ -1096,6 +262,7 @@ function ensureStyle(doc) {
     // The primitive first, so this sheet wins every tie with it
     // (both are one class) without !important.
     ensureOverlayStyles(doc);
+    ensurePageKit(doc);
 
     if (doc.getElementById(STYLE_ID)) {
         return;
@@ -1152,9 +319,6 @@ export function formatTotalWon(units) {
         { group: true });
 
 }
-
-/** Podium ring colours, by place. */
-const PODIUM_TONES = Object.freeze(["#F7D250", "#cfd6dd", "#d58f58"]);
 
 // initialsFor lives in initials.js, shared with the friends
 // screens; re-exported here for anything that imported it from
@@ -1350,11 +514,11 @@ export default class LeaderboardView {
 
         ensureStyle(this.doc);
 
-        const el = (t, c, x) => this._el(t, c, x);
-
-        // Wave 26 B9 page chrome with prototype tabs.
         const active = Math.max(0,
             TABS.findIndex((t) => t.id === this.mode));
+        const go = (id) => typeof this.onNavigate === "function"
+            ? () => this.onNavigate(id) : null;
+
         this._page = protoPage(this.doc, {
             title: "Ranks",
             tabs: TABS.map((t) => t.label),
@@ -1366,24 +530,29 @@ export default class LeaderboardView {
                     this.onBack();
                 }
             },
-            onWallet: typeof this.onNavigate === "function"
-                ? () => this.onNavigate("wallet") : null,
-            onNotifications:
-                typeof this.onNavigate === "function"
-                    ? () => this.onNavigate("notifications")
-                    : null
+            onWallet: go("wallet"),
+            onNotifications: go("notifications")
         });
         this.element = this._page.root;
         this.element.className += " p3d-board";
+        usePageKit(this.doc, this.element, "ranks");
+
+        this.howButton = this._el("button", "np-more nr-how");
+        this.howButton.type = "button";
+        this.howButton.append(pageIcon(this.doc, "info", 16),
+            this._el("span", null, "How ranks work"));
+        this.howButton.addEventListener("click", () => this.openHow());
+        this._page.titleRow?.appendChild(this.howButton);
+
         this.backButton = this._page.backButton;
         this.card = this._page.body;
         this.card.className += " p3d-panel p3d-board__card";
-        this.bodyEl = el("div", "c p3d-board__body");
+        this.bodyEl = this._el("div", "p3d-board__body");
         // Step 241 (A9): one re-rendered panel for every tab;
         // _markTabs re-points its label at the selected tab.
         wireTabPanel(this.bodyEl, this._page.tabEls[active],
             this._page.tabPanelId(active));
-        this.youSlot = el("div", "p3d-board__youslot");
+        this.youSlot = this._el("div", "p3d-board__youslot");
         this.card.appendChild(this.bodyEl);
         // Step424A: footer of the page root, after the
         // scrolling body - never over the rows.
@@ -1680,12 +849,23 @@ export default class LeaderboardView {
 
         this._clearBody();
 
-        this.bodyEl.appendChild(
-            this._el("div", "emp p3d-empty", "Loading…"));
+        const rows = this._el("div", "nr-rows");
 
+        rows.appendChild(this._el("div", "emp p3d-empty", "Loading…"));
         for (let k = 0; k < 6; k += 1) {
-            this.bodyEl.appendChild(this._el("div", "p3d-board__skel"));
+            rows.appendChild(this._el("div", "p3d-board__skel"));
         }
+
+        this._show(this._el("div", "nr-top"), rows);
+
+    }
+
+    /** Puts the two halves of the page in place. */
+    _show(top, rows) {
+
+        this.topEl = top;
+        this.rowsEl = rows;
+        this.bodyEl.append(top, rows);
 
     }
 
@@ -1711,7 +891,10 @@ export default class LeaderboardView {
 
         box.appendChild(this.retryButton);
 
-        this.bodyEl.appendChild(box);
+        const rows = this._el("div", "nr-rows");
+
+        rows.appendChild(box);
+        this._show(this._el("div", "nr-top"), rows);
 
         if (this._retryFocus) {
             this._retryFocus = false;
@@ -1733,240 +916,272 @@ export default class LeaderboardView {
 
     _render() {
 
-        // Step453C: keep scroll place across rebuilds.
-        const scrollTop = this.bodyEl?.scrollTop || 0;
-        const cardScroll = this.card?.scrollTop || 0;
+        // Step453C: keep scroll place across rebuilds. Upright the whole
+        // page scrolls, sideways only the rows do.
+        const pageAt = this._toTop ? 0 : this.card?.scrollTop || 0;
+        const rowsAt = this._toTop ? 0 : this.rowsEl?.scrollTop || 0;
+
+        this._toTop = false;
+
         this._clearBody();
 
-        const el = (t, c, x) => this._el(t, c, x);
         const week = this.mode === "week";
+        const myId = this._myId();
 
         this.bodyEl.className =
-            `c p3d-board__body p3d-board__body--${this.mode}`;
+            `p3d-board__body p3d-board__body--${this.mode}`;
         this.youSlot.className =
             `p3d-board__youslot p3d-board__youslot--${this.mode}`;
 
-        // Step495: the Friends board always includes the
-        // viewer, so no-friends arrives as entries=[me].
-        // My row is pinned below and skipped in the list,
-        // which left a header + pager over zero rows.
-        // Treat "nobody else" as the empty state.
-        const myEntryId = this._myId();
-        const others = myEntryId
-            ? this.entries.filter((e) => e.id !== myEntryId)
+        this.rowEls = [];
+        this.myRow = null;
+
+        const top = this._el("div", "nr-top");
+        const rows = this._el("div", "nr-rows");
+
+        top.appendChild(this._buildLine());
+
+        // Step495: the Friends board always includes the viewer, so
+        // no-friends arrives as entries=[me]. "Nobody else" is the
+        // empty state, never a podium with one step.
+        const others = myId
+            ? this.entries.filter((e) => e.id !== myId)
             : this.entries;
+
         if (!others.length) {
-            this.bodyEl.appendChild(this._buildInfoCard());
-            this.bodyEl.appendChild(protoEmpty(this.doc, "trophy",
-                week ? "NO MATCHES FINISHED THIS WEEK YET"
-                    : this.mode === "friends"
-                        ? "NO FRIENDS ON THE LADDER YET"
-                        : "NO RANKED PLAYERS YET",
-                week ? "Finish a ranked match to open the week."
-                    : this.mode === "friends"
-                        ? "Add friends and play ranked matches."
-                        : "Play a ranked match to join the ladder."));
+            rows.appendChild(this._buildEmpty());
+            this._show(top, rows);
             this._renderYou(this.me || null);
             return;
         }
 
-        const myId = this._myId();
-        this.rowEls = [];
-        this.myRow = null;
+        // The first three of page 1 stand on the podium; every other
+        // entry is a row, except mine, which stays in the card below.
+        const onPodium = this.page <= 1 ? 3 : 0;
 
-        // Step460M: your-rank card first (what rank means +
-        // next-rank progress), then the labelled list, with
-        // your row pinned under it.
-        this.bodyEl.appendChild(this._buildInfoCard());
-        const list = el("div", "lst p3d-board__list");
+        if (onPodium) {
+            const podium = this._el("div", "nr-podium");
+            this.entries.slice(0, onPodium).forEach((entry) =>
+                podium.appendChild(this._buildStep(entry, myId)));
+            top.appendChild(podium);
+        }
+
+        const list = this._el("div", "lst p3d-board__list");
+
         list.appendChild(this._buildColHead());
-        for (const entry of this.entries) {
-            // Step357: pinned You bar carries my row; the
-            // design list skips it instead of duplicating.
-            if (myId && entry.id === myId &&
-                    (this.me || entry)) continue;
+        for (const entry of this.entries.slice(onPodium)) {
+            if (myId && entry.id === myId) continue;
             list.appendChild(this._buildRow(entry, myId));
         }
-        this.bodyEl.appendChild(list);
+        if (list.children.length === 1) {
+            list.appendChild(this._el("p", "nr-only",
+                week ? "Nobody else has finished a ranked match this week yet."
+                    : this.mode === "friends"
+                        ? "No more friends on the ladder yet."
+                        : "No more ranked players yet."));
+        }
+        rows.appendChild(list);
 
         if (!week) {
-            this.bodyEl.appendChild(this._buildPager());
-            if (this._pagerFocus) {
-                const label = this._pagerFocus;
-                this._pagerFocus = null;
-                const target = label === "Next"
-                    ? (this.nextButton &&
-                        !this.nextButton.disabled
-                        ? this.nextButton
-                        : this.prevButton)
-                    : (this.prevButton &&
-                        !this.prevButton.disabled
-                        ? this.prevButton
-                        : this.nextButton);
-                if (target && !target.disabled &&
-                        typeof target.focus === "function") {
-                    try {
-                        target.focus(
-                            { preventScroll: true });
-                    } catch { target.focus(); }
-                }
+            const pager = this._buildPager();
+            // one page only: nothing to turn
+            if (this.page > 1 || this.hasMore) {
+                rows.appendChild(pager);
             }
         }
 
-        if (scrollTop > 0 &&
-                this.bodyEl.scrollTop !== scrollTop) {
-            this.bodyEl.scrollTop = scrollTop;
+        this._show(top, rows);
+        this._focusPager();
+
+        if (pageAt > 0 && this.card) {
+            this.card.scrollTop = pageAt;
         }
-        if (cardScroll > 0 && this.card &&
-                this.card.scrollTop !== cardScroll) {
-            this.card.scrollTop = cardScroll;
+        if (rowsAt > 0) {
+            rows.scrollTop = rowsAt;
         }
+
         const onPage = myId
             ? this.entries.find((e) => e.id === myId) : null;
         this._renderYou(this.me || onPage || null);
 
     }
 
-    /** Plain column labels, so no number stands unexplained. */
-    _buildColHead() {
-        const el = (t, c, x) => this._el(t, c, x);
-        const head = el("div", "p3d-board__colhead");
-        head.setAttribute?.("aria-hidden", "true");
-        const labels = this.mode === "week"
-            ? ["Place", "Player", "Won\u2013Lost",
-                "Skill score", "Points this week"]
-            : this.mode === "friends"
-                ? ["Place", "Player", "Won\u2013Lost", "Skill score"]
-                : this.mode === "winnings"
-                    ? ["Place", "Player", "Won\u2013Lost", "Total won"]
-                    : ["Place", "Player", "Won\u2013Lost",
-                        "Total won", "Skill score"];
-        labels.forEach((label, i) => {
-            const cell = el("span", i > 1 ? "num" : null, label);
-            if (this.mode === "week" && i === 2) {
-                cell.className += " p3d-board__weekwl";
-            }
-            head.appendChild(cell);
-        });
-        return head;
+    _buildEmpty() {
+
+        const week = this.mode === "week";
+        const friends = this.mode === "friends";
+
+        return protoEmpty(this.doc, "trophy",
+            week ? "NO MATCHES FINISHED THIS WEEK YET"
+                : friends ? "NO FRIENDS ON THE LADDER YET"
+                    : "NO RANKED PLAYERS YET",
+            week ? "Finish a ranked match to open the week."
+                : friends ? "Add friends and play ranked matches."
+                    : "Play a ranked match to join the ladder.");
+
     }
 
-    /**
-     * Step460M (Sir: make Rank easy to understand): one card
-     * saying your rank in plain words, what it means, how
-     * far the next rank is, and what this tab is counting.
-     * Every figure is the server's `me` or the shared ladder.
-     */
-    _buildInfoCard() {
-        const el = (t, c, x) => this._el(t, c, x);
-        const card = el("div",
-            "cut gd pad c p3d-board__league p3d-board__yourrank");
-        setVar(card, "--g", ".5em");
-        const me = this.me;
-        // Step506: Number(null) is 0 - that painted rating 0 /
-        // Bronze here while profile/home showed 1,000.
-        const rating = me ? knownRating(me.rating) : null;
+    /** After Previous or Next the keyboard stays on the pager. */
+    _focusPager() {
 
-        card.appendChild(el("span",
-            "p3d-board__ranklabel",
-            "Your rank (skill ladder)"));
-        if (rating === null) {
-            card.appendChild(el("span",
-                "p3d-board__rankname", "No rank yet"));
-            card.appendChild(el("span", "p3d-board__rankmean",
-                "Play a ranked match to get your first rank. " +
-                "Win to gain skill points, lose and points " +
-                "come off."));
-        } else {
-            const d = RankManager.describe(rating);
-            const row = el("div", "p3d-board__rankrow");
-            const name = el("span", "p3d-board__rankname",
-                plainRankName(d.rank.name));
-            name.style.color = d.rank.tone;
-            row.append(name, el("span", "p3d-board__rankscore",
-                `Skill score ${fmtNum(d.rating)}`));
-            card.appendChild(row);
-            const bar = el("div", "p3d-board__rankbar");
-            bar.setAttribute?.("role", "progressbar");
-            bar.setAttribute?.("aria-label",
-                rankProgressText(rating));
-            const fill = el("i");
-            fill.style.width =
-                `${Math.round(d.progress * 100)}%`;
-            bar.appendChild(fill);
-            card.appendChild(bar);
-            card.appendChild(el("span", "p3d-board__ranknext",
-                rankProgressText(rating)));
-            card.appendChild(el("span", "p3d-board__rankmean",
-                "Your rank comes from your skill score: win " +
-                "ranked matches to gain points and climb, " +
-                "lose and points come off. Ranks go " +
-                "Bronze up to Champion. Rank is not your " +
-                "season tier - the season tier (Bronze to " +
-                "Diamond) is on the Season Pass card, so " +
-                "Silver rank can sit beside Bronze season " +
-                "tier at rating 1,000."));
-        }
-        const ladder = el("div", "p3d-board__ladder");
-        const currentId = rating === null ? null
-            : RankManager.rankFor(rating).id;
-        for (const rank of RANKS) {
-            ladder.appendChild(el("span",
-                rank.id === currentId ? "on" : null,
-                plainRankName(rank.name)));
-        }
-        card.appendChild(ladder);
+        const label = this._pagerFocus;
 
-        // What this tab counts, in plain words.
-        if (this.mode === "week") {
-            const league = this.league || {};
-            const end = league.weekEnd
-                ? Date.parse(/T/.test(league.weekEnd)
-                    ? league.weekEnd
-                    : `${league.weekEnd}T00:00:00Z`) : NaN;
-            const left = Number.isFinite(end)
-                ? timeLeft(end, this.now()) : "";
-            const lines = [
-                (left === "ended" ? "This week is over. "
-                    : left ? `Week ends in ${left}. `
-                    : "Week ends Monday 00:00 UTC. ") +
-                "Points are the rating you gained this week. " +
-                "Best points first."];
-            const reward = league.reward;
-            if (reward && typeof reward.name === "string" &&
+        if (!label || this.mode === "week") {
+            return;
+        }
+
+        this._pagerFocus = null;
+
+        const first = label === "Next" ? this.nextButton : this.prevButton;
+        const second = label === "Next" ? this.prevButton : this.nextButton;
+        const target = first && !first.disabled ? first : second;
+
+        if (target && !target.disabled &&
+                typeof target.focus === "function") {
+            try {
+                target.focus({ preventScroll: true });
+            } catch { target.focus(); }
+        }
+
+    }
+
+    /** When the week ends, or what the number on the right is. */
+    _endsText() {
+
+        const end = this.league && this.league.weekEnd
+            ? Date.parse(/T/.test(this.league.weekEnd)
+                ? this.league.weekEnd
+                : `${this.league.weekEnd}T00:00:00Z`) : NaN;
+        const left = Number.isFinite(end)
+            ? timeLeft(end, this.now()) : "";
+
+        return left === "ended" ? "This week is over"
+            : left ? `Ends in ${left}` : "Ends Monday 00:00 UTC";
+
+    }
+
+    /** The server's reward, when it sent a whole one. */
+    _reward() {
+
+        const reward = this.league && this.league.reward;
+
+        return reward && typeof reward.name === "string" &&
                 Number.isInteger(reward.top) &&
-                Number.isInteger(reward.minMatches)) {
-                lines.push(
-                    `The top ${reward.top} with ` +
-                    `${reward.minMatches} or more matches ` +
-                    `earn the ${reward.name} cue.`);
-            }
-            const last = Array.isArray(league.lastWeek)
-                ? league.lastWeek : [];
-            if (last.length) {
-                lines.push("Last week: " + last
-                    .filter((r) => r &&
-                        typeof r.username === "string")
-                    .map((r) => `${r.position}. ${r.username} ` +
-                        `${signedPoints(r.points)}`)
-                    .join(" \u00b7 "));
-            }
-            card.appendChild(el("span",
-                "p3d-board__modenote", lines.join(" ")));
-        } else {
-            card.appendChild(el("span", "p3d-board__modenote",
-                this.mode === "winnings"
-                    ? "Lifetime prize money from " +
-                      "matches and tournaments, before any " +
-                      "fee is taken off. Total won is not profit."
-                    : this.mode === "friends"
-                        ? "You and your accepted friends, best " +
-                          "skill score first."
-                        : "All players, best skill score first. " +
-                          "Practice and friendly games do not " +
-                          "count."));
+                Number.isInteger(reward.minMatches)
+            ? reward : null;
+
+    }
+
+    /** The line above the players. */
+    _buildLine() {
+
+        const line = this._el("div", "nr-line");
+
+        if (this.mode !== "week") {
+            line.append(
+                pageIcon(this.doc, this.mode === "friends" ? "users" : "trophy", 15),
+                this._el("span", null, this.mode === "friends"
+                    ? "You and your friends" : "All players"),
+                this._el("span", "nr-what", this.mode === "winnings"
+                    ? "Total won" : "Skill score"));
+            return line;
         }
-        return card;
+
+        line.append(pageIcon(this.doc, "clock", 15),
+            this._el("span", "nr-ends", this._endsText()));
+
+        const reward = this._reward();
+
+        if (reward) {
+            const prize = this._el("button", "nr-prize");
+            const cue = this._prizeCue(reward.skinId);
+            prize.type = "button";
+            prize.setAttribute?.("aria-label",
+                `The top ${reward.top} with ${reward.minMatches} or more ` +
+                `matches win the ${reward.name} cue. How ranks work.`);
+            prize.appendChild(this._el("span", null,
+                `Top ${reward.top} win this cue`));
+            if (cue) {
+                const frame = this._el("span", "nr-prize__cue");
+                frame.appendChild(cue);
+                prize.appendChild(frame);
+            }
+            prize.addEventListener("click", () => this.openHow());
+            line.appendChild(prize);
+        }
+
+        return line;
+
+    }
+
+    /** The butt of the cue the week's best win, painted once. */
+    _prizeCue(skinId) {
+
+        if (typeof skinId !== "string") {
+            return null;
+        }
+
+        if (!this._cue || this._cue.id !== skinId) {
+            let canvas = null;
+            try {
+                canvas = paintCuePreview(this.doc, skinId,
+                    { width: 248, height: 104, from: 0.02, to: 0.36 });
+            } catch { /* a picture is never worth an error */ }
+            this._cue = { id: skinId, canvas };
+        }
+
+        return this._cue.canvas;
+
+    }
+
+    /** Plain column labels, so no number stands unexplained. */
+    _buildColHead() {
+
+        const head = this._el("div", "p3d-board__colhead");
+        const labels = ["Place", "Player", "Won\u2013Lost",
+            ...(this.mode === "week"
+                ? ["Skill score", "Points this week"]
+                : this.mode === "friends" ? ["Skill score"]
+                    : this.mode === "winnings" ? ["Total won"]
+                        : ["Total won", "Skill score"])];
+
+        head.setAttribute?.("aria-hidden", "true");
+        labels.forEach((label, i) => head.appendChild(
+            this._el("span", i > 1 ? "num" : null, label)));
+
+        return head;
+
+    }
+
+    /** The number a tab ranks by, as the server sent it. */
+    _value(entry) {
+
+        const text = this.mode === "week"
+            ? signedPoints(entry.points)
+            : this.mode === "winnings"
+                ? formatTotalWon(entry.totalWinningsUnits)
+                : knownRating(entry.rating) !== null
+                    ? fmtNum(entry.rating) : "\u2014";
+
+        // a real minus sign, as wide as the plus
+        return text.replace(/^-(?=\d)/, "\u2212");
+
+    }
+
+    /** Everything a row shows, in one sentence. */
+    _spoken(entry, name) {
+
+        const tier = tierOf(entry);
+
+        return [
+            Number.isInteger(entry.position) ? ordinal(entry.position) : "",
+            name,
+            tier ? plainRankName(tier.name) : "",
+            knownRating(entry.rating) !== null
+                ? `skill score ${fmtNum(entry.rating)}` : "",
+            this.mode === "week" ? `${this._value(entry)} points this week` : ""
+        ].filter(Boolean).join(", ");
+
     }
 
     _track(node, entry, myId) {
@@ -1979,276 +1194,303 @@ export default class LeaderboardView {
         }
 
         this.rowEls.push(node);
+
         if (!mine && typeof this.onPlayer === "function") {
-            node.style.cursor = "pointer";
             node.setAttribute?.("role", "button");
+            node.setAttribute?.("tabindex", "0");
+            node.setAttribute?.("aria-label",
+                this._spoken(entry, entry.username || "Player"));
             node.addEventListener?.("click", () => this.onPlayer(entry));
+            node.addEventListener?.("keydown", (event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault?.();
+                    this.onPlayer(entry);
+                }
+            });
         }
+
         return node;
 
     }
 
-    _avatar(entry, tone, sizeEm = 3.4) {
-        // Step353 batch3: no level badge on rank rows - it
-        // overlapped the disc and clipped the name (audit B
-        // #1). Level stays in the sub line; disc is the
-        // design single letter when no avatar art exists.
-        const wrap = protoAvatar(this.doc, entry.avatar,
-            String(entry.username || "?").slice(0, 1),
-            sizeEm, null);
-        wrap.className += " p3d-board__ava";
-        if (tone) wrap.style.borderColor = tone;
-        return wrap;
+    /** A player's picture, ringed in the colour of their rank. */
+    _face(entry, className, tone = "") {
+
+        const face = this._el("span", `np-face p3d-board__ava ${className}`);
+
+        paintAvatar(face, entry.avatar,
+            String(entry.username || "?").slice(0, 1).toUpperCase());
+        if (tone && face.style) {
+            face.style.boxShadow = `0 0 0 2px ${tone}`;
+        }
+
+        return face;
+
     }
 
-    /** One podium step. `place` is 0, 1 or 2 down the page. */
-    _buildStep(entry, place, myId) {
+    /** One of the three steps. The place on it is the server's. */
+    _buildStep(entry, myId) {
 
-        const el = (t, c, x) => this._el(t, c, x);
+        const mine = Boolean(myId) && entry.id === myId;
+        const step = this._el("div",
+            "p3d-board__row p3d-board__step nr-step");
 
-        const step = el("div",
-            "cut pad c ce p3d-board__row p3d-board__step " +
-            `p3d-board__step--${place + 1}` +
-            (place === 0 ? " gd" : ""));
-        setVar(step, "--g", ".5em");
-        step.style.width = "100%";
-        // Prototype podium stands #2, #1, #3; DOM keeps order.
-        step.style.order = String([2, 1, 3][place]);
-
-        if (place === 0) {
-            const crown = protoIcon(this.doc, "crown", 3.8);
-            crown.className += " p3d-board__crown";
-            step.appendChild(crown);
-        } else {
-            const rk = el("span", "rk", `#${place + 1}`);
-            rk.style.width = "auto";
-            step.appendChild(rk);
-        }
-
-        step.appendChild(this._avatar(entry,
-            PODIUM_TONES[place], place === 0 ? 6.2 : 5));
-
-        const stepName = el("span",
-            "h p3d-board__step-name", entry.username || "—");
-        setVar(stepName, "--z", place === 0 ? "1.8em" : "1.5em");
-        stepName.style.whiteSpace = "nowrap";
-        stepName.style.overflow = "hidden";
-        stepName.style.textOverflow = "ellipsis";
-        stepName.style.maxWidth = "100%";
-        step.appendChild(stepName);
-
-        // Step456D: UID in place on the row (8 hex capital),
-        // not only inside the tap-opened player card.
-        const stepUid = displayUid(entry.publicUid, entry.id);
-        if (stepUid) {
-            step.appendChild(el("span",
-                "t sm m p3d-board__uid", `UID ${stepUid}`));
-        }
-        if (entry.featuredBadge) {
-            const chip = el("div", "p3d-board__featured-badge");
-            chip.style.width = "2.4em";
-            chip.style.height = "2.4em";
-            if (paintBadge(chip, entry.featuredBadge)) {
-                step.appendChild(chip);
-            }
-        }
-
-        const partnerLabel = partnerBadgeLabel(entry);
-        if (partnerLabel) {
-            step.appendChild(el("span",
-                "tg p3d-board__partner-badge", partnerLabel));
-        }
-
-        const tier = tierOf(entry);
-        const sub = el("span", "t sm m p3d-board__step-sub",
-            `Level ${entry.level ?? 1} · `);
-        const tierEl = el("span", "p3d-board__tier",
-            tier ? `${plainRankName(tier.name)} rank`
-                : "\u2014 rank");
-        if (tier) tierEl.style.color = tier.tone;
-        sub.appendChild(tierEl);
-        step.appendChild(sub);
-
-        const value = this.mode === "week"
-            ? signedPoints(entry.points)
-            : this.mode === "winnings"
-                ? formatTotalWon(entry.totalWinningsUnits)
-                : knownRating(entry.rating) !== null
-                    ? fmtNum(entry.rating) : "\u2014";
-        const valueEl = el("span", "h lm p3d-board__pts", value);
-        setVar(valueEl, "--z", place === 0 ? "2em" : "1.6em");
-        step.appendChild(valueEl);
-
-        const block = el("div", "c ce p3d-board__block");
-        block.appendChild(el("span", "rk p3d-board__place",
-            `${entry.position}`));
-        if (this.mode === "rating") {
-            block.appendChild(el("span",
-                "t sm m p3d-board__step-won",
-                `Total won ${formatTotalWon(entry.totalWinningsUnits)}`));
-        }
-        step.appendChild(block);
+        step.append(
+            this._face(entry, "nr-step__face"),
+            this._el("span", "nr-step__who np-cut",
+                mine ? "You" : entry.username || "\u2014"),
+            this._el("span", "nr-step__points p3d-board__pts",
+                this._value(entry)),
+            this._el("span", "nr-block p3d-board__place",
+                `${entry.position}`));
 
         return this._track(step, entry, myId);
 
     }
 
-    /** The cells shared by a list row and the pinned bar. */
-    _fillCells(node, entry, label) {
-
-        const el = (t, c, x) => this._el(t, c, x);
-        const tier = tierOf(entry);
-
-        const rk = el("span",
-            `rk p3d-board__pos${entry.position === 1 ? " t1" : ""}`,
-            `${entry.position}`);
-        node.appendChild(rk);
-        const whoWrap = el("span", "r p3d-board__whowrap");
-        setVar(whoWrap, "--g", ".7em");
-        whoWrap.style.minWidth = "0";
-        whoWrap.appendChild(this._avatar(entry,
-            tier ? tier.tone : null));
-
-        const mid = el("span", "f1 c p3d-board__who");
-        setVar(mid, "--g", ".25em");
-        const nameRow = el("span", "r p3d-board__names");
-        setVar(nameRow, "--g", ".4em");
-        nameRow.appendChild(el("span",
-            "nm p3d-board__player", label));
-        // Step456D: UID in place on the row (8 hex capital).
-        const rowUid = displayUid(entry.publicUid, entry.id);
-        if (rowUid) {
-            nameRow.appendChild(el("span",
-                "t sm m p3d-board__uid", `\u00b7 UID ${rowUid}`));
-        }
-        if (entry.featuredBadge) {
-            const chip = el("div", "p3d-board__featured-badge");
-            chip.style.width = "2em";
-            chip.style.height = "2em";
-            if (paintBadge(chip, entry.featuredBadge)) {
-                nameRow.appendChild(chip);
-            }
-        }
-        const partnerLabel = partnerBadgeLabel(entry);
-        if (partnerLabel) {
-            nameRow.appendChild(el("span",
-                "tg p3d-board__partner-badge", partnerLabel));
-        }
-        mid.appendChild(nameRow);
-
-        // Step460M: plain sub in every tab - rank name and
-        // level in words; the bare win % is gone (Won-Lost
-        // column already says it, with a label).
-        const sub = el("span", "p3d-board__sub");
-        const tierEl = el("span", "p3d-board__tier",
-            tier ? `${plainRankName(tier.name)} rank`
-                : "\u2014 rank");
-        if (tier) tierEl.style.color = tier.tone;
-        sub.append(tierEl,
-            el("span", null, ` · Level ${entry.level ?? 1}`));
-        mid.appendChild(sub);
-        whoWrap.appendChild(mid);
-        node.appendChild(whoWrap);
-
-        if (this.mode !== "week") {
-            node.appendChild(el("span", "p3d-board__wl",
-                `${entry.wins ?? 0}–${entry.losses ?? 0}`));
-        } else {
-            node.appendChild(el("span",
-                "p3d-board__wl p3d-board__weekwl",
-                `${entry.wins ?? 0}–${entry.losses ?? 0}`));
-            // Week: skill score is its own labelled column,
-            // not a bare number beside the name.
-            node.appendChild(el("span", "p3d-board__skill",
-                knownRating(entry.rating) !== null
-                    ? fmtNum(entry.rating) : "—"));
-        }
-
-        if (this.mode === "rating") {
-            node.appendChild(el("span",
-                "p3d-board__won",
-                formatTotalWon(entry.totalWinningsUnits)));
-        }
-
-        const value = this.mode === "week"
-            ? signedPoints(entry.points)
-            : this.mode === "winnings"
-                ? formatTotalWon(entry.totalWinningsUnits)
-                : knownRating(entry.rating) !== null
-                    ? fmtNum(entry.rating) : "\u2014";
-        const valueEl = el("span",
-            "h lm p3d-board__rating" +
-            (this.mode === "winnings" ? " go p3d-board__won" : ""),
-            value);
-        setVar(valueEl, "--z", "1.7em");
-        node.appendChild(valueEl);
-
-        return node;
-
-    }
-
     _buildRow(entry, myId) {
 
-        const row = this._el("div", "li p3d-board__row");
-        this._fillCells(row, entry, entry.username || "—");
+        const el = (t, c, x) => this._el(t, c, x);
+        const row = el("div", "p3d-board__row nr-row");
+        const tier = tierOf(entry);
+        const place = String(entry.position ?? "\u2014");
+        const who = el("span", "nr-who p3d-board__who");
+        const first = el("span", "nr-first p3d-board__names");
+        const second = el("span", "nr-second");
+        const score = knownRating(entry.rating) !== null
+            ? fmtNum(entry.rating) : "\u2014";
+
+        first.appendChild(el("span", "p3d-board__player",
+            entry.username || "\u2014"));
+        // Step456D: UID in place on the row (8 hex capital); only
+        // wide screens have the room, the player card always shows it.
+        const uid = displayUid(entry.publicUid, entry.id);
+        if (uid) {
+            first.appendChild(el("span", "p3d-board__uid", `UID ${uid}`));
+        }
+        if (entry.featuredBadge) {
+            const chip = el("span", "p3d-board__featured-badge");
+            if (paintBadge(chip, entry.featuredBadge)) {
+                first.appendChild(chip);
+            }
+        }
+        const partner = partnerBadgeLabel(entry);
+        if (partner) {
+            first.appendChild(el("span", "p3d-board__partner-badge", partner));
+        }
+
+        const rank = el("span", "p3d-board__tier",
+            tier ? plainRankName(tier.name) : "No rank yet");
+        if (tier) rank.style.color = tier.tone;
+        // This week the number on the right is the week's points, so the
+        // skill score stands here; elsewhere it is on the right already.
+        second.append(rank, el("span", null, this.mode === "week"
+            ? ` \u00b7 ${score}` : ` \u00b7 Level ${entry.level ?? 1}`));
+        who.append(first, second);
+
+        row.append(
+            el("span", `nr-pos p3d-board__pos${place.length > 2 ? " is-long" : ""}`,
+                place),
+            this._face(entry, "nr-face", tier ? tier.tone : ""),
+            who,
+            el("span", "nr-num p3d-board__wl",
+                `${entry.wins ?? 0}\u2013${entry.losses ?? 0}`));
+        if (this.mode === "week") {
+            row.appendChild(el("span", "nr-num p3d-board__skill", score));
+        } else if (this.mode === "rating") {
+            row.appendChild(el("span", "nr-num p3d-board__won",
+                formatTotalWon(entry.totalWinningsUnits)));
+        }
+        row.appendChild(el("span", "p3d-board__rating", this._value(entry)));
+
         return this._track(row, entry, myId);
 
     }
 
+    /** How far the place above is, when that row is on the page. */
+    _gapText(me) {
+
+        if (me.position === 1) {
+            return "In front";
+        }
+
+        const above = Number.isInteger(me.position)
+            ? this.entries.find((e) => e.position === me.position - 1) : null;
+        const number = (e) => Number(this.mode === "week" ? e.points
+            : this.mode === "winnings" ? NaN : e.rating);
+
+        if (!above || !Number.isFinite(number(above)) ||
+                !Number.isFinite(number(me))) {
+            return "";
+        }
+
+        const gap = number(above) - number(me);
+        const place = ordinal(above.position);
+
+        return gap > 0 ? `${fmtNum(gap)} behind ${place}` : `Level with ${place}`;
+
+    }
+
+    /** Your place, your rank and how far the next ones are. */
     _renderYou(me) {
 
         this._clear(this.youSlot);
         this.youEl = null;
 
-        if (!me || me.position === undefined || me.position === null) {
+        if (!me || me.position === undefined) {
             return;
         }
 
-        const label = this._el("div",
-            "p3d-board__youlabel", "YOUR POSITION");
-        this.youSlot.appendChild(label);
-        const bar = this._el("div", "li me p3d-board__you");
-        bar.style.background =
-            "linear-gradient(90deg,#2b3d1a,#111a0d)";
-        this._fillCells(bar, me, "You");
+        const el = (t, c, x) => this._el(t, c, x);
+        const outside = me.position === null;
+        // A week's own line comes without the profile when the player is
+        // outside the page: no rank is claimed then.
+        const rating = knownRating(me.rating);
+        const rank = rating !== null ? RankManager.describe(rating) : null;
+        const card = el("div", "me p3d-board__you nr-you");
+        const middle = el("div", "nr-you__mid");
+        const name = el("div", "nr-you__who");
+        const end = el("div", "nr-you__end");
 
-        this.youEl = bar;
-        this.youSlot.appendChild(bar);
+        name.appendChild(el("span", null, "You"));
+        if (rank) {
+            const word = el("span", "nr-you__rank p3d-board__tier np-cut",
+                plainRankName(rank.rank.name));
+            word.style.color = rank.rank.tone;
+            name.append(rankEmblem(this.doc, rank.rank, 17), word);
+        }
+        middle.appendChild(name);
+        if (rank) {
+            middle.append(
+                track(this.doc, rank.progress, rank.rank.tone),
+                el("span", "nr-you__next", rank.next
+                    ? `${fmtNum(rank.pointsToNext)} to ${plainRankName(rank.next.name)}`
+                    : "The top rank"));
+        } else {
+            middle.appendChild(el("span", "nr-you__next", outside
+                ? `Outside the first ${this.entries.length}`
+                : "Win a ranked match to get a rank"));
+        }
+
+        const gap = this._gapText(me);
+
+        end.append(el("span", "nr-you__points p3d-board__rating", this._value(me)));
+        if (gap) {
+            end.appendChild(el("span", "nr-you__next", gap));
+        }
+
+        card.append(
+            el("span", "nr-you__place p3d-board__pos",
+                outside ? "\u2013" : String(me.position)),
+            this._face({ ...me, username: me.username || "You" },
+                "nr-you__face", rank ? rank.rank.tone : ""),
+            middle, end);
+        card.setAttribute?.("aria-label",
+            `Your position: ${this._spoken(me, "You")}`);
+
+        this.youEl = card;
+        this.youSlot.appendChild(card);
+
+    }
+
+    /**
+     * "How ranks work": what a rank is, where yours stands, and what
+     * the open tab counts. Every figure is the server's or the shared
+     * ladder's; nothing here is typed in twice.
+     */
+    openHow() {
+
+        const el = (t, c, x) => this._el(t, c, x);
+        const mine = this.me ? knownRating(this.me.rating) : null;
+        const now = mine !== null ? RankManager.rankFor(mine).id : null;
+        const ladder = el("div", "nr-ladder");
+
+        for (const rank of RANKS) {
+            const rung = el("div", `nr-rung${rank.id === now ? " on" : ""}`);
+            rung.append(rankEmblem(this.doc, rank, 22),
+                el("span", null, plainRankName(rank.name)),
+                el("span", null, rank.min ? fmtNum(rank.min) : "Start"));
+            ladder.appendChild(rung);
+        }
+
+        const body = [
+            el("p", null, "Your rank follows your skill score. Win a ranked match " +
+                "and the score goes up, lose one and it comes down. Practice and " +
+                "friendly games don't count."),
+            el("p", "nr-mine", mine !== null
+                ? `Your skill score is ${fmtNum(mine)}: ${rankProgressText(mine)}`
+                : rankProgressText(mine)),
+            ladder
+        ];
+
+        if (this.mode === "week") {
+            const reward = this._reward();
+            const last = (this.league && Array.isArray(this.league.lastWeek)
+                ? this.league.lastWeek : [])
+                .filter((r) => r && typeof r.username === "string");
+
+            body.push(el("h3", null, "This week"),
+                el("p", null, "Points are the skill score you gained or lost since " +
+                    `Monday 00:00 UTC. ${this._endsText()}.` +
+                    (reward ? ` The top ${reward.top} with ${reward.minMatches} or ` +
+                        `more matches win the ${reward.name} cue.` : "")));
+            if (last.length) {
+                body.push(el("h3", null, "Last week"),
+                    el("p", "nr-last", last.map((r) =>
+                        `${r.position}. ${r.username} ${signedPoints(r.points)}`)
+                        .join(" \u00b7 ")));
+            }
+        } else {
+            body.push(el("h3", null, this.mode === "friends" ? "Friends" : "All time"),
+                el("p", null, this.mode === "friends"
+                    ? "You and the friends who accepted you, best skill score first."
+                    : this.mode === "winnings"
+                        ? "Lifetime prize money before any fee is taken off. Total " +
+                          "won is not profit."
+                        : "Every ranked player, best skill score first. Total " +
+                          "won is lifetime prize money before any fee is taken " +
+                          "off, not profit."));
+        }
+
+        body.push(el("h3", null, "And the Season pass?"),
+            el("p", null, "It has four stages of its own, counted from the same " +
+                "score. So your stage and your rank can differ."));
+
+        this._how = openPageSheet(this.doc, this.element,
+            { title: "How ranks work", body });
+
+        return this._how;
 
     }
 
     _buildPager() {
 
         const el = (t, c, x) => this._el(t, c, x);
-        const pager = el("div", "r sb p3d-board__pager");
+        const pager = el("div", "p3d-board__pager");
 
-        this.prevButton = el("button", "b s q p3d-btn", "Previous");
+        this.prevButton = el("button", "np-quiet", "Previous");
         this.prevButton.type = "button";
         this.prevButton.disabled = this.page <= 1;
-        if (this.page <= 1) {
-            this.prevButton.className += " p3d-btn--disabled";
-        }
         this.prevButton.addEventListener("click", () => {
             if (this.page > 1) {
                 // Step452C: loading+render rebuild the pager;
                 // focus fell to BODY (Next probe P+L).
                 this._pagerFocus = "Previous";
+                this._toTop = true;
                 this.refresh(this.page - 1);
             }
         });
 
-        this.pageEl = el("div", "lb p3d-board__page",
-            `PAGE ${this.page}`);
+        this.pageEl = el("div", "p3d-board__page",
+            `Page ${this.page}`);
 
-        this.nextButton = el("button", "b s q p3d-btn", "Next");
+        this.nextButton = el("button", "np-quiet", "Next");
         this.nextButton.type = "button";
         this.nextButton.disabled = !this.hasMore;
-        if (!this.hasMore) {
-            this.nextButton.className += " p3d-btn--disabled";
-        }
         this.nextButton.addEventListener("click", () => {
             if (this.hasMore) {
                 this._pagerFocus = "Next";
+                this._toTop = true;
                 this.refresh(this.page + 1);
             }
         });
@@ -2257,6 +1499,5 @@ export default class LeaderboardView {
         return pager;
 
     }
-
 
 }

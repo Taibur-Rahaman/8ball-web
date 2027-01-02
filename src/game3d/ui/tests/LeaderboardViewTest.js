@@ -232,11 +232,13 @@ section("B. rows render every column (podium + list)");
     check("B3 the position renders", first.includes("1"));
     check("B4 the player renders", first.includes("PlayerOne"));
     check("B5 the rating renders", first.includes("2,184"));
-    check("B6 the level renders in plain words (Step460M)", first.includes("Level 10"));
-    check("B9 the rank tier renders in plain words (Step460M)", first.includes("Gold rank"));
 
-    // The list row (fourth entry) carries the full set.
+    // The first three stand on steps, with name, score and
+    // place. The list row (fourth entry) carries the full set.
     const listRow = allText(rows[3]);
+
+    check("B6 the level renders in plain words (Step460M)", listRow.includes("Level 10"));
+    check("B9 the rank tier renders in plain words (Step460M)", listRow.includes("Gold"));
 
     check("B7 the wins and losses render", listRow.includes("40–10"),
         listRow);
@@ -265,8 +267,8 @@ section("B. rows render every column (podium + list)");
 
     const steps = byToken(view.element, "p3d-board__step");
 
-    check("B11 page 1 is the FinalRanks list, no podium",
-        steps.length === 0 &&
+    check("B11 page 1 opens with three steps, in the payload's order",
+        steps.length === 3 && steps.every((s, i) => s === rows[i]) &&
         allText(rows[0]).includes("PlayerOne") &&
         allText(rows[1]).includes("PlayerTwo") &&
         allText(rows[2]).includes("MyPlayer"));
@@ -281,7 +283,7 @@ section("B. rows render every column (podium + list)");
         findByClass(view.element, "p3d-board__list").length === 1 &&
         !String(rows[3].className).includes("p3d-board__step"));
 
-    // Page 2 has no podium: its first entry is not third-best.
+    // Page 2 has no steps: its first entry is not the best.
     const second = make({
         ok: true, page: 2, pageSize: 20, hasMore: false,
         entries: [entry(21, "x", "TwentyOne", 1500)]
@@ -575,7 +577,27 @@ section("D. the current player is highlighted");
 
     const mine = findByClass(view.element, "p3d-board__row--me");
 
-    check("D1 my row is the pinned bar, not duplicated (Step357)", mine.length === 0 && Boolean(view.youEl));
+    // Third: my step is lit, and my place is pinned below. In the
+    // list itself my row is not drawn a second time (D1b).
+    check("D1 my step is lit and my place is pinned",
+        mine.length === 1 && mine[0].className.includes("nr-step") &&
+        Boolean(view.youEl));
+
+    const fourth = make(
+        {
+            ok: true, page: 1, pageSize: 20, hasMore: false,
+            entries: PAGE
+        },
+        { authClient: { userId: "u4" } }
+    );
+
+    await fourth.refresh();
+
+    check("D1b my row is the pinned bar, not duplicated (Step357)",
+        findByClass(fourth.element, "p3d-board__row--me").length === 0 &&
+        Boolean(fourth.youEl) &&
+        !findByClass(fourth.element, "nr-row").some(
+            (r) => allText(r).includes("PlayerFour")));
 
     check("D2 it is the signed-in player's row",
         allText(view.youEl).includes("You"));
@@ -633,7 +655,7 @@ section("D. the current player is highlighted");
 
     check("D6 an off-page player is pinned at the SERVER's position",
         bar.includes("214") && bar.includes("1,208") &&
-        bar.includes("14–9") && bar.includes("You"), bar);
+        bar.includes("192 to Platinum") && bar.includes("You"), bar);
 
     check("D7 and no on-page row is highlighted for them",
         findByClass(counted.element, "p3d-board__row--me").length
@@ -721,7 +743,7 @@ section("E. pagination");
 
     check("E6 next is disabled on the last page",
         last.nextButton.disabled === true &&
-        last.nextButton.className.includes("--disabled"));
+        last.prevButton.disabled === false);
 }
 
 // ============================================================
@@ -837,9 +859,8 @@ section("G. no private data, mobile-safe structure");
     // dead rules were removed in the dead-class sweep.
     // G6 now pins the live rows' mobile re-grid plus the
     // headrow rule's absence.
-    check("G6 mobile rules re-grid the rows; the dead header row stays gone",
-        /max-width: 900px[\s\S]{0,1200}\.p3d-board__list \.p3d-board__row,\s*\.p3d-board__you\s*\{\s*grid-template-columns/
-            .test(source) &&
+    check("G6 a row is one line of a fixed height; the dead header row stays gone",
+        /\.nr-row \{[^}]*display: flex[^}]*height: \d+px/.test(source) &&
         !source.includes(".p3d-board__headrow"));
 
     check("G7 mobile touch targets are at least 44px",
@@ -893,19 +914,16 @@ section("H. TOTAL WON column + TOP WINNERS tab (plan §1)");
 
     const text = allText(view.element);
 
-    check("H3 the Friends tab is labelled, Total won rows kept",
-        text.includes("Friends") && text.includes("50 USDT"));
+    check("H3 the Friends tab is labelled, the Total won column too",
+        text.includes("Friends") && text.includes("Total won"));
 
     check("H4 list rows show whole-USDT totals",
         text.includes("12,345 USDT"), text.slice(0, 200));
 
-    check("H5 the list shows Total won too",
-        text.includes("50 USDT"));
-
-    check("H6 the pinned you-row carries its total",
+    check("H6 the pinned row says how far the next rank is",
         Boolean(view.youEl) &&
-        allText(view.youEl).includes("7 USDT") &&
-        allText(view.youEl).includes("You"));
+        allText(view.youEl).includes("You") &&
+        allText(view.youEl).includes("100 to Diamond"), allText(view.youEl));
 
     check("H7 a starred name renders as sent - the view does "
         + "not un-star or re-star",
@@ -924,6 +942,7 @@ section("H. TOTAL WON column + TOP WINNERS tab (plan §1)");
         sorts.join() === "rating,winnings" &&
         view.mode === "winnings", sorts.join());
 
+    view.openHow();
     check("H11 the explainer says what Total won means",
         allText(view.element).includes("Lifetime prize money"));
 

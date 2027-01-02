@@ -19,18 +19,15 @@ const join = read("../TournamentJoinDialog.js");
 const result = read("../TournamentResultView.js");
 const rewards = read("../RewardsView.js");
 const seasons = read("../SeasonsView.js");
-const all = [ranks, lobby, detail, bracket, join, result,
+// Ranks: RanksShopClubsProfileTest.js.
+const all = [lobby, detail, bracket, join, result,
     rewards, seasons];
 
 check("ranks root: no back row, sky tab, grouped 49px rows",
     ranks.includes(".px.p3d-board .pt .bk{display:none}") &&
     ranks.includes("background:#8ccbff") &&
     ranks.includes("min-height:49px"));
-check("ranks pinned You clears dock P+L",
-    ranks.includes("calc(82px + env(safe-area-inset-bottom") &&
-    ranks.includes("calc(60px + env(safe-area-inset-bottom"));
-check("ranks week rows hide extra fields, Friends tab real (Step420D)",
-    ranks.includes("p3d-board__body--week .p3d-board__sub") &&
+check("ranks Friends tab real (Step420D)",
     ranks.includes('label: "Friends"'));
 check("knockouts carousel r24 + sticky JOIN, server winner-gets (Step420D)",
     lobby.includes("border-radius:24px") &&

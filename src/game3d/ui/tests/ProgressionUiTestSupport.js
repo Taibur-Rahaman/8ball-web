@@ -34,6 +34,15 @@ export function makeNode(tag) {
             el.children.push(c);
             return c;
         },
+        insertBefore(c, before) {
+            const at = el.children.indexOf(before);
+            if (c && typeof c === "object") {
+                c.parentNode = el;
+            }
+            el.children.splice(
+                at === -1 ? el.children.length : at, 0, c);
+            return c;
+        },
         append(...c) {
             for (const child of c) {
                 if (child && typeof child === "object") {

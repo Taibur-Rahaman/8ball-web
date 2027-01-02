@@ -28,9 +28,6 @@ check("A4 winner-gets server figure, pool fallback kept",
 const ch = read("../ChallengesBoard.js");
 check("B1 Challenges L foot space for fixed NEW button",
     ch.includes(".px.b328-chal .pbd{padding-bottom:128px}"));
-const rk = read("../LeaderboardView.js");
-check("C1 Ranks L last row clear of nav",
-    rk.includes(".px.p3d-board .pbd{padding-bottom:96px}"));
 const lo = read("../missingScreensShared.js");
 check("D1 Lounge L left edge clear",
     lo.includes(".ms-screen-lounge .ms-wrap{padding-left:22px}"));

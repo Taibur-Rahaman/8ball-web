@@ -5,7 +5,7 @@
 // card painting the RANK ladder (SILVER, TIER 2/8, to GOLD).
 import assert from "node:assert";
 import fs from "node:fs";
-import { seasonTierState, TIER_ORDER }
+import { seasonTierState, seasonStage, toNextStage, TIER_ORDER }
     from "../seasonAssets.js";
 import RankManager, { RANKS }
     from "../../../ranking/RankManager.js";
@@ -29,14 +29,21 @@ ok(s.tier === "DIAMOND" && s.nextTier === null, "1700 diamond");
 // Profile Season Pass card = season truth, not rank ladder
 const profile = read("ProfileView.js");
 ok(profile.includes("seasonTierState("), "profile derives season");
-ok(profile.includes("SEASON TIER ${seasonTier.index + 1}"),
-    "tier x/4 label");
+// On screen a season tier is a numbered stage: the ranks carry
+// the same names (2 Jan 2027).
+ok(profile.includes("seasonStage(season.tier)") &&
+    seasonStage("GOLD") === "Stage 3 of 4" && seasonStage("x") === "",
+    "stage x of 4 label");
+ok(toNextStage(seasonTierState(null, 1462)) === "238 to the last stage" &&
+    toNextStage(seasonTierState(null, 1000)) === "200 to stage 2" &&
+    toNextStage(seasonTierState(null, 1800)) === "",
+    "the way to the next stage");
 ok(!profile.includes("TIER ${band0 + 1} / ${ladder0.length}"),
     "no tier 2/8 on season card");
 ok(!profile.includes("{ RANKS }"), "RANKS import gone");
-ok(profile.includes("Rank ladder — your season tier"),
-    "current rank clarifier");
-ok(profile.includes("CURRENT RANK"), "rank section kept");
+ok(read("LeaderboardView.js").includes("And the Season pass?"),
+    "rank and stage explained together");
+ok(profile.includes("_buildRank(rank)"), "rank section kept");
 
 // Home/Lobby season label derives from rating too
 const lobby = read("LobbyView.js");

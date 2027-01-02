@@ -27,11 +27,6 @@ check("2 challenges L pitch",
     /Step441C cycle12: L fixed NEW CHALLENGE/.test(chal) &&
     /\.p3d-chal__new\{bottom:62px;min-height:38px\}/.test(chal) &&
     /\.p3d-chal__card\{min-height:44px;/.test(chal));
-// ClubMembers L 3 full members incl admin rows.
-check("3 clubmembers L pitch",
-    /Step441C cycle12 \(FinalClubMembersL\)/.test(clubs) &&
-    /\.p3d-clubs__member-card\{padding:4px 9px;/.test(clubs) &&
-    /\.p3d-clubs__member-manage \.b,/.test(clubs));
 // Chat name/Wallet tap targets, L density.
 check("4 chat targets 28/32px",
     /button\.p3d-chat__name\{min-height:28px;/.test(chat) &&

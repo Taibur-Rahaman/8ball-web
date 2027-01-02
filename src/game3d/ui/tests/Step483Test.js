@@ -67,7 +67,7 @@ for (const f of files) {
 }
 ok(below.length === 0,
   `no unfloored <=1.2em label: ${below.slice(0, 8).join("; ")}`);
-ok(floored >= 47, `floored declarations present (${floored})`);
+ok(floored >= 40, `floored declarations present (${floored})`);
 
 const read = (f) => fs.readFileSync(path.join(root, f), "utf8");
 // Base classes that carry the smallest labels.

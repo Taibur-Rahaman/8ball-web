@@ -41,10 +41,7 @@ check("3 mark-all disabled when all read",
     /markAllButton\.disabled = count === 0/.test(notif) &&
     /markall:disabled/.test(notif));
 // Cycle7 fixes stay.
-check("4 cycle7 profile/clubs/ranks/seasons intact",
-    /Step433C cycle7 \(FinalProfileP\)/.test(profile) &&
-    /p3d-clubs__member-row\{min-height:42px/.test(clubs) &&
-    /p3d-board__youslot\{display:flex/.test(ranks) &&
+check("4 cycle7 seasons intact",
     /Step433C cycle7 \(no artboard\)/.test(seasons));
 // Font rule: no 900 in scope views incl. board/popups.
 check("5 no font-weight 900 in scope views",
@@ -57,7 +54,7 @@ check("6 social popups registered",
     /"season-pop"/.test(popups) && /"mail-drawer"/.test(popups));
 // Badges/frames honest; no fake equip.
 check("7 badges + your-frames, no fake equip",
-    /protoSec\(this\.doc, "BADGES"\)/.test(profile) &&
+    /"Badges on show"/.test(profile) &&
     /protoSec\(this\.doc, "YOUR FRAMES"\)/.test(seasons) &&
     !/EQUIP FRAME|Equip frame/.test(seasons + profile));
 // Money-off honesty gates stay.

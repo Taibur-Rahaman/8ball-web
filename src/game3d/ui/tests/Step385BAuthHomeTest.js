@@ -6,7 +6,7 @@ const login=read("../LoginView.js"),forgot=read("../ForgotPasswordView.js"),
  reset=read("../ResetPasswordView.js"),swipe=read("../venueSwipe.js"),
  popups=read("../ProtoPopupScreens.js"),mp=read("../missingPages223Shared.js"),
  ms=read("../missingScreensShared.js"),home=read("../HomeView.js"),
- venues=read("../ProtoVenuesLazy.js"),profile=read("../ProfileView.js");
+ venues=read("../ProtoVenuesLazy.js");
 check("auth wide 1180 cap",login.includes("Step385B wide")&&login.includes("1180px"));
 check("auth hero cover wide",/Step385B wide[\s\S]*?object-fit: cover/.test(login));
 check("register portrait compress",login.includes("register portrait")&&login.includes("padding-top: 104px"));
@@ -26,5 +26,4 @@ check("goals L compress",ms.includes("Step385B Goals")&&ms.includes("grid-templa
 check("home chat type wide",home.includes("Step385B wide")&&home.includes("1100px"));
 check("venues L locked chip",venues.includes("locked state must read in L"));
 check("venues eager first five",venues.includes("i < 8 ? \"eager\""));
-check("profile scroll pad + step382 kept",profile.includes("Step385B")&&profile.includes("min(560px,100%)"));
 console.log(`\n${p} passed, ${f} failed`);process.exit(f?1:0);

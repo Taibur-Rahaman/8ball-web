@@ -254,7 +254,7 @@ console.log("E. wiring: entry points as design dictates");
         main.includes("incomingHandlers = handlers"));
     check("E6 Profile INVITE -> real invite page",
         profile.includes(
-            '["affiliate", "INVITE"'));
+            '["affiliate", "user-plus", "Invite"'));
     check("E7 splash mounted at boot, hidden on first view + catch",
         main.includes("new SplashOverlay") &&
         main.includes("if (shown) splash.hide()") &&

@@ -24,12 +24,12 @@ console.log("\nSTEP420B FONTS / SUBHEADINGS / SETTINGS / GEAR\n");
 
 // 4: true italic files load; headings italic + uppercase.
 const fonts = read("../arenaFonts.js");
-check("4a Barlow Condensed Italic 600/700/800 loaded",
-    ["600-italic", "700-italic", "800-italic"].every((w) =>
-        fonts.includes(`barlow-condensed/${w}.css`)));
-check("4b Barlow Italic 600/700/800 loaded",
-    ["600-italic", "700-italic", "800-italic"].every((w) =>
-        fonts.includes(`barlow/${w}.css`)));
+const faces = read("../fonts/archivo.css");
+check("4a headings 600-800 upright and italic, text 400-800 upright and italic",
+    fonts.includes('import "./fonts/archivo.css"') &&
+    ["normal", "italic"].every((style) =>
+        new RegExp(`"Barlow Condensed";\\s*font-style: ${style};\\s*font-weight: 600 800`).test(faces) &&
+        new RegExp(`"Barlow";\\s*font-style: ${style};\\s*font-weight: 400 800`).test(faces)));
 const proto = read("../protoTheme.js");
 check("4c proto headings italic uppercase",
     proto.includes(".px .h{font:italic 800") &&

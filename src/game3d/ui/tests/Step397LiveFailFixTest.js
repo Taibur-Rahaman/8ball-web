@@ -99,10 +99,6 @@ console.log("\nSTEP397 LIVE FAIL FIXES\n");
     check("4a avatar cols min-width/max-width guards",
         shop.includes(".b353-av-col > * { min-width:0;") &&
         shop.includes("minmax(min(120px,100%), 1fr)"));
-    const profile = read("../ProfileView.js");
-    check("4b Profile wide children bounded",
-        profile.includes(".pbd>.two>.c{min-width:0;" +
-            "max-width:100%;"));
 }
 
 // 5 Challenge dialog back chevron centred.

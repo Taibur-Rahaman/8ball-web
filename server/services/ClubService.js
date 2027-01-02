@@ -407,6 +407,11 @@ const UUID_SHAPE =
 const isUuid = (value) =>
     typeof value === "string" && UUID_SHAPE.test(value);
 
+/** An avatar id is a short name out of our own list, never anything else. */
+const avatarId = (value) =>
+    typeof value === "string" && /^[a-z0-9-]{1,32}$/.test(value)
+        ? value : null;
+
 /** The public club shape from a clubs row + member rows. */
 function publicClubRow(row, memberRows) {
 
@@ -424,6 +429,7 @@ function publicClubRow(row, memberRows) {
             // rows (add-by-UID); stored value wins.
             publicUid: displayUid(m.public_uid, m.user_id),
             username: m.username || null,
+            avatar: avatarId(m.avatar),
             role: m.role,
             roleLabel: CLUB_ROLE_LABELS[m.role] || "Member",
             joinedAt: m.joined_at,
@@ -470,6 +476,7 @@ function publicClub(club) {
             userId,
             publicUid: displayUid(m.publicUid, userId),
             username: m.username || null,
+            avatar: avatarId(m.avatar),
             role: m.role,
             roleLabel: CLUB_ROLE_LABELS[m.role] || "Member",
             joinedAt: m.joinedAt,
@@ -604,7 +611,7 @@ export default class ClubService {
 
         const members = await db.query(
             `SELECT m.user_id, m.role, m.joined_at, u.username,
-                    u.public_uid,
+                    u.public_uid, u.avatar,
                     (SELECT count(*)::int FROM matches mt
                       WHERE mt.winner_id = m.user_id
                         AND mt.status = 'FINISHED'

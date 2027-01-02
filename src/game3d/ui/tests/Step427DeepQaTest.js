@@ -41,6 +41,11 @@ console.log("\nSTEP427 DEEP QA\n");
         ".px{--fc:'Barlow Condensed',sans-serif}" }];
     const { bad } = fontViolations(seeded, imports);
     const tuples = bad.map((b) => b.tuple).sort();
+    // Our own sheet (fonts/archivo.css) carries ranges of weights.
+    const own = parseFontImports("", '@font-face { font-family: "Barlow"; ' +
+        "font-style: italic; font-weight: 600 800; }");
+    check("own font file: every weight of its range, in its style only",
+        [...own].join() === "Barlow|600|italic,Barlow|700|italic,Barlow|800|italic");
     check("seeded missing font weights caught (Barlow 800, Condensed 900 italic)",
         tuples.join(",") ===
         "Barlow Condensed|900|italic,Barlow|800|normal",

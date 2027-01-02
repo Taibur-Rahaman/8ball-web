@@ -21,6 +21,7 @@ const STYLE_ID = "pool3d-pagenav-style";
 import { slotUrl, guardBrandImage } from "./branding.js";
 import { MOTION, canAnimate, slideIndicator,
     watchIndicator } from "./motion.js";
+import { DOCK_STYLE_CSS, dockFace } from "./dock.js";
 
 /**
  * Sir 20 Dec: tab icons must be beautiful like the ChatGPT
@@ -52,12 +53,15 @@ export const PAGE_NAV_HEIGHT = 70;
  * floating landscape dock); icon/text never do.
  */
 export const DOCK_METRICS = Object.freeze({
-    iconPx: 32, labelPx: 12,
-    playIconPx: 32, playFontPx: 20
+    iconPx: 30, labelPx: 12,
+    playIconPx: 25, playFontPx: 20
 });
 export const DOCK_CSS_VARS =
-    ":root{--dock-icon:32px;--dock-label:12px;" +
-    "--dock-play-icon:32px;--dock-play-font:20px;" +
+    ":root{--dock-icon:30px;--dock-label:12px;" +
+    "--dock-play-icon:25px;--dock-play-font:20px;" +
+    // 2 Jan 2027: the names under the icons are set like text
+    // ("Ranks", not "RANKS"); only PLAY keeps the heading type.
+    "--dock-label-font:\"Barlow\",system-ui,sans-serif;" +
     // Step460I: ONE token set for every dock copy. Font
     // stack + tracking were per-copy literals (Home had
     // no Barlow fallback, Practice label span was hit by
@@ -350,7 +354,10 @@ function ensureStyle(doc) {
     const style = doc.createElement("style");
 
     style.id = STYLE_ID;
-    style.textContent = CSS;
+    // The look itself comes from dock.js, the same for all three
+    // copies of this bar. The rules above it set up the grid, the
+    // focus ring and the way the bar comes and goes.
+    style.textContent = CSS + DOCK_STYLE_CSS;
 
     doc.head.appendChild(style);
 
@@ -427,7 +434,10 @@ export default class PageNav {
 
             const slot = PAGE_NAV_ICON_SLOTS[item.id];
             const slotSrc = slot ? slotUrl(slot) : null;
-            if (slotSrc) {
+            if (item.id === "profile") {
+                // the player's own picture (see dock.js)
+                button.appendChild(dockFace(doc, "p3d-pagenav__icon"));
+            } else if (slotSrc) {
                 const icon = doc.createElement("span");
                 icon.className = "p3d-pagenav__icon";
                 icon.setAttribute?.("aria-hidden", "true");

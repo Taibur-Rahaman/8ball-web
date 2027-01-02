@@ -25,6 +25,7 @@ import { PRACTICE_CAPTION, PRACTICE_LEVELS }
     from "../practice/practiceLevels.js";
 import { PAGE_NAV_ITEMS, PAGE_NAV_ICON_SLOTS,
     DOCK_CSS_VARS } from "./PageNav.js";
+import { dockFace } from "./dock.js";
 import { slotUrl, guardBrandImage } from "./branding.js";
 import { BasePage } from "./missingPages223Shared.js";
 
@@ -655,7 +656,10 @@ export class PracticeView extends BasePage {
             icon.setAttribute?.("aria-hidden", "true");
             const slot = PAGE_NAV_ICON_SLOTS[item.id];
             const src = slot ? slotUrl(slot) : null;
-            if (src && this.doc) {
+            if (item.id === "profile" && this.doc) {
+                button.appendChild(
+                    dockFace(this.doc, "mp-practice-nav__icon"));
+            } else if (src && this.doc) {
                 const img = this.doc.createElement("img");
                 img.src = src;
                 img.alt = "";

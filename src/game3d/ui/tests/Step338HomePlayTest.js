@@ -45,10 +45,6 @@ check("practice MODEL labelled, bars + sticky start",
 check("icon back with sr label",
     shared.includes("mp-back__sr") &&
     shared.includes('setAttribute?.("aria-label", "Back")'));
-check("profile stat strip + extra stats + last matches",
-    profile.includes('"extra-stats"') &&
-    profile.includes('"LAST MATCHES"') &&
-    profile.includes("cells.slice(0, 3)"));
 check("season chips numbered",
     profile.includes('padStart(2, "0")'));
 check("home entrance animation",
