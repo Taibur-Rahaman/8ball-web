@@ -30,9 +30,11 @@ check("pocket caps wood below premium, brass above",
 check("wood caps not dimmed by metal smoothing",
     rails.includes("Step496: wood caps") &&
     rails.includes("!(from.metalness > 0.4)) continue"));
-// Sir 2 Jan 2027: Claude last board design, slab trough only.
-check("trough no exposed wires, Claude slab only (Step507)",
-    !rack.includes("BallReturnWires") && rack.includes("BallReturnSlab") && !rack.includes("materials.silver"));
+// The owner wants his metal wire rack, not a tray. He asked for it on
+// 2026-12-31, on 2027-01-01 (after Step496-499) and on 2027-01-02 at
+// 09:18 (after the tray of 07:04). Ask him before you change this.
+check("metal wire rack in the table's own trim, no tray",
+    rack.includes("BallReturnWires") && rack.includes("materials.silver") && !rack.includes("BallReturnSlab"));
 check("cloth roundel single ring, no side arcs",
     mats.includes("single faint circle") &&
     !mats.includes("bezierCurveTo(-75"));
