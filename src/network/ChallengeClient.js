@@ -50,11 +50,13 @@ const ChallengeClient = {
     // invitedUserId (Wave 6): set = private friend challenge,
     // only that friend may join; null = open board challenge.
     // The server verifies friendship and every guard.
+    // venueId: the table it's played at. For USDT it has to be the
+    // venue that costs this much, which the server checks.
     create({ category, entryFeeUnits, size = null,
-        invitedUserId = null }) {
+        invitedUserId = null, venueId = null }) {
         return request("/challenges", {
             method: "POST",
-            body: { category, entryFeeUnits, size, invitedUserId }
+            body: { category, entryFeeUnits, size, invitedUserId, venueId }
         });
     },
 
