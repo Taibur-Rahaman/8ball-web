@@ -354,7 +354,8 @@ export class LossCareView extends BaseView {
      * onRematch, onHome. Data arrives via show(model) where
      * model = { streak, opponentName, entryFeeUnits,
      * ratingBefore, rating, ratingDelta, balanceUnits,
-     * today: {matches, minutes, netUnits} | null }
+     * today: {matches, minutes, netUnits} | null,
+     * challenge: the result's, when it was one (onRematch gets it) }
      */
     constructor(options = {}) {
 
@@ -422,10 +423,12 @@ export class LossCareView extends BaseView {
         const facts = this._card("ms-loss-facts");
         facts.append(
             this._row("Your entry",
-                Number.isFinite(m.entryFeeUnits)
-                    ? `${formatUsdt(m.entryFeeUnits, { fixed2: true })}, ` +
-                        "not returned"
-                    : "—", "ms-value--red"),
+                m.entryFeeUnits === 0 ? "Free, nothing was held"
+                    : Number.isFinite(m.entryFeeUnits)
+                        ? `${formatUsdt(m.entryFeeUnits, { fixed2: true })}, ` +
+                            "not returned"
+                        : "—",
+                m.entryFeeUnits === 0 ? "" : "ms-value--red"),
             this._row("Rating",
                 Number.isFinite(m.ratingBefore) &&
                 Number.isFinite(m.rating)
@@ -508,7 +511,7 @@ export class LossCareView extends BaseView {
             m.entryFeeUnits > 0
                 ? `Rematch · ${formatUsdt(m.entryFeeUnits)}`
                 : "Rematch",
-            "", () => this.options.onRematch?.());
+            "", () => this.options.onRematch?.(m));
         this.rematchButton = rematch;
         next.append(rematch, this._button(
             "Home", "", () => this.options.onHome?.()));

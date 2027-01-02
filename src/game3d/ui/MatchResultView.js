@@ -1,6 +1,7 @@
 import { formatUsdt } from "../../shared/money.js";
 import { findStakeByEntryFee } from "../../match/StakeConfig.js";
 import { maskUsername } from "../../../shared/identity/maskUsername.js";
+import { challengeResult } from "./challengeResult.js";
 import { playCoinFlow } from "./CoinFlow.js";
 import { paintGlyphIcon } from "./resourceArt.js";
 // winningCard.js is NOT imported statically (Step 271 bundle
@@ -579,6 +580,9 @@ const CSS = `
   font-size:20px; width:100%; }
 .p3d-result__consent { text-align:center; font-size:11.5px;
   color:#a9b2a2; margin:-4px 0 0; }
+/* Where a bracket or a King run goes on: on every screen. */
+.px.p3d-result .p3d-result__consent.p3d-result__consent--next {
+  display:block; }
 .p3d-result__backhome { display:grid;
   grid-template-columns:1.4fr 1fr; gap:10px; }
 .px.p3d-result .p3d-result__backhome .p3d-btn {
@@ -1347,18 +1351,23 @@ export default class MatchResultView {
         this.payload = payload;
         this._voidMatchId = null;
 
-        // What PLAY AGAIN replays, asked fresh for every card.
-        if (typeof this.playAgainInfoSource === "function") {
+        const myId = this.authClient ? this.authClient.userId : null;
+
+        this.won = Boolean(myId) && payload.winnerId === myId;
+
+        // What PLAY AGAIN replays, asked fresh for every card: the
+        // challenge this was, else the lobby's last table.
+        this.challengeEnd = challengeResult(payload, this.won);
+
+        if (this.challengeEnd) {
+            this.setPlayAgain(this.challengeEnd);
+        } else if (typeof this.playAgainInfoSource === "function") {
             try {
                 this.setPlayAgain(this.playAgainInfoSource());
             } catch {
                 this.setPlayAgain(null);
             }
         }
-
-        const myId = this.authClient ? this.authClient.userId : null;
-
-        this.won = Boolean(myId) && payload.winnerId === myId;
 
         // The branch is taken from the SAME predicate the gate
         // used, so an accepted payload can never reach the money
@@ -1849,14 +1858,19 @@ export default class MatchResultView {
         const stakeUnits = Number.isFinite(p.winnerStake)
             ? p.winnerStake : null;
 
+        // No money changed hands: a title and a line, not
+        // four rows of 0.00.
+        const end = this.challengeEnd;
+        const quiet = end ? end.quiet : null;
+
         // ---- detail grid (below the fold): stake/prize/xp/
         // level/wins/streak cells, server figures only ----
         const grid = el("div", "p3d-result__grid");
-        if (stakeUnits !== null) {
+        if (stakeUnits !== null && !quiet) {
             grid.appendChild(this._cell(
                 "STAKE", formatUsdt(stakeUnits, { group: true })));
         }
-        if (Number.isFinite(p.winnerPayout)) {
+        if (Number.isFinite(p.winnerPayout) && !quiet) {
             this.prizeEl = this._cell(
                 "PRIZE",
                 this.won
@@ -1906,8 +1920,10 @@ export default class MatchResultView {
             "p3d-result__youget p3d-result__settle");
         const head = el("div", "p3d-result__youget-head");
         head.appendChild(el("span", "p3d-result__label",
-            this.won ? "YOU GET" : "YOUR ENTRY"));
-        if (this.won && Number.isFinite(p.winnerPayout)) {
+            quiet ? quiet[0] : this.won ? "YOU GET" : "YOUR ENTRY"));
+        if (quiet) {
+            this.amountEl = null;
+        } else if (this.won && Number.isFinite(p.winnerPayout)) {
             this.amountEl = el("div", "p3d-result__amount",
                 fixed2(p.winnerPayout));
             head.appendChild(this.amountEl);
@@ -1928,13 +1944,17 @@ export default class MatchResultView {
             youGet.appendChild(row);
         };
         if (this.won && Number.isFinite(p.winnerPayout) &&
-            Number.isFinite(p.platformFee)) {
+            Number.isFinite(p.platformFee) && !quiet) {
+            // Two entries, or as many as a bracket had.
+            const pot = p.winnerPayout + p.platformFee;
+            const seats = stakeUnits > 0
+                ? Math.round(pot / stakeUnits) : 2;
             kv(stakeUnits !== null
-                ? `Pot, two entries of ${fixed2(stakeUnits)
+                ? `Pot, ${{ 2: "two", 4: "four", 8: "eight" }[
+                    seats] || seats} entries of ${fixed2(stakeUnits)
                     .replace(/ USDT$/, "")}`
                 : "Pot",
-                fixed2(p.winnerPayout + p.platformFee)
-                    .replace(/ USDT$/, ""));
+                fixed2(pot).replace(/ USDT$/, ""));
         }
         if (this.won && Number.isFinite(p.platformFee) &&
             p.platformFee > 0) {
@@ -1942,7 +1962,7 @@ export default class MatchResultView {
                 `-${fixed2(p.platformFee)
                     .replace(/ USDT$/, "")}`);
         }
-        if (this.won && stakeUnits !== null) {
+        if (this.won && stakeUnits !== null && !quiet) {
             kv("Your entry",
                 `-${fixed2(stakeUnits).replace(/ USDT$/, "")}`);
         }
@@ -1969,7 +1989,7 @@ export default class MatchResultView {
                     ? p.balanceUnits
                     : (Number.isFinite(p.balanceAfterUnits)
                         ? p.balanceAfterUnits : null));
-            if (balRow !== null) {
+            if (balRow !== null && !quiet) {
                 kv("Balance", fixed2(balRow));
             }
         }
@@ -1979,7 +1999,9 @@ export default class MatchResultView {
             "p3d-result__balance" +
             (this.won ? "" : " p3d-result__balance--loss"));
         const up = el("div", "p3d-result__up");
-        if (this.won && Number.isFinite(p.winnerPayout) &&
+        if (quiet) {
+            up.append(el("span", null, quiet[1]));
+        } else if (this.won && Number.isFinite(p.winnerPayout) &&
             stakeUnits !== null) {
             up.append(
                 el("span", null, "Up on this match"),
@@ -1995,6 +2017,7 @@ export default class MatchResultView {
                     fixed2(p.winnerPayout, true)));
         } else if (!this.won && stakeUnits !== null) {
             up.append(el("span", null,
+                (end && end.lossLine) ||
                 "Your entry went to the winner, " +
                 "not returned. No prize on this match."));
         }
@@ -2006,7 +2029,9 @@ export default class MatchResultView {
                 ? p.balanceUnits
                 : (Number.isFinite(p.balanceAfterUnits)
                     ? p.balanceAfterUnits : null));
-        if (balanceUnits !== null && this.won) {
+        if (quiet) {
+            // Nothing moved, so no balance to report.
+        } else if (balanceUnits !== null && this.won) {
             // Loss already carries Balance in its rows.
             this.balanceEl.appendChild(el("div",
                 "p3d-result__balancenow",
@@ -2495,7 +2520,12 @@ export default class MatchResultView {
 
     _labelPlayAgain() {
 
-        if (this.playAgainButton) {
+        if (this.playAgainButton && this.challengeEnd &&
+                this.challengeEnd.next.label !== "REMATCH") {
+            // A bracket or a King run goes on.
+            this.playAgainButton.textContent =
+                this.challengeEnd.next.label;
+        } else if (this.playAgainButton) {
             // Entry amount: lobby fee, else this match's
             // own stake (the rematch queues the same
             // table at the same entry).
@@ -3102,8 +3132,12 @@ export default class MatchResultView {
 
         // Honest rematch line: this queues the same table,
         // it does not promise the same opponent said yes.
-        wrap.appendChild(el("p", "p3d-result__consent",
-            "Rematch queues the same table again."));
+        const goesOn = this.challengeEnd &&
+            this.challengeEnd.next.label !== "REMATCH";
+        wrap.appendChild(el("p", "p3d-result__consent" +
+            (goesOn ? " p3d-result__consent--next" : ""),
+            this.challengeEnd ? this.challengeEnd.next.line
+                : "Rematch queues the same table again."));
 
         const backHome = el("div", "p3d-result__backhome");
         this.lobbyButton = el(

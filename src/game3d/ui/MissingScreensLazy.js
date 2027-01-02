@@ -19,6 +19,8 @@
 // fake data anywhere.
 
 import { formatUsdt } from "../../shared/money.js";
+import { venueOfChallenge, venueTitle }
+    from "../../challenges/ChallengeVenue.js";
 import { AVATARS, isAvatar } from "./avatars.js";
 import { protoAvatar } from "./protoPage.js";
 import { maskUsername } from
@@ -197,7 +199,7 @@ export function loungeModel(challenge, nowMs = Date.now()) {
                 ? challenge.inviteeAvatar : null),
         format: [
             challenge.category || null,
-            challenge.tier || null,
+            venueTitle(venueOfChallenge(challenge)),
             Number.isFinite(challenge.slotsFilled) &&
             Number.isFinite(challenge.size)
                 ? `${challenge.slotsFilled}/${challenge.size} players`

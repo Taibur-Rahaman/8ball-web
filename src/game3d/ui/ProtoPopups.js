@@ -153,206 +153,20 @@ function ensureBatchHCss(doc) {
    disabled - the lime .b.l fill outranked the theme's
    .b[disabled] grey in the popup layer. */
 .px-popups .px-layer .df .b[disabled]{--k:rgba(237,239,232,.14);--f:#0d100c;background:#0d100c;color:#8b9486;cursor:not-allowed;filter:none;transform:none}
-.px-popups .px-layer[data-go="challenge-create"] .dlg{
- width:min(780px,calc(100% - 24px))}
 .px-popups .px-layer[data-go="challenge-join"] .dlg{
  width:min(640px,calc(100% - 24px))}
-.px-popups .px-layer[data-go="challenge-create"] .sg button{
- clip-path:none;border-radius:14px;min-height:44px}
-.px-popups .px-layer[data-go="challenge-create"] .sg .i{
- width:28px;height:28px}
 @media (orientation:landscape) and (max-height:560px){
  .px-popups .px-layer:not([data-go="play-setup"]) .dlg{
   max-height:calc(100dvh - 12px)}
  .px-popups .px-layer .dh{padding:.7em 1.2em .4em}
  .px-popups .px-layer .db{padding:.2em 1.2em .8em;gap:.7em}
  .px-popups .px-layer .df{padding:.6em 1.2em .8em}
- .px-popups .px-layer[data-go="challenge-create"] .sg .i{
-  width:22px;height:22px}
 }
 @media (min-width:1000px){
- .px-popups .px-layer[data-go="challenge-create"] .dlg,
  .px-popups .px-layer[data-go="challenge-join"] .dlg{
   font-size:14px}
- .px-popups .px-layer[data-go="challenge-create"] .sg button{
-  padding:.5em .8em}
 }
-.px-popups .px-layer[data-go="challenge-create"] .sg button.on .am{
- color:#0b0f05}
-/* Step353 batch3 (FinalNewChallengeP/L): full-page
-   who/entry geometry, friend radio rows, entry chips,
-   SEND pinned in footer; labels 10-11px. */
-.px-popups .px-layer[data-go="challenge-create"] .dlg{width:min(860px,100%);max-height:100dvh;height:100dvh;border-radius:0}
-.px-popups .px-layer[data-go="challenge-create"] .lb{font-size:11px;letter-spacing:.1em}
-.px-popups .p3d-nc-friend{width:100%;text-align:left;cursor:pointer}
-.px-popups .p3d-nc-friend.on{border-color:#c6ff5a}
-.px-popups .p3d-nc-radio{font-size:20px;color:#a9b2a2;flex:none}
-.px-popups .p3d-nc-radio.on{color:#c6ff5a}
-.px-popups .p3d-nc-search{flex:1 1 auto;min-width:0}
-.px-popups .p3d-nc-entry button{min-height:48px;flex:1 1 0}
-.px-popups .p3d-nc-stake{font:800 20px/1 var(--fc)}
-.px-popups .px-layer[data-go="challenge-create"] .df .b.l{min-height:54px;font-size:18px}
-@media (orientation:landscape) and (max-height:560px){
- .px-popups .px-layer[data-go="challenge-create"] .db{overflow-y:auto}
-}
-
-/* Step355A playflow round2 (FinalNewChallengeP/L): design
-   top bar painted in the body, title row at y85, who rows
-   51px pitch, entry chips 48px, money rows pitch 31,
-   SEND footer pinned. Tiers stay server 1/5/25/100. */
-.px-popups .px-layer[data-go="challenge-create"] .dh{
- padding:0 16px;min-height:60px;align-items:flex-start}
-.px-popups .px-layer[data-go="challenge-create"] .dh .h{
- font-size:28px;line-height:1.21;padding-top:14px}
-.px-popups .p3d-nc-top{display:flex;align-items:center;gap:10px;
- min-height:71px;margin:-16px -16px 0;padding:14px 16px 11px;
- box-sizing:border-box}
-.px-popups .p3d-nc-brand{font:italic 800 24px/1.2 var(--fc);flex:none}
-.px-popups .p3d-nc-brand-x{color:#c6ff5a}
-.px-popups .p3d-nc-bal{margin-left:auto;display:flex;align-items:center;
- min-height:46px;padding:0 15px;border:1px solid #5a4c16;
- border-radius:22px;background:#1a1608;color:#f7d250;
- font:700 15px/1 var(--fb)}
-.px-popups .px-layer[data-go="challenge-create"] .db{
- padding:0 16px 16px;gap:10px;overflow-y:auto}
-.px-popups .p3d-nc{gap:14px!important}
-/* Step355A round2b: top bar first, title row under it;
-   dialog header keeps only Close (absolute). */
-.px-popups .px-layer[data-go="challenge-create"] .dlg{position:relative}
-.px-popups .px-layer[data-go="challenge-create"] .dh{
- position:absolute;top:78px;right:8px;z-index:3;min-height:0;padding:0}
-.px-popups .px-layer[data-go="challenge-create"] .dh .h,
-.px-popups .px-layer[data-go="challenge-create"] .dh .tg{display:none}
-.px-popups .p3d-nc-title{font:800 28px/1.21 var(--fb);margin:0;
- padding-top:14px}
-@media (orientation:landscape) and (max-height:560px){
- .px-popups .px-layer[data-go="challenge-create"] .dh{top:58px}
- .px-popups .p3d-nc-title{font-size:24px;line-height:1;padding-top:7px;
-  grid-column:1/-1}
-}
-
-.px-popups .p3d-nc .sg button{min-height:48px}
-.px-popups .p3d-nc-search{min-height:44px;height:44px}
-.px-popups .p3d-nc-friend{min-height:46px;padding:6px 12px}
-.px-popups .p3d-nc-entry button{min-height:48px;padding:4px}
-.px-popups .p3d-nc-entry .t{font-size:11px}
-.px-popups .px-layer[data-go="challenge-create"] .kv{padding:7px 0}
-.px-popups .px-layer[data-go="challenge-create"] .df{
- padding:10px 16px 14px}
-@media (orientation:landscape) and (max-height:560px){
- .px-popups .p3d-nc-top{min-height:54px;padding:4px 14px;margin:-12px -16px 0}
- .px-popups .px-layer[data-go="challenge-create"] .dh{min-height:44px}
- .px-popups .px-layer[data-go="challenge-create"] .dh .h{
-  font-size:24px;line-height:1;padding-top:7px}
- .px-popups .p3d-nc{display:grid!important;
-  grid-template-columns:1fr 1fr;gap:8px 16px!important;
-  align-items:start}
- .px-popups .p3d-nc-top{grid-column:1/-1}
-}
-@media (min-width:1100px){
- .px-popups .px-layer[data-go="challenge-create"] .dlg{width:min(1100px,100%)}
-}
-/* Step357 pixel round3 (FinalNewChallengeP/L): top bar
-   at design slot (was pulled -16px up, pill off-frame),
-   back chevron + uppercase title, bell span, compact
-   search/type, entry chips 48px, footer SEND only. */
-.px-popups .p3d-nc-top{margin:0 -16px;padding:14px 16px 11px}
-.px-popups .p3d-nc-bal{padding:0 8px 0 15px}
-.px-popups .p3d-nc-bal::after{content:"+";width:30px;height:30px;margin-left:8px;border:1.5px solid #8a7428;border-radius:50%;display:grid;place-items:center;font-size:18px}
-.px-popups .p3d-nc-bell{width:46px;height:46px;flex:none;display:grid;place-items:center;border:1px solid #283528;border-radius:12px;color:#eef1e8;font-size:20px}
-.px-popups .px-layer[data-go="challenge-create"] .dh{display:none}
-.px-popups .p3d-nc-titlerow{display:flex;align-items:center;gap:12px}
-.px-popups .p3d-nc-back{width:46px;height:46px;flex:none;border:1px solid #283528;border-radius:12px;background:rgba(237,239,232,.04);color:#eef1e8;font-size:28px;line-height:1;cursor:pointer;display:grid;place-items:center;padding:0;text-align:center;box-sizing:border-box}
-.px-popups .p3d-nc-title{text-transform:uppercase;font-family:var(--fc);letter-spacing:.02em;padding-top:0}
-.px-popups .p3d-nc{gap:10px!important}
-.px-popups .p3d-nc-search{min-height:40px;height:40px}
-.px-popups .p3d-nc-entry button{min-height:48px;height:48px;padding:2px}
-.px-popups .p3d-nc-entry .t{font-size:11px}
-.px-popups .px-layer[data-go="challenge-create"] .df .b.q{display:none}
-/* Step421B1 loop: NC landscape fits winner-gets + search
-   above SEND footer. */
-@media (orientation:landscape) and (max-height:560px){
- .px-popups .p3d-nc{gap:6px 16px!important}
- .px-popups .p3d-nc-friend{min-height:40px;padding:4px 12px}
- .px-popups .p3d-nc-search{min-height:36px;height:36px}
- .px-popups .p3d-nc-entry button{min-height:42px;height:42px}
- .px-popups .p3d-nc-money{padding:8px 14px}
- .px-popups .p3d-nc-money .kv{padding:3px 0;font-size:13px}
- .px-popups .p3d-nc-note{font-size:12px;line-height:1.35}
- .px-popups .p3d-nc-who{gap:6px}
- .px-popups .p3d-nc-note{display:none}
- .px-popups .p3d-nc-money{display:grid;grid-template-columns:1fr 1fr;column-gap:18px}
- .px-popups .p3d-nc-type button{min-height:36px}
- .px-popups .p3d-nc-friend .avw{width:34px;height:34px}
- .px-popups .p3d-nc-top{min-height:44px;padding:2px 14px}
- .px-popups .p3d-nc-back{width:40px;height:40px}
- .px-popups .p3d-nc-title{font-size:22px}
- .px-popups .p3d-nc-friend{min-height:36px}
- .px-popups .p3d-nc-money .kv{font-size:11px;padding:2px 0;flex-direction:row;justify-content:space-between;align-items:center;gap:6px}
- .px-popups .p3d-nc-money .kv>*{white-space:nowrap}
- .px-popups .px-layer[data-go="challenge-create"] .df{padding:8px 16px 10px}
- .px-popups .px-layer[data-go="challenge-create"] .df .b{min-height:48px}
- .px-popups .p3d-nc-friend{min-height:32px;padding:2px 12px}
- .px-popups .p3d-nc-search{min-height:32px;height:32px}
- .px-popups .p3d-nc-who{gap:4px}
- .px-popups .p3d-nc-searchlabel{display:none}
-}
-@media (orientation:landscape) and (max-height:560px){
- .px-popups .p3d-nc-top{margin:0 -16px;padding:4px 14px}
- .px-popups .p3d-nc-back{width:40px;height:40px}
- .px-popups .p3d-nc-bell{width:44px;height:44px}
- .px-popups .p3d-nc-titlerow{grid-column:1/-1}
-}
-
-
-/* Step358 pixel round4 (FinalNewChallengeP/L): friend
-   rows design pitch, type chips compact, summary pitch,
-   note clear of footer (was overlapped by SEND button).
-   Tiers stay server 1/5/25/100; TYPE+search kept. */
-.px-popups .p3d-nc{gap:8px!important}
-.px-popups .p3d-nc-friend{min-height:44px;padding:5px 12px}
-.px-popups .p3d-nc .sg button{min-height:44px}
-.px-popups .p3d-nc-search{min-height:38px;height:38px}
-@media (orientation:landscape) and (max-height:560px){
- .px-popups .p3d-nc-friend{min-height:40px;padding:4px 10px}
- .px-popups .p3d-nc .sg button{min-height:40px}
- .px-popups .p3d-nc-search{min-height:36px;height:36px}
-}
-
-
-.px-popups .p3d-nc .kv{padding:5px 0}
-.px-popups .p3d-nc .sg button{height:44px}
-
-
-.px-popups .p3d-nc{gap:6px!important}
-.px-popups .p3d-nc-friend{min-height:42px}
-.px-popups .p3d-nc-entry button{height:44px;min-height:44px}
-.px-popups .p3d-nc .kv{padding:4px 0}
-
-/* Step385A play-flow (FinalNewChallenge vs tokens):
-   stake number Barlow 15/700 (was condensed 20/900),
-   entry tiles r12, segment 15/700 Barlow ls normal.
-   Server tiers 1/5/25/100 + TYPE + search kept. */
-.px-popups .p3d-nc-stake{font:700 15px Barlow,sans-serif;letter-spacing:normal}
-/* Step421B1 (FinalNewChallengeL): explicit two-column
-   placement - who left, entry/type/money/note right -
-   so Winner gets is never clipped under the SEND footer;
-   friend list scrolls inside its column. */
-@media (orientation:landscape) and (max-height:560px){
- .px-popups .p3d-nc{grid-template-rows:auto auto auto auto auto auto;align-content:start}
- .px-popups .p3d-nc-who{grid-column:1;grid-row:3/7;min-height:0;overflow-y:auto;padding-right:2px}
- .px-popups .p3d-nc-entrywrap{grid-column:2;grid-row:3}
- .px-popups .p3d-nc-type{grid-column:2;grid-row:4}
- .px-popups .p3d-nc-money{grid-column:2;grid-row:5}
- .px-popups .p3d-nc-note{grid-column:2;grid-row:6;margin:0}
- .px-popups .p3d-nc-money .kv{padding:2px 0}
- .px-popups .px-layer[data-go="challenge-create"] .db{padding-bottom:10px}
-}
-.px-popups .p3d-nc-entry button{min-height:48px}
-.px-popups .p3d-nc-stake{font-size:17px}
-.px-popups .p3d-nc-entry button{border-radius:12px}
-.px-popups .p3d-nc .sg button{font:700 15px Barlow,sans-serif;letter-spacing:normal;border-radius:12px}
-
+/* New challenge (data-go="challenge-create") has its own sheet: NewChallengePage.js */
 `;
     (doc.head || doc.body).appendChild(style);
 }

@@ -24,6 +24,8 @@
 #app#app.p3d-board--phone-portrait:where([class*="p3d-fit--"]){--pt:var(--fit-clock,0px);--pb:var(--fit-home,0px);--low:max(6px,calc(var(--fit-bar,0px) + 2px))}
 #app#app.p3d-board--phone-portrait:where([class*="p3d-fit--"]) .p3d-hud .p3d-hud__match-line{top:calc(1px + var(--pt))!important}
 #app#app.p3d-board--phone-portrait:where([class*="p3d-fit--"]) .p3d-hud .p3d-sound{top:var(--pt)!important}
+/* Watching: no chat button, so the sound button takes its place. It lay on the middle of LEAVE. */
+#app#app.p3d-watching.p3d-board--phone-portrait:not(.p3d-fit--tight) .p3d-hud .p3d-sound{right:10px!important}
 #app#app.p3d-board--phone-portrait:where([class*="p3d-fit--"]) .p3d-hud .p3d-hud__players{top:calc(20px + var(--pt))!important}
 #app#app.p3d-board--phone-portrait:where([class*="p3d-fit--"]) .p3d-hud button.p3d-hud__exit,
 #app#app.p3d-board--phone-portrait:where([class*="p3d-fit--"]) .p3d-hud .p3d-hud__rotate,
@@ -463,7 +465,7 @@ html .p3d-tover:not(.p3d-tover--show) .p3d-tover__close{pointer-events:none!impo
 :root:root:root:root:root .p3d-navdrawer>.drw{box-sizing:border-box!important;padding-top:env(safe-area-inset-top,0px)!important;padding-left:env(safe-area-inset-left,0px)!important;padding-bottom:env(safe-area-inset-bottom,0px)!important}
 #app#app .px-popups .drw>.df{padding-bottom:calc(14px + env(safe-area-inset-bottom,0px))!important}
 @media (orientation:portrait){
-#app#app .px-popups .px-layer:not([data-go=play-setup]) .dlg{max-height:calc(100dvh - 12px - env(safe-area-inset-top,0px))!important}
+#app#app .px-popups .px-layer:not([data-go=play-setup]):not([data-go=challenge-create]) .dlg{max-height:calc(100dvh - 12px - env(safe-area-inset-top,0px))!important}
 #app#app .px-popups .px-layer:not([data-go=play-setup]) .dlg>.df{padding-bottom:calc(14px + max(0px,env(safe-area-inset-bottom,0px) - 8px))!important}
 }
 @media (orientation:landscape) and (max-height:560px){
@@ -472,8 +474,6 @@ html .p3d-tover:not(.p3d-tover--show) .p3d-tover__close{pointer-events:none!impo
 #app#app .px-popups .px-layer.ov:not([data-go=play-setup]):not([data-go=challenge-create]){box-sizing:border-box!important;padding-bottom:max(0px,calc(env(safe-area-inset-bottom,0px) - 6px))!important}
 #app#app .px-popups .px-layer:not([data-go=play-setup]):not([data-go=challenge-create]) .dlg{max-height:calc(100dvh - 12px - max(0px,calc(env(safe-area-inset-bottom,0px) - 6px)))!important}
 }
-#app#app .px-popups .px-layer[data-go=challenge-create] .dlg{box-sizing:border-box!important;max-height:100dvh!important;padding-top:env(safe-area-inset-top,0px)!important;padding-left:env(safe-area-inset-left,0px)!important;padding-right:env(safe-area-inset-right,0px)!important}
-#app#app .px-popups .px-layer[data-go=challenge-create] .dlg>.df{padding-bottom:calc(12px + max(0px,env(safe-area-inset-bottom,0px) - 8px))!important}
 
 /* 15. THE PAGES BUILT ANOTHER WAY: coach, invite friends, own your table, passport, replays, after a loss, sign in.
    The coach and invite pages also start below the header now; it covered their titles on every phone. */
@@ -552,12 +552,10 @@ html .p3d-tover:not(.p3d-tover--show) .p3d-tover__close{pointer-events:none!impo
 #app#app .ly.pg.p3d-friends>.pbd,
 #app#app .ly.pg .p3d-friends__card>.pbd{padding-bottom:54px!important}
 #app#app .p3d-coach__body{padding-bottom:44px!important}
-#app#app .mp-screen-practice>.mp-wrap{padding-bottom:calc(128px + env(safe-area-inset-bottom,0px))!important}
 body:is([data-view=wallet],[data-view=venues],[data-view=help],[data-view=match_history],[data-view=notifications],[data-view=tournament]) #app#app .ly.pg .pbd{padding-bottom:calc(56px + env(safe-area-inset-bottom,0px))!important}
 }
 @media (orientation:landscape) and (max-height:560px){
 #app#app .p3d-lobby:has(.p3d-lobby__banner .p3d-install:not([style*="none"])) .fh .fh-main{padding-bottom:52px!important}
-#app#app .mp-screen-practice>.mp-wrap{padding-bottom:calc(118px + env(safe-area-inset-bottom,0px))!important}
 }
 
 /* FAIR PLAY: on an installed iPhone its header stood under the clock, sideways its icons under the notch. */
@@ -675,8 +673,6 @@ body:is([data-view=wallet],[data-view=venues],[data-view=help],[data-view=match_
 #app#app .p3d-navdrawer .gd2{grid-template-columns:repeat(2,minmax(0,1fr))!important}
 }
 @media (orientation:portrait) and (max-width:380px){
-/* NEW CHALLENGE: KING OF THE TABLE took three lines, the last one lay under the card below */
-#app#app .px-popups .p3d-nc-type button{padding:0 3px!important;font-size:13px!important;line-height:1.05!important;letter-spacing:.01em!important}
 /* SEASON PASS dialog: the bar had no width left beside its words */
 #app#app .px-popups .px-layer[data-go=season-pop] .r:has(>.br){flex-wrap:wrap!important}
 #app#app .px-popups .px-layer[data-go=season-pop] .r>.br{flex:1 0 100%!important}
@@ -820,7 +816,6 @@ body[data-money=demo] .p3d-nc-top .p3d-nc-bal::before{content:"Demo";margin-righ
 #app#app .px-layer[data-go=play-setup] .p3d-table-head .h:after{font-size:min(26px,5.5vw)!important}
 #app#app .fh .fh-pill{gap:calc(var(--u)*.3)!important;padding-left:calc(var(--u)*1.1)!important}
 #app#app .p3d-navdrawer__item>.nm{letter-spacing:0!important;font-size:15px!important}
-#app#app .p3d-nc .p3d-nc-type .sg button{padding:0 4px!important;letter-spacing:0!important}
 #app#app .p3d-result .p3d-result__challenge{padding:0 10px!important;letter-spacing:.02em!important}
 }
 @media (orientation:landscape) and (max-height:560px){

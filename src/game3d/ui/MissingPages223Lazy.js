@@ -27,6 +27,11 @@ import { PAGE_NAV_ITEMS, PAGE_NAV_ICON_SLOTS,
     DOCK_CSS_VARS } from "./PageNav.js";
 import { dockFace } from "./dock.js";
 import { slotUrl, guardBrandImage } from "./branding.js";
+import { part, usePageKit } from "./pageKit.js";
+import { pageIcon } from "./pageIcons.js";
+import { venueCards } from "./venueCards.js";
+import { venueWords } from "../../challenges/ChallengeVenue.js";
+import { practiceVenue, pickPracticeVenue } from "./practiceVenue.js";
 import { BasePage } from "./missingPages223Shared.js";
 
 /* ------------------------------------------------------------
@@ -60,6 +65,9 @@ const PRACTICE_SUBS = Object.freeze({
     MODEL_EASY: "Misses often, leaves you easy shots",
     MODEL_MEDIUM: "Plays the obvious ball well",
     MODEL_HARD: "Plans two shots ahead, rarely misses",
+    ADAPTIVE_40: "Aims to win 6 in 10, and adjusts after every match",
+    ADAPTIVE_30: "Aims to win 7 in 10, and adjusts after every match",
+    ADAPTIVE_10: "Aims to win 9 in 10, and adjusts after every match",
     PRO: "Practice vs the computer, strongest run-out play"
 });
 
@@ -284,18 +292,9 @@ export class DailySpinView extends BasePage {
    (Home/Coach/Wallet/Mail) - every link still works.
    ------------------------------------------------------------ */
 
-const PRACTICE_NAV_STYLE_ID = "pool3d-practice-nav-style";
+const PRACTICE_STYLE_ID = "pool3d-practice-style";
 const PRACTICE_NAV_CSS = `
 ${DOCK_CSS_VARS}
-.mp-page.mp-screen-practice .mp-wrap{
- padding-bottom:calc(104px + env(safe-area-inset-bottom,0px))}
-.mp-screen-practice .mp-practice-vs{text-transform:none}
-.mp-screen-practice .mp-level-name{text-transform:none}
-/* Step458C: sticky START clears the raised PLAY
-   (70 bar + 20 raise + gap); shared sheet sticky
-   bottom:14px slid it under the dock. */
-.mp-page.mp-screen-practice .mp-practice-start{
- bottom:calc(98px + env(safe-area-inset-bottom,0px))}
 .mp-practice-nav{position:fixed;left:0;right:0;bottom:0;z-index:45;
  display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) minmax(0,1.2fr) repeat(2,minmax(0,1fr));/* Step460B same columns as PageNav/Home */
  align-items:end;gap:2px;box-sizing:border-box;
@@ -351,8 +350,6 @@ ${DOCK_CSS_VARS}
  font:italic 800 var(--dock-play-font)/1 var(--dock-font);
  letter-spacing:var(--dock-play-spacing)}
 @media (orientation:landscape),(min-width:1000px){
- .mp-page.mp-screen-practice .mp-wrap{
-  padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
  .mp-practice-nav{left:50%;right:auto;transform:translateX(-50%);
   width:min(860px,calc(100% - 24px));height:56px;
   padding:0 10px 4px;
@@ -362,57 +359,121 @@ ${DOCK_CSS_VARS}
   box-shadow:0 14px 34px rgba(0,0,0,.55)}
  .mp-practice-nav__item{min-height:48px;flex-direction:row;
   gap:7px;border-radius:12px}
- .mp-page.mp-screen-practice .mp-practice-start{
-  bottom:calc(72px + env(safe-area-inset-bottom,0px))}
  .mp-practice-nav__item--play{margin-top:-16px;height:64px;
   min-height:64px;flex-direction:row;gap:8px;
   border-radius:16px 16px 14px 14px}/* Step460B raised centre PLAY */
  .mp-practice-nav__item--play .mp-practice-nav__icon{
   margin-top:0}}
-@media (orientation:portrait) and (max-height:800px){
- /* Small portrait (360x740): compact so Start clears the
-    navbar at first paint, not only after scrolling. */
- .mp-page.mp-screen-practice .mp-wrap{gap:8px;padding-top:10px}
- .mp-screen-practice .mp-title{font-size:24px}
- .mp-screen-practice .mp-practice-hero{padding:10px 12px}
- .mp-screen-practice .mp-practice-vs{font-size:29px}
- .mp-screen-practice .mp-practice-hero .mp-note{display:none}
- .mp-screen-practice .mp-robot{width:min(96px,26vw)}
- .mp-screen-practice .mp-practice-levels{padding:10px 12px;gap:6px}
- .mp-screen-practice .mp-level{min-height:42px;padding:6px 10px}
- .mp-screen-practice .mp-practice-note{display:none}
- .mp-screen-practice .mp-practice-fixed{padding:8px 12px;gap:6px}
- .mp-screen-practice .mp-practice-start{min-height:48px}}
 @media (prefers-reduced-motion:reduce){
  .mp-practice-nav *{transition:none!important;animation:none!important}}
-/* Step458C portrait first paint: START whole above the
-   dock (was clipped behind raised PLAY; sticky cannot
-   lift it, its parent column runs past the fold).
-   Compact hero/levels/fixed pitch, disclosure kept. */
-@media (orientation:portrait){
- .mp-page.mp-screen-practice .mp-wrap{gap:8px;padding-top:8px}
- .mp-page.mp-screen-practice .mp-practice-hero{
-  padding:10px 12px}
- .mp-page.mp-screen-practice .mp-practice-vs{font-size:29px}
- .mp-page.mp-screen-practice .mp-robot{
-  width:min(96px,26vw)}
- .mp-page.mp-screen-practice .mp-practice-levels{
-  padding:10px 12px;gap:6px}
- .mp-page.mp-screen-practice .mp-level{
-  min-height:44px;padding:5px 10px}
- .mp-page.mp-screen-practice .mp-practice-note{display:none}
- .mp-page.mp-screen-practice .mp-practice-fixed{
-  padding:8px 12px;gap:6px}
- .mp-page.mp-screen-practice .mp-practice-start{
-  min-height:52px}}
 `;
 
-function ensurePracticeNavStyle(doc) {
+/* The page: table, level and START on the first screen, whatever the
+   size. The table cards give way: --tcard is what the rest leaves over.
+     upright      one column, START stays above the bar while you scroll
+     everything   two columns like 1v1: the table on the left, the levels
+     else         and START on the right */
+const PRACTICE_CSS = `
+/* what scrolls ends above the bar */
+#app .np-practice{--pr-wide:560px;overflow:hidden;box-sizing:border-box;padding-bottom:calc(var(--p3d-pagenav-clear,90px) + env(safe-area-inset-bottom,0px))}
+#app .np-practice .mp-wrap{position:relative;display:block;max-width:none;height:100%;min-height:0;overflow:hidden auto;-webkit-overflow-scrolling:touch;
+ padding:10px max(16px,calc((100% - var(--pr-wide))/2)) 14px}
+#app .np-practice .mp-topbar{display:none}
+#app .np-practice .mp-head{height:46px;margin:0}
+#app .np-practice .mp-title{margin:0;font:italic 800 28px/1.1 var(--np-d);letter-spacing:0;text-transform:uppercase}
+#app .np-practice h2.np-head{line-height:36px!important}
+#app .np-practice .pr-about{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:5px 9px;margin-top:5px;padding-right:112px}
+#app .np-practice .pr-vs{order:-1;flex:0 0 100%;font:italic 700 17px/1.2 var(--np-d)}
+#app .np-practice .pr-tag{padding:3px 9px;border:1px solid #5E8A1C;border-radius:20px;color:var(--np-lime);font:600 12.5px/1.25 var(--np-t);white-space:nowrap}
+#app .np-practice .pr-robot{position:absolute;right:2px;bottom:-4px;width:100px;height:100px;object-fit:contain;pointer-events:none}
+#app .np-practice .pr{display:flex;flex-direction:column;margin-top:10px}
+#app .np-practice .tcards{--tcard:clamp(132px,calc(100dvh - 548px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)),250px);margin:2px -16px 0}
+@media (min-width:601px){#app .np-practice .tcards{margin:2px 0 0;
+ -webkit-mask:linear-gradient(90deg,transparent,#000 28px calc(100% - 28px),transparent);mask:linear-gradient(90deg,transparent,#000 28px calc(100% - 28px),transparent)}}
+#app .np-practice .pr-levels{margin-top:8px}
+#app .np-practice .pr-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#app .np-practice .pr-level{position:relative;display:flex;align-items:center;gap:8px;min-width:0;min-height:46px;box-sizing:border-box;padding:4px 10px;
+ border:1px solid var(--np-line);border-radius:12px;background:#131A13;color:var(--np-text);cursor:pointer;text-align:left}
+#app .np-practice .pr-level:last-child{grid-column:1/-1}
+#app .np-practice .pr-level.is-on{border-color:var(--np-lime);background:linear-gradient(180deg,#26351A,#141C10)}
+#app .np-practice .pr-level.is-on::after{content:"";position:absolute;top:-5px;right:-5px;width:17px;height:17px;border-radius:50%;
+ background:var(--np-lime) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230B1405' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 7 10 17l-4.5-4.5'/%3E%3C/svg%3E") center/13px no-repeat}
+#app .np-practice .pr-level:focus-visible{outline:2px solid #FFF;outline-offset:-4px}
+#app .np-practice .pr-level__words{min-width:0}
+#app .np-practice .pr-name{display:block;font:700 15px/1.2 var(--np-d);letter-spacing:0;text-transform:none}
+#app .np-practice .pr-small{display:block;font:500 13px/1.35 var(--np-t);color:var(--np-muted)}
+#app .np-practice .pr-bars{display:flex;align-items:flex-end;gap:2px;flex:none}
+#app .np-practice .pr-bars i{width:4px;height:6px;border-radius:1px;background:#3A473A}
+#app .np-practice .pr-bars i:nth-child(2){height:11px}
+#app .np-practice .pr-bars i:nth-child(3){height:16px}
+#app .np-practice .pr-bars i.on{background:var(--np-lime)}
+#app .np-practice .pr-note{margin:7px 0 0;font:500 14px/1.45 var(--np-t);color:#C9D1C1;text-wrap:pretty}
+#app .np-practice .pr-go{position:sticky;z-index:2;bottom:6px;margin-top:10px}
+#app .np-practice .pr-go .np-cta{min-height:52px;font-size:21px!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 0 0 6px rgba(7,10,7,.88)}
+#app .np-practice .pr-more{display:flex;flex-direction:column;gap:10px;margin-top:18px}
+#app .np-practice .pr-fixed{display:flex;flex-direction:column;gap:12px}
+#app .np-practice .pr-ways{display:grid;gap:10px}
+#app .np-practice .pr-way{flex-direction:column;gap:2px;min-height:52px}
+@media (orientation:portrait) and (max-height:700px){
+ #app .np-practice .mp-wrap{padding-top:6px}
+ #app .np-practice .pr-about{margin-top:0;padding-right:84px}
+ #app .np-practice .pr-robot{width:76px;height:76px}
+ #app .np-practice .pr{margin-top:4px}
+ #app .np-practice .tcards{--tcard:clamp(126px,calc(100dvh - 512px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)),250px)}
+ #app .np-practice .pr-levels{margin-top:2px}
+ #app .np-practice .pr-grid{gap:6px}
+ #app .np-practice .pr-level{min-height:44px}
+ #app .np-practice .pr-go{margin-top:8px}
+}
+@media (max-width:359px){#app .np-practice .pr-level{padding:4px 7px;gap:6px}#app .np-practice .pr-name{font-size:14px}}
+@media (orientation:landscape),(min-width:900px){
+ #app .np-practice{--pr-wide:1008px}
+ #app .np-practice .mp-wrap{padding-top:0;padding-bottom:8px}
+ #app .np-practice .mp-topbar{display:flex;min-height:54px;height:54px;margin:0;padding:0;border:0;background:none;box-shadow:none}
+ #app .np-practice .mp-brand{display:none}
+ #app .np-practice .mp-head{position:absolute;top:4px}
+ #app .np-practice .pr-about{position:absolute;top:4px;margin:0 0 0 204px!important;height:46px;flex-wrap:nowrap;padding:0;white-space:nowrap}
+ #app .np-practice .pr-vs{order:0;flex:none;font-size:16px}
+ #app .np-practice .pr-robot{display:none}
+ #app .np-practice .pr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto 1fr auto;column-gap:24px;margin-top:2px;
+  grid-template-areas:"tables levels" "tables go" "more more"}
+ #app .np-practice .pr-tables{grid-area:tables;min-width:0}
+ #app .np-practice .pr-levels{grid-area:levels;margin:0}
+ #app .np-practice .tcards{--tcard:clamp(120px,calc(100dvh - 178px - env(safe-area-inset-bottom,0px)),320px)}
+ #app .np-practice .pr-level{min-height:44px;padding:2px 10px}
+ #app .np-practice .pr-note{margin-top:5px}
+ #app .np-practice .pr-go{grid-area:go;align-self:end;position:static;margin-top:6px}
+ #app .np-practice .pr-go .np-cta{min-height:48px;box-shadow:inset 0 1px 0 rgba(255,255,255,.55)}
+ #app .np-practice .pr-more{grid-area:more;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px 24px}
+}
+/* a phone on its side: what the page is, in two lines between the title and the balance */
+@media (orientation:landscape) and (max-height:560px){
+ #app .np-practice .pr-about{margin-left:170px!important;width:196px;flex-wrap:wrap;align-content:center;gap:0 8px}
+ #app .np-practice .pr-vs{order:-1;flex:0 0 100%;font-size:15px}
+ #app .np-practice .pr-tag{padding:0;border:0}
+}
+@media (orientation:landscape) and (max-height:380px){
+ #app .np-practice .tcards{--tcard:clamp(120px,calc(100dvh - 174px - env(safe-area-inset-bottom,0px)),320px)}
+ #app .np-practice h2.np-head{line-height:32px!important}
+ #app .np-practice .pr-grid{gap:6px}
+ #app .np-practice .pr-level{min-height:40px}
+ #app .np-practice .pr-note{margin-top:3px}
+ #app .np-practice .pr-go{margin-top:4px}
+}
+@media (min-width:900px) and (min-height:561px){
+ #app .np-practice .mp-topbar{min-height:68px;height:68px}
+ #app .np-practice .mp-head,#app .np-practice .pr-about{top:11px}
+ #app .np-practice .pr-level{min-height:58px;padding:6px 14px}
+ #app .np-practice .pr-name{font-size:17px}
+}
+`;
+
+function ensurePracticeStyle(doc) {
     if (!doc || !doc.head ||
-            doc.getElementById(PRACTICE_NAV_STYLE_ID)) return;
+            doc.getElementById(PRACTICE_STYLE_ID)) return;
     const style = doc.createElement("style");
-    style.id = PRACTICE_NAV_STYLE_ID;
-    style.textContent = PRACTICE_NAV_CSS;
+    style.id = PRACTICE_STYLE_ID;
+    style.textContent = PRACTICE_NAV_CSS + PRACTICE_CSS;
     doc.head.appendChild(style);
 }
 
@@ -447,7 +508,11 @@ export class PracticeView extends BasePage {
      * practice start), onPracticeQueue (free online queue),
      * onCoach, onNavigate(id) (app navbar; see
      * practiceNavItems). show() resets the level to the
-     * default (Medium), exactly as re-opening did.
+     * default (Medium), exactly as re-opening did. The table
+     * stays the one picked last (practiceVenue.js).
+     *
+     * The page is built once. A pick only repaints what it
+     * changes, so the row of tables keeps its place.
      */
     constructor(options = {}) {
         super(options);
@@ -455,6 +520,8 @@ export class PracticeView extends BasePage {
         this.balanceText = null;
         if (this.element) {
             this.element.className += " mp-screen-practice";
+            usePageKit(this.doc, this.element, "practice");
+            ensurePracticeStyle(this.doc);
         }
         if (this.doc) this._render();
     }
@@ -474,33 +541,32 @@ export class PracticeView extends BasePage {
     }
 
     show() {
-        this._pendingFocusKey = null;
         this.levelId = practiceModel().selected;
         this._render();
+        this._tables?.show(practiceVenue());
+        if (this.wrap) this.wrap.scrollTop = 0;
     }
 
     select(levelId) {
-        const model = practiceModel(levelId);
         // Unknown ids keep the current choice rather than
         // silently jumping to the default mid-page.
-        if (!model.levels.some((level) =>
-                level.id === levelId)) {
+        if (practiceModel(levelId).selected !== levelId) {
             return false;
         }
-        this.levelId = model.selected;
+        this.levelId = levelId;
         this._render();
         return true;
     }
 
     _switchRow(label, sub) {
-        const row = this._el("div", "mp-row");
-        const words = this._el("div", "mp-level-words");
+        const row = part(this.doc, "div", "np-row");
+        const words = part(this.doc, "div", "np-fill");
         words.append(
-            this._el("span", "mp-level-name", label),
-            this._el("span", "mp-note", sub));
+            part(this.doc, "span", "pr-name", label),
+            part(this.doc, "span", "pr-small", sub));
         // Fixed settings, as in the popup: shown on and
         // disabled - there is no toggle behind them.
-        const toggle = this._el("button", "mp-switch");
+        const toggle = part(this.doc, "button", "mp-switch");
         toggle.type = "button";
         toggle.disabled = true;
         toggle.setAttribute?.("role", "switch");
@@ -510,128 +576,148 @@ export class PracticeView extends BasePage {
         return row;
     }
 
-    _render() {
-        if (!this.doc) return;
-        this._clear();
-        const model = practiceModel(this.levelId);
-        this.levelId = model.selected;
-
-        // Step421A1: design top chrome (logo + balance
-        // pill + bell) - shown in landscape, where the
-        // board carries it; portrait keeps back+title.
-        this._topbar(this.balanceText,
-            { onWallet: this.options.onWallet,
-                onNotifications:
-                    this.options.onNotifications });
-        this._head(null, "PRACTICE", null);
-
-        const grid = this._el("div",
-            "mp-grid mp-grid--practice");
-
-        const main = this._el("div", "mp-actions");
-        const hero = this._card(
-            "mp-card--lime mp-practice-hero");
-        const words = this._el("div", "mp-practice-words");
-        words.append(
-            this._el("span", "mp-kicker", "Free practice"),
-            this._el("span", "mp-practice-vs",
-                model.caption),
-            this._el("span", "mp-tag mp-tag--lime",
-                "Free · Unranked"),
-            this._el("span", "mp-note", "30 s per shot"),
-            // The server seats a house computer in a paid match
-            // after this wait (server/bots/houseBots.js).
-            this._el("p", "mp-note",
-                "No USDT in, none out, no rating change. " +
-                "In money matches, a house computer can play " +
-                "if nobody joins within 10 seconds."));
-        hero.appendChild(words);
-        const robot = this._img(
-            "robot-practice-cpu", "mp-robot");
-        if (robot) hero.appendChild(robot);
-        main.appendChild(hero);
-
-        const levelsCard = this._card("mp-practice-levels");
-        levelsCard.appendChild(
-            this._el("span", "mp-kicker", "Choose a level"));
-        const group = this._el("div", "mp-actions");
-        group.setAttribute?.("role", "radiogroup");
-        group.setAttribute?.("aria-label", "Choose a level");
-        for (const level of model.levels) {
-            const row = this._el("button",
-                `mp-level${level.selected
-                    ? " mp-level--on" : ""}`);
-            row.type = "button";
-            row.setAttribute?.("role", "radio");
-            row.setAttribute?.("aria-checked",
-                String(level.selected));
-            row.setAttribute?.("aria-label",
-                `Practice level ${level.label}`);
-            row.setAttribute?.("data-focus-key",
-                `practice-level-${level.id}`);
-            const words = this._el("span", "mp-level-words");
-            words.append(
-                this._el("span", "mp-level-name", level.label),
-                this._el("span", "mp-note", level.sub));
-            const bars = this._el("span", "mp-level-bars");
-            bars.setAttribute?.("aria-hidden", "true");
-            const lit = level.id.includes("PRO") ? 3
-                : level.id.includes("HARD") ? 3
-                : level.id.includes("MEDIUM") ? 2 : 1;
+    /** One level: how strong it is, and its name. */
+    _level(level) {
+        const button = part(this.doc, "button", "pr-level");
+        // "One USDT 40/60": you win 40, the computer 60.
+        const [, name, you, computer] =
+            /^(.*?)(?: (\d+)\/(\d+))?$/.exec(level.label);
+        const words = part(this.doc, "span", "pr-level__words");
+        words.appendChild(part(this.doc, "span", "pr-name", name));
+        if (you) {
+            words.appendChild(part(this.doc, "span",
+                "pr-small", `You ${you} : ${computer}`));
+        } else {
+            const bars = part(this.doc, "span", "pr-bars");
+            const lit = { MODEL_EASY: 1, MODEL_MEDIUM: 2 }[level.id] || 3;
             for (let i = 0; i < 3; i++) {
-                bars.appendChild(this._el("i",
+                bars.appendChild(part(this.doc, "i",
                     i < lit ? "on" : ""));
             }
-            const dot = this._el("span", "mp-level-dot",
-                level.selected ? "●" : "");
-            dot.setAttribute?.("aria-hidden", "true");
-            row.append(bars, words, dot);
-            row.addEventListener("click", () =>
-                this.select(level.id));
-            group.appendChild(row);
+            bars.setAttribute?.("aria-hidden", "true");
+            button.appendChild(bars);
         }
-        levelsCard.append(
-            group,
-            this._el("p", "mp-note mp-practice-note",
-                "Same table, same rules and the same " +
-                "30-second clock as a paid match. Call " +
-                "your pocket once the groups are set."));
-        main.appendChild(levelsCard);
-        grid.appendChild(main);
+        button.type = "button";
+        button.setAttribute?.("role", "radio");
+        button.setAttribute?.("aria-label",
+            `Practice level ${level.label}`);
+        button.appendChild(words);
+        button.addEventListener("click", () =>
+            this.select(level.id));
+        return button;
+    }
 
-        const side = this._el("div", "mp-actions");
-        const fixed = this._card("mp-practice-fixed");
+    _render() {
+        if (!this.doc) return;
+        if (!this._levels) this._build();
+        const model = practiceModel(this.levelId);
+        model.levels.forEach((level, i) => {
+            const button = this._levels[i];
+            button.className =
+                `pr-level${level.selected ? " is-on" : ""}`;
+            button.setAttribute?.("aria-checked",
+                String(level.selected));
+            if (level.selected) this._about.textContent = level.sub;
+        });
+        this.walletButton.textContent = this._balLabel(this.balanceText);
+    }
+
+    _build() {
+        const doc = this.doc;
+        const { options } = this;
+        const model = practiceModel(this.levelId);
+
+        // Step421A1: design top chrome (balance pill + bell),
+        // shown everywhere but on an upright phone.
+        this._topbar(this.balanceText,
+            { onWallet: options.onWallet,
+                onNotifications: options.onNotifications });
+        this._head(null, "PRACTICE", null);
+
+        const about = part(doc, "div", "pr-about");
+        about.append(
+            part(doc, "span", "pr-tag", "Free · Unranked"),
+            part(doc, "span", "pr-vs", model.caption),
+            part(doc, "span", "pr-small", "30 s per shot"));
+        const robot = this._img("robot-practice-cpu", "pr-robot");
+        if (robot) about.appendChild(robot);
+
+        const tables = part(doc, "section", "pr-tables");
+        const tablesHead = part(doc, "div", "np-row");
+        this._tables = venueCards(doc, {
+            chosen: practiceVenue(),
+            under: (venue) => ({ text: venueWords(venue).room }),
+            onPick: (venue) => pickPracticeVenue(venue.id)
+        });
+        tablesHead.append(
+            part(doc, "h2", "np-head", "Choose a table"),
+            this._tables.steps);
+        tables.append(tablesHead, this._tables.element);
+
+        const levels = part(doc, "section", "pr-levels");
+        const group = part(doc, "div", "pr-grid");
+        group.setAttribute?.("role", "radiogroup");
+        group.setAttribute?.("aria-label", "Choose a level");
+        this._levels = model.levels.map((level) => this._level(level));
+        group.append(...this._levels);
+        this._about = part(doc, "p", "pr-note");
+        this._about.setAttribute?.("aria-live", "polite");
+        levels.append(
+            part(doc, "h2", "np-head", "Choose a level"),
+            group, this._about);
+
+        const go = part(doc, "div", "pr-go");
+        const start = part(doc, "button",
+            "np-cta mp-practice-start", "Start practice");
+        start.type = "button";
+        start.appendChild(pageIcon(doc, "chevron-right", 20));
+        start.addEventListener("click", () =>
+            options.onStart?.(this.levelId));
+        go.appendChild(start);
+
+        const more = part(doc, "section", "pr-more");
+        const fixed = part(doc, "div", "np-card pr-fixed");
         fixed.append(
             this._switchRow("Shot clock",
                 "30 seconds, same as real matches"),
             this._switchRow("Long aim guide",
                 "Practice only"));
-        side.appendChild(fixed);
-        const onlineBtn = this._button(
-            "Play practice online", "mp-practice-online",
-            () => this.options.onPracticeQueue?.(),
-            "Free tables against real players · Free");
-        const startBtn = this._button(
-            "Start practice ›",
-            "mp-btn--lime mp-practice-start",
-            () => this.options.onStart?.(this.levelId));
-        const coachBtn = this._button(
-            "Coach and drills", "mp-practice-coach",
-            () => this.options.onCoach?.());
-        // Step421A1: START is the primary action (design
-        // order); online/coach follow, none sticky-overlap.
-        side.append(startBtn, onlineBtn, coachBtn);
-        grid.appendChild(side);
+        const ways = part(doc, "div", "pr-ways");
+        // Nobody is paired in the free queue: the server fills
+        // it with a house computer (joinPracticeQueue).
+        for (const [name, sub, run] of [
+            ["Play practice online", "Against a house computer · Free",
+                () => options.onPracticeQueue?.()],
+            ["Coach and drills", "", () => options.onCoach?.()]
+        ]) {
+            const way = part(doc, "button", "np-quiet pr-way");
+            way.type = "button";
+            way.appendChild(part(doc, "span", "pr-name", name));
+            if (sub) way.appendChild(part(doc, "span", "pr-small", sub));
+            way.addEventListener("click", run);
+            ways.appendChild(way);
+        }
+        more.append(fixed, ways,
+            part(doc, "p", "pr-note",
+                "All 16 tables play the same, with the rules and the " +
+                "30-second clock of a paid match. Call your pocket " +
+                "once the groups are set."),
+            // The server seats a house computer in a paid match
+            // after this wait (server/bots/houseBots.js).
+            part(doc, "p", "pr-note",
+                "No USDT in, none out, no rating change. " +
+                "In money matches, a house computer can play " +
+                "if nobody joins within 10 seconds."));
 
-        this.wrap.appendChild(grid);
+        const grid = part(doc, "div", "pr");
+        grid.append(tables, levels, go, more);
+        this.wrap.append(about, grid);
         this._renderNav();
-        this._restoreFocus();
     }
 
     /** App navbar, fixed to the foot; the wrap keeps room
-     *  above it (PRACTICE_NAV_CSS) so nothing is covered. */
+     *  above it (PRACTICE_CSS) so nothing is covered. */
     _renderNav() {
-        ensurePracticeNavStyle(this.doc);
         const items = practiceNavItems(this.options);
         if (!items.length || !this.element) return;
         const nav = this._el("nav", "mp-practice-nav");
@@ -688,12 +774,7 @@ export class PracticeView extends BasePage {
         }
         // Outside the scrolling wrap: fixed to the viewport
         // foot like PageNav, never scrolled away or covered
-        // by page content. _clear() only empties the wrap,
-        // so drop the previous bar first.
-        if (this._navEl && this._navEl.parentNode) {
-            this._navEl.parentNode.removeChild(this._navEl);
-        }
-        this._navEl = nav;
+        // by page content.
         this.element.appendChild(nav);
     }
 
