@@ -158,6 +158,7 @@ import PageNav, {
     installCentralNavigation, enhanceLogoTargets,
     createHomeChip
 } from "./ui/PageNav.js";
+import { setDockFace } from "./ui/dock.js";
 import CurrencyHud from "./ui/CurrencyHud.js";
 import NavDrawer from "./ui/NavDrawer.js";
 // ShopView is LAZY since Step 259 (backlog A11 phase 4):
@@ -333,13 +334,24 @@ let pool = null;
  * an online match's cards are drawn from the match roster instead.
  */
 let myAvatar = null;
+let myName = "";
+
+/** The same picture on the Profile button of the bottom bar. */
+function showMyAvatar(avatar, username = myName) {
+
+    myAvatar = avatar || null;
+    myName = username || "";
+    setDockFace({ avatar: myAvatar, username: myName });
+
+}
 
 function refreshMyAvatar() {
 
     return ProfileClient.getMyProfile()
         .then((result) => {
             if (result && result.ok && result.profile) {
-                myAvatar = result.profile.avatar || null;
+                showMyAvatar(result.profile.avatar,
+                    result.profile.username);
             }
         })
         .catch(() => {});
@@ -4343,18 +4355,15 @@ async function boot() {
                     // lobby's logout() clears the session and the shell
                     // takes the player to the sign-in screen.
                     onLogout: () => lobbyView.logout(),
-                    // The cue shop (2026-12-08): the server sells and records;
-                    // this repaints the cue and re-reads the balance.
-                    cuesClient: CuesClient,
-                    onCueEquipped: (skinId) => applyCueSkin(skinId),
                     onBoardEquipped: (designId) =>
                         applyBoardDesign(designId),
-                    onCuePurchased: () => lobbyView.refreshBalance(),
-                    // Rewards (2026-12-12, plan §12/§13): Coins, daily
-                    // rewards, temporary skins, board designs. The view
-                    // is display-only; the server decides every reward.
+                    // Rewards (2026-12-12, plan §12/§13): daily rewards
+                    // and temporary skins. The view is display-only;
+                    // the server decides every reward.
                     rewardsClient: RewardsClient,
-                    onAvatarChanged: (avatar) => { myAvatar = avatar; },
+                    // The line under Limits: none set, or how much.
+                    limitsClient: ResponsibleClient,
+                    onAvatarChanged: (avatar) => showMyAvatar(avatar),
                     // Locked picker avatar -> honest BUY·SOON page
                     // (earned stays earned; back returns to profile).
                     onBuyAvatar: (avatarId) => {
@@ -4750,7 +4759,7 @@ async function boot() {
                     walletClient: WalletClient,
                     onBack: () => viewState.show(
                         trustBack[VIEW.BUY_AVATAR] || VIEW.SHOP),
-                    onAvatarChanged: (avatar) => { myAvatar = avatar; }
+                    onAvatarChanged: (avatar) => showMyAvatar(avatar)
                 });
             }
         });
@@ -5745,7 +5754,7 @@ async function boot() {
                     onBoardEquipped: (designId) =>
                         applyBoardDesign(designId),
                     onCuePurchased: () => lobbyView.refreshBalance(),
-                    onAvatarChanged: (avatar) => { myAvatar = avatar; },
+                    onAvatarChanged: (avatar) => showMyAvatar(avatar),
                     // Step 214 (86/87): locked avatar -> SOON buy page.
                     onBuyAvatar: (avatarId) => {
                         trustBack[VIEW.BUY_AVATAR] = VIEW.SHOP;
@@ -6866,7 +6875,16 @@ async function boot() {
                 return;
             }
 
-            if (id === "cues" || id === "rewards") {
+            // Cues have one home, the Shop's Cues tab.
+            if (id === "cues") {
+                viewState.show(VIEW.SHOP);
+                shopView.setTab(1);
+                shopView.refresh();
+                refreshHud();
+                return;
+            }
+
+            if (id === "rewards") {
                 viewState.show(VIEW.PROFILE);
                 profileView.refresh();
                 profileView.openSection(id);
@@ -6911,6 +6929,8 @@ async function boot() {
             if (id === "profile") {
                 viewState.show(VIEW.PROFILE);
                 profileView.refresh();
+                // From the bar: the player, not a page left open.
+                profileView.openSection("overview");
                 return;
             }
 
@@ -7227,6 +7247,7 @@ async function boot() {
                             uid: prof.publicUid ?? prof.id ?? null };
                         currencyHud.setIdentity(identity);
                         lobbyView.setIdentity(identity);
+                        showMyAvatar(prof.avatar, prof.username);
                         // Step421B1: Search/Vs "you" card -
                         // real name/avatar/level/rating.
                         if (typeof protoMatchmaking !==
