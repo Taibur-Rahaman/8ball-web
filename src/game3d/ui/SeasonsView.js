@@ -1,3 +1,4 @@
+import { withBase } from "../../basePath.js";
 import { ensureOverlayStyles } from "./overlayPrimitive.js";
 import {
     setVar, protoPage, protoIcon, protoSec, protoTag,
@@ -1268,7 +1269,7 @@ export default class SeasonsView {
             const row = el("div", "li");
             const value = el("span", "lm p3d-seasons__straight", `+${xp} XP`);
             setVar(value, "--z", "1.6em");
-            row.append(art(`/assets/design/${icon}.webp`,
+            row.append(art(withBase(`/assets/design/${icon}.webp`),
                 "sp-earn-icon", ""),
                 el("span", "f1 nm", label), value);
             xpList.appendChild(row);

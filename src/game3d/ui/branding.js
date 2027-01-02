@@ -43,6 +43,7 @@
 // document, or an off-site tracker.
 
 import { API_BASE } from "../../network/apiConfig.js";
+import { withBase } from "../../basePath.js";
 import {
     BRANDING_SLOT_BY_KEY,
     THEME_TOKEN_BY_KEY,
@@ -55,7 +56,7 @@ function safeSlotUrl(url) {
     return typeof url === "string" &&
         (url.startsWith("/api/branding/assets/") ||
          url.startsWith("/assets/"))
-        ? url
+        ? withBase(url)
         : null;
 }
 
@@ -70,7 +71,7 @@ export function slotUrl(key) {
     const override = current && current.slots
         ? safeSlotUrl(current.slots[key] && current.slots[key].url)
         : null;
-    return override || slot.defaultPath;
+    return override || (slot.defaultPath ? withBase(slot.defaultPath) : null);
 }
 
 // ------------------------------------------------------------

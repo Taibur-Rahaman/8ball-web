@@ -19,6 +19,8 @@
 //
 // Pure and DOM-free so the mapping is pinned by Step424BTest.
 
+import { BASE_PATH, withBase } from "../basePath.js";
+
 const STATIC_PAGES = Object.freeze({
     "/privacy": "/privacy.html",
     "/privacy/": "/privacy.html",
@@ -40,9 +42,13 @@ export function staticPageFor(pathname) {
         return null;
     }
 
+    const bare = BASE_PATH !== "/" &&
+            pathname.startsWith(BASE_PATH)
+        ? "/" + pathname.slice(BASE_PATH.length)
+        : pathname;
     return Object.prototype.hasOwnProperty.call(
-        STATIC_PAGES, pathname)
-        ? STATIC_PAGES[pathname]
+        STATIC_PAGES, bare)
+        ? withBase(STATIC_PAGES[bare])
         : null;
 
 }

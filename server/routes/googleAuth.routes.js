@@ -7,7 +7,7 @@ import GoogleAuthService, {
 } from "../services/GoogleAuthService.js";
 import {
     REFRESH_COOKIE, sessionCookies, parseCookies, serializeCookie,
-    useSecureCookies
+    cookiePath, useSecureCookies
 } from "../config/cookies.js";
 import { generateCsrfToken } from "../middleware/csrf.js";
 
@@ -53,7 +53,7 @@ function nonceCookie(value, env, maxAgeSeconds) {
         httpOnly: true,
         secure: useSecureCookies(env),
         sameSite: "Lax",
-        path: NONCE_PATH,
+        path: cookiePath(NONCE_PATH, env),
         maxAge: maxAgeSeconds
     });
 
@@ -72,7 +72,7 @@ function refCookie(value, env, maxAgeSeconds) {
         httpOnly: true,
         secure: useSecureCookies(env),
         sameSite: "Lax",
-        path: NONCE_PATH,
+        path: cookiePath(NONCE_PATH, env),
         maxAge: maxAgeSeconds
     });
 

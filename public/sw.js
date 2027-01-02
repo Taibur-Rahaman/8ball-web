@@ -29,13 +29,15 @@
 
 const ASSET_CACHE = "arena-assets-v1";
 const PAGE_CACHE = "arena-pages-v1";
-const OFFLINE_URL = "/offline.html";
+// Step508: base = registration scope ("/" staging, "/play/" apex).
+const BASE = (() => { try { return new URL(self.registration.scope).pathname; } catch { return "/"; } })();
+const OFFLINE_URL = BASE + "offline.html";
 // Step441E: the public legal pages are the one page a player
 // may need with no network (and the install sheet links
 // them). Network-first like every page, but the last copy
 // actually seen is kept, so offline they open instead of
 // the offline page. Nothing else is cached.
-const LEGAL_URLS = ["/terms.html", "/privacy.html"];
+const LEGAL_URLS = [BASE + "terms.html", BASE + "privacy.html"];
 const MAX_ASSETS = 80;
 
 const KEEP = [ASSET_CACHE, PAGE_CACHE];
@@ -62,7 +64,9 @@ function routeFor(request, origin) {
         return "pass";
     }
 
-    const path = url.pathname;
+    const rawPath = url.pathname;
+    const path = BASE !== "/" && rawPath.startsWith(BASE)
+        ? "/" + rawPath.slice(BASE.length) : rawPath;
 
     if (path === "/api" || path.startsWith("/api/") ||
         path === "/socket.io" || path.startsWith("/socket.io/") ||

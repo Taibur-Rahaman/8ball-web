@@ -12,6 +12,8 @@
 // visit rather than trusting its HTTP cache, so a deploy reaches
 // every installed app on its next start.
 
+import { BASE_PATH, withBase } from "../../basePath.js";
+
 /**
  * @param {object} [env]
  * @param {Navigator} [env.navigator]
@@ -36,8 +38,8 @@ export async function registerServiceWorker({
     }
 
     try {
-        await nav.serviceWorker.register("/sw.js", {
-            scope: "/",
+        await nav.serviceWorker.register(withBase("/sw.js"), {
+            scope: BASE_PATH,
             updateViaCache: "none"
         });
         return true;

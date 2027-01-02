@@ -480,7 +480,11 @@ function minifyCssInJs() {
     };
 }
 
+const BASE_PATH = (() => { const v = (process.env.VITE_BASE_PATH || "/").trim(); if (!v || v === "/") return "/"; return (v.startsWith("/") ? v : "/" + v).replace(/\/?$/, "/"); })();
+
 export default defineConfig({
+
+    base: BASE_PATH,
 
     plugins: [adminPanelRoute(), excludeDesignB64FromDist(),
         excludeDeadWeightFromDist(), minifyCssInJs()],

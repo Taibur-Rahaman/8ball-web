@@ -1,0 +1,27 @@
+// Step508: configurable base path (/play/ on apex, root on staging).
+import { readFileSync } from "node:fs";
+import { normalizeBase, withBase, BASE_PATH } from "../basePath.js";
+import { appBasePath, cookiePath, refreshCookieOptions, csrfCookieOptions } from "../../server/config/cookies.js";
+let pass = 0, fail = 0;
+const eq = (a, b, label) => { if (a === b) pass++; else { fail++; console.log("FAIL", label, a, "!=", b); } };
+eq(normalizeBase(undefined), "/", "default root");
+eq(normalizeBase("/play"), "/play/", "play slash");
+eq(withBase("/api", "/"), "/api", "root api unchanged");
+eq(withBase("/api", "/play/"), "/play/api", "play api");
+eq(withBase("/play/api", "/play/"), "/play/api", "no double prefix");
+eq(BASE_PATH, "/", "node default root");
+eq(appBasePath({}), "", "server default root");
+eq(cookiePath("/api/auth", { APP_BASE_PATH: "/play" }), "/play/api/auth", "refresh cookie play");
+eq(refreshCookieOptions({ env: { APP_BASE_PATH: "/play" } }).path, "/play/api/auth", "refresh opts");
+eq(csrfCookieOptions({ env: { APP_BASE_PATH: "/play" } }).path, "/play/", "csrf opts");
+eq(refreshCookieOptions({ env: {} }).path, "/api/auth", "refresh root unchanged");
+const read = (f) => readFileSync(new URL("../../" + f, import.meta.url), "utf8");
+eq(read("vite.config.js").includes("VITE_BASE_PATH"), true, "vite base env");
+eq(read("src/network/apiConfig.js").includes('withBase("/api")'), true, "api base");
+eq(read("src/network/NetworkManager.js").includes("path: SOCKET_PATH"), true, "ws path");
+eq(read("public/sw.js").includes("self.registration.scope"), true, "sw scope base");
+const manifest = JSON.parse(read("public/manifest.webmanifest"));
+eq(manifest.scope, ".", "manifest relative scope");
+eq(manifest.start_url.startsWith("./"), true, "manifest relative start");
+console.log(`Step508PlayBaseTest: ${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

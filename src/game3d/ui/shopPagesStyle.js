@@ -11,7 +11,7 @@
 
 const PHONE_SIDEWAYS = "(orientation: landscape) and (max-height: 560px)";
 const GOLD_BUTTON = "linear-gradient(180deg, #FFE07A, #E8B93A)";
-const CUE_SHEET = "url('/assets/design/cue-sprite-sheet-large.webp') 0 100% / 100% 1000% no-repeat";
+const CUE_SHEET = "url('assets/design/cue-sprite-sheet-large.webp') 0 100% / 100% 1000% no-repeat";
 
 export const SHOP_PAGES_CSS = `
 #app .np.shopx, .shopx {

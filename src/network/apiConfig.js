@@ -39,6 +39,10 @@
 //    contexts - Node tests import these modules and there is no
 //    window there.
 
+import { BASE_PATH, withBase } from "../basePath.js";
+
+export { BASE_PATH, withBase };
+
 /** The port the Express/Socket.IO server listens on. */
 export const API_PORT = 3000;
 
@@ -148,4 +152,7 @@ export function resolveApiOrigin(loc) {
 export const API_ORIGIN = resolveApiOrigin();
 
 /** The REST root, e.g. "http://192.168.0.186:3000/api". */
-export const API_BASE = `${API_ORIGIN}/api`;
+export const API_BASE = `${API_ORIGIN}${withBase("/api")}`;
+
+/** Socket.IO endpoint path under the base, e.g. "/play/socket.io". */
+export const SOCKET_PATH = withBase("/socket.io");

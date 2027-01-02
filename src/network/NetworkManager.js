@@ -1,6 +1,6 @@
 import { io } from "socket.io-client";
 
-import { API_ORIGIN } from "./apiConfig.js";
+import { API_ORIGIN, SOCKET_PATH } from "./apiConfig.js";
 import AuthClient from "./AuthClient.js";
 
 export default class NetworkManager {
@@ -87,6 +87,7 @@ export default class NetworkManager {
                 // Polling stays as the fallback for proxies or
                 // carriers that break the websocket handshake -
                 // this is not websocket-only.
+                path: SOCKET_PATH,
                 transports: ["websocket", "polling"],
 
                 reconnection: true,

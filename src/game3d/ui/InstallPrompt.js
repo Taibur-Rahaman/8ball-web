@@ -1,3 +1,4 @@
+import { withBase } from "../../basePath.js";
 // ============================================================
 // PLAY IT AS AN APP (2026-12-07)
 // ============================================================
@@ -339,7 +340,7 @@ export default class InstallPrompt {
         card.style.display = "none";
 
         const icon = this._el("img", "p3d-install__icon");
-        icon.src = "/icons/icon-192.png";
+        icon.src = withBase("/icons/icon-192.png");
         icon.alt = "";
         // Step460J: intrinsic size up front, so the image
         // box is reserved before the PNG lands and the

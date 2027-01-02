@@ -59,6 +59,16 @@ export const CSRF_HEADER = "x-csrf-token";
  */
 export const REFRESH_COOKIE_PATH = "/api/auth";
 
+/** Step508: browser-visible base ("/play" behind a stripping proxy). */
+export function appBasePath(env = process.env) {
+    const v = String(env.APP_BASE_PATH || "").trim();
+    if (!v || v === "/") return "";
+    return (v.startsWith("/") ? v : "/" + v).replace(/\/+$/, "");
+}
+export function cookiePath(path, env = process.env) {
+    return appBasePath(env) + path;
+}
+
 /**
  * Is this environment serving over HTTPS?
  *
@@ -161,7 +171,7 @@ export function refreshCookieOptions({
         httpOnly: true,
         secure: useSecureCookies(env),
         sameSite: sameSitePolicy(env),
-        path: REFRESH_COOKIE_PATH,
+        path: cookiePath(REFRESH_COOKIE_PATH, env),
         maxAge: ttlDays * 24 * 60 * 60
     };
 
@@ -183,7 +193,7 @@ export function csrfCookieOptions({
         httpOnly: false,
         secure: useSecureCookies(env),
         sameSite: sameSitePolicy(env),
-        path: "/",
+        path: appBasePath(env) + "/",
         maxAge: ttlDays * 24 * 60 * 60
     };
 

@@ -70,6 +70,7 @@
 // The audio file is fetched; it is never trusted for anything but
 // sound, and a failure is swallowed.
 
+import { withBase } from "../../basePath.js";
 import { MADE, makeCloth } from "./madeSounds.js";
 
 const STORAGE_KEY = "arena.sound";
@@ -128,7 +129,7 @@ export const TABLE_SPRITE_CLIPS = Object.freeze({
  * The sprite the browser build serves (public/sounds/). A new name
  * for every new set, so no cache serves the old file in its place.
  */
-export const TABLE_SPRITE_URL = "/sounds/table-sounds-v3.mp3";
+export const TABLE_SPRITE_URL = withBase("/sounds/table-sounds-v3.mp3");
 
 /**
  * Coins poured from a jar (2026-12-08): a real recording, for the
@@ -138,7 +139,7 @@ export const TABLE_SPRITE_URL = "/sounds/table-sounds-v3.mp3";
  * from the site, the server answered with the web page, and phones
  * that kept that answer would be handed it again.
  */
-export const COINS_URL = "/sounds/coins-v2.mp3";
+export const COINS_URL = withBase("/sounds/coins-v2.mp3");
 
 /** Seconds from the shower starting to the first coins landing. */
 export const COINS_LEAD = 0.85;

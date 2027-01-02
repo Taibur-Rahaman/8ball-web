@@ -1,3 +1,4 @@
+import { withBase } from "../../basePath.js";
 // Step474 cycle42: ChatGPT Shop UI resource pack
 // (8BallX_Shop_UI_Resource_Pack.zip, 85 PNGs, all RGBA
 // straight alpha verified, transparent corners). Shipped
@@ -5,7 +6,7 @@
 // horizontal cue originals not shipped (display variants
 // used). Money OFF: every price/button is DEMO-labelled,
 // USDT direct (Sir 29 Dec: no coins/gems), nothing buyable.
-const D = "/assets/design/shop474-";
+const D = withBase("/assets/design/shop474-");
 export const shopArt = (name) => `${D}${name}.webp`;
 export const SHOP_TABS = Object.freeze([
     "Featured", "Cues", "Balls", "Badges & Avatars", "Inventory"]);

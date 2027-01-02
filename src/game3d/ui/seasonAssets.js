@@ -1,3 +1,4 @@
+import { withBase } from "../../basePath.js";
 // ============================================================
 // SEASON ASSETS (Step460K cycle28 batch K, 2026-12-29)
 // ============================================================
@@ -27,7 +28,7 @@
 // the staged mapping H can consume after merge - it does not
 // add catalogue ids, ownership or prices anywhere.
 
-const DESIGN = "/assets/design";
+const DESIGN = withBase("/assets/design");
 
 const MONTHS = ["January","February","March","April","May",
     "June","July","August","September","October","November",

@@ -1,3 +1,4 @@
+import { withBase } from "../../basePath.js";
 // ============================================================
 // AVATARS (2026-12-08)
 // ============================================================
@@ -202,11 +203,11 @@ function ensureStyle(doc) {
  * (shop tiles were flat SVG beside the 3D season strip);
  * default emblems keep their drawings, now glossed. */
 const ART_AVATARS = Object.freeze({
-    "season-comet": "/assets/design/season-avatar-galaxy-cosmic.webp",
-    "season-laurel": "/assets/design/season-avatar-royal-gold.webp",
-    "box-phoenix": "/assets/design/season-avatar-dragon-fire.webp",
-    "box-onyx": "/assets/design/season-avatar-void-dark-matter.webp",
-    "shot-sniper": "/assets/design/season-avatar-neon-cyber.webp"
+    "season-comet": withBase("/assets/design/season-avatar-galaxy-cosmic.webp"),
+    "season-laurel": withBase("/assets/design/season-avatar-royal-gold.webp"),
+    "box-phoenix": withBase("/assets/design/season-avatar-dragon-fire.webp"),
+    "box-onyx": withBase("/assets/design/season-avatar-void-dark-matter.webp"),
+    "shot-sniper": withBase("/assets/design/season-avatar-neon-cyber.webp")
 });
 export function avatarArtSrc(id) {
     return Object.prototype.hasOwnProperty.call(ART_AVATARS, id)

@@ -25,6 +25,7 @@
 import {
     captureRefFromLocation, clearStoredRef
 } from "../../network/affiliateRef.js";
+import { withBase } from "../../basePath.js";
 import { protoRoot, svgIcon, soonTag } from "./protoPage.js";
 import {
     normalizeMoneyRails, moneyLive as railsMoneyLive,
@@ -1103,7 +1104,7 @@ export default class LoginView {
         hero.setAttribute("aria-hidden", "true");
         const heroImg = el("img", "p3d-login__hero-img");
         heroImg.setAttribute("src",
-            "/assets/design/background-lounge-hall.webp");
+            withBase("/assets/design/background-lounge-hall.webp"));
         heroImg.setAttribute("alt", "");
         const shade = el("div", "p3d-login__hero-shade");
         hero.append(heroImg, shade);
