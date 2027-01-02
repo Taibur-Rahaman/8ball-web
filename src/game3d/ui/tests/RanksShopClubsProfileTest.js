@@ -21,6 +21,7 @@ import { paintAvatar } from "../avatars.js";
 import { paintBadgeTemplate } from "../badges.js";
 import { DOCK_ROOM, DOCK_STYLE_CSS } from "../dock.js";
 import { historyAmountUnits, netText } from "../matchFigures.js";
+import { announceMoneyRails } from "../moneyCopy.js";
 import { usePageKit } from "../pageKit.js";
 
 import {
@@ -281,6 +282,63 @@ check("C8 the week's names are starred on the server, before they leave it",
         !/season tier/i.test(allText(view.element)));
     check("D4 a balance that is not known is never a dash before USDT",
         !allText(view.element).includes("\u2014 USDT"));
+}
+
+{
+    const view = new ProfileView({
+        profileClient: makeProfileClient({ profile: { ok: true, profile: PROFILE, cosmetics: {
+            badges: [{ id: "season-bronze-2026-12", name: "Season Bronze 2026-12",
+                rarity: "common", earnType: "season", seasonId: "2026-12" }],
+            featuredBadges: ["season-bronze-2026-12"], avatars: [] } } }),
+        document: makeDocument(), onNavigate: () => {}
+    });
+
+    await view.refresh();
+
+    const texts = findByClass(view.element, "nf-badge").map((one) => allText(one));
+
+    check("D5 a month badge says its month once, in words",
+        texts.some((text) => text.includes("Season Bronze") && text.includes("December 2026")) &&
+        !allText(view.element).includes("2026-12"),
+        texts.join(" / "));
+}
+
+// ------------------------------------------------------------
+// The word before the balance: one for all pages
+// ------------------------------------------------------------
+
+{
+    const word = (view) => view._page.usdtText.textContent;
+    const room = (view) => findByClass(view.element, "ptop")[0].getAttribute("data-room");
+    const ranks = new LeaderboardView({
+        profileClient: makeProfileClient(), document: makeDocument() });
+
+    ranks._page.setBalances({ usdt: "5" });
+    check("E1 until the server has spoken a balance is a demo one",
+        word(ranks) === "Demo 5 USDT", word(ranks));
+
+    announceMoneyRails({ sandbox: true, depositsEnabled: true, payoutsEnabled: false });
+
+    const clubs = new ClubsView({ ws5Client: {}, document: makeDocument(), myUserId: "a" });
+    const profile = new ProfileView({
+        profileClient: makeProfileClient(), document: makeDocument() });
+
+    clubs._page.setBalances({ usdt: "5" });
+    profile._page.setBalances({ usdt: "1,234.56" });
+    check("E2 on test payments every page says Sandbox, whether it was there before or not",
+        word(ranks) === "Sandbox 5 USDT" && word(clubs) === word(ranks) &&
+        word(profile) === "Sandbox 1,234.56 USDT",
+        [word(ranks), word(clubs), word(profile)].join(" / "));
+    check("E3 a long balance is marked, so that a narrow phone makes room for it",
+        room(ranks) === "mid" && room(profile) === "long",
+        `${room(ranks)} ${room(profile)}`);
+    check("E4 and there the logo and the coin give way, not the bell",
+        /\.ptop\[data-room=long\] \.wm \.am\.u \.i\{display:none/.test(read("phone-fixes.css")));
+
+    announceMoneyRails({ sandbox: false, depositsEnabled: true, payoutsEnabled: true });
+    check("E5 real money needs no word",
+        word(ranks) === "5 USDT" && word(clubs) === "5 USDT", word(ranks));
+    announceMoneyRails(null);
 }
 
 console.log(`\nRanks, Shop, Clubs and Profile: ${passed} passed, ${failed} failed\n`);

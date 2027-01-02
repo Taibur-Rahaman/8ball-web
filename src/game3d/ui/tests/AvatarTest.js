@@ -305,7 +305,8 @@ section("E. locked picker + badge shelf (plan §3/§4)");
         view.shelfEl && view.shelfEl.children.length === 3 &&
         shown(0) && !shown(1) &&
         /Level 10/.test(allText(view.element)) &&
-        /Season Gold 2026-12/.test(allText(view.element)));
+        /Season Gold/.test(allText(view.element)) &&
+        /December 2026/.test(allText(view.element)));
 
     await view.toggleFeaturedBadge("season-gold-2026-12");
     check("E5 tapping an owned badge features it via the server",
