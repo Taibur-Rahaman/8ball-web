@@ -173,14 +173,20 @@ export default class MatchSettlementService {
                     `${outcome.reason || "RESULT_REFUSED"}` +
                     (outcome.detail ? ` (${outcome.detail})` : ""));
             }
+            // What the result card tells the two players. It said 0
+            // for every amount, so the winner of 3.60 USDT read "You
+            // get 0.00" (2 Jan 2027). Null when a replay moved
+            // nothing: no amount is better than a wrong one.
+            const moved = outcome.moved;
             return {
                 status: "CHALLENGE_SETTLED",
                 challengeId: probe.rows[0].challenge_id,
-                totalPot: 0,
-                winnerStake: 0,
-                loserStake: 0,
-                winnerPayout: 0,
-                platformFee: 0,
+                totalPot: moved ? moved.potUnits : null,
+                winnerStake: moved ? moved.entryUnits : null,
+                loserStake: moved ? moved.entryUnits : null,
+                winnerPayout: moved ? moved.payoutUnits : null,
+                platformFee: moved
+                    ? moved.potUnits - moved.payoutUnits : null,
                 progression: null,
                 challengeOutcome: outcome
             };

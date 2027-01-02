@@ -68,13 +68,16 @@ const RANK = Object.freeze({ DAY: 1, WEEK: 2, MONTH: 3 });
 // Ledger types, for the session summary. Entries are written with
 // either sign by different paths (MatchService, WalletService,
 // TournamentService), so every amount is read through ABS() and the
-// direction comes from the type alone.
+// direction comes from the type alone. Challenges count since 2 Jan 2027:
+// a player who lost 20 USDT in them used to read "net 0.00" here, on the
+// result card and on the profile. CHALLENGE_STREAK isn't here on purpose:
+// that line explains a bonus the CHALLENGE_WIN beside it already holds.
 export const LEDGER_ENTRY_TYPES = Object.freeze(
-    ["MATCH_ENTRY", "TOURNAMENT_ENTRY"]);
+    ["MATCH_ENTRY", "TOURNAMENT_ENTRY", "CHALLENGE_ENTRY"]);
 export const LEDGER_REFUND_TYPES = Object.freeze(
-    ["MATCH_REFUND", "TOURNAMENT_REFUND"]);
+    ["MATCH_REFUND", "TOURNAMENT_REFUND", "CHALLENGE_REFUND"]);
 export const LEDGER_PAYOUT_TYPES = Object.freeze(
-    ["MATCH_WIN", "TOURNAMENT_PRIZE"]);
+    ["MATCH_WIN", "TOURNAMENT_PRIZE", "CHALLENGE_WIN"]);
 
 // ------------------------------------------------------------
 // pure rules

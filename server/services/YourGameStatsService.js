@@ -101,11 +101,11 @@ export const FULL_RUN_BALLS = 7;
 // by TrustBackend2Test). Kept local so importing this service
 // never pulls the application pool in through that module.
 export const TODAY_ENTRY_TYPES = Object.freeze(
-    ["MATCH_ENTRY", "TOURNAMENT_ENTRY"]);
+    ["MATCH_ENTRY", "TOURNAMENT_ENTRY", "CHALLENGE_ENTRY"]);
 export const TODAY_REFUND_TYPES = Object.freeze(
-    ["MATCH_REFUND", "TOURNAMENT_REFUND"]);
+    ["MATCH_REFUND", "TOURNAMENT_REFUND", "CHALLENGE_REFUND"]);
 export const TODAY_PAYOUT_TYPES = Object.freeze(
-    ["MATCH_WIN", "TOURNAMENT_PRIZE"]);
+    ["MATCH_WIN", "TOURNAMENT_PRIZE", "CHALLENGE_WIN"]);
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const round4 = (v) => Math.round(v * 10000) / 10000;
