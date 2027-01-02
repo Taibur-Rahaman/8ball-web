@@ -1,6 +1,6 @@
 import { modeArtSvg } from "./modeArt.js";
 // Step466: season tier derived from rating (one truth).
-import { seasonTierState } from "./seasonAssets.js";
+import { seasonTierState, seasonStage } from "./seasonAssets.js";
 import {
     normalizeMoneyRails, moneyLive as railsMoneyLive,
     sandboxDepositOpen
@@ -5217,12 +5217,12 @@ export default class LobbyView {
             season.tier, season.rating).tier;
         const { fraction, nextAt } = seasonProgress(season.rating);
         this.seasonLabelEl.textContent =
-            `SEASON PASS · Season tier ${tier}`;
+            `SEASON PASS · ${seasonStage(tier)}`;
         const ratingText = Number(season.rating)
             .toLocaleString("en-US");
         this.seasonMetaEl.textContent = nextAt
             ? `${ratingText} / ${nextAt.toLocaleString("en-US")} rating`
-            : `${ratingText} rating · top season tier`;
+            : `${ratingText} rating · last stage`;
         if (this.seasonFillEl && this.seasonFillEl.style) {
             this.seasonFillEl.style.width =
                 `${Math.round(fraction * 100)}%`;

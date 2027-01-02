@@ -320,7 +320,7 @@ html .p3d-tover:not(.p3d-tover--show) .p3d-tover__close{pointer-events:none!impo
 :root:root:root:root:root .p3d-chud{padding-top:calc(4px + env(safe-area-inset-top,0px))!important}
 #app#app .fh-tabs,
 #app#app .mp-practice-nav,
-:root:root:root:root:root .p3d-pagenav{padding-left:calc(10px + max(0px,env(safe-area-inset-left,0px) - 12px))!important;padding-right:calc(10px + max(0px,env(safe-area-inset-right,0px) - 12px))!important}
+:root:root:root:root:root .p3d-pagenav{padding-left:calc(4px + max(0px,env(safe-area-inset-left,0px) - 12px))!important;padding-right:calc(4px + max(0px,env(safe-area-inset-right,0px) - 12px))!important}
 }
 /* a solid strip behind the clock, so nothing scrolls through it */
 @media (orientation:portrait){
@@ -344,11 +344,6 @@ html .p3d-tover:not(.p3d-tover--show) .p3d-tover__close{pointer-events:none!impo
 #app#app .ly.pg.b328-chal header.pt{padding-left:14px!important;padding-right:14px!important}
 #app#app .fh-tile-s{white-space:normal!important;font-size:11px!important;line-height:1.1!important}
 }
-/* RANKS sideways: the player list gets its share of the width */
-@media (orientation:landscape) and (max-height:560px){
-#app#app .p3d-board__body{grid-template-columns:minmax(0,43fr) minmax(0,57fr)!important}
-}
-
 /* 8. NEW CHALLENGE: above the bottom menu, home bar or not. */
 #app#app .p3d-chal__new{bottom:calc(82px + env(safe-area-inset-bottom,0px))!important}
 @media (orientation:landscape) and (max-height:560px){
@@ -368,21 +363,8 @@ html .p3d-tover:not(.p3d-tover--show) .p3d-tover__close{pointer-events:none!impo
 #app#app .p3d-lobby__banner .p3d-install__title{display:none!important}
 }
 
-/* 10. PROFILE: icons beside their words. */
-@media (orientation:portrait) and (max-width:520px){
-#app#app .p3d-profile__action{grid-template-columns:22px minmax(0,1fr)!important;column-gap:6px!important;row-gap:2px!important;padding:6px 5px 6px 7px!important}
-#app#app .p3d-profile__action img,
-#app#app .p3d-profile__action-gear,
-#app#app .p3d-profile__action-fallback{width:22px!important;height:22px!important}
-#app#app .p3d-profile__action .t{font-size:12.5px!important;line-height:1.15!important}
-}
-@media (orientation:portrait) and (max-width:374px){
-#app#app .p3d-profile__action .h{font-size:11px!important}
-}
-@media (orientation:landscape) and (max-height:560px){
-#app#app .p3d-profile__action{height:auto!important;min-height:52px!important;padding:6px 10px!important}
-#app#app .p3d-profile__action .t{white-space:normal!important;font-size:12.5px!important;line-height:1.15!important}
-}
+/* 10. PROFILE, RANKS and CLUBS needed rules of their own here. Since 2 January 2027 they stand in the shared page frame
+   (pageKit.js), which is made for every phone, so those rules are gone. */
 
 /* the logo in that header is the same logo as on every other page */
 :root:root:root:root:root .p3d-chud .p3d-chud__brand,
@@ -548,8 +530,6 @@ html .p3d-tover:not(.p3d-tover--show) .p3d-tover__close{pointer-events:none!impo
 #app#app .b328-ko .p3d-tour__card--featured .p3d-tour__meta{padding-bottom:34px!important;margin-bottom:-30px!important;border-bottom:0!important}
 /* Season: the "Ends …" label ran past the right edge */
 #app#app .sp-chip-row{flex-wrap:wrap!important;gap:8px!important}
-/* Profile: the first match lay on top of YOUR GAME and ALL MATCHES */
-#app#app .p3d-profile [data-profile-section="last-matches"] .p3d-history{margin-top:10px!important}
 @media (orientation:portrait){
 /* Settings: "Shot celebrations" had no width left, so nobody could see what Full, Small and Off are for */
 #app#app .p3d-settings__row{flex-wrap:wrap!important}
@@ -563,15 +543,14 @@ html .p3d-tover:not(.p3d-tover--show) .p3d-tover__close{pointer-events:none!impo
 
 /* LOBBY: its last part lay behind the bottom menu. HomeView keeps this room free, but `.px .home.fh{padding:0}` took it away. */
 #app#app .home.fh{padding-bottom:calc(70px + env(safe-area-inset-bottom,0px))!important}
-@media (orientation:landscape){#app#app .home.fh{padding-bottom:calc(64px + env(safe-area-inset-bottom,0px))!important}}
+@media (orientation:landscape){#app#app .home.fh{padding-bottom:calc(67px + env(safe-area-inset-bottom,0px))!important}}
 
 /* room at the end of every page so the last button can be scrolled clear */
 @media (max-width:900px),(orientation:landscape) and (max-height:560px){
 #app#app .fh .fh-main{padding-bottom:52px!important;scroll-padding-bottom:52px!important}
 #app#app .p3d-lobby:has(.p3d-lobby__banner .p3d-install:not([style*="none"])) .fh .fh-main{padding-bottom:140px!important}
-#app#app .ly.pg:is(.p3d-friends,.p3d-clubs)>.pbd,
-#app#app .ly.pg :is(.p3d-friends__card,.p3d-clubs__card)>.pbd,
-#app#app .p3d-clubs__body{padding-bottom:54px!important}
+#app#app .ly.pg.p3d-friends>.pbd,
+#app#app .ly.pg .p3d-friends__card>.pbd{padding-bottom:54px!important}
 #app#app .p3d-coach__body{padding-bottom:44px!important}
 #app#app .mp-screen-practice>.mp-wrap{padding-bottom:calc(128px + env(safe-area-inset-bottom,0px))!important}
 body:is([data-view=wallet],[data-view=venues],[data-view=help],[data-view=match_history],[data-view=notifications],[data-view=tournament]) #app#app .ly.pg .pbd{padding-bottom:calc(56px + env(safe-area-inset-bottom,0px))!important}
@@ -623,18 +602,15 @@ body:is([data-view=wallet],[data-view=venues],[data-view=help],[data-view=match_
 /* its frame was narrower than the page on computers: two lines ran down through the switches */
 #app#app .p3d-settings-page>.p3d-over__card{border:0!important;background:none!important;box-shadow:none!important}
 
-/* RANKS: "Silver rank · Level 4" was cut in the middle of a letter on narrow phones */
 @media (orientation:portrait) and (max-width:380px){
-#app#app .p3d-board__row{grid-template-columns:24px minmax(0,1fr) auto!important;gap:8px!important}
-#app#app .p3d-board__row .p3d-board__sub{font-size:11.5px!important}
 /* NOTIFICATIONS and KNOCKOUTS: long titles ended in dots */
 #app#app .p3d-notifications__title{font-size:23px!important}
 #app#app .p3d-notifications__markall{font-size:12px!important;white-space:normal!important;line-height:1.15!important;max-width:58px!important}
 #app#app .b328-ko .p3d-tour__card--featured .p3d-tour__name{font-size:28px!important}
 /* page headers: the bell stood on the edge of the screen; the room at the sides was there twice */
-#app#app .ly.pg:not(.shopx) .ptop,
-#app#app .ly.pg:not(.shopx) .ptitle{padding-left:0!important;padding-right:0!important}
-#app#app .ly.pg:not(.shopx) .ptop{gap:8px!important}
+#app#app .ly.pg:not(.np) .ptop,
+#app#app .ly.pg:not(.np) .ptitle{padding-left:0!important;padding-right:0!important}
+#app#app .ly.pg:not(.np) .ptop{gap:8px!important}
 }
 
 /* CHALLENGES, sideways: NEW CHALLENGE lay on the list and on the filters, which nobody could reach. It stands in the title
@@ -667,23 +643,13 @@ body:is([data-view=wallet],[data-view=venues],[data-view=help],[data-view=match_
 #app#app .p3d-coach>.p3d-coach__card{padding-top:6px!important;padding-bottom:4px!important}
 }
 
-/* PROFILE on the widest phones held sideways (iPhone Plus and Pro Max, Galaxy Ultra, Pixel XL): they got the layout for
-   computers, with the right half empty until you scroll. They get the one for phones now. */
+/* SEASON PASS on the widest phones held sideways: a narrow header over a page twice as wide */
 @media (orientation:landscape) and (max-height:560px) and (min-width:900px){
-#app#app .px.p3d-profile .pbd{grid-template-columns:236px minmax(0,1fr)!important;padding:0 12px 72px!important;column-gap:10px!important;row-gap:5px!important}
-#app#app .px.p3d-profile [data-profile-section="identity"]{grid-column:1!important;grid-row:1/span 3!important}
-#app#app .px.p3d-profile [data-profile-section="season-pass"]{grid-column:1!important;grid-row:4!important}
-#app#app .px.p3d-profile [data-profile-section="stats"]{grid-column:2!important;grid-row:1!important}
-#app#app .px.p3d-profile [data-profile-section="tiles"]{grid-column:2!important;grid-row:2!important}
-#app#app .px.p3d-profile [data-profile-section="last-matches"]{grid-column:2!important;grid-row:3!important}
-#app#app .px.p3d-profile .p3d-profile__name{font-size:24px!important}
-/* SEASON PASS there: a narrow header over a page twice as wide */
 #app#app .px.p3d-seasons .pt{max-width:none!important;margin:0!important}
 }
 
-/* FRIENDS and CLUBS: the copy sign and the envelope hung in the corner of their buttons */
-#app#app .p3d-friends__copy,
-#app#app .p3d-clubs__msg-btn{display:grid!important;place-items:center!important;padding:0!important;text-align:center!important;line-height:1!important}
+/* FRIENDS: the copy sign hung in the corner of its button */
+#app#app .p3d-friends__copy{display:grid!important;place-items:center!important;padding:0!important;text-align:center!important;line-height:1!important}
 
 /* LOBBY, sideways on low pages: three friends did not fit, ALL FRIENDS lay on the card below */
 @media (orientation:landscape) and (max-height:345px){
@@ -727,23 +693,13 @@ body:is([data-view=wallet],[data-view=venues],[data-view=help],[data-view=match_
 
 /* 19. OPENED FOLDING PHONES (Galaxy Z Fold: 750 to 832 px wide and nearly square) and four texts that still ended in dots. */
 
-/* Both ways of holding it. RANKS: the points of the week had no column and dropped under the place. */
+/* Both ways of holding it. */
 @media (min-width:700px) and (max-width:899px) and (min-height:561px){
-#app#app :is(.p3d-board__colhead,.p3d-board__row,.p3d-board__you):has(>:nth-child(5)){grid-template-columns:38px minmax(0,1fr) 72px 84px 96px!important;grid-template-rows:auto!important}
-#app#app :is(.p3d-board__colhead,.p3d-board__row,.p3d-board__you):has(>:nth-child(5))>:nth-child(5){justify-self:end!important;text-align:right!important}
 /* SHOP, your cues: the picture left 25 px for the name: "O…", "R…" */
 #app#app .b353-cue-cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important}
 #app#app .b353-cue-cols .p3d-cue--preview{grid-template-columns:96px minmax(0,1fr) auto!important}
 #app#app .b353-cue-cols .p3d-cue__preview-btn{grid-template-columns:96px minmax(0,1fr)!important}
 #app#app .b353-cue-cols .p3d-cue__picture{width:96px!important;min-width:0!important}
-/* PROFILE: the right half stood empty beside the season card. That card takes the full width now */
-#app#app .p3d-profile .pbd>.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;grid-template-rows:auto auto!important;gap:10px!important}
-#app#app .p3d-profile .pbd>.two>.c{display:contents!important}
-#app#app .p3d-profile .pbd>.two [data-profile-section="identity"]{grid-area:1/1!important}
-#app#app .p3d-profile .pbd>.two [data-profile-section="stats"]{grid-area:1/2!important}
-#app#app .p3d-profile .pbd>.two [data-profile-section="stats"]>.p3d-stats{height:100%!important;align-content:center!important}
-#app#app .p3d-profile .pbd>.two [data-profile-section="season-pass"]{grid-area:2/1/auto/-1!important}
-#app#app .p3d-profile__action{grid-template-columns:30px minmax(0,1fr)!important;column-gap:9px!important;padding:8px 12px!important}
 }
 @media (min-width:700px){
 /* MATCH HISTORY: the list used half of the page */
@@ -810,22 +766,6 @@ body:is([data-view=wallet],[data-view=venues],[data-view=help],[data-view=match_
 @media (orientation:landscape) and (min-height:386px) and (max-height:560px){
 #app#app .px-layer[data-go=play-setup] .vs-card{max-height:calc(100dvh - 134px - env(safe-area-inset-bottom,0px))!important;min-height:0!important}
 }
-/* PROFILE on the narrowest phones: OWN YOUR TABLE takes two lines */
-@media (orientation:landscape) and (max-height:560px) and (max-width:739px){
-#app#app .p3d-profile__action .h{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;font-size:12.5px!important;line-height:1.02!important}
-}
-@media (orientation:portrait) and (max-width:374px){
-#app#app .p3d-profile__action{grid-template-columns:19px minmax(0,1fr)!important;column-gap:5px!important}
-#app#app .p3d-profile__action img,
-#app#app .p3d-profile__action-gear,
-#app#app .p3d-profile__action-fallback{width:19px!important;height:19px!important}
-#app#app .p3d-profile__action .h{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;line-height:1.02!important}
-#app#app .p3d-profile__action .t{font-size:11.5px!important}
-}
-/* CLUBS: five tabs of one width left no space round LEADERBOARD; now each takes what its name needs */
-@media (max-width:700px){
-#app#app .tb.p3d-clubs__tabs{grid-template-columns:repeat(5,auto)!important}
-}
 /* KNOCKOUTS: the next table's name, one word under the other instead of "SYDN…" */
 #app#app .b328-ko .b328-ko__peek span{white-space:normal!important;text-overflow:clip!important;padding:22px 3px 8px!important;text-align:center!important}
 /* COACH: "LONG POT DRILLNo score yet": the name and the words after it had neither a space nor a line of their own */
@@ -837,10 +777,6 @@ body:is([data-view=wallet],[data-view=venues],[data-view=help],[data-view=match_
 @media (orientation:landscape){
 #app#app .fh .fh-hero-sub{max-width:max(calc(var(--u)*19),176px)!important;text-wrap:balance;font-size:max(11px,calc(var(--u)*1.15))!important}
 }
-/* BOTTOM BAR: the mark of the open page is a strip 1 px wide that the script stretches. Its thin frame became a solid green block with square corners,
-   and the word on it was hard to read. The open page's own button carries the mark now: same place, same size, thin frame, round corners */
-.p3d-pagenav .p3d-pagenav__indicator{display:none!important}
-.p3d-pagenav .p3d-pagenav__item--current:not(.p3d-pagenav__item--play){background:rgba(198,255,90,.13)!important;box-shadow:inset 0 0 0 1px rgba(198,255,90,.4)!important;border-radius:14px!important}
 /* DEMO MONEY: Knockouts, Coach, Settings and New Challenge showed the demo balance without the word Demo, which the other pages have. main3d.js writes data-money */
 body[data-money=demo] .p3d-chud .p3d-chud__chip--usdt .p3d-chud__amount::before{content:"Demo "}
 body[data-money=demo] .p3d-settings .wm .am.u::before{content:"Demo"}
@@ -866,3 +802,35 @@ body[data-money=demo] .p3d-nc-top .p3d-nc-bal::before{content:"Demo";margin-righ
 #app#app.p3d-fit--beside .p3d-english{left:calc(var(--lc) - 23px)!important;width:46px!important;height:46px!important}
 #app#app.p3d-fit--beside .p3d-hud button.p3d-hud__exit{left:calc(var(--lc) - 34px)!important;width:68px!important;min-width:68px!important;flex-direction:row!important;gap:5px!important;font-size:12px!important}
 #app#app.p3d-board--pc-landscape .px.px.p3d-power{height:max(76px,calc(var(--pcbh) - 336px))!important}
+
+/* ARCHIVO (2 Jan 2027): a little wider than Barlow, so these places had no room left.
+   Each gives back a little size or spacing; nothing gets under 12 px that was not before. */
+#app#app [class*="brand-x"],#app#app .p3d-login__wordmark-x,#app#app .fh-brand b,#app#app .mp-splash__word>span:last-child,body [class*="brand-x"]{margin-left:.03em!important}
+#app#app .p3d-table-money .lb{letter-spacing:.08em!important}
+#app#app .p3d-replays .p3d-replays__eyebrow{letter-spacing:.07em!important}
+#app#app.p3d-fit--beside .p3d-hud .p3d-player .p3d-player__none{text-wrap:balance}
+@media (orientation:portrait) and (max-width:900px){
+#app#app .px-layer[data-go=play-setup] .p3d-table-head .h:after{font-size:min(26px,5.5vw)!important}
+#app#app .fh .fh-pill{gap:calc(var(--u)*.3)!important;padding-left:calc(var(--u)*1.1)!important}
+#app#app .p3d-navdrawer__item>.nm{letter-spacing:0!important;font-size:15px!important}
+#app#app .p3d-nc .p3d-nc-type .sg button{padding:0 4px!important;letter-spacing:0!important}
+#app#app .p3d-result .p3d-result__challenge{padding:0 10px!important;letter-spacing:.02em!important}
+}
+@media (orientation:landscape) and (max-height:560px){
+#app#app .px-layer[data-go=play-setup] .p3d-table-head .h:after{font-size:21.5px!important}
+#app#app .p3d-friends .p3d-friends__act{padding:0 10px!important;font-size:12.5px!important;letter-spacing:.01em!important}
+#app#app .p3d-coach .sg button{flex:0 0 auto!important;padding:0 13px!important}
+#app#app .p3d-result .p3d-result__challenge{padding:0 10px!important;letter-spacing:.02em!important}
+}
+@media (max-width:420px){
+#app#app .p3d-mkt .p3d-mkt__big{font-size:34px!important}
+}
+@media (max-width:380px){
+#app#app .b328-ko .pt .h{font-size:22.5px!important}
+#app#app .px-layer[data-go=collect] .cut .h{letter-spacing:0!important;font-size:19px!important}
+#app#app .px-layer[data-go=play-setup] .p3d-table-head{gap:9px!important}
+#app#app .px-layer[data-go=play-setup] .p3d-table-head .h:after{font-size:18px!important}
+#app#app .px-layer[data-go=play-setup] .p3d-table-all{padding:0 9px!important}
+#app .p3d-drawer.p3d-drawer .tb button,.p3d-drawer.p3d-drawer .tb button.p3d-drawer__tab{letter-spacing:0!important;font-size:13px!important}
+#app#app .mp-first-seat .mp-seat-sub{font-size:13px!important;letter-spacing:.02em!important}
+}

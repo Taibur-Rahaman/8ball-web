@@ -9,7 +9,8 @@ import {
 import { paintFrame, frameRank } from "./frames.js";
 import {
     SEASON_ICONS, SEASON_COLLECTION, SEASON_TOKEN_SRC,
-    tierBadgeSrc, seasonTierState, seasonLabel
+    tierBadgeSrc, seasonTierState, seasonLabel,
+    seasonStage, toNextStage
 } from "./seasonAssets.js";
 
 // ============================================================
@@ -1134,13 +1135,12 @@ export default class SeasonsView {
             seasonLabel(this.season.seasonId));
         setVar(title, "--z", "2.2em");
         titleRow.append(title, protoTag(this.doc,
-            myTier ? `Season tier ${tierName(myTier)}`
-                : "This season", "g"));
+            myTier ? seasonStage(myTier) : "This season", "g"));
         headMid.appendChild(titleRow);
         headMid.appendChild(el("span", "sp-hero-note",
             "At season end your visible rating resets to 1,000. " +
-            "Rewards are paid for the season tier you " +
-            "finish in. Season tier is not your rank."));
+            "Rewards are paid for the stage you finish in. " +
+            "The stage is not your rank."));
         heroTop.append(medallion, headMid);
         head.appendChild(heroTop);
         const trackRow = el("div", "sp-track-row");
@@ -1155,8 +1155,8 @@ export default class SeasonsView {
             const node = el("span",
                 "sp-node" + (i < tierIndex ? " is-done"
                     : i === tierIndex ? " is-current" : ""),
-                tier.charAt(0));
-            node.setAttribute?.("aria-label", tierName(tier));
+                String(i + 1));
+            node.setAttribute?.("aria-label", seasonStage(tier));
             nodes.appendChild(node);
         });
         trackRow.appendChild(nodes);
@@ -1166,10 +1166,8 @@ export default class SeasonsView {
             meRating !== null
                 ? `Rating ${meRating.toLocaleString("en-US")}` +
                     (tierState.nextTier
-                        ? ` · ${tierState.toNext} to ` +
-                            `${tierName(tierState.nextTier)} ` +
-                            "season tier"
-                        : " · top season tier")
+                        ? ` · ${toNextStage(tierState)}`
+                        : " · last stage")
                 : "Rating —"));
         const ends = formatSeasonEnd(this.season.endsAt);
         const endsValue = el("span",
@@ -1186,13 +1184,13 @@ export default class SeasonsView {
         passRow.appendChild(el("span",
             "lb p3d-seasons__pass sp-pass-text",
             "Season Pass · SOON — no pass to buy. " +
-            "Tier rewards are free; finish in a tier to earn it. " +
+            "Stage rewards are free; finish in a stage to earn its reward. " +
             "Money is off — no payment is taken here."));
         // Step506 (11): no second "Your tier" tag here - the
         // hero already names the season tier once.
         this.bodyEl.appendChild(passRow);
         this.bodyEl.appendChild(
-            protoSec(this.doc, "Tier rewards"));
+            protoSec(this.doc, "Stage rewards"));
 
         // ---- tier track (real tiers + rewards) ----
         const rewards = (this.season.rewards &&
@@ -1209,8 +1207,8 @@ export default class SeasonsView {
                 `tier${mine ? " cur" : done ? " done" : ""}`);
             const stateBar = el("span", "no", tier);
             stateBar.className = "no sp-state";
-            stateBar.textContent = `${tier} · ` + (mine
-                ? "YOUR TIER" : done ? "✓ REACHED" : "AHEAD");
+            stateBar.textContent = `STAGE ${i + 1} · ` + (mine
+                ? "YOURS" : done ? "✓ REACHED" : "AHEAD");
             cell.appendChild(stateBar);
             const rw = el("div",
                 `rw cut c ce p3d-seasons__reward` +
@@ -1249,7 +1247,7 @@ export default class SeasonsView {
         if (shown === 0) {
             this.bodyEl.appendChild(el("div",
                 "t sm m p3d-seasons__line p3d-seasons__dim",
-                "No tier rewards listed for this season."));
+                "No stage rewards listed for this season."));
         } else {
             this.bodyEl.appendChild(track);
         }
@@ -1293,7 +1291,7 @@ export default class SeasonsView {
                 "cut gd pad c p3d-seasons__reward " +
                 "p3d-seasons__reward--mine");
             mine.appendChild(el("span", "lb",
-                "Your tier reward at season end"));
+                "Your stage's reward at season end"));
             const rewardLine = el("span",
                 "go p3d-seasons__line p3d-seasons__gold p3d-seasons__straight",
                 rewardText(me.reward));

@@ -158,6 +158,21 @@ export function isAvatar(id) {
         Object.prototype.hasOwnProperty.call(AVATARS, id);
 }
 
+let painted = 0;
+
+/**
+ * The drawing with a ground colour of its own. Two copies of one avatar
+ * used the same gradient name, and a browser takes the first it finds: when
+ * that copy stood on a hidden page, the visible one had a black ground.
+ */
+function ownGround(svg) {
+
+    painted += 1;
+
+    return svg.replace(/(id="|url\(#)(av-[a-z-]+)/g, `$1$2-${painted}`);
+
+}
+
 function ensureStyle(doc) {
 
     if (!doc || !doc.head || typeof doc.getElementById !== "function" ||
@@ -227,7 +242,7 @@ export function paintAvatar(element, avatarId, fallback = "") {
             img.setAttribute?.("decoding", "async");
             element.appendChild(img);
         } else {
-            element.innerHTML = AVATARS[avatarId].svg;
+            element.innerHTML = ownGround(AVATARS[avatarId].svg);
         }
 
         if (classes && typeof classes.add === "function") {

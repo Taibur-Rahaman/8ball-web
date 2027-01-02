@@ -1,18 +1,24 @@
-// The Shop's three redesigned pages: Featured, Inventory, Badges & Avatars.
+// The Shop's pages as the player sees them: Featured, Cues, Balls, Badges & Avatars, Inventory.
 //
 // This file is a layer on top of ShopView.js. ShopView.js is not changed: it still owns the data,
-// the calls to the server, the rules for what is owned or in use, and the Cues and Balls pages.
-// ShopPages only decides how the three pages, the Shop's header and its tab bar look.
+// the calls to the server and the rules for what is owned or in use. ShopPages only decides how
+// the pages look. Header, title and tabs are the frame Ranks, Clubs and Profile use too
+// (pageKit.js), in the Shop's own colours.
+//
+// 2 January 2027: the banner shows the Doomsday cue itself and is a third of its old height, so
+// four cues with their prices stand on the first screen; price and button are one; the gold
+// leaves that lay over some prices are gone.
 //
 // To switch it on, load this file in the one place where the app loads ShopView.js today. To
 // switch it off, load ShopView.js there again. Nothing else in the app has to change.
 
 import ShopView from "./ShopView.js";
 import { SHOP_PAGES_CSS } from "./shopPagesStyle.js";
-import { ROYAL_CREST_CSS } from "./royalCrestStyle.js";
 import { ROYAL_CREST_SLOTS } from "./royalCrestAssets.js";
 import { EFFECTS, pictureUrl, placeholder } from "./shopPictures.js";
-import { formatShopPrice } from "./shopAssets.js";
+import { formatShopPrice, SHOP_BALLS, SHOP_CUES } from "./shopAssets.js";
+import { ensurePageKit, usePageKit } from "./pageKit.js";
+import { pageIcon } from "./pageIcons.js";
 
 const STYLE_ID = "pool3d-shop-pages-style";
 
@@ -56,13 +62,6 @@ const ABOUT = Object.freeze({
     badge: "Your profile shows up to three."
 });
 
-const ICONS = Object.freeze({
-    lock: `<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>`,
-    check: `<path d="M5 12.5l4.5 4.5L19 7.5"/>`,
-    next: `<path d="M9 5l7 7-7 7"/>`,
-    shield: `<path d="M12 3l7 2.6v5.6c0 5-3 8-7 9.8-4-1.8-7-4.8-7-9.8V5.6z"/>`
-});
-
 export default class ShopPages extends ShopView {
 
     // ShopView's constructor builds the page, so the methods below run before this class could set
@@ -74,20 +73,23 @@ export default class ShopPages extends ShopView {
 
         const doc = this.doc;
 
+        ensurePageKit(doc);
+
         if (doc.head && !doc.getElementById(STYLE_ID)) {
             const style = doc.createElement("style");
             style.id = STYLE_ID;
-            style.textContent = SHOP_PAGES_CSS + ROYAL_CREST_CSS;
+            style.textContent = SHOP_PAGES_CSS;
             doc.head.appendChild(style);
         }
 
         super._build();
 
+        usePageKit(doc, this.element, "shop");
         this.element.classList.add("shopx");
         this.element.classList.add("royal-crest");
-        // Royal Crest asset slots: a dropped-in shop-pictures file fills
-        // its CSS variable; otherwise the CSS fallback look stands.
-        for (const { slot, cssVar } of ROYAL_CREST_SLOTS) {
+        // The Royal Crest backgrounds: a file in shop-pictures fills its CSS variable; without
+        // one the plain violet of the sheet stands.
+        for (const { slot, cssVar } of ROYAL_CREST_SLOTS.filter((one) => one.slot.startsWith("royal-shop-bg"))) {
             const url = pictureUrl(slot);
             if (url && this.element.style) {
                 this.element.style.setProperty(cssVar, `url("${url}")`);
@@ -223,12 +225,9 @@ export default class ShopPages extends ShopView {
 
     _icon(name) {
 
-        const icon = this._el("span", "shopx-i");
+        const icon = pageIcon(this.doc, { lock: "lock", check: "check", next: "chevron-right", shield: "shield-check" }[name], 16);
 
-        icon.setAttribute("aria-hidden", "true");
-        icon.innerHTML =
-            `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ` +
-            `stroke-linecap="round" stroke-linejoin="round">${ICONS[name]}</svg>`;
+        icon.classList.add("shopx-i");
 
         return icon;
 
@@ -245,11 +244,15 @@ export default class ShopPages extends ShopView {
 
     }
 
-    /** A picture in its frame: the new one if it exists, else the game's own, else a placeholder. */
+    /**
+     * A picture in its frame: the new one if it exists, else the game's own, else a placeholder.
+     * An avatar always wears the game's own picture: it has to look here as it looks at the
+     * table, in the ranks and on the profile. (The Shop showed a knight for the shark.)
+     */
     _picture(slot, kind, own = null) {
 
         const frame = this._el("span", `shopx-pic shopx-pic--${kind}`);
-        const url = pictureUrl(slot);
+        const url = kind === "avatar" && own ? null : pictureUrl(slot);
 
         frame.dataset.slot = slot;
         frame.dataset.assetSlot = slot;
@@ -323,21 +326,6 @@ export default class ShopPages extends ShopView {
         state.appendChild(this._el("span", null, text));
 
         return state;
-
-    }
-
-    _rarity(rarity) {
-
-        const row = this._el("span", "shopx-rarity");
-        const place = Math.max(0, RARITIES.indexOf(rarity));
-
-        for (let i = 0; i <= place; i += 1) {
-            row.appendChild(this._el("i"));
-        }
-
-        row.appendChild(this._el("span", null, rarity));
-
-        return row;
 
     }
 
@@ -511,94 +499,130 @@ export default class ShopPages extends ShopView {
 
     }
 
-    // ---------------------------------------------------------------- Featured
+    // ---------------------------------------------------------------- Featured, Cues, Balls
 
-    /** ShopView hands over its own list of featured items; only the way it is shown is new. */
+    /** ShopView hands over its own list of items; only the way it is shown is new. */
     _renderDemoGrid(index, items, note) {
 
-        if (index !== this._at(PAGE.FEATURED)) {
+        if (index === this._at(PAGE.FEATURED)) {
+            this._featured = items;
+            this._renderFeatured();
+        } else if (index === this._at(PAGE.BALLS)) {
+            const page = this._el("div", "shopx-page shopx-all");
+
+            page.append(this._grid(items), this._smallPrint());
+            this._show(this.panes[index], page);
+        } else {
             super._renderDemoGrid(index, items, note);
-            return;
         }
 
-        this._featured = items;
+    }
+
+    /** The cues to come, in the same cards as on Featured, and under them the cues of the game. */
+    _renderCues() {
+
+        super._renderCues();
+
+        const pane = this.panes[this._at(PAGE.CUES)];
+        const old = pane.querySelector(".s474-grid");
+
+        if (old) {
+            old.replaceWith(this._grid(SHOP_CUES));
+        }
+
+    }
+
+    _renderFeatured() {
 
         const page = this._el("div", "shopx-page shopx-featured");
         const shelves = this._el("div", "shopx-shelves");
 
         shelves.append(
-            this._shelf("Balls", items.filter((item) => item.kind === "ball"), PAGE.BALLS),
-            this._shelf("Cues", items.filter((item) => item.kind === "cue"), PAGE.CUES),
-            this._shelf("Effects", EFFECTS.map((effect) => ({ ...effect, kind: "effect" })), null)
+            this._shelf("Cues", SHOP_CUES, PAGE.CUES),
+            this._shelf("Balls", SHOP_BALLS, PAGE.BALLS),
+            this._shelf("Effects", EFFECTS.map((effect) => ({ ...effect, kind: "effect" })), null),
+            this._smallPrint()
         );
-
-        page.append(this._hero(), shelves);
-        shelves.appendChild(this._smallPrint());
-        this._show(this.panes[index], page);
+        page.append(this._banner(), shelves);
+        this._show(this.panes[this._at(PAGE.FEATURED)], page);
 
     }
 
-    _hero() {
+    /** The Doomsday cue itself, across the whole card. A tap shows the cue and its avatar. */
+    _banner() {
 
-        const hero = this._el("section", "shopx-hero");
-        const words = this._el("div", "shopx-hero__words");
-        const actions = this._el("div", "shopx-hero__actions");
+        const isHere = this._cues().some((cue) => cue.id === "doomsday");
+        const banner = this._button("shopx-banner", undefined, () => this._openDoomsday());
+        const cue = this._el("span", "shopx-banner__cue");
+        const words = this._el("span", "shopx-banner__words");
+        const go = this._el("span", "shopx-banner__go");
 
-        actions.append(
-            this._button("shopx-btn shopx-btn--lime", "VIEW CUE", () => this._seeDoomsdayCue()),
-            this._button("shopx-btn shopx-btn--dark", "VIEW AVATAR", () => this._openDoomsdayAvatar())
-        );
-
+        banner.dataset.key = "doomsday";
+        banner.setAttribute("aria-label", `Doomsday, lava-cracked cue and avatar, ${isHere ? "new in the shop" : "coming soon"}`);
+        cue.setAttribute("aria-hidden", "true");
         words.append(
-            this._el("span", "shopx-kicker", this._cues().some((cue) => cue.id === "doomsday") ? "The Royal Crest · New in the shop" : "The Royal Crest · Coming to the shop"),
-            this._el("h2", null, "Doomsday"),
-            this._el("p", null, "A lava-cracked cue, and an avatar to match."),
-            actions
+            this._el("span", "shopx-banner__when", isHere ? "New in the shop" : "Coming soon"),
+            this._el("span", "shopx-banner__big", "Doomsday"),
+            this._el("span", "shopx-banner__line", "Lava-cracked cue and avatar")
+        );
+        go.appendChild(pageIcon(this.doc, "chevron-right", 18));
+        banner.append(cue, words, go);
+
+        return banner;
+
+    }
+
+    _openDoomsday() {
+
+        const both = this._el("span", "shopx-both");
+
+        both.append(
+            this._el("span", "shopx-both__cue"),
+            this._picture("avatar-doomsday", "avatar", this._doomsdayPicture())
         );
 
-        const own = this._el("span", "shopx-hero__own");
-        const cue = this._el("span", "shopx-hero__cue");
-        const avatar = this._doomsdayPicture();
-
-        const pedestal = this._el("span", "rc-pedestal");
-        pedestal.setAttribute("aria-hidden", "true");
-        pedestal.dataset.slot = "royal-hero-stage";
-        own.append(pedestal, cue);
-
-        if (avatar) {
-            avatar.className = "shopx-hero__avatar";
-            own.append(avatar);
-        }
-
-        hero.append(this._picture("featured-hero", "hero", own), words);
-
-        return hero;
+        this._openSheet({
+            picture: both,
+            name: "Doomsday",
+            line: "Obsidian with lava cracks, and a cracked 8-ball to match",
+            rows: [["Cue", "Soon"], ["Avatar", "Soon"]],
+            note: `${LOOKS_ONLY} ${NOT_OPEN}`,
+            main: { look: "lime", text: "SEE THE CUE", onTap: () => this._seeDoomsdayCue() }
+        });
 
     }
 
     _shelf(title, items, more) {
 
         const shelf = this._el("section", `shopx-shelf shopx-shelf--${title.toLowerCase()}`);
-        const row = this._el("div", "shopx-row");
-        let side;
+        const side = more
+            ? this._button("np-link shopx-link", undefined, () => this.setTab(this._at(more)))
+            : this._el("span", "shopx-later", "Soon");
 
         if (more) {
-            side = this._button("shopx-link", `All ${title.toLowerCase()}`, () => this.setTab(this._at(more)));
-            side.appendChild(this._icon("next"));
-        } else {
-            side = this._state("soon", "SOON");
+            side.append(this._el("span", null, `All ${items.length}`), this._icon("next"));
+            side.setAttribute("aria-label", `All ${items.length} ${title.toLowerCase()}`);
         }
 
-        for (const item of items) {
-            row.appendChild(this._card(item));
-        }
-
-        shelf.append(this._heading(title, side), row);
+        shelf.append(this._heading(title, side), this._grid(items));
 
         return shelf;
 
     }
 
+    _grid(items) {
+
+        const grid = this._el("div", "shopx-grid");
+
+        for (const item of items) {
+            grid.appendChild(this._card(item));
+        }
+
+        return grid;
+
+    }
+
+    /** One item: picture, name, rarity (also the colour of the edge), and its price as the button. */
     _card(item) {
 
         const rarity = RARITIES.includes(item.rarity) ? item.rarity : null;
@@ -607,6 +631,8 @@ export default class ShopPages extends ShopView {
         const price = !inUse && !locked && item.usdt
             ? formatShopPrice(item.usdt) : "";
         const card = this._button(`shopx-card${rarity ? ` r-${rarity}` : ""}`, undefined, () => this._openItem(item));
+        const line = this._el("span", "shopx-card__line");
+        const buy = this._el("span", `shopx-card__buy${inUse ? " is-use" : ""}`);
 
         card.dataset.key = `${item.kind}:${item.name}`;
         card.setAttribute(
@@ -615,14 +641,23 @@ export default class ShopPages extends ShopView {
                 .filter(Boolean).join(", ")
         );
 
-        card.append(
-            this._itemPicture(item),
-            this._el("span", "shopx-card__name", item.name),
-            rarity ? this._rarity(rarity) : this._el("span", "shopx-card__line", item.line || ""),
-            inUse ? this._state("use", "IN USE")
-                : locked ? this._state("soon", "LOCKED")
-                : this._state("soon", price ? `${price} · SOON` : "SOON")
+        line.append(
+            this._el("span", "shopx-card__who", item.name),
+            this._el("span", "shopx-card__rare", rarity ? rarity[0].toUpperCase() + rarity.slice(1) : "")
         );
+
+        if (inUse) {
+            buy.append(this._icon("check"), this._el("span", null, "In use"));
+        } else if (locked) {
+            buy.append(this._icon("lock"), this._el("span", null, "Locked"));
+        } else {
+            if (price) {
+                buy.appendChild(this._el("span", "shopx-card__usdt", price));
+            }
+            buy.appendChild(this._el("span", null, "Soon"));
+        }
+
+        card.append(this._itemPicture(item), line, buy);
 
         return card;
 
@@ -676,7 +711,7 @@ export default class ShopPages extends ShopView {
 
     _smallPrint() {
 
-        const line = this._el("p", "shopx-print");
+        const line = this._el("div", "shopx-print");
 
         line.append(this._icon("shield"), this._el("span", null, `Looks only: nothing in the Shop changes how a shot plays. ${NOT_OPEN}`));
 
@@ -1017,7 +1052,7 @@ export default class ShopPages extends ShopView {
                 this._renderInventory();
             });
 
-            button.append(this._el("span", null, name), this._el("b", null, id === "effect" ? "SOON" : String(count)));
+            button.append(this._el("span", null, name), this._el("b", null, id === "effect" ? "Soon" : String(count)));
             button.setAttribute("aria-label", id === "effect" ? `${name}, soon` : `${name}, ${count}`);
             button.setAttribute("aria-pressed", String(id === this._category));
             button.dataset.key = `show:${id}`;
@@ -1052,7 +1087,7 @@ export default class ShopPages extends ShopView {
         const action = this._actionFor(item);
 
         if (item.inUse) {
-            words.appendChild(this._state("use", item.kind === "badge" ? "ON YOUR PROFILE" : "IN USE"));
+            words.appendChild(this._state("use", item.kind === "badge" ? "On your profile" : "In use"));
         }
 
         if (action) {

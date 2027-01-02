@@ -694,7 +694,7 @@ export function fmtNum(value) {
  *   no handler, no bell (never a dead control)
  * @param {boolean} [options.topBar] - false only where
  *   chrome.json draws none (Terms, Install)
- * @returns {{root, body, backButton, tabEls, setTab,
+ * @returns {{root, body, titleRow, backButton, tabEls, setTab,
  *   setBalances, walletButton}}
  */
 
@@ -980,6 +980,7 @@ export function protoPage(doc, options = {}) {
         root,
         body,
         head,
+        titleRow,
         brand,
         bellButton,
         backButton,

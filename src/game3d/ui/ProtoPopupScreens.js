@@ -60,7 +60,8 @@ import { humanIdLabel } from "./resourceArt.js";
 import { resolveBadge } from "./badges.js";
 import {
     SEASON_TOKEN_SRC, TIER_ORDER, tierBadgeSrc,
-    seasonTierState, seasonRewardText, seasonLabel
+    seasonTierState, seasonRewardText, seasonLabel,
+    seasonStage, toNextStage
 } from "./seasonAssets.js";
 import { sandboxDepositOpen } from "./moneyCopy.js";
 import {
@@ -2240,7 +2241,7 @@ export const protoPopupScreens = {
                                 : "Season pass",
                             { style: { "--z": "2.2em" } }),
                         protoTag(this.doc,
-                            tier ? `Season tier ${tier}` : "—",
+                            tier ? seasonStage(tier) : "—",
                             "g")
                     ], { style: { "--g": ".6em" } }),
                     this.el("span", "r", [
@@ -2253,10 +2254,8 @@ export const protoPopupScreens = {
                             Number.isFinite(rating)
                                 ? `Rating ${num(rating)}` +
                                     (ts.nextTier
-                                        ? ` · ${ts.toNext} to ` +
-                                            `${ts.nextTier} ` +
-                                            "season tier"
-                                        : " · top season tier")
+                                        ? ` · ${toNextStage(ts)}`
+                                        : " · last stage")
                                 : "Rating —")
                     ], { style: { "--g": ".7em" } })
                 ], { style: { "--g": ".5em",
@@ -2273,7 +2272,7 @@ export const protoPopupScreens = {
             ]),
             this.el("div", "r sb", [
                 this.el("span", "lb",
-                    "Tier rewards are paid at season end.")
+                    "Stage rewards are paid at season end.")
             ]),
             Object.keys(rewards).length
                 ? this.el("div", "trk2 sp-pop-track", TIER_ORDER
@@ -2293,8 +2292,8 @@ export const protoPopupScreens = {
                             "tier sp-pop-tier" + (mine ? " cur"
                                 : done ? " done" : ""), [
                                 this.el("span", "no",
-                                    `${name} · ` + (mine
-                                        ? "YOUR TIER"
+                                    `STAGE ${TIER_ORDER.indexOf(name) + 1} · ` + (mine
+                                        ? "YOURS"
                                         : done ? "REACHED"
                                         : "AHEAD")),
                                 this.el("div",
@@ -2327,7 +2326,7 @@ export const protoPopupScreens = {
                     }))
                 : protoEmpty(this.doc, this.icons, "crest",
                     entry.data
-                        ? "No tier rewards listed"
+                        ? "No stage rewards listed"
                         : "Loading season…",
                     "Season rewards will show here when " +
                     "the server lists them.")
