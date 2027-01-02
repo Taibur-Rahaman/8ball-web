@@ -29,21 +29,10 @@ const full = read("../fullscreenApp.js");
 const hud = read("../GameplayHUD.js");
 const call = read("../PocketCallUI.js");
 
-check("1 spin Escape capture-phase document guard",
-    spin.includes("this._onEscape") &&
-    spin.includes('"keydown", this._onEscape, true'));
-check("2 spin Escape only while presets open + usable",
-    spin.includes('"p3d-english--presets-open"') &&
-    spin.includes("!this._usable"));
-check("3 spin Escape stops HUD Leave sheet, closes popup",
-    spin.includes("event.stopPropagation?.()") &&
-    spin.includes("this._setPresetsOpen(false)"));
-check("4 spin Escape returns focus only from inside popup",
-    spin.includes("focusInside") &&
-    spin.includes("this.root.focus?.()"));
-check("5 spin dispose removes document Escape guard",
-    spin.includes('"keydown", this._onEscape, true') &&
-    spin.includes("removeEventListener"));
+// 1 to 5 were the Escape guard of the spin row, out since 2 Jan 2027.
+check("1 spin listens for keys on the ball alone, never the page",
+    !spin.includes("document.addEventListener") &&
+    spin.includes('this.root.addEventListener("keydown"'));
 check("6 result detail re-render preserves focus identity",
     result.includes("Step442B") &&
     result.includes("queueMicrotask(restore)"));

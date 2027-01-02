@@ -197,7 +197,7 @@ check("font rule: italic display heading, no weight 900",
         .some((s) => /font:[^;]*\b900\b/.test(s)));
 check("Leave-modal Escape yield kept (Step444B)",
     emote.includes('".p3d-exit.p3d-over--show"') &&
-    spin.includes('".p3d-exit.p3d-over--show"'));
+    !spin.includes("Escape"));
 check("money OFF untouched (no deposit/payout wiring added)",
     ![hud, emote, power, fine, shoot, spin]
         .some((s) => s.includes("Step446D") &&

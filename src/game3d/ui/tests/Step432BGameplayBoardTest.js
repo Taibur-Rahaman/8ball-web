@@ -49,26 +49,18 @@ const scene = read("../../gameplay/GameplayScene.js");
 check("1 spin disc is a labelled focusable button",
     spin.includes('setAttribute?.("role", "button")') &&
     spin.includes('setAttribute?.("aria-label", "Cue ball spin")') &&
-    spin.includes('setAttribute?.("aria-expanded", "false")') &&
+    !spin.includes("aria-expanded") &&
     spin.includes("this.root.tabIndex = 0"));
-check("2 spin keyboard: Enter/Space toggle, arrows nudge, " +
-    "Escape closes without HUD exit sheet",
-    spin.includes('key === "Enter" || key === " "') &&
+check("2 spin keyboard: arrows nudge, Enter/Space/Home/0 centre",
+    spin.includes('["Home", "0", "Enter", " "].includes(event.key)') &&
     spin.includes("ArrowUp: [0, step]") &&
-    spin.includes("this.setPreset(this.x + dx, this.y + dy)") &&
-    spin.includes('key === "Escape"') &&
-    spin.includes("event.stopPropagation?.()"));
-check("3 aria-expanded syncs on tap/preset/reset paths",
-    spin.includes("_setPresetsOpen(false)") &&
-    spin.includes('open ? "true" : "false"') &&
-    !spin.includes('classList.toggle("p3d-english--presets-open")') &&
-    !spin.includes('classList.remove("p3d-english--presets-open")'));
-check("4 closed presets unreachable: visibility hidden, " +
-    "open visible (not opacity-only tabbable)",
-    arena.includes("opacity:0;visibility:hidden;pointer-events:none") &&
-    arena.includes(
-        "p3d-english--presets-open .p3d-english__presets{" +
-        "opacity:1;visibility:visible;pointer-events:auto"));
+    spin.includes("this.setTip(this.x + move[0], this.y + move[1])"));
+// The row FOLLOW/DRAW/LEFT/RIGHT/CENTRE is out since 2 Jan 2027.
+check("3 the spin ball has no row of buttons to open",
+    !/presets?\b/i.test(spin));
+check("4 and the board theme knows none",
+    !arena.includes("p3d-english__preset") &&
+    !arena.includes("presets-open"));
 check("5 spin keydown listener removed on dispose",
     spin.includes('removeEventListener("keydown", this._onKey)'));
 

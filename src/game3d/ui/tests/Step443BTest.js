@@ -33,7 +33,6 @@ const pool = read("../../core/Pool3D.js");
 const full = read("../fullscreenApp.js");
 const hud = read("../GameplayHUD.js");
 const call = read("../PocketCallUI.js");
-const spin = read("../CueBallEnglishUI.js");
 
 check("1 spectator capture-phase modal key guard",
     spect.includes("Step443B") &&
@@ -65,8 +64,7 @@ check("8 replay PAUSE/RESUME 3D twin match",
 check("9 win SHARE door hands focus to selected tab",
     result.includes("focusWasInHiddenPane") &&
     result.includes("this.tabButtons?.[index]?.focus?.()"));
-check("10 Step442B spin/result guards kept",
-    spin.includes('"keydown", this._onEscape, true') &&
+check("10 Step442B result guard kept",
     result.includes("queueMicrotask(restore)"));
 check("11 no font-weight 900 in touched files",
     ![spect, tres, replay, result].some(

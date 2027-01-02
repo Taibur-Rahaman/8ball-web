@@ -68,12 +68,11 @@ check("10 power slider Page/Home/End keys",
     power.includes('key === "PageUp" ? 0.25') &&
     power.includes('key === "Home" || key === "End"') &&
     power.includes('this.power = key === "End" ? 1 : 0'));
-check("11 spin preset keys stay on preset buttons",
-    spin.includes("p3d-english__preset\") ? event.target") &&
-    spin.includes("btns[(i + 1) % btns.length]?.focus?.()"));
-check("12 spin preset pick/Escape focus back to ball",
-    spin.includes("this.presets.contains?.(") &&
-    (spin.match(/this\.root\.focus\?\.\(\)/g) || []).length >= 2);
+// The spin row is out since 2 Jan 2027: every key is the ball's own.
+check("11 spin keys need no target check: nothing sits in the ball",
+    !spin.includes("event.target"));
+check("12 spin never takes the focus away from where it is",
+    !/\.focus\b/.test(spin));
 
 // Kept scope pins
 check("13 target indicator off by default",

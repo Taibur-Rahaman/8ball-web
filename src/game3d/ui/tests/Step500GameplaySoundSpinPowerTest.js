@@ -2,8 +2,9 @@
 //  - pocket sound+haptic at DROP START, cue ball (scratch)
 //    included, never twice when the ball lands in `pocketed`
 //  - power meter: a second finger cannot restart a charge
-//  - spin disc: a tap toggles presets without changing spin;
-//    only a drag past tap slop moves the tip
+//  - spin disc: a tap puts the tip where it lands (the row of
+//    buttons it opened is out since 2 Jan 2027); what trembles
+//    within the tap slop is no drag
 //  - trough outer edge stays inside the camera fitted extent
 import fs from "node:fs";
 import path from "node:path";
@@ -94,10 +95,10 @@ const ball = (number, speed = 6) => ({
         /Step500: a second finger/.test(power) &&
         /event\.pointerId !== this\._pointerId\) \{\s*return;/.test(power));
     const spin = read("src/game3d/ui/CueBallEnglishUI.js");
-    ok("spin press does not emit (tap only toggles presets)",
-        /Step500: no emit on press/.test(spin));
-    ok("spin drag past tap slop emits",
-        /Inside tap slop: still a tap, spin untouched/.test(spin));
+    ok("spin press sets the tip where the ball is pressed",
+        /_onDown\(event\) \{[\s\S]*?this\.setTip\(at\.x, at\.y\);[\s\S]*?_onMove\(event\)/.test(spin));
+    ok("spin press that only trembles is no drag",
+        /!this\._moved && Math\.hypot\([\s\S]{0,120}< TAP_SLOP/.test(spin));
 }
 
 // ---- trough inside fitted extent, both orientations ----
