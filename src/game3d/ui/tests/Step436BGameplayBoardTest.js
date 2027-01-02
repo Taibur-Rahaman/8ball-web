@@ -64,17 +64,15 @@ check("9 replay disabled twin falls back to scrubber",
 check("10 replay marker aria-current kept (435B)",
     replay.includes('"aria-current"') &&
     replay.includes("i === this.currentShot"));
-check("11 spin presets Tab closes, focus to spin ball",
-    spin.includes('key === "Tab"') &&
-    spin.includes("Tab past the last preset") &&
-    spin.includes("btn.tabIndex = open ? 0 : -1"));
-check("12 spin preset aria-pressed tracks exact offset",
-    spin.includes("presetAt") &&
-    spin.includes('btn.setAttribute?.("aria-pressed"') &&
-    spin.includes("this.x === at[0] && this.y === at[1]"));
+// The spin row is out since 2 Jan 2027: one ball, one Tab stop.
+check("11 spin is one Tab stop: no buttons behind the ball",
+    !spin.includes('createElement("button")') &&
+    (spin.match(/\.tabIndex = /g) || []).length === 2);
+check("12 every way to set spin renders, and so names it",
+    /setTip\(x, y\) \{[\s\S]{0,420}this\._render\(\);/.test(spin));
 check("13 spin value label + Home/0 kept (435B)",
     spin.includes('"Cue ball spin: "') &&
-    spin.includes('key === "Home" || key === "0"'));
+    spin.includes('["Home", "0", "Enter", " "].includes(event.key)'));
 check("14 spin/power inert tab stops kept (435B)",
     spin.includes("this.root.tabIndex = live ? 0 : -1") &&
     power.includes("_applyTabbable()"));

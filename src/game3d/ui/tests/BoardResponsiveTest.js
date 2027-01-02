@@ -14,8 +14,10 @@ check("R1 CurrencyHud style id distinct",/pool3d-currency-hud-style/.test(curren
 check("R2 CurrencyHud no bare p3d-hud class",!/p3d-hud/.test(currency));
 check("R3 GameplayHUD explicit display block",/\.px\.p3d-hud\{display:block\}/.test(hud));
 check("R4 inactive still hides HUD",/\.p3d-hud\.p3d-hud--inactive \{\s*display: none;/.test(hud));
-check("R5 spin presets anchored inward (right)",/\.p3d-english__presets \{[^}]*right: 0;[^}]*justify-content: flex-end;/.test(spin));
-check("R6 spin preset tap target >=40px phone",/\.p3d-english__preset \{ min-width: 44px; height: 40px; \}/.test(spin));
+// The row FOLLOW/DRAW/LEFT/RIGHT/CENTRE lay over the table: out 2 Jan 2027.
+const sheets=["../arenaTheme.js","../missingScreensShared.js","../phone-fixes.css","../../camera/presentationOrientation.js"];
+check("R5 no spin row in the control or any stylesheet",![spin,...sheets.map(read)].some(s=>/p3d-english(__preset|--presets)/.test(s)));
+check("R6 spin takes a finger 14px outside the ball",/\.p3d-english--interactive::after \{[^}]*inset: -14px;/.test(spin));
 check("R7 called chip above presets desktop",/bottom: calc\(204px/.test(pocket));
 check("R8 called chip above presets phone",/bottom: calc\(198px/.test(pocket));
 check("R9 FinalMatch header exit+phrases present",/p3d-hud__exit/.test(hud)&&/p3d-hud__phrases/.test(hud));

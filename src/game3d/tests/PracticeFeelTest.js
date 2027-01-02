@@ -16,8 +16,8 @@
 //      with the reason on the button)
 //   5. SHOOT overlapping the hint strip and the bottom side
 //      pocket (raised above the strip, shifted off centre)
-//   6. DRAW/FOLLOW spin presets clipped at the screen edge
-//      (row anchored inward, not centred on an edge disc)
+//   6. DRAW/FOLLOW spin buttons clipped at the screen edge
+//      (the row is out since 2 Jan 2027: the ball is the control)
 //   7. hidden SHOOT remaining live in the DOM after leaving
 //      practice (disabled + aria-hidden + off-table CSS +
 //      main3d/practice-stop hide)
@@ -322,14 +322,12 @@ console.log("\n  -- 5/6/7. layout and leaving practice --");
 
     const english = readFileSync(
         new URL("../ui/CueBallEnglishUI.js", import.meta.url), "utf8");
-    check("E2 spin presets anchor inward, portrait right-aligned",
-        /\.p3d-english__presets \{[^}]*left: 0;/.test(english) &&
-        /orientation: portrait[\s\S]{0,200}\.p3d-english__presets \{[^}]*right: 0;/.test(english) &&
-        !/translateX\(-50%\)/.test(
-            english.slice(english.indexOf(".p3d-english__presets"),
-                english.indexOf(".p3d-english__preset {"))));
-    check("E3 the follow preset is labelled FOLLOW",
-        english.includes('"FOLLOW"'));
+    check("E2 the spin ball opens no row of buttons",
+        !english.includes("p3d-english__preset") &&
+        !english.includes('createElement("button")'));
+    check("E3 follow and draw are still named to a screen reader",
+        english.includes("follow ${pct(this.y)}") &&
+        english.includes("draw ${pct(this.y)}"));
 
     const arena = readFileSync(
         new URL("../ui/arenaTheme.js", import.meta.url), "utf8");

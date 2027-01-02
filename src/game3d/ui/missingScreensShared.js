@@ -135,8 +135,6 @@ const CSS = `
  text-align:right}
 .p3d-left-handed .p3d-english{left:max(10px,env(safe-area-inset-left));
  right:auto}
-.p3d-left-handed .p3d-english__presets{left:0;right:auto;
- justify-content:flex-start}
 .p3d-left-handed .p3d-shoot{transform:translateX(calc(-50% - 96px))}
 @media (max-width:900px){
  .p3d-left-handed .p3d-shoot{transform:translateX(calc(-50% - 58px))}
@@ -156,8 +154,6 @@ const CSS = `
   env(safe-area-inset-right)) + 10px);left:auto}
  .p3d-left-handed .p3d-english{right:max(10px,env(safe-area-inset-right));
   left:auto}
- .p3d-left-handed .p3d-english__presets{right:0;left:auto;
-  justify-content:flex-end}
 }
 /* Step 328 Batch H: unowned screens (Goals / Lounge /
    AvatarBuy / Loss). Rounded green surfaces, capped centred

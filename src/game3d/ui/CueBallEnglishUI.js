@@ -2,9 +2,9 @@
 // CUE BALL ENGLISH UI
 // ============================================================
 //
-// The tip-offset control: a small cue ball the player drags a
-// contact point around. Its whole output is a point in the unit
-// disc, which ShotController3D turns into spin through CueStrike.
+// The tip-offset control: a small cue ball the player taps, or
+// drags a contact point around. Its whole output is a point in the
+// unit disc, which ShotController3D turns into spin through CueStrike.
 //
 // DOM overlay, for the reasons AimPowerUI already sets out - a
 // HUD element rendered in the 3D scene has to be re-oriented
@@ -29,6 +29,16 @@
 import { normaliseTipOffset } from "../physics/CueStrike.js";
 import { ensureProtoTheme } from "./protoTheme.js";
 import { localDeltaFor } from "../camera/presentationOrientation.js";
+
+/**
+ * A press this close to the middle is centre-ball exactly. On a phone the
+ * ball is 46px wide: no fingertip hits 0,0 there.
+ */
+const MIDDLE = 0.3;
+
+/** A press that moves less than this, in px, is a tap. */
+const TAP_SLOP = 6;
+
 // Headless DOM stubs may lack dataset; the theme is decoration.
 const ensureProto = (doc) => {
     try {
@@ -169,64 +179,7 @@ const CSS = `
     pointer-events: none;
 }
 
-/* WS6: tappable spin presets - a tap chooses a tip offset
-   without dragging the dot. They sit above the ball, in a row,
-   so they never cover the table the player is aiming at.
-
-   ---- ANCHORED INWARD, NOT CENTRED (2026-12-15) ----
-   The row is ~240px wide and was centred on a 56-96px disc
-   that stands at a screen edge, so half the row - DRAW and
-   FOLLOW included - hung off the glass and was clipped (live
-   sweep). The row now anchors to the disc edge nearest the
-   screen edge and extends inward: left-aligned where the disc
-   is bottom-left (desktop, landscape phone), right-aligned in
-   portrait where arenaTheme moves the disc to the right
-   column. Wrapping is the backstop on a very narrow screen. */
-.p3d-english__presets {
-    position: absolute;
-    left: auto;
-    right: 0;
-    bottom: calc(100% + 8px);
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 4px;
-    width: max-content;
-    max-width: calc(100vw - 16px);
-    pointer-events: auto;
-}
-@media (orientation: portrait) and (max-width: 700px) {
-    .p3d-english__presets {
-        left: auto;
-        right: 0;
-        justify-content: flex-end;
-        bottom: calc(100% + 56px);
-    }
-    /* Step 319 (2026-12-22): dead portrait .p3d-english__preset min-width:40px rule removed whole (the unconditional rule below redeclares it). */
-}
-.p3d-english__preset {
-    min-width: 40px;
-    height: 28px;
-    padding: 0 6px;
-    border-radius: 8px;
-    border: 1px solid rgba(255, 255, 255, 0.22);
-    background: rgba(12, 14, 18, 0.82);
-    color: rgba(255, 255, 255, 0.88);
-    font: 700 11px/1 system-ui, sans-serif;
-    letter-spacing: 0.04em;
-    cursor: pointer;
-    touch-action: manipulation;
-    -webkit-tap-highlight-color: transparent;
-}
-.p3d-english__preset:active {
-    background: rgba(210, 74, 46, 0.55);
-}
-.p3d-english--disabled .p3d-english__presets {
-    opacity: 0.34;
-    pointer-events: none;
-}
-
-/* Wave 26 B4: prototype .spin ball and cut preset chips. */
+/* Wave 26 B4: prototype .spin ball. */
 .p3d-english.px {
     background: radial-gradient(circle at 35% 30%, #ffffff,
         #d9d6c8 60%, #9d9a8c);
@@ -236,21 +189,6 @@ const CSS = `
 .p3d-english.px .p3d-english__tip {
     background: #d6362b; border: 2px solid #ffffff;
 }
-.p3d-english.px .p3d-english__preset {
-    border: 0; border-radius: 0;
-    clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px),
-        calc(100% - 6px) 100%, 0 100%, 0 6px);
-    background: rgba(198,255,90,0.09); color: #C6FF5A;
-    box-shadow: inset 0 0 0 1px rgba(198,255,90,0.42);
-    font-family: "Barlow Condensed", sans-serif; font-weight: 800;
-    letter-spacing: 0.05em; text-transform: uppercase;
-}
-.p3d-english.px .p3d-english__preset:active {
-    background: rgba(198,255,90,0.28); color: #eef1e8;
-}
-@media (orientation: landscape) and (max-height: 520px) {
-    .p3d-english__presets { left: 0; right: auto; justify-content: flex-start; }
-}
 @media (max-width: 900px) {
     .p3d-english {
         width: 78px;
@@ -258,7 +196,6 @@ const CSS = `
         right: max(10px, env(safe-area-inset-right)); left: auto;
         bottom: max(64px, env(safe-area-inset-bottom));
     }
-    .p3d-english__preset { min-width: 44px; height: 40px; }
     .p3d-english__tip {
         width: 17px;
         height: 17px;
@@ -269,90 +206,65 @@ const CSS = `
 /* ---- FINAL MATCH RAILS (Batch F, Sir 22 Dec) ----
    Portrait: SPIN stands in the right rail under the winner pill,
    POWER under it, FINE AIM at the foot - the FinalMatch order.
-   The preset row is fixed above SHOOT instead of riding the disc
-   (it would cover the header from up there). Landscape/wide:
-   SPIN on the left rail. Rounded chips, no cut corners. */
-.p3d-english.px .p3d-english__preset{clip-path:none;border-radius:10px;background:linear-gradient(180deg,#20291a,#0d120d);border:1px solid rgba(198,255,90,.35);box-shadow:none}
+   Landscape/wide: SPIN on the left rail. */
 @media (orientation:portrait) and (max-width:700px){
  .px.p3d-english{right:max(8px,env(safe-area-inset-right));left:auto;top:238px;bottom:auto;width:56px;height:56px}
- .px.p3d-english .p3d-english__presets{position:fixed;right:72px;left:auto;bottom:calc(128px + env(safe-area-inset-bottom));justify-content:flex-end}
 }
 @media (orientation:landscape) and (max-height:520px){
  .px.p3d-english{left:max(14px,env(safe-area-inset-left));right:auto;top:196px;bottom:auto;width:62px;height:62px}
- .px.p3d-english .p3d-english__presets{position:fixed;left:96px;right:auto;bottom:calc(14px + env(safe-area-inset-bottom));justify-content:flex-start}
 }
 @media (min-width:901px){
  .px.p3d-english{left:28px;right:auto;bottom:76px;width:84px;height:84px}
 }
 
 
-/* Batch F wide: preset row extends right from the left-rail disc
-   (right-anchoring it hung FOLLOW/DRAW off the glass). */
-@media (min-width:901px){
- .px.p3d-english .p3d-english__presets{left:0;right:auto;justify-content:flex-start}
-}
-
-
 /* ---- Step446D items 13-15: SPIN in the portrait rail under the
    prize; landscape it stands in the horizontal bottom panel,
-   label above inside the panel strip. Preset popup anchors to
-   the rail/panel (transient menu). */
+   label above inside the panel strip. */
 @media (orientation:portrait){
  #app .px.px.p3d-english{top:272px;bottom:auto;left:auto;right:calc((var(--s446-rail,clamp(54px,15dvw,64px)) - 40px)/2);width:46px;height:46px}
- #app .px.px.p3d-english .p3d-english__presets{top:272px;bottom:auto;left:auto;right:calc(var(--s446-rail,clamp(54px,15dvw,64px)) + 12px)}
 }
 @media (orientation:portrait) and (max-height:700px){
  #app .px.px.p3d-english{top:242px}
- #app .px.px.p3d-english .p3d-english__presets{top:242px}
 }
 @media (orientation:landscape) and (max-height:700px){
  #app .px.px.p3d-english{top:auto;bottom:4px;left:222px;right:auto;width:42px;height:42px}
  #app .px.px.p3d-english::before{top:-16px;bottom:auto}
- #app .px.px.p3d-english .p3d-english__presets{top:auto;bottom:66px;left:222px;right:auto}
 }
 
 
 /* Step448: spin in slim rail/column beside table (design). */
 @media (orientation:portrait){
  #app .px.px.p3d-english{top:214px;bottom:auto;left:auto;right:9px;width:46px;height:46px}
- #app .px.px.p3d-english .p3d-english__presets{top:214px;bottom:auto;left:auto;right:66px}
 }
 @media (orientation:portrait) and (max-height:700px){
  #app .px.px.p3d-english{top:192px;width:42px;height:42px;right:11px}
- #app .px.px.p3d-english .p3d-english__presets{top:192px}
 }
 @media (orientation:landscape) and (max-height:700px){
  #app .px.px.p3d-english{top:146px;bottom:auto;left:calc(var(--s448-colx,6px) + 5px);right:auto;width:46px;height:46px}
  #app .px.px.p3d-english::before{top:auto;bottom:-16px}
- #app .px.px.p3d-english .p3d-english__presets{top:146px;bottom:auto;left:calc(var(--s448-colx,6px) + 62px);right:auto}
 }
 
 /* Step449B spin centred in slim rail/column. */
 @media (orientation:portrait){
  #app .px.px.p3d-english{top:190px;right:5px;width:46px;height:46px}
- #app .px.px.p3d-english .p3d-english__presets{top:190px;right:62px}
 }
 @media (orientation:portrait) and (max-height:700px){
  #app .px.px.p3d-english{top:172px;right:7px;width:42px;height:42px}
- #app .px.px.p3d-english .p3d-english__presets{top:172px}
 }
 @media (orientation:landscape) and (max-height:700px){
  #app .px.px.p3d-english{top:136px;left:calc(var(--s448-colx,6px) + 5px)}
- #app .px.px.p3d-english .p3d-english__presets{top:136px;left:calc(var(--s448-colx,6px) + 62px)}
 }
 
 /* Step450B cycle18 spin centred in 52px rail/column. */
 @media (orientation:portrait){
  #app .px.px.p3d-english{top:178px!important;right:4px!important;width:44px!important;height:44px!important}
- #app .px.px.p3d-english .p3d-english__presets{top:178px!important;right:56px!important}
 }
 @media (orientation:portrait) and (max-height:700px){
  #app .px.px.p3d-english{top:162px!important;right:6px!important;width:40px!important;height:40px!important}
- #app .px.px.p3d-english .p3d-english__presets{top:162px!important}
 }
 @media (orientation:landscape) and (max-height:700px){
  #app .px.px.p3d-english{top:128px!important;left:calc(var(--s448-colx,2px) + 2px)!important;width:44px!important;height:44px!important}
- #app .px.px.p3d-english .p3d-english__presets{top:128px!important;left:calc(var(--s448-colx,2px) + 54px)!important}
 }
 /* Step453B: rail-inside rule moved into the stylesheet - in
    Step452B it sat inside the spin pct template, polluting the
@@ -363,24 +275,19 @@ const CSS = `
 #app .px.px.p3d-english{z-index:6!important}
 @media (orientation:portrait){
  #app .px.px.p3d-english{top:246px!important;right:4px!important;width:46px!important;height:46px!important}
- #app .px.px.p3d-english .p3d-english__presets{top:246px!important;right:58px!important}
 }
 @media (orientation:portrait) and (max-height:700px){
  #app .px.px.p3d-english{top:198px!important;width:42px!important;height:42px!important}
- #app .px.px.p3d-english .p3d-english__presets{top:198px!important}
 }
 @media (orientation:landscape) and (max-height:700px){
  #app .px.px.p3d-english{top:158px!important;left:calc((100dvw - min(100dvw - 180px,(100dvh - 55px)*1.8))*0.2705 - 23px)!important;width:46px!important;height:46px!important}
- #app .px.px.p3d-english .p3d-english__presets{top:158px!important;left:calc((100dvw - min(100dvw - 180px,(100dvh - 55px)*1.8))*0.2705 + 31px)!important}
 }
 @media (orientation:landscape) and (max-height:340px){
  #app .px.px.p3d-english{top:128px!important;left:4px!important;width:44px!important;height:44px!important}
- #app .px.px.p3d-english .p3d-english__presets{top:128px!important;left:56px!important}
 }
 
 @media (orientation:portrait) and (max-height:800px){
  #app .px.px.p3d-english{top:198px!important;width:42px!important;height:42px!important}
- #app .px.px.p3d-english .p3d-english__presets{top:198px!important}
 }
 
 /* Step484 Claude landscape: spin in left column */
@@ -450,14 +357,9 @@ export default class CueBallEnglishUI {
         this.root = document.createElement("div");
         this.root.className = "px p3d-english";
         // Step432B cycle6 (Claude At-the-table a11y): spin is in
-        // the focus order with label "Cue ball spin". The disc
-        // had no role/label/tabindex, so keyboard focus fell
-        // through to the invisible preset buttons and Enter
-        // fired FOLLOW unseen. Button semantics + expanded
-        // state for the preset popup it toggles.
+        // the focus order with label "Cue ball spin".
         this.root.setAttribute?.("role", "button");
         this.root.setAttribute?.("aria-label", "Cue ball spin");
-        this.root.setAttribute?.("aria-expanded", "false");
         this.root.tabIndex = 0;
 
         this.ring = document.createElement("div");
@@ -476,65 +378,6 @@ export default class CueBallEnglishUI {
         this.root.appendChild(this.crossH);
         this.root.appendChild(this.crossV);
         this.root.appendChild(this.tip);
-
-        // WS6: tappable spin presets (FOLLOW / DRAW / LEFT /
-        // RIGHT / CENTRE - "TOP" renamed 2026-12-15: follow is
-        // what the player is choosing). The drag is precise; a
-        // tap is fast. Both
-        // report the same normalised offset through onEnglish,
-        // so the shot controller cannot tell them apart - which
-        // is the point.
-        this.presets = document.createElement("div");
-        this.presets.className = "p3d-english__presets";
-
-        this.presetButtons = {};
-
-        for (const [key, x, y, label] of [
-            ["top", 0, 1, "FOLLOW"],
-            ["draw", 0, -1, "DRAW"],
-            ["left", -1, 0, "LEFT"],
-            ["right", 1, 0, "RIGHT"],
-            ["centre", 0, 0, "CENTRE"]
-        ]) {
-
-            const button = document.createElement("button");
-
-            button.type = "button";
-            button.tabIndex = -1;
-            button.className = "p3d-english__preset";
-            button.textContent = label;
-
-            if (typeof button.setAttribute === "function") {
-                button.setAttribute(
-                    "aria-label", `Spin: ${label.toLowerCase()}`);
-            }
-
-            button.addEventListener("click", (event) => {
-
-                if (event && typeof event.stopPropagation === "function") {
-                    event.stopPropagation();
-                }
-
-                this.setPreset(x, y);
-                this._setPresetsOpen(false);
-                // Step434B: picking hid the focused preset and
-                // dropped focus to BODY; hand it back to spin.
-                try {
-                    if (typeof document !== "undefined" &&
-                        this.presets.contains?.(
-                            document.activeElement)) {
-                        this.root.focus?.();
-                    }
-                } catch { /* stub */ }
-
-            });
-
-            this.presetButtons[key] = button;
-            this.presets.appendChild(button);
-
-        }
-
-        this.root.appendChild(this.presets);
 
         container.appendChild(this.root);
 
@@ -560,47 +403,6 @@ export default class CueBallEnglishUI {
         this._onDown = this._onDown.bind(this);
         this._onKey = this._onKey.bind(this);
         this.root.addEventListener("keydown", this._onKey);
-        // Step442B: Escape only closed the preset popup when
-        // focus sat inside this root (probe-measured P+L:
-        // focus on the power slider + presets open + Escape
-        // stacked the Leave sheet with the popup still open
-        // behind it). Same capture-phase document guard the
-        // quick-chat bar got in Step433B: Escape closes the
-        // popup wherever focus sits, and never reaches the
-        // HUD Escape -> Leave listener. Focus is only handed
-        // back to the spin ball when it was inside the popup.
-        this._onEscape = (event) => {
-            if (!event || event.key !== "Escape" ||
-                !this._usable ||
-                !this.root.classList.contains(
-                    "p3d-english--presets-open")) {
-                return;
-            }
-            // Step444B: Leave modal sits above the preset
-            // popup (EXIT tapped with presets open);
-            // Escape closes Leave first, not the popup
-            // beneath it (probe P+L).
-            try {
-                if (document.querySelector?.(
-                        ".p3d-exit.p3d-over--show")) {
-                    return;
-                }
-            } catch { /* stub */ }
-            event.preventDefault?.();
-            event.stopPropagation?.();
-            const focusInside = typeof document !==
-                "undefined" && this.root.contains?.(
-                    document.activeElement);
-            this._setPresetsOpen(false);
-            if (focusInside) {
-                this.root.focus?.();
-            }
-        };
-        if (typeof document !== "undefined" &&
-            typeof document.addEventListener === "function") {
-            document.addEventListener(
-                "keydown", this._onEscape, true);
-        }
         this._onMove = this._onMove.bind(this);
         this._onUp = this._onUp.bind(this);
 
@@ -697,112 +499,41 @@ export default class CueBallEnglishUI {
         }
 
         this.root.classList.remove("p3d-english--active");
-        this._setPresetsOpen(false);
 
         this._render();
 
     }
 
-    _setPresetsOpen(open) {
-        this.root.classList.toggle(
-            "p3d-english--presets-open", Boolean(open));
-        this.root.setAttribute?.(
-            "aria-expanded", open ? "true" : "false");
-        // Step436B: closing fades over .18s (visibility
-        // transition), during which the presets were still
-        // tabbable - Tab-close landed back on the vanishing
-        // FOLLOW (probe-measured). Take them out of the tab
-        // order the moment the popup closes.
-        for (const btn of Object.values(
-                this.presetButtons || {})) {
-            btn.tabIndex = open ? 0 : -1;
-        }
-    }
-
-    // Keyboard path (Step432B): Enter/Space toggles presets,
-    // arrows nudge the tip a quarter-disc (same clamp/emit as
-    // drag via setPreset), Escape closes presets without
-    // reaching the HUD Escape -> exit-sheet listener.
+    // Keyboard path (Step432B): arrows nudge the tip a quarter-disc,
+    // Home, 0, Enter and Space go back to centre-ball.
     _onKey(event) {
         if (!this._usable || !event) return;
-        const key = event.key;
-        // Step434B: keys pressed ON a preset button belong to
-        // that button. They used to bubble here: ArrowUp on
-        // FOLLOW nudged spin unseen, Enter toggled the popup
-        // as well as picking. Arrows now walk the presets,
-        // Enter/Space keep the native pick, Escape closes
-        // and returns focus to the spin ball.
-        const presetBtn = event.target &&
-            event.target.classList?.contains?.(
-                "p3d-english__preset") ? event.target : null;
-        if (presetBtn) {
-            const btns = Object.values(this.presetButtons || {});
-            const i = btns.indexOf(presetBtn);
-            if (key === "ArrowRight" || key === "ArrowDown") {
-                event.preventDefault?.();
-                btns[(i + 1) % btns.length]?.focus?.();
-            } else if (key === "ArrowLeft" ||
-                key === "ArrowUp") {
-                event.preventDefault?.();
-                btns[(i - 1 + btns.length) %
-                    btns.length]?.focus?.();
-            } else if (key === "Escape") {
-                event.preventDefault?.();
-                event.stopPropagation?.();
-                this._setPresetsOpen(false);
-                this.root.focus?.();
-            } else if (key === "Tab") {
-                // Step436B: Tab past the last preset walked
-                // the board (fine aim, SHOOT) with the popup
-                // still open + aria-expanded=true - the
-                // EmoteBar defect of Step435B. Close it and
-                // hand focus to the spin ball first, so the
-                // browser's own Tab then moves on from there.
-                this._setPresetsOpen(false);
-                this.root.focus?.();
-            }
-            return;
-        }
         const step = 0.25;
         const moves = {
             ArrowUp: [0, step], ArrowDown: [0, -step],
             ArrowLeft: [-step, 0], ArrowRight: [step, 0]
         };
-        if (key === "Enter" || key === " ") {
+        const move = moves[event.key];
+        if (move) {
             event.preventDefault?.();
-            this._setPresetsOpen(!this.root.classList.contains(
-                "p3d-english--presets-open"));
-        } else if (moves[key]) {
+            this.setTip(this.x + move[0], this.y + move[1]);
+        } else if (["Home", "0", "Enter", " "].includes(event.key)) {
             event.preventDefault?.();
-            const [dx, dy] = moves[key];
-            this.setPreset(this.x + dx, this.y + dy);
-        } else if (key === "Home" || key === "0") {
-            // Step435B: no keyboard way back to centre-ball
-            // short of arrowing home; Home/0 centre it.
-            event.preventDefault?.();
-            this.setPreset(0, 0);
-        } else if (key === "Escape" && this.root.classList.contains(
-            "p3d-english--presets-open")) {
-            event.preventDefault?.();
-            event.stopPropagation?.();
-            this._setPresetsOpen(false);
+            this.setTip(0, 0);
         }
     }
 
     /**
-     * Chooses a tip offset by tapping a preset, rather than by
-     * dragging the dot. Same clamp, same emit, same values the
-     * drag produces - the preset is a shortcut to a position,
-     * not a second input.
+     * Puts the tip somewhere and tells the shot. A tap, a drag and the
+     * keys all end here: one clamp, one emit.
      *
-     * A tap while the widget is unusable does nothing, like a
-     * drag there would.
+     * While the widget is unusable it does nothing.
      *
      * @param {number} x - lateral tip offset, -1..1
      * @param {number} y - vertical tip offset, -1..1
      * @returns {{x:number, y:number}} the offset now in force
      */
-    setPreset(x, y) {
+    setTip(x, y) {
 
         if (!this._usable) {
             return { x: this.x, y: this.y };
@@ -970,37 +701,6 @@ export default class CueBallEnglishUI {
             "Cue ball spin: " +
             (parts.length ? parts.join(", ") : "centre"));
 
-        // Step436B: preset buttons never said which one is
-        // in force (colour/dot only). aria-pressed tracks
-        // the exact preset offset; a dragged/arrows offset
-        // between presets presses none.
-        const presetAt = {
-            top: [0, 1], draw: [0, -1], left: [-1, 0],
-            right: [1, 0], centre: [0, 0]
-        };
-        for (const [key, btn] of Object.entries(
-                this.presetButtons || {})) {
-            const at = presetAt[key];
-            btn.setAttribute?.("aria-pressed",
-                at && this.x === at[0] && this.y === at[1]
-                    ? "true" : "false");
-        }
-
-    }
-
-    _emit(clientX, clientY) {
-
-        const next = this._offsetAt(clientX, clientY);
-
-        this.x = next.x;
-        this.y = next.y;
-
-        this._render();
-
-        if (this.onEnglish) {
-            this.onEnglish(this.x, this.y);
-        }
-
     }
 
     _onDown(event) {
@@ -1020,6 +720,7 @@ export default class CueBallEnglishUI {
 
         this.dragging = true;
         this.pointerId = event.pointerId;
+        this._moved = false;
         this._downX = event.clientX;
         this._downY = event.clientY;
 
@@ -1038,11 +739,17 @@ export default class CueBallEnglishUI {
             }
         }
 
-        // Step500: no emit on press. A tap on the disc toggles
-        // the preset popup (see _onUp) - it used to ALSO set the
-        // spin to wherever the tap landed, so opening the presets
-        // silently changed the shot. The offset moves only once
-        // the finger actually drags (past the tap slop in _onMove).
+        // The tip goes where the ball is pressed, and a drag takes it
+        // from there. A tap opened a row of five buttons here, FOLLOW to
+        // CENTRE, which lay over the table (out on the owner's word, 2
+        // Jan 2027); the middle does what CENTRE did.
+        const at = this._offsetAt(event.clientX, event.clientY);
+
+        if (Math.hypot(at.x, at.y) < MIDDLE) {
+            this.setTip(0, 0);
+        } else {
+            this.setTip(at.x, at.y);
+        }
 
     }
 
@@ -1062,13 +769,19 @@ export default class CueBallEnglishUI {
             return;
         }
 
-        // Inside tap slop: still a tap, spin untouched.
-        if (Math.hypot(event.clientX - (this._downX ?? event.clientX),
-                event.clientY - (this._downY ?? event.clientY)) < 6) {
+        // A tap trembles; that isn't a drag yet. Once it is one, it
+        // stays one, back to where it began too.
+        if (!this._moved && Math.hypot(
+            event.clientX - this._downX,
+            event.clientY - this._downY) < TAP_SLOP) {
             return;
         }
 
-        this._emit(event.clientX, event.clientY);
+        this._moved = true;
+
+        const at = this._offsetAt(event.clientX, event.clientY);
+
+        this.setTip(at.x, at.y);
 
     }
 
@@ -1104,15 +817,6 @@ export default class CueBallEnglishUI {
 
         this.root.classList.remove("p3d-english--active");
 
-        // A tap (not a drag) on the disc toggles the preset popup:
-        // presets live off-table in the FinalMatch layout.
-        if (event && typeof event.clientX === "number" &&
-            Math.hypot(event.clientX - (this._downX ?? event.clientX),
-                event.clientY - (this._downY ?? event.clientY)) < 6) {
-            this._setPresetsOpen(!this.root.classList.contains(
-                "p3d-english--presets-open"));
-        }
-
         // The offset stays where it was put. Letting go of the tip
         // is not the same as choosing centre-ball, and the shot has
         // not been taken yet.
@@ -1127,12 +831,6 @@ export default class CueBallEnglishUI {
 
         this.root.removeEventListener("pointerdown", this._onDown);
         this.root.removeEventListener("keydown", this._onKey);
-        if (typeof document !== "undefined" &&
-            typeof document.removeEventListener === "function" &&
-            this._onEscape) {
-            document.removeEventListener(
-                "keydown", this._onEscape, true);
-        }
 
         if (typeof window !== "undefined") {
             window.removeEventListener("pointermove", this._onMove);

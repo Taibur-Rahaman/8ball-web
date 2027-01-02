@@ -37,10 +37,9 @@ const call = read("../PocketCallUI.js");
 check("1 quick-chat Escape yields to Leave modal above it",
     emote.includes("Step444B") &&
     emote.includes('".p3d-exit.p3d-over--show"'));
-check("2 spin-preset Escape yields to Leave modal above it",
-    spin.includes("Step444B") &&
-    spin.includes('".p3d-exit.p3d-over--show"') &&
-    spin.includes('"keydown", this._onEscape, true'));
+// The spin row and its Escape guard are out since 2 Jan 2027.
+check("2 spin opens nothing, so Escape is the Leave modal's alone",
+    !spin.includes("Escape"));
 check("3 Leave backdrop tap = safe choice, card clicks kept",
     hud.includes("event.target === this.exitEl") &&
     hud.includes("Step444B: backdrop tap"));

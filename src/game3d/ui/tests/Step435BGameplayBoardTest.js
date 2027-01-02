@@ -76,8 +76,8 @@ check("12 spin value named in label words",
     spin.includes("follow ${pct(this.y)}") &&
     spin.includes('"centre"'));
 check("13 spin Home/0 centres",
-    spin.includes('key === "Home" || key === "0"') &&
-    spin.includes("this.setPreset(0, 0)"));
+    spin.includes('["Home", "0", "Enter", " "].includes(event.key)') &&
+    spin.includes("this.setTip(0, 0)"));
 check("14 emote Tab closes menu, focus to opener",
     emote.includes('event.key === "Tab"') &&
     emote.includes("this.element?.contains?.(event.target)"));

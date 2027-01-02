@@ -42,8 +42,8 @@ check("C2 callout delay 200ms per spec",
     th.includes(".p3d-banner--show .p3d-banner__title{animation-delay:.2s}"));
 check("C3 reduced-motion kills avatar/spin animation",
     th.includes("@media (prefers-reduced-motion:reduce){\n #app .px.p3d-hud .p3d-player__avatar"));
-check("D1 deliberate kept: SHOOT + spin presets + ZOOM rules intact",
-    th.includes(".p3d-shoot") && th.includes("p3d-english__preset") &&
+check("D1 deliberate kept: SHOOT + ZOOM rules intact, no spin row",
+    th.includes(".p3d-shoot") && !th.includes("p3d-english__preset") &&
     th.includes("p3d-fineaim__btn--zoom"));
 console.log(`\n${passed} passed, ${failed} failed\n`);
 process.exit(failed ? 1 : 0);
